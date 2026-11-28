@@ -23,7 +23,12 @@ export function describeNotification(n: Notification): { text: string; href: str
     case "mention": return { text: " mentioned you", href: `/post/${p.transmission_id ?? n.entity_id}`, icon: "mention" };
     case "message": return { text: " sent you a message", href: `/messages/${p.conversation_id ?? n.entity_id}`, icon: "message" };
     case "message_request": return { text: " wants to send you a message", href: `/messages/${p.conversation_id ?? n.entity_id}`, icon: "message" };
-    case "community": return { text: p.event === "join_approved" ? " approved your request to join a community" : " — community update", href: "/communities", icon: "community" };
+    case "community": {
+      const href = p.slug ? `/communities/${p.slug}` : "/communities";
+      if (p.event === "join_approved") return { text: " approved your request to join a community", href, icon: "community" };
+      if (p.event === "join_request") return { text: " asked to join your community", href: p.slug ? `/communities/${p.slug}?tab=mod` : href, icon: "community" };
+      return { text: " — community update", href, icon: "community" };
+    }
     default: return { text: typeof p.text === "string" ? " " + p.text : " — system notice", href: "/notifications", icon: "system" };
   }
 }

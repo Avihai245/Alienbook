@@ -226,7 +226,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           </header>
 
           {mine && post.moderation_state !== "visible" ? (
-            <p className="mt-1 flex items-center gap-1.5 rounded-md bg-ab-danger/10 px-2 py-1 text-[13px] font-semibold text-ab-danger"><EyeOff className="h-3.5 w-3.5" />Hidden from others while our moderators review it. <Link href={`/safety/appeal?type=transmission&id=${post.id}`} className="underline">Request a review</Link></p>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md bg-ab-danger/10 px-2 py-1 text-[13px] font-semibold text-ab-danger"><EyeOff className="h-3.5 w-3.5" />{post.moderation_state === "hidden" ? "Hidden from others while moderators review it." : post.community ? `Removed by the moderators of ${post.community.name}.` : "Removed by moderators for breaking the Community Guidelines."} <Link href={`/safety/appeal?type=transmission&id=${post.id}`} className="underline">Request a review</Link></p>
           ) : null}
 
           {post.deleted ? (

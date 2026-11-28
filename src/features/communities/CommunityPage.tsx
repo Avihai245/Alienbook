@@ -185,7 +185,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
                       </div>
                     </div>
                   ) : null}
-                  <CommunityFeed c={c} isMod={isMod} />
+                  <CommunityFeed c={c} isMod={isMod} onChanged={reload} />
                 </>
               ) : null}
               {tab === "members" ? <MembersList c={c} onChanged={reload} /> : null}
@@ -294,7 +294,7 @@ function AboutCards({ c, hideMembers }: { c: CommunityDetail; members: Member[] 
   );
 }
 
-function CommunityFeed({ c, isMod }: { c: CommunityDetail; isMod: boolean }) {
+function CommunityFeed({ c, isMod, onChanged }: { c: CommunityDetail; isMod: boolean; onChanged: () => void }) {
   const { user } = useAuth();
   const feed = useFeed("community", { target: c.slug });
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
@@ -317,7 +317,7 @@ function CommunityFeed({ c, isMod }: { c: CommunityDetail; isMod: boolean }) {
       await manage(c.id, "remove_post", { transmission: removing.id, reason: reason.trim() || undefined });
       toast("Post removed", "It's hidden from everyone but its author. Restore it from Moderation.");
       const id = removing.id;
-      feed.setItems((xs) => xs.filter((x) => x.id !== id)); setPinned((xs) => xs.filter((x) => x.id !== id));
+      feed.setItems((xs) => xs.filter((x) => x.id !== id)); setPinned((xs) => xs.filter((x) => x.id !== id)); onChanged();
     } catch (e) { toast.error("Couldn't remove", (e as AppError).message); }
     finally { setRemoving(null); setReason(""); }
   };
