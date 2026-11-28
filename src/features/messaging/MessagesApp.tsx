@@ -10,11 +10,19 @@ import type { AppError } from "@/lib/errors";
 import { DeviceKeyProvider, useDeviceKey } from "./useDeviceKey";
 import { onMessageInsert, useInbox } from "./useInbox";
 import { useChatPrefs } from "./prefs";
-import { ConversationList, ListSkeleton } from "./ConversationList";
+import { createPortal } from "react-dom";
+import { ConversationList, ListSkeleton, type Filter } from "./ConversationList";
 import { ChatPane } from "./ChatPane";
 import { NewChatDialog } from "./NewChatDialog";
 
 const MAIN = "flex h-[calc(100dvh-117px)] border-ab-line md:h-screen md:border-x";
+
+function useIsMobile() {
+  return useSyncExternalStore(
+    (l) => { const m = window.matchMedia("(max-width: 767px)"); m.addEventListener("change", l); return () => m.removeEventListener("change", l); },
+    () => window.matchMedia("(max-width: 767px)").matches, () => false,
+  );
+}
 
 function useOnline() {
   return useSyncExternalStore(
@@ -87,6 +95,15 @@ function Messages({ uid }: { uid: string }) {
   const { prefs, toggle, hideMessage } = useChatPrefs(uid);
   const [newOpen, setNewOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
+  const isMobile = useIsMobile();
+  // List tab: /messages?tab=requests (linked from notifications) opens the requests tab.
+  const tabParam = search.get("tab");
+  const [filter, setFilterState] = useState<Filter>(tabParam === "requests" || tabParam === "unread" ? tabParam : "all");
+  useEffect(() => { if (tabParam === "requests" || tabParam === "unread") setFilterState(tabParam); }, [tabParam]);
+  const setFilter = useCallback((f: Filter) => {
+    setFilterState(f);
+    if (!openId) router.replace(f === "all" ? "/messages" : `/messages?tab=${f}`, { scroll: false });
+  }, [openId, router]);
   const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
   const conv = inbox.find(openId);
   const prefsRef = useRef(prefs);
@@ -131,7 +148,16 @@ function Messages({ uid }: { uid: string }) {
 
   const showPane = !!openId || (gateOpen && !identity);
   const listCls = `${showPane ? "hidden md:flex" : "flex"} w-full min-w-0 flex-col border-r border-ab-line md:w-[380px] md:shrink-0`;
-  const paneCls = `${showPane ? "fixed inset-0 z-[45] flex bg-ab-bg pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:pb-0" : "hidden md:flex"} min-w-0 flex-1 flex-col`;
+  // On phones the open chat is portalled to <body> so it covers the shell's top bar and tab bar
+  // (the shell's animated content wrapper would otherwise be the containing block of a fixed pane).
+  const portal = isMobile && showPane;
+  const paneCls = portal ? "fixed inset-0 z-[45] flex min-w-0 flex-col bg-ab-bg pb-[env(safe-area-inset-bottom)]" : `${showPane ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`;
+  useEffect(() => {
+    if (!portal) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [portal]);
 
   let pane: ReactNode;
   const back = () => { setGateOpen(false); router.push("/messages"); };
@@ -175,9 +201,10 @@ function Messages({ uid }: { uid: string }) {
           </div>
         ) : null}
         <ConversationList convs={inbox.convs} error={inbox.error} onRetry={() => void inbox.load()} openId={openId} identity={identity} uid={uid}
-          muted={prefs.muted} pinned={prefs.pinned} onNew={() => setNewOpen(true)} />
+          muted={prefs.muted} pinned={prefs.pinned} onNew={() => setNewOpen(true)} filter={filter} onFilter={setFilter} />
       </aside>
-      <section className={paneCls} aria-label="Conversation">{pane}</section>
+      {portal ? createPortal(<section className={paneCls} aria-label="Conversation">{pane}</section>, document.body)
+        : <section className={paneCls} aria-label="Conversation">{pane}</section>}
       {newOpen ? (
         <NewChatDialog myId={uid} myHandle={profile?.handle ?? null} onClose={() => setNewOpen(false)}
           onStarted={(id) => { setNewOpen(false); void inbox.refreshOne(id).catch(() => undefined); router.push(`/messages/${id}`); }} />

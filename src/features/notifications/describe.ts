@@ -23,6 +23,7 @@ export function describeNotification(n: Notification): { text: string; href: str
     case "mention": return { text: " mentioned you", href: `/post/${p.transmission_id ?? n.entity_id}`, icon: "mention" };
     case "message": return { text: " sent you a message", href: `/messages/${p.conversation_id ?? n.entity_id}`, icon: "message" };
     case "message_request": return { text: " wants to send you a message", href: `/messages/${p.conversation_id ?? n.entity_id}`, icon: "message" };
+    case "dating_match": return { text: " is a Soul Match — say hello", href: "/dating", icon: "message" };
     case "community": {
       const href = p.slug ? `/communities/${p.slug}` : "/communities";
       if (p.event === "join_approved") return { text: " approved your request to join a community", href, icon: "community" };

@@ -149,7 +149,7 @@ create or replace function private.rate_limit(_what text, _count bigint, _limit 
 language plpgsql set search_path = '' as $$
 begin
   if _count >= _limit then
-    raise exception 'rate_limited: too many % — please slow down', _what using errcode = 'P0429';
+    raise exception 'rate_limited: too many % — please slow down', _what using errcode = 'PT429';
   end if;
 end $$;
 
@@ -706,7 +706,7 @@ begin
   if new.slug !~ '^[a-z0-9][a-z0-9-]{2,40}$' then raise exception 'community address: 3–41 lowercase letters, numbers or -' using errcode = '22023'; end if;
   if char_length(btrim(new.name)) not between 3 and 60 then raise exception 'community name must be 3–60 characters' using errcode = '22023'; end if;
   if (select count(*) from public.communities where owner_id = new.owner_id and created_at > now() - interval '1 day') >= 3 then
-    raise exception 'rate_limited: you can create 3 communities per day' using errcode = 'P0429';
+    raise exception 'rate_limited: you can create 3 communities per day' using errcode = 'PT429';
   end if;
   return new;
 end $$;

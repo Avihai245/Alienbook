@@ -11,7 +11,7 @@ import { previewOf } from "./decrypt";
 import { chatTime } from "./format";
 import type { InboxConversation } from "./types";
 
-type Filter = "all" | "unread" | "requests";
+export type Filter = "all" | "unread" | "requests";
 
 function usePreview(c: InboxConversation, identity: DeviceIdentity | null, uid: string) {
   const [text, setText] = useState<string | null>(null);
@@ -69,14 +69,13 @@ export function ListSkeleton() {
   );
 }
 
-export function ConversationList({ convs, error, onRetry, openId, identity, uid, muted, pinned, onNew }: {
+export function ConversationList({ convs, error, onRetry, openId, identity, uid, muted, pinned, onNew, filter, onFilter }: {
   convs: InboxConversation[] | null; error: AppError | null; onRetry: () => void; openId: string | null; identity: DeviceIdentity | null; uid: string;
-  muted: string[]; pinned: string[]; onNew: () => void;
+  muted: string[]; pinned: string[]; onNew: () => void; filter: Filter; onFilter: (f: Filter) => void;
 }) {
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const setFilter = onFilter;
   const requests = convs?.filter((c) => c.request_state === "pending") ?? [];
-  useEffect(() => { if (filter === "requests" && convs && requests.length === 0) setFilter("all"); }, [filter, convs, requests.length]);
 
   const list = useMemo(() => {
     if (!convs) return null;
@@ -88,7 +87,8 @@ export function ConversationList({ convs, error, onRetry, openId, identity, uid,
       .sort((a, b) => (pinned.includes(b.id) ? 1 : 0) - (pinned.includes(a.id) ? 1 : 0));
   }, [convs, q, filter, pinned]);
 
-  const chips: [Filter, string][] = [["all", "All"], ["unread", "Unread"], ...(requests.length ? [["requests", `Requests (${requests.length})`] as [Filter, string]] : [])];
+  const chips: [Filter, string][] = [["all", "All"], ["unread", "Unread"],
+    ...(requests.length || filter === "requests" ? [["requests", requests.length ? `Requests (${requests.length})` : "Requests"] as [Filter, string]] : [])];
 
   return (
     <>
@@ -113,15 +113,15 @@ export function ConversationList({ convs, error, onRetry, openId, identity, uid,
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && !convs ? <EmptyState tone="error" title="Couldn't load your chats" body={error.message} action="Try again" onAction={onRetry} /> : null}
         {!convs && !error ? <ListSkeleton /> : null}
-        {convs && convs.length === 0 ? (
+        {convs && convs.length === 0 && filter !== "requests" ? (
           <div className="px-6 py-10">
             <p className="text-[22px] font-extrabold text-ab-text">Welcome to your inbox</p>
             <p className="mt-1 text-[15px] text-ab-muted">Start a private conversation with any being.</p>
             <button type="button" onClick={onNew} className="mt-4 h-10 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent">New chat</button>
           </div>
         ) : null}
-        {convs && convs.length > 0 && list?.length === 0 ? (
-          <p className="px-4 py-6 text-[15px] text-ab-muted">{q ? "No chats match your search." : filter === "unread" ? "You're all caught up." : "No chats here yet."}</p>
+        {convs && (convs.length > 0 || filter === "requests") && list?.length === 0 ? (
+          <p className="px-4 py-6 text-[15px] text-ab-muted">{q ? "No chats match your search." : filter === "unread" ? "You're all caught up." : filter === "requests" ? "No message requests." : "No chats here yet."}</p>
         ) : null}
         {list?.map((c) => <Row key={c.id} c={c} active={c.id === openId} identity={identity} uid={uid} muted={muted.includes(c.id)} pinned={pinned.includes(c.id)} />)}
       </div>

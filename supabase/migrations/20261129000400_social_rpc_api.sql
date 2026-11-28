@@ -721,7 +721,7 @@ begin
   select author_id into author from public.transmissions where id = _tid;
   if author = v then raise exception 'you cannot award your own transmission' using errcode = '22023'; end if;
   update public.profiles set starseeds_balance = starseeds_balance - cost where id = v and starseeds_balance >= cost returning starseeds_balance into bal;
-  if bal is null then raise exception 'not enough Starseeds' using errcode = 'P0402'; end if;
+  if bal is null then raise exception 'not enough Starseeds' using errcode = 'PT402'; end if;
   insert into public.award_gifts (transmission_id, giver_id, award_id) values (_tid, v, _award);
   return jsonb_build_object('ok', true, 'balance', bal);
 end $$;
@@ -736,7 +736,7 @@ begin
   if exists (select 1 from public.channel_members where channel_id = _channel and user_id = v) then return jsonb_build_object('ok', true, 'already', true); end if;
   if price > 0 then
     update public.profiles set starseeds_balance = starseeds_balance - price where id = v and starseeds_balance >= price returning starseeds_balance into bal;
-    if bal is null then raise exception 'not enough Starseeds' using errcode = 'P0402'; end if;
+    if bal is null then raise exception 'not enough Starseeds' using errcode = 'PT402'; end if;
   end if;
   insert into public.channel_members (channel_id, user_id) values (_channel, v) on conflict do nothing;
   return jsonb_build_object('ok', true, 'balance', bal);
