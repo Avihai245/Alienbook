@@ -651,10 +651,10 @@ begin
   if char_length(new.headline) not between 1 and 60 then raise exception 'headlines are 1–60 characters' using errcode = '22023'; end if;
   if char_length(coalesce(new.body, '')) > 240 then raise exception 'ad text is limited to 240 characters' using errcode = '22001'; end if;
   if char_length(coalesce(new.cta_label, '')) > 20 then raise exception 'button labels are limited to 20 characters' using errcode = '22001'; end if;
-  if new.destination_url is not null and new.destination_url !~ '^https://[^\s<>"]{3,2000}$' then
+  if new.destination_url is not null and (char_length(new.destination_url) > 2000 or new.destination_url !~ '^https://[^\s<>"]{3,}$') then
     raise exception 'the link must be a full https:// address' using errcode = '22023';
   end if;
-  if new.media_url is not null and new.media_url !~ '^https://[^\s<>"]{3,2000}$' then raise exception 'images must be https URLs' using errcode = '22023'; end if;
+  if new.media_url is not null and (char_length(new.media_url) > 2000 or new.media_url !~ '^https://[^\s<>"]{3,}$') then raise exception 'images must be https URLs' using errcode = '22023'; end if;
   if new.in_app_target is not null and new.in_app_target !~ '^/[A-Za-z0-9/_@.-]{0,199}$' then
     raise exception 'in-app targets are Alienbook paths such as /profile/handle' using errcode = '22023';
   end if;

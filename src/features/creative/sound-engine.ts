@@ -1,0 +1,168 @@
+"use client";
+// Sound Healing synth — port of SoundHealing.dc.html's WebAudio engine. Every track is generated live:
+// a carrier tone, a binaural pair (different tone per ear), a just-intonation pad, optional noise beds,
+// slow pulses and struck singing bowls, through a compressor, convolution reverb and an analyser.
+
+export type Category = "lift" | "calm" | "sleep" | "energy" | "focus" | "frequency" | "chakra" | "cosmic";
+export type Track = {
+  id: string; title: string; cat: Category; hz: number; beat: number; desc: string;
+  noise?: "pink" | "brown" | "rain" | "waves"; bowls?: boolean; chord?: number[]; pulse?: number; color?: string;
+  dur: number; hzLabel: string; durLabel: string;
+};
+
+const T = (id: string, title: string, cat: Category, hz: number, beat: number, opt: Partial<Track>): Track => {
+  const dur = ({ sleep: 3600, calm: 1200, lift: 1200, energy: 900, focus: 2700, frequency: 1200, chakra: 600, cosmic: 1800 } as Record<Category, number>)[cat] || 1200;
+  return { id, title, cat, hz, beat, desc: "", ...opt, dur, durLabel: Math.round(dur / 60) + " min", hzLabel: Math.round(hz * 10) / 10 + " Hz · " + beat + " Hz beat" };
+};
+
+// Titles and notes follow the design; wording that read as a medical claim was softened.
+export const TRACKS: Track[] = [
+  T("joy528", "528 Hz Joy Restore", "lift", 528, 10, { desc: "Solfeggio 528 Hz with an alpha beat", noise: "pink", bowls: true, chord: [1, 1.5, 2] }),
+  T("sun", "Sunrise Glow", "lift", 432, 10, { desc: "Warm major drone, gentle uplift", chord: [1, 1.25, 1.5], bowls: true }),
+  T("hope", "Out of the Fog", "lift", 396, 8, { desc: "A low, grounding 396 Hz drone", noise: "brown", chord: [1, 1.5, 2.25] }),
+  T("heart639", "Open Heart 639 Hz", "lift", 639, 7.83, { desc: "639 Hz with a 7.83 Hz beat", chord: [1, 1.5], bowls: true }),
+  T("calm", "Slow Down", "calm", 174, 6, { desc: "Theta beat for deep calm", noise: "brown", chord: [1, 1.5, 2] }),
+  T("ocean", "Ocean Breath", "calm", 432, 7, { desc: "Breathe with slow waves, six per minute", noise: "waves", chord: [1, 1.5] }),
+  T("rain", "Rain on the Temple", "calm", 285, 6, { desc: "Soft rain and low bowls", noise: "rain", bowls: true, chord: [1, 2] }),
+  T("anx", "4-7-8 Breath Pacer", "calm", 417, 5, { desc: "Paced drone to slow your breathing", noise: "pink", chord: [1, 1.333, 2] }),
+  T("delta", "Delta Deep Sleep", "sleep", 110, 2, { desc: "2 Hz delta beat for winding down", noise: "brown", chord: [1, 1.5] }),
+  T("moon", "Moon Lullaby", "sleep", 216, 3, { desc: "Low, warm and endless", noise: "pink", chord: [1, 1.5, 2] }),
+  T("starsleep", "Sleeping Under the Stars", "sleep", 136.1, 3.5, { desc: "136.1 Hz Om tone, starlit drone", chord: [1, 1.5, 3], bowls: true }),
+  T("lucid", "Lucid Dream Theta", "sleep", 200, 4.5, { desc: "Theta beat for dreamy rest", noise: "rain", chord: [1, 1.2, 1.5] }),
+  T("ignite", "Morning Ignition", "energy", 741, 18, { desc: "Beta beat to wake up body and mind", chord: [1, 1.25, 1.5, 2], pulse: 2 }),
+  T("solar", "Solar Plexus Power", "energy", 528, 14, { desc: "Driving 528 Hz core with a beta beat", chord: [1, 1.5, 2], pulse: 1.5 }),
+  T("gamma", "Gamma 40 Hz Spark", "energy", 300, 40, { desc: "A bright 40 Hz gamma beat", chord: [1, 1.5] }),
+  T("focus", "Deep Focus Alpha", "focus", 400, 10, { desc: "Alpha beat for flow and study", noise: "pink", chord: [1, 1.5] }),
+  T("flow", "Creator Flow State", "focus", 432, 12, { desc: "Low beta for creative work", chord: [1, 1.25, 1.5] }),
+  T("study", "Library of Alexandria", "focus", 324, 9, { desc: "Quiet, steady, endless focus", noise: "brown", chord: [1, 1.5] }),
+  T("ascend", "963 Hz Crown Activation", "frequency", 963, 7.83, { desc: "A bright, airy 963 Hz drone", chord: [1, 1.5, 2], bowls: true }),
+  T("852", "852 Hz Third Eye", "frequency", 852, 6.5, { desc: "Intuition and inner vision", chord: [1, 1.5] }),
+  T("741", "741 Hz Cleanse", "frequency", 741, 8, { desc: "A clear, bright 741 Hz tone", noise: "pink", chord: [1, 1.5] }),
+  T("432", "432 Hz Earth Tuning", "frequency", 432, 7.83, { desc: "432 Hz with a 7.83 Hz Schumann beat", noise: "brown", chord: [1, 1.5, 2] }),
+  T("arct", "Arcturian Healing Chamber", "cosmic", 222, 6.3, { desc: "Blue light chamber drone", chord: [1, 1.414, 2], bowls: true }),
+  T("pleia", "Pleiadian Light Bath", "cosmic", 528, 8, { desc: "Shimmering, bright and loving", chord: [1, 1.5, 2.5], bowls: true }),
+  T("sirius", "Sirius Water Temple", "cosmic", 288, 7, { desc: "Deep water and starlight", noise: "waves", chord: [1, 1.5] }),
+  T("andro", "Andromeda Drift", "cosmic", 180, 4, { desc: "Vast, slow and weightless", chord: [1, 1.5, 2.25] }),
+  ...([["Root", 396, "#e53935"], ["Sacral", 417, "#fb8c00"], ["Solar Plexus", 528, "#fdd835"], ["Heart", 639, "#43a047"], ["Throat", 741, "#1e88e5"], ["Third Eye", 852, "#5e35b1"], ["Crown", 963, "#8e24aa"]] as [string, number, string][])
+    .map(([n, hz, col], i) => T("ch" + i, n + " Chakra · " + hz + " Hz", "chakra", hz, [4, 5, 6, 7.83, 8, 9, 10][i], { desc: "Chakra " + (i + 1) + " of 7", bowls: true, chord: [1, 1.5, 2], color: col })),
+];
+
+const CAT_HUE: Record<Category, number> = { lift: 32, calm: 200, sleep: 245, energy: 95, focus: 265, frequency: 290, chakra: 0, cosmic: 185 };
+const hueOf = (t: Track) => (CAT_HUE[t.cat] + (Math.round(t.hz * 7) % 80) - 40 + 360) % 360;
+/** Generated cover art (no stock photos): concentric rings at the track's frequency in its category hue. */
+export function trackArt(t: Track): string {
+  const h = t.color ? null : hueOf(t);
+  const c1 = t.color ?? `hsl(${h} 85% 58%)`, c2 = t.color ? `${t.color}55` : `hsl(${(h! + 40) % 360} 70% 30%)`;
+  const ring = Math.max(6, Math.round(2400 / t.hz));
+  return `repeating-radial-gradient(circle at 50% 62%, rgba(255,255,255,.10) 0 1px, transparent 1px ${ring}px), radial-gradient(circle at 50% 62%, ${c1} 0%, transparent 58%), linear-gradient(160deg, ${c2} 0%, #07060d 100%)`;
+}
+export const trackColor = (t: Track) => t.color ?? `hsl(${hueOf(t)} 85% 62%)`;
+
+export class SoundEngine {
+  ac?: AudioContext; master?: GainNode; an?: AnalyserNode;
+  private rv?: ConvolverNode; private nodes: AudioNode[] | null = null; private bowlT: ReturnType<typeof setTimeout> | null = null;
+  private curId: string | null = null; private live = false;
+
+  ctx() {
+    if (!this.ac) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      this.ac = new AC(); this.master = this.ac.createGain(); this.master.gain.value = 0;
+      const comp = this.ac.createDynamicsCompressor(); this.an = this.ac.createAnalyser(); this.an.fftSize = 1024;
+      this.master.connect(comp).connect(this.an).connect(this.ac.destination);
+    }
+    if (this.ac.state === "suspended") void this.ac.resume();
+    return this.ac;
+  }
+  private noise(kind: NonNullable<Track["noise"]>) {
+    const c = this.ac!, len = c.sampleRate * 4, b = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch); let l = 0, b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        if (kind === "brown" || kind === "waves") { l = (l + 0.02 * w) / 1.02; d[i] = l * 3.5; }
+        else { b0 = 0.997 * b0 + w * 0.029591; b1 = 0.985 * b1 + w * 0.032534; b2 = 0.95 * b2 + w * 0.048056; d[i] = (b0 + b1 + b2 + w * 0.05) * (kind === "rain" ? 0.9 : 0.6); }
+      }
+    }
+    const s = c.createBufferSource(); s.buffer = b; s.loop = true; return s;
+  }
+  private reverb() {
+    if (this.rv) return this.rv;
+    const c = this.ac!, len = c.sampleRate * 4.5, b = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    const cv = c.createConvolver(); cv.buffer = b; const wet = c.createGain(); wet.gain.value = 0.32; cv.connect(wet).connect(this.master!);
+    return (this.rv = cv);
+  }
+  private build(t: Track) {
+    const c = this.ctx(), now = c.currentTime, out = c.createGain();
+    out.gain.setValueAtTime(0, now); out.gain.linearRampToValueAtTime(1, now + 4);
+    const tone = c.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 3200; tone.Q.value = 0.3; out.connect(tone); tone.connect(this.master!); tone.connect(this.reverb());
+    const nodes: AudioNode[] = [out, tone]; const add = <N extends AudioNode>(n: N) => (nodes.push(n), n);
+    const sine = (f: number, pan: number, g: number, drift?: number) => {
+      const o = add(c.createOscillator()); o.type = "sine"; o.frequency.value = f; const gn = add(c.createGain()); gn.gain.value = g;
+      const p = add(c.createStereoPanner()); p.pan.value = pan; o.connect(gn).connect(p).connect(out); o.start(now);
+      if (drift) { const l = add(c.createOscillator()); l.frequency.value = drift; const lg = add(c.createGain()); lg.gain.value = g * 0.45; l.connect(lg).connect(gn.gain); l.start(now); }
+      return gn;
+    };
+    sine(t.hz, 0, t.hz > 600 ? 0.05 : 0.075, 0.07);                        // 1) the named carrier, centred
+    const car = t.hz > 300 ? t.hz / 2 : t.hz; sine(car, -1, 0.09); sine(car + t.beat, 1, 0.09); // 2) binaural pair
+    (t.chord || [1, 1.5]).forEach((r, i) => { const f = (car / 2) * r; sine(f, i % 2 ? 0.35 : -0.35, 0.035, 0.04 + i * 0.023); sine(f * 1.0015, i % 2 ? -0.35 : 0.35, 0.02, 0.06 + i * 0.02); }); // 3) pad
+    if (t.noise) {
+      const n = add(this.noise(t.noise)); const f = add(c.createBiquadFilter()); f.type = t.noise === "rain" ? "bandpass" : "lowpass";
+      f.frequency.value = t.noise === "rain" ? 2400 : t.noise === "waves" ? 420 : 700; f.Q.value = t.noise === "rain" ? 0.5 : 0.7;
+      const g = add(c.createGain()); g.gain.value = t.noise === "rain" ? 0.06 : 0.07; n.connect(f).connect(g).connect(out); n.start(now);
+      if (t.noise === "waves") { const l = add(c.createOscillator()); l.frequency.value = 0.1; const lg = add(c.createGain()); lg.gain.value = 0.06; l.connect(lg).connect(g.gain); l.start(now); }
+    }
+    if (t.pulse) { const l = add(c.createOscillator()); l.frequency.value = t.pulse; const lg = add(c.createGain()); lg.gain.value = 0.12; l.connect(lg).connect(out.gain); l.start(now); }
+    if (t.bowls) {
+      const strike = () => {
+        if (!this.live || this.curId !== t.id) return;
+        const tt = c.currentTime + 0.05; const f0 = t.hz * [0.5, 0.75, 1, 0.667][Math.floor(Math.random() * 4)];
+        ([[1, 0.07, 14], [2.71, 0.025, 8], [5.12, 0.01, 5], [8.84, 0.004, 3]] as const).forEach(([p, a, dur]) => {
+          const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f0 * p; const o2 = c.createOscillator(); o2.frequency.value = f0 * p * 1.004;
+          const g = c.createGain(); g.gain.setValueAtTime(0, tt); g.gain.linearRampToValueAtTime(a, tt + 0.015); g.gain.exponentialRampToValueAtTime(0.00008, tt + dur);
+          const pn = c.createStereoPanner(); pn.pan.value = Math.random() * 0.8 - 0.4; o.connect(g); o2.connect(g); g.connect(pn).connect(out);
+          o.start(tt); o2.start(tt); o.stop(tt + dur + 0.2); o2.stop(tt + dur + 0.2);
+        });
+        this.bowlT = setTimeout(strike, 9000 + Math.random() * 8000);
+      };
+      this.bowlT = setTimeout(strike, 2500);
+    }
+    return nodes;
+  }
+  private stopNodes() {
+    if (this.bowlT) clearTimeout(this.bowlT);
+    const old = this.nodes; this.nodes = null; if (!old || !this.ac) return;
+    try { (old[0] as GainNode).gain.setTargetAtTime(0, this.ac.currentTime, 0.4); } catch { /* closed */ }
+    setTimeout(() => old.forEach((n) => { try { (n as AudioScheduledSourceNode).stop?.(); } catch { /* not started */ } try { n.disconnect(); } catch { /* gone */ } }), 1800);
+  }
+  /** Start a track (or resume it), fading the master to `vol` (0–100). */
+  play(t: Track, vol: number) {
+    const c = this.ctx(); this.live = true;
+    if (this.curId !== t.id || !this.nodes) { this.stopNodes(); this.curId = t.id; this.nodes = this.build(t); }
+    this.master!.gain.cancelScheduledValues(c.currentTime); this.master!.gain.setTargetAtTime((vol / 100) * 0.9, c.currentTime, 1.2);
+  }
+  pause() {
+    if (!this.ac || !this.master) return; this.live = false; const c = this.ac;
+    this.master.gain.setTargetAtTime(0, c.currentTime, 0.3);
+    setTimeout(() => { if (!this.live) void c.suspend(); }, 900);
+  }
+  resume(vol: number) {
+    if (!this.ac || !this.master) return; this.live = true; void this.ac.resume();
+    this.master.gain.setTargetAtTime((vol / 100) * 0.9, this.ac.currentTime, 0.6);
+  }
+  /** Slow fade-out (sleep timer) or quick stop; tears the graph down afterwards. */
+  stop(slow = false) {
+    if (!this.ac || !this.master) return; this.live = false; const c = this.ac;
+    this.master.gain.setTargetAtTime(0, c.currentTime, slow ? 4 : 0.3);
+    setTimeout(() => { if (!this.live) { this.stopNodes(); this.curId = null; void c.suspend(); } }, slow ? 9000 : 900);
+  }
+  setVolume(vol: number) { if (this.ac && this.master && this.live) this.master.gain.setTargetAtTime((vol / 100) * 0.9, this.ac.currentTime, 0.1); }
+  /** 0.15 idle … ~1.85 loud — drives the visualizer. */
+  level() {
+    if (!this.an || !this.live) return 0.15;
+    const d = new Uint8Array(this.an.frequencyBinCount); this.an.getByteFrequencyData(d);
+    let s = 0; for (let i = 0; i < 80; i++) s += d[i];
+    return 0.25 + (s / 80 / 255) * 1.6;
+  }
+  close() { this.live = false; this.stopNodes(); try { void this.ac?.close(); } catch { /* closed */ } this.ac = undefined; }
+}

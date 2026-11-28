@@ -56,7 +56,13 @@ export function frameStyleFor(frame: FrameKey, aura: string): CSSProperties | nu
     case "cosmic-ring": return { border: `2px solid ${aura}88`, boxShadow: `0 0 0 8px ${aura}22, 0 0 40px ${aura}77` };
     case "holo": return { background: `repeating-linear-gradient(45deg, ${aura}22 0 4px, transparent 4px 12px)`, border: `2px dashed ${aura}`, mixBlendMode: "screen" };
     case "runic": return { border: `3px solid ${aura}`, boxShadow: `0 0 20px ${aura}77 inset`, outline: `2px dotted ${aura}aa`, outlineOffset: 4 };
-    case "prism": return { border: "2px solid transparent", background: `linear-gradient(#0000, #0000) padding-box, conic-gradient(from 0deg, ${aura}, #ff2ebe, #7a5cff, #20f6d3, ${aura}) border-box` };
+    // The design used a transparent padding-box layer, which let the conic gradient cover the whole card;
+    // a mask keeps it to the 2px ring.
+    case "prism": return {
+      border: "2px solid transparent", background: `conic-gradient(from 0deg, ${aura}, #ff2ebe, #7a5cff, #20f6d3, ${aura}) border-box`,
+      WebkitMask: "linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0)", WebkitMaskComposite: "xor",
+      mask: "linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0)",
+    };
     default: return null;
   }
 }

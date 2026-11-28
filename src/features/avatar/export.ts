@@ -120,7 +120,8 @@ export function paintFrame(x: CanvasRenderingContext2D, frame: FrameKey, aura: s
   x.restore();
 }
 
-function loadSvg(svg: SVGSVGElement, px: number): Promise<HTMLImageElement> {
+/** Rasterizable <img> of a mounted species SVG (viewBox 200×210), `px` wide. */
+export function loadSvg(svg: SVGSVGElement, px: number): Promise<HTMLImageElement> {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   clone.setAttribute("width", String(px));

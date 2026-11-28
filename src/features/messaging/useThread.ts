@@ -12,11 +12,11 @@ import {
 } from "./api";
 import type { ChatMessage, InboxConversation, MediaMeta, MessageReaction, MessageRow } from "./types";
 
-type Args = { conv: InboxConversation; identity: DeviceIdentity; uid: string; onRead: () => void };
+type Args = { conv: InboxConversation; identity: DeviceIdentity; uid: string; onRead: () => void; onMembersChanged: () => void };
 
 const byTime = (a: ChatMessage, b: ChatMessage) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1);
 
-export function useThread({ conv, identity, uid, onRead }: Args) {
+export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Args) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<AppError | null>(null);
@@ -34,6 +34,10 @@ export function useThread({ conv, identity, uid, onRead }: Args) {
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
+  const onMembersRef = useRef(onMembersChanged);
+  onMembersRef.current = onMembersChanged;
+  const memberStates = useRef<Record<string, string>>({});
+  memberStates.current = Object.fromEntries(conv.members.map((m) => [m.id, m.request_state]));
 
   const accepted = conv.request_state === "accepted";
   const acceptedRef = useRef(accepted);
@@ -127,8 +131,11 @@ export function useThread({ conv, identity, uid, onRead }: Args) {
     const ch = supabase()
       .channel(`chat-thread:${conv.id}:${uid}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `conversation_id=eq.${conv.id}` }, (p) => {
-        const r = p.new as { user_id: string; last_read_at: string };
-        if (r.user_id !== uid) setReadAt((x) => ({ ...x, [r.user_id]: r.last_read_at }));
+        const r = p.new as { user_id: string; last_read_at: string; request_state?: string };
+        if (r.user_id === uid) return;
+        setReadAt((x) => ({ ...x, [r.user_id]: r.last_read_at }));
+        // The other being accepted or declined the request: reload membership state.
+        if (r.request_state && memberStates.current[r.user_id] && r.request_state !== memberStates.current[r.user_id]) onMembersRef.current();
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${conv.id}` }, (p) => {
         const r = p.new as MessageReaction;

@@ -84,11 +84,11 @@ begin
   end if;
   select m.conversation_id, m.sender_id into msg_conv, msg_sender from public.messages m where m.id = new.message_id;
   if msg_conv is null or msg_conv <> new.conversation_id then
-    raise exception 'message not found' using errcode = 'P0002';
+    raise exception 'message not found' using errcode = '42501';
   end if;
   select cm.request_state into st from public.conversation_members cm
    where cm.conversation_id = new.conversation_id and cm.user_id = new.user_id;
-  if st is null then raise exception 'message not found' using errcode = 'P0002'; end if;
+  if st is null then raise exception 'message not found' using errcode = '42501'; end if;
   if st <> 'accepted' then raise exception 'accept the message request before reacting' using errcode = '42501'; end if;
   if private.is_blocked_pair(new.user_id, msg_sender) then
     raise exception 'you cannot react to this message' using errcode = '42501';
@@ -110,15 +110,17 @@ create trigger message_reactions_before_insert before insert on public.message_r
 -- Only a member of the conversation may report a message (and not their own). The sender becomes the
 -- report's target owner for the moderation queue. The server cannot read the message: a reporter may
 -- voluntarily paste the decrypted text into details (the client labels it as reporter-supplied).
+-- SECURITY INVOKER on purpose: private.is_trusted() is true inside a definer function, and the
+-- reporter's own RLS already hides messages of conversations they are not in.
 create or replace function private.reports_message_guard() returns trigger
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security invoker set search_path = '' as $$
 declare mid uuid; conv uuid; sender uuid;
 begin
   if new.target_type <> 'message' or private.is_trusted() then return new; end if;
-  begin mid := new.target_id::uuid; exception when others then raise exception 'message not found' using errcode = 'P0002'; end;
+  begin mid := new.target_id::uuid; exception when others then raise exception 'message not found' using errcode = '42501'; end;
   select m.conversation_id, m.sender_id into conv, sender from public.messages m where m.id = mid;
   if conv is null or not exists (select 1 from public.conversation_members cm where cm.conversation_id = conv and cm.user_id = new.reporter_id) then
-    raise exception 'message not found' using errcode = 'P0002';
+    raise exception 'message not found' using errcode = '42501';
   end if;
   if sender = new.reporter_id then raise exception 'you cannot report your own message' using errcode = '22023'; end if;
   new.target_owner_id := sender;

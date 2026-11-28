@@ -76,3 +76,11 @@ export function textCss(tl: TextOverlay): CSSProperties {
   if (tl.style === "box") return { ...base, background: tl.color, color: tl.color === "#ffffff" || tl.color === "#d3f82b" || tl.color === "#ffe53b" ? "#000" : "#fff", padding: `${tl.size * 16}cqw ${tl.size * 25}cqw`, borderRadius: `${tl.size * 22}cqw` };
   return { ...base, textShadow: `0 0 ${tl.size * 22}cqw rgba(0,0,0,.7)` };
 }
+
+/** Synchronous variant for animation frames: stickers must already be in `imgs` (see loadImage). */
+export function drawOverlaysSync(x: CanvasRenderingContext2D, overlays: Overlay[], W: number, H: number, imgs: Map<string, HTMLImageElement>) {
+  for (const o of overlays) {
+    if (o.kind === "text") drawText(x, o, W, H);
+    else { const img = imgs.get(o.url); if (img) { const s = o.size * W; x.drawImage(img, o.x * W - s / 2, o.y * H - s / 2, s, s); } }
+  }
+}

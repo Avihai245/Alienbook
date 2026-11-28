@@ -25,7 +25,7 @@ export function FollowView() {
     setList((l) => ({ ...l, loading: true, error: null }));
     suggestBeings(30).then((items) => setList({ items, loading: false, error: null })).catch((e) => setList({ items: [], loading: false, error: toAppError(e) }));
   };
-  useEffect(() => { if (!authLoading) load(); }, [authLoading, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!authLoading) load(); }, [authLoading, user?.id]);
 
   return (
     <main className="min-h-screen border-ab-line md:border-x">

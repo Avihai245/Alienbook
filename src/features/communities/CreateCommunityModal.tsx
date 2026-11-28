@@ -1,4 +1,5 @@
 "use client";
+import { Portal } from "./Portal";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ImagePlus, Link as LinkIcon, MessageSquare, Send, Sparkles, X, Trash2 } from "lucide-react";
@@ -92,12 +93,15 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
   };
 
   async function next() {
+    if (busy) return;
     setErr("");
     if (st === 1) {
       if (!v1) return;
+      setBusy(true);
       try { if (await isSlugTaken(f.slug)) { setErr("That address is taken. Try another."); return; } } catch { /* the insert re-checks */ }
+      finally { setBusy(false); }
     }
-    set({ step: Math.min(4, f.step + 1) });
+    setF((x) => ({ ...x, step: Math.min(4, x.step + 1) }));
   }
 
   async function create() {
@@ -139,7 +143,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
   );
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4">
+    <Portal><div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/70" onClick={close} />
       <div ref={ref} role="dialog" aria-modal="true" aria-label="Create a community" className="relative flex max-h-[94vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-ab-line bg-ab-bg sm:rounded-3xl">
         <div className="flex items-center gap-3 border-b border-ab-line px-5 py-3">
@@ -176,7 +180,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
                   <input id="cc-slug" value={f.slug} maxLength={41} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""), slugEdited: true })}
                     className="min-w-0 flex-1 bg-transparent text-[16px] text-ab-text outline-none" aria-describedby="cc-slug-hint" />
                 </div>
-                <p id="cc-slug-hint" className={`mt-1.5 text-[12px] ${f.slug && !SLUG_RE.test(f.slug) ? "text-ab-danger" : "text-ab-muted"}`}>3–41 lowercase letters, numbers or dashes. It can't be changed later.</p>
+                <p id="cc-slug-hint" className={`mt-1.5 text-[12px] ${f.slug && !SLUG_RE.test(f.slug) ? "text-ab-danger" : "text-ab-muted"}`}>3–41 lowercase letters, numbers or dashes. It can&apos;t be changed later.</p>
               </div>
               <div className="mt-4">
                 <label className={label} htmlFor="cc-desc">Describe it</label>
@@ -305,13 +309,13 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-ab-line px-5 py-3">
-          {st > 1 && st < 5 ? <button onClick={() => { setErr(""); set({ step: Math.max(1, f.step - 1) }); }} className="h-11 rounded-full px-5 text-[15px] font-bold text-ab-muted hover:text-ab-text">Back</button> : null}
+          {st > 1 && st < 5 ? <button onClick={() => { setErr(""); setF((x) => ({ ...x, step: Math.max(1, x.step - 1) })); }} className="h-11 rounded-full px-5 text-[15px] font-bold text-ab-muted hover:text-ab-text">Back</button> : null}
           <span className="flex-1" />
           {st === 5 && done ? <button onClick={() => { const s = done.slug; close(); router.push(`/communities/${s}`); }} className="h-11 rounded-full bg-ab-accent px-7 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Open my community</button> : null}
-          {st < 4 ? <button onClick={next} disabled={st === 1 && !v1} className="h-11 rounded-full bg-ab-accent px-7 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-40">Continue</button> : null}
+          {st < 4 ? <button onClick={next} disabled={busy || (st === 1 && !v1)} className="h-11 rounded-full bg-ab-accent px-7 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-40">Continue</button> : null}
           {st === 4 ? <button onClick={create} disabled={!v1 || busy} className="h-11 rounded-full bg-ab-accent px-7 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-40">{busy ? "Launching…" : "Launch community"}</button> : null}
         </div>
       </div>
-    </div>
+    </div></Portal>
   );
 }

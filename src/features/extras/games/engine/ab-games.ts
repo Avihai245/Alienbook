@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 // Vendored unchanged from the design handoff (ab-games.js). Pure canvas code: no network, no storage.
 // Wrapped in installGameElements() so it only runs in the browser, once. Do not edit by hand; regenerate instead.
 let done = false;

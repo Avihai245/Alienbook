@@ -42,7 +42,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const openCompose = () => { if (!user) router.push("/auth?next=" + encodeURIComponent(pathname)); else createSheet.open(); };
   const segCls = (on: boolean) =>
     `flex h-9 w-9 items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors xl:w-auto xl:flex-1 ${on ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:text-ab-text"}`;
-  const hideFab = pathname.startsWith("/messages");
+  // Full-screen creation surfaces and chat have their own primary actions.
+  const hideFab = ["/messages", "/beams", "/create", "/studio"].some((p) => pathname === p || pathname.startsWith(p + "/"));
 
   return (
     <>

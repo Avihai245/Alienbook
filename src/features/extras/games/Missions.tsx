@@ -83,7 +83,7 @@ export function Missions() {
           </section>
         );
       })}
-      <p className="px-5 py-6 text-[12px] leading-4 text-ab-muted">Progress is counted by the server from your real activity. Game scores go on the leaderboard and don't earn Starseeds.</p>
+      <p className="px-5 py-6 text-[12px] leading-4 text-ab-muted">Progress is counted by the server from your real activity. Game scores go on the leaderboard and don&apos;t earn Starseeds.</p>
     </div>
   );
 }

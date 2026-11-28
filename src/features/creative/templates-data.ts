@@ -1,6 +1,5 @@
 // Beam template catalogue from the design (ab-templates.js): 13 animated scene families and their
 // editorial rows. Pure data; scenes are rendered on-device by reel-engine.ts.
-/* eslint-disable */
 export type Family = { dur: number; desc: string; labels: string[] };
 export type Row = [string, string, number, number, string, ...string[]];
 export const FAM: Record<string, Family> = {

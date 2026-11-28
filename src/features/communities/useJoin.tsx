@@ -1,4 +1,5 @@
 "use client";
+import { Portal } from "./Portal";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { joinCommunity, leaveCommunity } from "@/lib/api";
@@ -54,7 +55,7 @@ export function useJoin(c: { id: string; name: string; visibility: Visibility },
   };
 
   const dialogs = (
-    <>
+    <Portal>
       <Modal open={dialog === "request"} onClose={() => setDialog(null)} title="Request to join" width={480}
         footer={<div className="flex justify-end"><button disabled={busy} onClick={async () => { await join(message.trim() || undefined); setDialog(null); setMessage(""); }}
           className="h-10 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-50">{busy ? "Sending…" : "Send request"}</button></div>}>
@@ -69,7 +70,7 @@ export function useJoin(c: { id: string; name: string; visibility: Visibility },
       <ConfirmDialog open={dialog === "leave"} onClose={() => setDialog(null)} title={`Leave ${c.name}?`} confirmLabel="Leave" danger
         body={c.visibility === "public" ? "You can join again any time." : "You will need a moderator's approval to come back."} onConfirm={() => leave("leave")} />
       <ConfirmDialog open={dialog === "cancel"} onClose={() => setDialog(null)} title="Cancel your request?" confirmLabel="Cancel request" danger onConfirm={() => leave("cancel")} />
-    </>
+    </Portal>
   );
 
   return { state, busy, act, dialogs };

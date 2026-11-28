@@ -1225,6 +1225,7 @@ begin
            'posts', coalesce(tp.posts, 0), 'replies', coalesce(tp.replies, 0), 'follows', coalesce(fp.n, 0),
            'runs', (select count(*) from jsonb_array_elements(runs) x where ((x ->> 'started')::timestamptz at time zone 'utc')::date = g.day::date),
            'status', case when exists (select 1 from jsonb_array_elements(runs) x where ((x ->> 'started')::timestamptz at time zone 'utc')::date = g.day::date) then 'ran'
+                          when coalesce(tp.posts, 0) + coalesce(tp.replies, 0) + coalesce(fp.n, 0) > 0 then 'continued'
                           when g.day::date = today then 'pending' else 'missed' end) order by g.day desc)
     into days
     from generate_series((today - d + 1)::timestamp, today::timestamp, interval '1 day') g(day)

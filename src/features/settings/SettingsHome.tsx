@@ -1,0 +1,81 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { User, PenLine, LogOut, LogIn, KeyRound, ShieldCheck, Lock, Ban, Bell, Palette, Download, FileText, Shield } from "lucide-react";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { useTheme } from "@/features/auth/theme";
+import { ScreenHeader } from "@/features/discovery/ui";
+import { CenterSpinner } from "@/components/ui/Spinner";
+import { listMySafety } from "@/lib/api";
+import { LinkRow, SectionTitle } from "./ui";
+
+/** /settings — the design's account block (M:1304-1318) plus links to every settings area. */
+export function SettingsHome() {
+  const router = useRouter();
+  const { user, profile, loading, signOut, aal } = useAuth();
+  const [theme] = useTheme();
+  const [safety, setSafety] = useState<{ blocked: number; muted: number; words: number } | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    listMySafety().then((s) => setSafety({ blocked: s.blocked.length, muted: s.muted_beings.length, words: s.muted_keywords.length })).catch(() => setSafety(null));
+  }, [user]);
+  const p = profile?.privacy;
+
+  return (
+    <main className="min-h-screen border-ab-line md:border-x">
+      <ScreenHeader title="Settings" border={false} />
+      <div className="max-w-[720px] pb-16">
+        <SectionTitle first>Your account</SectionTitle>
+        {loading ? <CenterSpinner /> : user && profile ? (
+          <>
+            <div className="flex items-center gap-4 px-4 py-3">
+              <User className="h-5 w-5 shrink-0 text-ab-muted" strokeWidth={1.75} />
+              <div className="min-w-0"><p className="truncate text-[15px] text-ab-text">@{profile.handle}</p><p className="truncate text-[13px] text-ab-muted">{user.email}</p></div>
+            </div>
+            <LinkRow href={`/settings/account`} icon={PenLine} label="Edit your profile" sub="Name, handle, bio, picture, email and password" />
+            <button onClick={async () => { await signOut(); router.push("/feed"); }} className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-ab-text/[0.03]">
+              <LogOut className="h-5 w-5 text-ab-danger" strokeWidth={1.75} /><span className="text-[15px] text-ab-danger">Sign out</span>
+            </button>
+          </>
+        ) : (
+          <Link href="/auth?next=/settings" className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]"><LogIn className="h-5 w-5 text-ab-ink" strokeWidth={1.75} /><span className="text-[15px] text-ab-text">Sign in or create an account</span></Link>
+        )}
+
+        {user ? (
+          <>
+            <SectionTitle>Account and security</SectionTitle>
+            <LinkRow href="/settings/account" icon={KeyRound} label="Account" sub="Email, password and signed-in sessions" />
+            <LinkRow href="/settings/security" icon={ShieldCheck} label="Two-factor authentication" sub={aal === "aal2" ? "This session is verified with your authenticator" : "Protect your account with an authenticator app"} />
+
+            <SectionTitle>Privacy and safety</SectionTitle>
+            <LinkRow href="/settings/privacy" icon={Lock} label="Privacy and safety"
+              sub={p ? `${p.protected_account ? "Protected account" : "Public account"} · Replies: ${({ everyone: "everyone", following: "people you follow", nobody: "only you" } as Record<string, string>)[p.who_can_reply] ?? p.who_can_reply}` : "Protected account, replies, mentions, messages, muted words"} />
+            <LinkRow href="/settings/blocked" icon={Ban} label="Mute and block"
+              sub={safety ? `${safety.muted} muted · ${safety.blocked} blocked · ${safety.words} ${safety.words === 1 ? "word" : "words"}` : "Beings and words you muted or blocked"} />
+            <LinkRow href="/safety" icon={Shield} label="Safety center" sub="Community rules, your reports and appeals" />
+
+            <SectionTitle>Notifications</SectionTitle>
+            <LinkRow href="/settings/notifications" icon={Bell} label="Notification preferences" sub="Choose what you're notified about" />
+          </>
+        ) : null}
+
+        <SectionTitle>Display</SectionTitle>
+        <LinkRow href="/settings/display" icon={Palette} label="Theme" sub={theme === "light" ? "White" : "Black"} />
+
+        {user ? (
+          <>
+            <SectionTitle>Your data</SectionTitle>
+            <LinkRow href="/settings/data" icon={Download} label="Download or delete your data" sub="Export everything as a file, or permanently delete your account" />
+          </>
+        ) : null}
+
+        <SectionTitle>About</SectionTitle>
+        <LinkRow href="/legal/terms" icon={FileText} label="Terms of Service" />
+        <LinkRow href="/legal/privacy" icon={FileText} label="Privacy Policy" />
+        <LinkRow href="/legal/community-guidelines" icon={FileText} label="Community Guidelines" />
+        <LinkRow href="/legal/cookies" icon={FileText} label="Cookies and local storage" />
+      </div>
+    </main>
+  );
+}
