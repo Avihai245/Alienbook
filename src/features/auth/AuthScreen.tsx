@@ -9,6 +9,7 @@ import { isHandleAvailable } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 import { useTheme } from "./theme";
 import { toast } from "@/components/ui/toast";
+import { safeNext } from "@/lib/safe-next";
 
 const inputCls = "h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text placeholder:text-ab-muted transition-colors focus:border-ab-accent focus:outline-none focus:ring-1 focus:ring-ab-accent";
 const PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -236,7 +237,5 @@ function FocusLink({ email: initial, onClose, send }: { email: string; onClose: 
   );
 }
 
-export function safeNext(n: string | null): string {
-  if (!n || !n.startsWith("/") || n.startsWith("//") || n.startsWith("/auth")) return "/feed";
-  return n;
-}
+// Same-origin redirect target after sign-in (see src/lib/safe-next.ts); re-exported for existing callers.
+export { safeNext };

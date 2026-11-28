@@ -258,7 +258,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 <a href={post.link_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 block overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
                   {post.link_preview?.image_url ? <div className="aspect-[1.91/1] w-full bg-cover bg-center" style={{ backgroundImage: `url("${encodeURI(post.link_preview.image_url)}")` }} /> : null}
                   <div className="px-3 py-2">
-                    <p className="truncate text-[13px] text-ab-muted">{post.link_preview?.site_name || safeHost(post.link_url)}</p>
+                    <p className="truncate text-[13px] text-ab-muted">{safeHost(post.link_url)}{post.link_preview?.site_name && post.link_preview.site_name.toLowerCase() !== safeHost(post.link_url).toLowerCase() ? <span> · {post.link_preview.site_name}</span> : null}</p>
                     {post.link_preview?.title ? <p className="truncate text-[15px] text-ab-text">{post.link_preview.title}</p> : null}
                     {post.link_preview?.description ? <p className="line-clamp-2 text-[13px] text-ab-muted">{post.link_preview.description}</p> : null}
                   </div>
