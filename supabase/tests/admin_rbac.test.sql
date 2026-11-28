@@ -37,6 +37,15 @@ delete from public.user_roles where user_id in (select id from auth.users where 
 update public.profiles set is_admin = false where id in (select id from auth.users where email in ('alice@test.local','bob@test.local','dave@test.local'));
 insert into public.user_roles (user_id, role) select id, 'moderator' from auth.users where email = 'bob@test.local';
 insert into public.user_roles (user_id, role) select id, 'analyst' from auth.users where email = 'dave@test.local';
+-- Staff authenticators: an aal2 session only counts with approved verified factors (000820, H-1).
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), u.id, 'rbac-test', 'totp', 'verified', now(), now() from auth.users u
+ where u.email in ('alice@test.local', 'bob@test.local', 'carol@test.local', 'dave@test.local')
+   and not exists (select 1 from auth.mfa_factors f where f.user_id = u.id and f.friendly_name = 'rbac-test');
+insert into private.staff_factor_approvals (factor_id, user_id)
+select f.id, f.user_id from auth.mfa_factors f join auth.users u on u.id = f.user_id
+ where u.email in ('alice@test.local', 'bob@test.local', 'carol@test.local', 'dave@test.local') and f.status = 'verified'
+on conflict do nothing;
 insert into public.transmissions (id, author_id, content)
   select 'aaaaaaaa-0000-4000-8000-00000000a001', id, 'admin rbac test fixture' from auth.users where email = 'alice@test.local';
 insert into public.transmissions (id, author_id, content)
@@ -305,6 +314,41 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   insert into _t (label, ok) values ('audit log: super_admin session cannot UPDATE/DELETE either', true);
 exception when others then insert into _t (label, ok, detail) values ('audit log immutable for staff', false, sqlerrm);
+end $$;
+reset role;
+
+-- ───────────── 9. H-1: an authenticator added after the role grant is not trusted until approved ─────────────
+reset role;
+update public.app_settings set value = 'true' where key = 'security.require_staff_mfa';
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select 'cccccccc-0000-4000-8000-00000000c001', id, 'rbac-late-factor', 'totp', 'verified', now(), now() from auth.users where email = 'dave@test.local';
+set local role authenticated;
+set local request.jwt.claims = :'dave2';
+do $$ begin
+  begin perform public.admin_automation_health(30); raise exception 'unapproved authenticator accepted';
+  exception when insufficient_privilege then
+    if sqlerrm not like 'mfa_required%approval%' then raise; end if;
+  end;
+  insert into _t (label, ok) values ('H-1: aal2 with an authenticator enrolled after the grant is denied until approved', true);
+exception when others then insert into _t (label, ok, detail) values ('H-1: unapproved staff authenticator denied', false, sqlerrm);
+end $$;
+reset role;
+set local role authenticated;
+set local request.jwt.claims = :'carol2';
+do $$ begin
+  perform public.admin_approve_staff_factors((select id from _ids where email = 'dave@test.local'));
+  begin perform public.admin_approve_staff_factors((select id from _ids where email = 'carol@test.local')); raise exception 'self-approval accepted';
+  exception when insufficient_privilege then null; end;
+  insert into _t (label, ok) values ('H-1: super_admin approves another staff member''s authenticators; self-approval refused', true);
+exception when others then insert into _t (label, ok, detail) values ('H-1: authenticator approval', false, sqlerrm);
+end $$;
+reset role;
+set local role authenticated;
+set local request.jwt.claims = :'dave2';
+do $$ begin
+  perform public.admin_automation_health(30);
+  insert into _t (label, ok) values ('H-1: approved authenticator restores staff access', true);
+exception when others then insert into _t (label, ok, detail) values ('H-1: approved authenticator restores access', false, sqlerrm);
 end $$;
 reset role;
 
