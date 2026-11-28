@@ -387,6 +387,42 @@ begin
   return jsonb_build_object('items', coalesce(items, '[]'::jsonb), 'next', next);
 end $$;
 
+-- Ids of the newest full-text matches (owner context so the GIN / created_at indexes are usable; ids only —
+-- callers read the rows under RLS). Not exposed through the API (schema private).
+create or replace function private.search_post_ids(_tsq tsquery, _cap integer) returns uuid[]
+language plpgsql stable security definer set search_path = '' as $$
+declare cap integer := least(greatest(coalesce(_cap, 1000), 1), 2000); n integer; ids uuid[];  -- cap: newest matches returned
+        seq text := current_setting('enable_seqscan'); idx text := current_setting('enable_indexscan'); bmp text := current_setting('enable_bitmapscan');
+begin
+  -- Prefix queries ('frequ:*') defeat the planner's selectivity estimate, so the plan is chosen explicitly:
+  -- a capped probe through the GIN index tells rare from common terms.
+  -- Up to 20,000 matches are fetched and sorted (cheap); only denser terms walk the newest posts, where
+  -- 1,000 matches are found after a short scan.
+  perform set_config('enable_seqscan', 'off', true);
+  select count(*) into n from (select 1 from public.transmissions t where t.search_tsv @@ _tsq limit 20000) p;
+  if n < 20000 then
+    -- rare: every match through the GIN index, newest first
+    perform set_config('enable_indexscan', 'off', true);
+    select coalesce(array_agg(x.id), '{}') into ids from (
+      select t.id from public.transmissions t
+       where t.search_tsv @@ _tsq and t.deleted_at is null and t.moderation_state = 'visible'
+       order by t.created_at desc limit cap) x;
+  else
+    -- common: walk the newest posts and stop after `cap` matches
+    perform set_config('enable_bitmapscan', 'off', true);
+    select coalesce(array_agg(x.id), '{}') into ids from (
+      select t.id from public.transmissions t
+       where t.search_tsv @@ _tsq and t.deleted_at is null and t.moderation_state = 'visible'
+       order by t.created_at desc limit cap) x;
+  end if;
+  perform set_config('enable_seqscan', seq, true);
+  perform set_config('enable_indexscan', idx, true);
+  perform set_config('enable_bitmapscan', bmp, true);
+  return ids;
+end $$;
+revoke execute on function private.search_post_ids(tsquery, integer) from public;
+grant execute on function private.search_post_ids(tsquery, integer) to anon, authenticated, service_role;
+
 create or replace function public.search(_q text, _kind text default 'all', _limit integer default 20) returns jsonb
 language plpgsql stable security invoker set search_path = '' as $$
 declare v uuid := (select auth.uid()); q text := btrim(coalesce(_q, '')); lim integer := least(greatest(_limit, 1), 50);
@@ -425,10 +461,13 @@ begin
     exception when others then tsq := plainto_tsquery('simple', q);
     end;
     if tsq is not null and tsq::text <> '' then
+      -- `@@` is not leakproof, so under RLS Postgres cannot use the full-text index (every row would be policy-
+      -- checked and matched). private.search_post_ids finds the ids of the newest 1,000 matches through the index
+      -- as the owner; the rows are then read here under RLS (visibility applied per viewer) and ranked.
       select coalesce(jsonb_agg(private.post_json(x.t, v)), '[]') into posts from (
         select c.t from (
           select t from public.transmissions t
-           where t.deleted_at is null and t.search_tsv @@ tsq
+           where t.id = any (private.search_post_ids(tsq, 1000))
              and not private.hidden_for_viewer(t, v)
            order by t.created_at desc limit 300) c
          order by ts_rank((c.t).search_tsv, tsq) desc, (c.t).created_at desc limit lim) x;

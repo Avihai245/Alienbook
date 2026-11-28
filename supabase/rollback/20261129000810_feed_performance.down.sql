@@ -239,3 +239,4 @@ drop function if exists private.t_engagement(integer, integer, integer, integer,
 drop function if exists private.epoch_hours(timestamptz);
 drop function if exists private.viewer_following_ids();
 drop function if exists private.viewer_block_ids();
+drop function if exists private.search_post_ids(tsquery, integer);

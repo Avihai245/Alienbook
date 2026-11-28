@@ -257,6 +257,24 @@ select pg_temp.check('hashtags: any script incl. vowel points; glued, URL-fragme
     = (select array_agg(x order by x) from unnest(array['שָׁלוֹם', 'हिंदी', 'café', 'ok_1']) x),
   (select array_agg(tag order by tag)::text from public.transmission_hashtags where transmission_id = '32000000-0000-4000-8000-000000000020'));
 
+-- ── search respects visibility (000810: ids found as owner, rows read under RLS) ──
+select pg_temp.as_owner_with(null);
+insert into public.transmissions (id, author_id, content, visibility) values
+  ('32000000-0000-4000-8000-000000000030', '30000000-0000-4000-8000-000000000003', 'zebraquartz followers only', 'followers'),
+  ('32000000-0000-4000-8000-000000000031', '30000000-0000-4000-8000-000000000003', 'zebraquartz public', 'public');
+insert into public.follows (follower_id, following_id) values ('30000000-0000-4000-8000-000000000006', '30000000-0000-4000-8000-000000000003')
+  on conflict do nothing;
+select pg_temp.as_user('30000000-0000-4000-8000-000000000004');
+create temp table t_s1 as select public.search('zebraquartz', 'posts', 20) as r;
+select pg_temp.as_user('30000000-0000-4000-8000-000000000006');
+create temp table t_s2 as select public.search('zebraqu', 'posts', 20) as r;
+select pg_temp.as_owner_with(null);
+select pg_temp.check('search: a stranger finds only the public post (followers-only stays hidden)',
+  (select jsonb_array_length(r -> 'posts') = 1 and (r -> 'posts' -> 0 ->> 'id') = '32000000-0000-4000-8000-000000000031' from t_s1),
+  (select (r -> 'posts')::text from t_s1));
+select pg_temp.check('search: a follower finds both (prefix match on the last word)',
+  (select jsonb_array_length(r -> 'posts') = 2 from t_s2));
+
 -- ── summary ─────────────────────────────────────────────────────────────
 select pg_temp.as_owner_with(null);
 \pset tuples_only on
