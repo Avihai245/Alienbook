@@ -46,6 +46,7 @@ export function useNarration(paras: string[]) {
   const idxRef = useRef(0);
   const rateRef = useRef(1);
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const voiceCount = useRef(0);
   const statusRef = useRef<NarrationStatus>("idle");
   const setStat = (s: NarrationStatus) => { statusRef.current = s; setStatus(s); };
   const setAt = (i: number) => { idxRef.current = i; setIdx(i); };
@@ -64,6 +65,7 @@ export function useNarration(paras: string[]) {
       const en = all.filter((v) => /^en([-_]|$)/i.test(v.lang));
       const list = en.length ? en : all;
       setVoices(list);
+      voiceCount.current = list.length;
       const saved = readPref("ab_pod_voice");
       const pick = list.find((v) => v.name === saved) ?? list.find((v) => v.default) ?? list.find((v) => v.localService) ?? list[0] ?? null;
       voiceRef.current = pick;
@@ -95,7 +97,7 @@ export function useNarration(paras: string[]) {
         token.current++;
         try { synth.cancel(); } catch { /* ignore */ }
         setStat("idle");
-        setError("Your browser couldn't play a voice. Try another voice, or read along.");
+        setError(voiceCount.current > 1 ? "Your browser couldn't play this voice. Try another one, or read along." : "Your browser couldn't play a voice. Read along instead.");
       };
       u.onstart = () => { started = true; };
       u.onend = () => { if (tok === token.current) speak(i + 1); };

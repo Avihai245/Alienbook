@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, Flame, Star, Timer, EyeOff,
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, TrendingUp, Star, Timer, EyeOff,
 } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
@@ -161,9 +161,11 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     );
   }
 
-  const badge = post.is_burst ? { label: "Burst", icon: Timer, color: "var(--ab-ink)" }
-    : post.counts.resonate > 500 && Date.now() - new Date(post.created_at).getTime() < 3 * 86400_000 ? { label: "Trending", icon: Flame, color: "#ff7a1a" }
-    : post.frequency_tag === "StarMessage" ? { label: "Star message", icon: Star, color: "var(--ab-ink)" } : null;
+  // Design badges (S:3415, 3460): Trending = TrendingUp in the accent (ink keeps it readable in White),
+  // Star message = Star in gold (a darker gold in White for contrast).
+  const badge = post.is_burst ? { label: "Burst", icon: Timer, cls: "text-ab-ink" }
+    : post.counts.resonate > 500 && Date.now() - new Date(post.created_at).getTime() < 3 * 86400_000 ? { label: "Trending", icon: TrendingUp, cls: "text-ab-ink" }
+    : post.frequency_tag === "StarMessage" ? { label: "Star message", icon: Star, cls: "text-[#e8c547] [html[data-theme=light]_&]:text-[#7a5c00]" } : null;
   const visLabel = post.visibility === "followers" ? "Followers" : null;
   const heartGlyph = resonated ? COSMIC_REACTIONS.find((r) => r.key === resonated)?.glyph : null;
   const timeLabel = formatRelative(post.created_at, now);
@@ -178,7 +180,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           <Orbit className="h-3.5 w-3.5" strokeWidth={2} />
           {post.community ? <Link href={`/communities/${post.community.slug}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.community.name}</Link>
             : <Link href={`/explore?tribe=${species}`} className="!min-h-0 -my-1 py-1 hover:underline">{tribeNameForSpecies(species)}</Link>}
-          {badge ? <><span aria-hidden>·</span><span className="flex items-center gap-1" style={{ color: badge.color }}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} />{badge.label}</span></> : null}
+          {badge ? <><span aria-hidden>·</span><span className={`flex items-center gap-1 ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span></> : null}
           {visLabel ? <><span aria-hidden>·</span><span className="flex items-center gap-1"><Lock className="h-3 w-3" strokeWidth={2} />{visLabel}</span></> : null}
         </div>
       ) : null}
