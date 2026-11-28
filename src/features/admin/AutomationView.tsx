@@ -47,11 +47,15 @@ export function AutomationView() {
 
 function Health({ h }: { h: AutomationHealth }) {
   const last = h.last_run;
+  const [allRuns, setAllRuns] = useState(false);
+  const runs = allRuns ? h.runs : h.runs.slice(0, 15);
   return (
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Last run" value={last ? ago(last.started) : "none in window"} sub={last ? `${fmtDateTime(last.started)} · ${nf(last.rows)} rows` : h.last_event_at ? `last demo write ${fmtDateTime(h.last_event_at)}` : "no demo writes recorded"} />
-        <Stat label="Expected next ≈" value={h.expected_next_estimate ? ago(h.expected_next_estimate) : "—"} sub={h.expected_next_estimate ? `estimate: last run + 24 h (${fmtDateTime(h.expected_next_estimate)})` : "needs at least one run"} />
+        <Stat label="Expected next ≈" value={!h.expected_next_estimate ? "—" : new Date(h.expected_next_estimate).getTime() < Date.now() ? "overdue" : ago(h.expected_next_estimate)}
+          tone={h.expected_next_estimate && new Date(h.expected_next_estimate).getTime() < Date.now() ? "danger" : undefined}
+          sub={h.expected_next_estimate ? `estimate only: last run + 24 h = ${fmtDateTime(h.expected_next_estimate)}` : "needs at least one run"} />
         <Stat label="Typical start (UTC)" value={h.typical_start_utc ?? "—"} sub="median start time of runs in window" />
         <Stat label="Days with a run" value={`${nf(h.ran_days)} / ${nf(h.days.length)}`} sub={`${nf(h.missed_days)} missed (no demo rows at all)`} tone={h.missed_days ? "danger" : undefined} />
       </div>
@@ -84,7 +88,7 @@ function Health({ h }: { h: AutomationHealth }) {
             <table className="w-full min-w-[520px] text-left text-[13px]">
               <caption className="sr-only">Automation runs</caption>
               <thead><tr className="border-b border-ab-line text-[12px] text-ab-muted"><th scope="col" className="px-4 py-2 font-semibold">Started</th><th scope="col" className="px-4 py-2 font-semibold">Duration</th><th scope="col" className="px-4 py-2 text-right font-semibold">Posts</th><th scope="col" className="px-4 py-2 text-right font-semibold">Replies</th><th scope="col" className="px-4 py-2 text-right font-semibold">Follows</th><th scope="col" className="px-4 py-2 text-right font-semibold">Rows</th></tr></thead>
-              <tbody>{h.runs.map((r) => (
+              <tbody>{runs.map((r) => (
                 <tr key={r.started} className="border-b border-ab-line last:border-0">
                   <td className="px-4 py-1.5 text-ab-text">{fmtDateTime(r.started)}</td><td className="px-4 py-1.5 text-ab-muted">{dur(r.started, r.ended)}</td>
                   <td className="px-4 py-1.5 text-right tabular-nums text-ab-text">{nf(r.posts)}</td><td className="px-4 py-1.5 text-right tabular-nums text-ab-text">{nf(r.replies)}</td>
@@ -92,6 +96,7 @@ function Health({ h }: { h: AutomationHealth }) {
                 </tr>
               ))}</tbody>
             </table>
+            {h.runs.length > 15 ? <button onClick={() => setAllRuns((v) => !v)} className="w-full border-t border-ab-line px-4 py-2.5 text-[13px] font-bold text-ab-ink hover:bg-ab-text/[0.03]">{allRuns ? "Show the latest 15" : `Show all ${h.runs.length} runs`}</button> : null}
           </Card>
         )}
       </Section>

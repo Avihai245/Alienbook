@@ -81,9 +81,9 @@ export function Chips<T extends string>({ options, value, onChange, label, count
 
 export const inputCls = "h-10 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[15px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none disabled:opacity-50";
 export const selectCls = "h-10 rounded-md border border-ab-line2 bg-ab-bg px-3 text-[14px] text-ab-text focus:border-ab-accent focus:outline-none";
-export const btnPrimary = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-ab-accent px-4 text-[14px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-50";
-export const btnGhost = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06] disabled:opacity-50";
-export const btnDanger = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-ab-danger px-4 text-[14px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50";
+export const btnPrimary = "inline-flex shrink-0 whitespace-nowrap h-9 items-center justify-center gap-1.5 rounded-full bg-ab-accent px-4 text-[14px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-50";
+export const btnGhost = "inline-flex shrink-0 whitespace-nowrap h-9 items-center justify-center gap-1.5 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06] disabled:opacity-50";
+export const btnDanger = "inline-flex shrink-0 whitespace-nowrap h-9 items-center justify-center gap-1.5 rounded-full bg-ab-danger px-4 text-[14px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50";
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (

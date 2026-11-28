@@ -174,6 +174,14 @@ select pg_temp.check('account deletion keeps others'' replies (parent tombstoned
 select pg_temp.check('account deletion removes the being''s other posts', not exists (select 1 from public.transmissions where id = '20000000-0000-4000-8000-000000000001'));
 select pg_temp.check('community passed to a remaining member', (select owner_id from public.communities where id = '30000000-0000-4000-8000-000000000002') = '10000000-0000-4000-8000-000000000002');
 
+-- self-service deletion through the RPC (writes an audit row first, then deletes the auth user)
+select pg_temp.as_user('10000000-0000-4000-8000-000000000004');
+select pg_temp.check('delete_my_account succeeds (audit row does not block the cascade)',
+  (public.delete_my_account((select handle from public.profiles where id = '10000000-0000-4000-8000-000000000004')) ->> 'deleted')::boolean);
+select pg_temp.as_admin();
+select pg_temp.check('deleted account is gone and its audit row is kept', not exists (select 1 from auth.users where id = '10000000-0000-4000-8000-000000000004')
+  and exists (select 1 from public.admin_audit_log where action = 'self_delete_account' and actor_id is null));
+
 -- rate limit
 select pg_temp.as_admin();
 update public.app_settings set value = '3' where key = 'limits.posts_per_hour';

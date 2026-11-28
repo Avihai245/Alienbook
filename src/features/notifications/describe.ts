@@ -30,6 +30,10 @@ export function describeNotification(n: Notification): { text: string; href: str
       if (p.event === "join_request") return { text: " asked to join your community", href: p.slug ? `/communities/${p.slug}?tab=mod` : href, icon: "community" };
       return { text: " — community update", href, icon: "community" };
     }
-    default: return { text: typeof p.text === "string" ? " " + p.text : " — system notice", href: "/notifications", icon: "system" };
+    default: {
+      // System notices (moderation outcomes, report reviews) link to the affected item when there is one.
+      const target = p.transmission_id ? `/post/${p.transmission_id}` : n.entity_type === "transmission" && n.entity_id ? `/post/${n.entity_id}` : p.appeal_id || p.report_id ? "/safety" : "/notifications";
+      return { text: typeof p.text === "string" ? " " + p.text : typeof p.message === "string" ? " " + p.message : " — system notice", href: target, icon: "system" };
+    }
   }
 }
