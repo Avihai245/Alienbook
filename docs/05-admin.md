@@ -1,11 +1,12 @@
 # 05 — Admin console
 
-Route: `/admin` (noindex, `no-store`). Visible in the nav only to staff; non-staff get a 404 page. Every permission is enforced in Postgres by 31 `public.admin_*` SECURITY DEFINER functions (`search_path=''`) that call `private.is_staff(roles)`; the UI is a mirror.
+Route: `/admin` (noindex, `no-store`). Visible in the nav only to staff; non-staff get a 404 page. Every permission is enforced in Postgres by 32 `public.admin_*` SECURITY DEFINER functions (`search_path=''`) that call `private.is_staff(roles)`; the UI is a mirror.
 
 ## Access
 1. Roles live in `public.user_roles` (`super_admin`, `admin`, `moderator`, `support`, `analyst`; legacy `profiles.is_admin` = admin). Clients cannot write `user_roles`.
 2. While `app_settings.security.require_staff_mfa` is true (default), staff need an **aal2** session: the console walks through TOTP enrollment (QR + secret) or verification. **Supabase Auth → MFA (TOTP) must be enabled in production**, otherwise no staff member can pass the gate.
-3. Bootstrap the first super admin with SQL (once): `insert into public.user_roles (user_id, role) values ('<auth user id>', 'super_admin');`
+3. **Approved authenticators (000820, security review H-1).** An aal2 session only counts when every verified authenticator on the staff account is approved. Authenticators verified when a role is granted are approved automatically; one enrolled later (e.g. a new phone — or an attacker holding the password) blocks staff access with "waiting for super admin approval" until another super admin runs `admin_approve_staff_factors(<user id>)` (audited). Self-approval is refused.
+4. Bootstrap the first super admin (once): sign in, enrol TOTP in the console's MFA step or Settings → Security, then in SQL `insert into public.user_roles (user_id, role) values ('<auth user id>', 'super_admin');` (this approves the verified authenticator). If the only super admin later re-enrols, the owner approves in SQL: `insert into private.staff_factor_approvals (factor_id, user_id) select id, user_id from auth.mfa_factors where user_id = '<id>' and status = 'verified' on conflict do nothing;`
 
 ## Role matrix
 | Capability | super_admin | admin | moderator | support | analyst |

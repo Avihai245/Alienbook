@@ -27,22 +27,23 @@
 4. Auth → Email confirmations: enabled; SMTP: custom SMTP for production volume.
 5. Auth → Rate limits: keep defaults or tighten sign-in/sign-up limits.
 6. Providers: enable Google / X only if desired, then set `NEXT_PUBLIC_AUTH_PROVIDERS`.
-7. Bootstrap one super admin: `insert into public.user_roles(user_id, role) values ('<your user id>', 'super_admin');`.
+7. Bootstrap one super admin: first sign in and **enrol a TOTP authenticator** (Settings → Security), then run
+   `insert into public.user_roles(user_id, role) values ('<your user id>', 'super_admin');` — granting the role approves the authenticators verified at that moment (000820). An authenticator added later must be approved by another super admin (`admin_approve_staff_factors`) or, for the only super admin, by the owner in SQL: `insert into private.staff_factor_approvals (factor_id, user_id) select id, user_id from auth.mfa_factors where user_id = '<id>' and status = 'verified' on conflict do nothing;`.
 
 ## Deployment plan (requires owner approval before step 3)
 1. **Backup**: confirm a fresh point-in-time backup / take a manual backup in Supabase (Database → Backups). Record counts (`docs/reports/data-integrity.md` query).
 2. **Staging**: create a Supabase staging branch or project, apply `supabase/baseline` + all migrations, deploy the `staging` Amplify branch against it, run `npm run test:rls` and `npm run test:e2e` against staging.
-3. **Production DB — phase A** (backward compatible; the old site keeps working): apply migrations `000001` → `000800` in order (`000001, 000100, 000200, 000300, 000400, 000500, 000600, 000700, 000710, 000720, 000730, 000740, 000750, 000800`) (Supabase SQL editor / `supabase db push` / MCP `apply_migration`). Verify the daily automation's next run (around 14:30 UTC) still inserts rows (Admin → Automation).
+3. **Production DB — phase A** (backward compatible; the old site keeps working): apply migrations in order `000001, 000100, 000200, 000300, 000400, 000500, 000600, 000700, 000710, 000720, 000730, 000740, 000750, 000800, 000810, 000820` (Supabase SQL editor / `supabase db push` / MCP `apply_migration`). Verify the daily automation's next run (around 14:30 UTC) still inserts rows (Admin → Automation).
 4. **Production web**: merge to `main` → Amplify builds and deploys the new site.
-5. **Production DB — phase B**: immediately after the new site is live, apply `000900` (profile column privileges, server-only notifications, signup hardening).
-6. **Deploy Edge Function** `link-preview` and set `ALLOWED_ORIGINS`.
+5. **Production DB — phase B**: immediately after the new site is live, apply `000900` (profile column privileges, server-only notifications, signup hardening) and `000910` (direct conversation/poll inserts revoked, storage listing limited to the owner's folder, legacy karma/role RPCs revoked, votes/award gifts private).
+6. **Deploy Edge Function** `link-preview` (`supabase functions deploy link-preview`) and set `ALLOWED_ORIGINS`.
 7. **Smoke test** (10 min): sign in with an existing account, post/reply/react/follow, DM, open a protected profile in a private window, check Admin → Dashboard counts vs. step-1 counts.
 
 ## Rollback plan
 | Failure | Action | Data impact |
 |---|---|---|
 | Frontend bug | Amplify → redeploy previous build (one click) | none |
-| Phase B breaks the old site (if rolled back to it) | run `supabase/rollback/20261129000900_*.down.sql` | none |
-| Serious DB regression | run rollbacks in reverse order: 900 → 800 → 750 → 740 → 730 → 720 → 710 → 700 → 600 → 500 → 400 → 300 → 200 → 100 | none — rollbacks restore behaviour and keep new tables/columns |
+| Phase B breaks the old site (if rolled back to it) | run `supabase/rollback/20261129000910_*.down.sql` then `…000900_*.down.sql` | none |
+| Serious DB regression | run rollbacks in reverse order: 910 → 900 → 820 → 810 → 800 → 750 → 740 → 730 → 720 → 710 → 700 → 600 → 500 → 400 → 300 → 200 → 100 → 000001 | none — rollbacks restore behaviour and keep new tables/columns |
 | Data corruption | Supabase point-in-time restore to the step-1 backup | loses writes after the backup → last resort |
 Rollback rehearsal results: `docs/reports/migration-rehearsal.md`.
