@@ -1,9 +1,10 @@
 -- Synthetic scale data for load tests. NEVER run against production.
--- Usage: psql -v users=100000 -v posts_per_user=10 -v follows_per_user=25 -v reactions=2000000 -f seed_scale.sql
+-- Usage: psql -v users=100000 [-v prev=10000] -v posts_per_user=10 -v follows_per_user=25 -f seed_scale.sql
+-- Incremental: with prev=N only beings N+1..users get posts/follows/reactions, so 1k -> 10k -> 100k grows one dataset.
 \if :{?users} \else \set users 100000 \endif
+\if :{?prev} \else \set prev 0 \endif
 \if :{?posts_per_user} \else \set posts_per_user 10 \endif
 \if :{?follows_per_user} \else \set follows_per_user 25 \endif
-\if :{?reactions} \else \set reactions 2000000 \endif
 do $$ begin if current_database() <> 'postgres' or exists (select 1 from pg_settings where name = 'cluster_name' and setting ilike '%ubkpgylpykejjeserkev%') then raise exception 'refusing'; end if; end $$;
 \timing on
 set session_replication_role = replica;   -- bulk load without per-row triggers; counters recomputed below
@@ -21,24 +22,26 @@ select u.id, 'Perf transmission ' || g || ' from ' || u.n || case when g % 7 = 0
        (array['StarMessage','Mission','Activation','EarthReport','CosmicArt'])[1 + (g % 5)]::frequency_tag_type,
        now() - (random() * interval '60 days'), now(), u.id, case when g % 10 = 0 then 'followers' else 'public' end
   from public.perf_users u, generate_series(1, :posts_per_user) g
- where u.n % 10 = 0 or g <= 2;
--- replies to random recent posts
+ where u.n > :prev and u.n <= :users and (u.n % 10 = 0 or g <= 2);
+-- replies: every new top-level post gets one reply from a deterministic pseudo-random being
 insert into public.transmissions (author_id, content, parent_id, root_id, root_author_id, visibility, created_at, inserted_at)
 select pu.id, 'Perf reply', t.id, t.id, t.author_id, t.visibility, t.created_at + interval '1 hour', now()
-  from (select id, author_id, visibility, created_at from public.transmissions where parent_id is null order by random() limit (:users * 3)) t
-  join public.perf_users pu on pu.n = 1 + floor(random() * :users)::int;
+  from (select x.*, row_number() over () rn from (select tr.id, tr.author_id, tr.visibility, tr.created_at from public.transmissions tr
+          join public.perf_users a on a.id = tr.author_id and a.n > :prev and a.n <= :users where tr.parent_id is null) x) t
+  join public.perf_users pu on pu.n = 1 + ((t.rn * 7919) % :users);
 -- follows
 insert into public.follows (follower_id, following_id, created_at, inserted_at)
 select a.id, b.id, now() - random() * interval '90 days', now()
   from public.perf_users a, generate_series(1, :follows_per_user) g
   join lateral (select id from public.perf_users where n = 1 + ((a.n * 7919 + g * 104729) % :users)) b on true
- where a.id <> b.id on conflict do nothing;
--- reactions
+ where a.n > :prev and a.n <= :users and a.id <> b.id on conflict do nothing;
+-- reactions: four per new top-level post, from deterministic pseudo-random beings
 insert into public.reactions (user_id, transmission_id, type, created_at)
-select pu.id, t.id, (array['resonate','resonate','resonate','transmit','codex','activate'])[1 + floor(random() * 6)::int]::reaction_type, now() - random() * interval '30 days'
-  from (select id from public.transmissions where parent_id is null order by random() limit (:reactions / 4)) t
-  cross join lateral (select id from public.perf_users where n = 1 + floor(random() * :users)::int limit 1) pu
+select pu.id, t.id, (array['resonate','resonate','resonate','transmit','codex','activate'])[1 + ((t.rn + g) % 6)]::reaction_type, now() - random() * interval '30 days'
+  from (select x.id, row_number() over () rn from (select tr.id from public.transmissions tr
+          join public.perf_users a on a.id = tr.author_id and a.n > :prev and a.n <= :users where tr.parent_id is null) x) t
   cross join generate_series(1, 4) g
+  join public.perf_users pu on pu.n = 1 + (((t.rn * 4 + g) * 104729) % :users)
 on conflict do nothing;
 set session_replication_role = origin;
 -- recompute counters set-wise

@@ -28,6 +28,7 @@ drop policy if exists "transmissions_delete" on public.transmissions;
 drop policy if exists "Mods moderate community posts" on public.transmissions;
 drop policy if exists "Mods delete community posts" on public.transmissions;
 
+drop policy if exists "transmissions: visible to viewer" on public.transmissions;
 create policy "transmissions: visible to viewer" on public.transmissions for select to anon, authenticated using (
   author_id = (select auth.uid())
   or (
@@ -42,11 +43,14 @@ create policy "transmissions: visible to viewer" on public.transmissions for sel
     and not private.viewer_blocked_with(author_id)
   )
 );
+drop policy if exists "transmissions: authors insert" on public.transmissions;
 create policy "transmissions: authors insert" on public.transmissions for insert to authenticated
   with check (author_id = (select auth.uid()));
+drop policy if exists "transmissions: authors edit" on public.transmissions;
 create policy "transmissions: authors edit" on public.transmissions for update to authenticated
   using (author_id = (select auth.uid()) and deleted_at is null)
   with check (author_id = (select auth.uid()));
+drop policy if exists "transmissions: authors delete" on public.transmissions;
 create policy "transmissions: authors delete" on public.transmissions for delete to authenticated
   using (author_id = (select auth.uid()));
 
@@ -60,12 +64,16 @@ drop policy if exists "reactions_select" on public.reactions;
 drop policy if exists "reactions_all" on public.reactions;
 drop policy if exists "delete_reactions" on public.reactions;
 drop policy if exists "insert_reactions" on public.reactions;
+drop policy if exists "reactions: readable with their transmission" on public.reactions;
 create policy "reactions: readable with their transmission" on public.reactions for select to anon, authenticated using (
   user_id = (select auth.uid())
   or (type in ('resonate','activate','transmit') and private.can_view_transmission(transmission_id, (select auth.uid())))
 );
+drop policy if exists "reactions: own insert" on public.reactions;
 create policy "reactions: own insert" on public.reactions for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists "reactions: own update" on public.reactions;
 create policy "reactions: own update" on public.reactions for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "reactions: own delete" on public.reactions;
 create policy "reactions: own delete" on public.reactions for delete to authenticated using (user_id = (select auth.uid()));
 revoke insert, update on public.reactions from authenticated;
 grant insert (user_id, transmission_id, type, variant) on public.reactions to authenticated;
@@ -75,20 +83,25 @@ grant update (variant) on public.reactions to authenticated;
 drop policy if exists "follows_all" on public.follows;
 drop policy if exists "insert_follows" on public.follows;
 drop policy if exists "follows_select" on public.follows;
+drop policy if exists "follows: social graph" on public.follows;
 create policy "follows: social graph" on public.follows for select to anon, authenticated using (
   (not private.author_is_protected(following_id) and not private.author_is_protected(follower_id))
   or follower_id = (select auth.uid()) or following_id = (select auth.uid())
   or private.viewer_follows(following_id) or private.viewer_follows(follower_id)
 );
+drop policy if exists "follows: follow as yourself" on public.follows;
 create policy "follows: follow as yourself" on public.follows for insert to authenticated with check (follower_id = (select auth.uid()));
+drop policy if exists "follows: unfollow or remove follower" on public.follows;
 create policy "follows: unfollow or remove follower" on public.follows for delete to authenticated
   using (follower_id = (select auth.uid()) or following_id = (select auth.uid()));
 revoke insert, update on public.follows from authenticated;
 grant insert (follower_id, following_id) on public.follows to authenticated;
 
 alter table public.follow_requests enable row level security;
+drop policy if exists "follow_requests: parties read" on public.follow_requests;
 create policy "follow_requests: parties read" on public.follow_requests for select to authenticated
   using (requester_id = (select auth.uid()) or target_id = (select auth.uid()));
+drop policy if exists "follow_requests: parties remove" on public.follow_requests;
 create policy "follow_requests: parties remove" on public.follow_requests for delete to authenticated
   using (requester_id = (select auth.uid()) or target_id = (select auth.uid()));
 
@@ -101,27 +114,34 @@ grant insert (muter_id, target_type, target) on public.mutes to authenticated;
 -- ─────────────────────────── notifications ──────────────────────────
 -- (The legacy client insert policy is removed in phase B together with the old frontend.)
 drop policy if exists "notifications_update" on public.notifications;
+drop policy if exists "notifications: own mark read" on public.notifications;
 create policy "notifications: own mark read" on public.notifications for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "notifications: own delete" on public.notifications;
 create policy "notifications: own delete" on public.notifications for delete to authenticated using (user_id = (select auth.uid()));
 revoke update on public.notifications from authenticated;
 grant update (read, read_at) on public.notifications to authenticated;
 
 alter table public.notification_preferences enable row level security;
+drop policy if exists "notification_preferences: own" on public.notification_preferences;
 create policy "notification_preferences: own" on public.notification_preferences for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- ─────────────────────────── mentions & tags ────────────────────────
 alter table public.mentions enable row level security;
+drop policy if exists "mentions: with their transmission" on public.mentions;
 create policy "mentions: with their transmission" on public.mentions for select to anon, authenticated
   using (private.can_view_transmission(transmission_id, (select auth.uid())));
 alter table public.transmission_hashtags enable row level security;
+drop policy if exists "hashtags: with their transmission" on public.transmission_hashtags;
 create policy "hashtags: with their transmission" on public.transmission_hashtags for select to anon, authenticated
   using (private.can_view_transmission(transmission_id, (select auth.uid())));
 alter table public.transmission_revisions enable row level security;
+drop policy if exists "revisions: author reads history" on public.transmission_revisions;
 create policy "revisions: author reads history" on public.transmission_revisions for select to authenticated
   using (exists (select 1 from public.transmissions t where t.id = transmission_id and t.author_id = (select auth.uid())));
 alter table public.link_previews enable row level security;
+drop policy if exists "link_previews: public cache" on public.link_previews;
 create policy "link_previews: public cache" on public.link_previews for select to anon, authenticated using (true);
 
 -- ───────────────────── reports, moderation, appeals ─────────────────
@@ -129,10 +149,12 @@ revoke insert, update on public.reports from authenticated;
 grant insert (reporter_id, target_type, target_id, reason, details) on public.reports to authenticated;
 alter table public.moderation_actions enable row level security;   -- staff read through admin RPCs only
 alter table public.moderation_appeals enable row level security;
+drop policy if exists "appeals: own read" on public.moderation_appeals;
 create policy "appeals: own read" on public.moderation_appeals for select to authenticated using (user_id = (select auth.uid()));
 
 -- ─────────────────────────── communities ────────────────────────────
 drop policy if exists "Memberships readable by all" on public.community_members;
+drop policy if exists "community_members: visible with community" on public.community_members;
 create policy "community_members: visible with community" on public.community_members for select to anon, authenticated
   using (private.community_readable(community_id) or user_id = (select auth.uid()));
 revoke insert, update on public.community_members from authenticated;
@@ -143,13 +165,17 @@ grant insert (slug, name, description, topic, visibility, cover_url, avatar_url,
 grant update (name, description, topic, visibility, cover_url, avatar_url, accent) on public.communities to authenticated;
 
 alter table public.community_bans enable row level security;
+drop policy if exists "community_bans: mods and the banned being" on public.community_bans;
 create policy "community_bans: mods and the banned being" on public.community_bans for select to authenticated
   using (user_id = (select auth.uid()) or public.is_community_mod(community_id, (select auth.uid())));
 alter table public.community_join_requests enable row level security;
+drop policy if exists "join_requests: requester and mods read" on public.community_join_requests;
 create policy "join_requests: requester and mods read" on public.community_join_requests for select to authenticated
   using (user_id = (select auth.uid()) or public.is_community_mod(community_id, (select auth.uid())));
+drop policy if exists "join_requests: request as yourself" on public.community_join_requests;
 create policy "join_requests: request as yourself" on public.community_join_requests for insert to authenticated
   with check (user_id = (select auth.uid()) and not private.is_community_banned(community_id, (select auth.uid())));
+drop policy if exists "join_requests: requester or mods remove" on public.community_join_requests;
 create policy "join_requests: requester or mods remove" on public.community_join_requests for delete to authenticated
   using (user_id = (select auth.uid()) or public.is_community_mod(community_id, (select auth.uid())));
 
@@ -193,6 +219,7 @@ drop policy if exists "user_badges_insert" on public.user_badges;           -- b
 drop policy if exists "purchases_insert" on public.purchases;               -- purchases are recorded by RPCs
 drop policy if exists "Users give awards" on public.award_gifts;            -- awards go through give_award() which charges the cost
 drop policy if exists "Members join channels" on public.channel_members;
+drop policy if exists "channel_members: join free channels" on public.channel_members;
 create policy "channel_members: join free channels" on public.channel_members for insert to authenticated
   with check (user_id = (select auth.uid()) and exists (select 1 from public.channels c where c.id = channel_id and c.price = 0));
 drop policy if exists "user_missions_all" on public.user_missions;          -- progress is computed by my_missions()
@@ -206,8 +233,10 @@ grant insert (game, user_id, score) on public.game_scores to authenticated;
 
 -- ────────────────────────────── polls ───────────────────────────────
 drop policy if exists "Poll votes readable by all" on public.poll_votes;
+drop policy if exists "poll_votes: own read" on public.poll_votes;
 create policy "poll_votes: own read" on public.poll_votes for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists "Users cast poll votes" on public.poll_votes;
+drop policy if exists "poll_votes: vote on visible open polls" on public.poll_votes;
 create policy "poll_votes: vote on visible open polls" on public.poll_votes for insert to authenticated with check (
   user_id = (select auth.uid())
   and exists (select 1 from public.polls p join public.poll_options o on o.poll_id = p.id
@@ -215,14 +244,17 @@ create policy "poll_votes: vote on visible open polls" on public.poll_votes for 
                  and private.can_view_transmission(p.transmission_id, (select auth.uid())))
 );
 drop policy if exists "Polls readable by all" on public.polls;
+drop policy if exists "polls: with their transmission" on public.polls;
 create policy "polls: with their transmission" on public.polls for select to anon, authenticated
   using (private.can_view_transmission(transmission_id, (select auth.uid())));
 drop policy if exists "Options readable by all" on public.poll_options;
+drop policy if exists "poll_options: with their poll" on public.poll_options;
 create policy "poll_options: with their poll" on public.poll_options for select to anon, authenticated
   using (exists (select 1 from public.polls p where p.id = poll_id and private.can_view_transmission(p.transmission_id, (select auth.uid()))));
 
 -- ─────────────────────────── settings & admin ───────────────────────
 alter table public.app_settings enable row level security;
+drop policy if exists "app_settings: public flags" on public.app_settings;
 create policy "app_settings: public flags" on public.app_settings for select to anon, authenticated using (is_public);
 alter table public.admin_audit_log enable row level security;                -- read through admin RPCs only
 alter table public.user_activity_days enable row level security;             -- aggregated through admin RPCs only

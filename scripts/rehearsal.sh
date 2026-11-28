@@ -4,7 +4,9 @@
 # → rollbacks (reverse) → rollback checks → forward again → tests.
 set -uo pipefail
 SCRATCH=${SCRATCH:?set SCRATCH to the scratch dir holding sblocal/ and seed/}
-DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+DB_PORT=${DB_PORT:-54322}
+PROJECT_DIR=${PROJECT_DIR:-$SCRATCH/sblocal}
+DB="postgresql://postgres:postgres@127.0.0.1:${DB_PORT}/postgres"
 case "$DB" in *ubkpgylpykejjeserkev*) echo "refusing"; exit 2;; esac
 P() { psql "$DB" -v ON_ERROR_STOP=1 -q "$@"; }
 step() { echo; echo "== $*"; }
@@ -18,7 +20,7 @@ CHECK="select json_build_object(
   'profiles_md5', (select md5(string_agg(id::text || handle || display_name || coalesce(species::text,'') || coalesce(bio,'') || is_demo::text, '|' order by id)) from public.profiles))"
 
 step "reset local database"
-(cd "$SCRATCH/sblocal" && "$SCRATCH/sbcli/node_modules/.bin/supabase" db reset --no-seed >/dev/null 2>&1) || { echo "db reset failed"; exit 1; }
+if [ "${SKIP_RESET:-0}" != "1" ]; then (cd "$PROJECT_DIR" && "$SCRATCH/sbcli/node_modules/.bin/supabase" db reset --no-seed >/dev/null 2>&1) || { echo "db reset failed"; exit 1; }; else echo "(fresh stack, reset skipped)"; fi
 step "baseline schema (production snapshot) + grants"
 ( echo "set check_function_bodies = off;"; cat supabase/baseline/prod_schema_2026-11-28.sql ) | P -1 -f - 2>&1 | grep -v NOTICE | grep -i error && exit 1
 P -f supabase/baseline/prod_grants_2026-11-28.sql

@@ -7,6 +7,17 @@
 \pset footer off
 begin;
 
+-- Self-contained fixtures: create the four test beings when the database doesn't have them
+-- (fresh/staging databases). Rolled back with everything else.
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', h || '@test.local', '', now(),
+       '{"provider":"email"}', json_build_object('handle', h, 'display_name', initcap(h) || ' Test')::jsonb, now(), now()
+  from unnest(array['alice','bob','carol','dave']) h
+ where not exists (select 1 from auth.users u where u.email = h || '@test.local');
+update public.profiles set onboarding_complete = true, is_test = true
+ where id in (select id from auth.users where email like '%@test.local');
+insert into public.user_roles (user_id, role) select id, 'super_admin' from auth.users where email = 'carol@test.local' on conflict do nothing;
+
 create temp table _t (at timestamptz not null default clock_timestamp(), label text not null, ok boolean not null, detail text);
 grant select, insert on _t to public;
 create temp table _ids as select email, id from auth.users where email like '%@test.local';
