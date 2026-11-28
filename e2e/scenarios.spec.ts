@@ -799,7 +799,7 @@ test("S32 automation insert as postgres with back-dated created_at shows up with
   }
 });
 
-test("S33 edit own post: content updated, "Edited" shown, revision kept", async ({ browser }) => {
+test("S33 edit own post: content updated, Edited label shown, revision kept", async ({ browser }) => {
   const pid = await post(author, `QA edit me ${stamp}`);
   const a = await ctxFor(browser, author);
   await a.page.goto(`/post/${pid}`);
