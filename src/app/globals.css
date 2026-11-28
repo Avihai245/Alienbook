@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@source "../";
+
+/* The repository design system (src/styles.css from the design handoff), unchanged. */
+@import "../styles/repo-styles.css";
+
+/* v2 tokens: the runtime registered these as Tailwind colors (ab-runtime.js, step 1). */
+@theme inline {
+  --color-ab-bg: var(--ab-bg);
+  --color-ab-surf: var(--ab-surf);
+  --color-ab-surf2: var(--ab-surf2);
+  --color-ab-line: var(--ab-line);
+  --color-ab-line2: var(--ab-line2);
+  --color-ab-text: var(--ab-text);
+  --color-ab-text2: var(--ab-text2);
+  --color-ab-muted: var(--ab-muted);
+  --color-ab-accent: var(--ab-accent);
+  --color-ab-accent-hover: var(--ab-accent-hover);
+  --color-ab-accent-press: var(--ab-accent-press);
+  --color-ab-ink: var(--ab-ink);
+  --color-ab-onaccent: var(--ab-onaccent);
+  --color-ab-danger: var(--ab-danger);
+  --font-display: "Figtree", system-ui, sans-serif;
+  --font-sans: "Figtree", system-ui, sans-serif;
+}
+
+/* v2 theme layer (ab-theme.css from the design handoff), unchanged. */
+@import "../styles/ab-theme.css";
+
+/* Keyframes and base rules from the <helmet> of Alienbook v2.dc.html. */
+@keyframes ab-burst { 0% { transform: scale(.3); opacity: 0 } 30% { transform: scale(1.25); opacity: 1 } 100% { transform: scale(1.6); opacity: 0 } }
+@keyframes ab-breathe { 0%, 100% { transform: scale(.62); opacity: .7 } 50% { transform: scale(1); opacity: 1 } }
+@keyframes ab-orbit { to { transform: rotate(360deg) } }
+@keyframes ab-orbit-r { to { transform: rotate(-360deg) } }
+@keyframes ab-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
+@keyframes ab-splash { 0%, 60% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes ab-wordin { 0% { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(6px); } 5% { opacity: 1; transform: none; filter: none; } 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ab-drift { 0% { background-position: 0% 0%, 100% 100%, 0 0; } 100% { background-position: 100% 60%, 0% 20%, 0 0; } }
+@keyframes ab-prog { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+@keyframes ab-pop { 0% { transform: scale(.6); opacity: 0 } 40% { transform: scale(1.05); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+@keyframes ab-glow { 0%, 100% { filter: drop-shadow(0 0 18px rgba(211, 248, 43, .35)) } 50% { filter: drop-shadow(0 0 42px rgba(211, 248, 43, .75)) } }
+
+html, body { margin: 0; }
+html[data-theme], html[data-theme] body { background: var(--ab-bg); color: var(--ab-text); }
+a { text-decoration: none; }
+a:hover { color: inherit; }
+.ab-noscroll { scrollbar-width: none; }
+.ab-noscroll::-webkit-scrollbar { display: none; }
+
+/* Production additions (kept inside the design language) */
+.sr-only-focusable:not(:focus):not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ab-skeleton { background: linear-gradient(90deg, var(--ab-surf2) 0%, var(--ab-line) 50%, var(--ab-surf2) 100%); background-size: 200% 100%; animation: ab-shimmer 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ab-skeleton { animation: none; } }

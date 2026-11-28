@@ -1,0 +1,41 @@
+{
+  "name": "alienbook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alienbook — the social network for every being.",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:rls": "node scripts/run-sql-tests.mjs",
+    "test:e2e": "playwright test --trace off"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.86.0",
+    "lucide-react": "0.575.0",
+    "next": "15.5.29",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "server-only": "^0.0.1",
+    "sonner": "2.0.7",
+    "zod": "4.1.12"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/postcss": "4.1.17",
+    "@types/node": "22.19.1",
+    "@types/react": "19.2.6",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.1",
+    "eslint-config-next": "15.5.29",
+    "tailwindcss": "4.1.17",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

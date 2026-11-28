@@ -1,0 +1,33 @@
+"use client";
+import { useEffect, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
+
+/** Accessible dialog in the design language: full-screen on mobile, 600px card on desktop. */
+export function Modal({ open, onClose, title, children, width = 600, footer, labelledBy }: {
+  open: boolean; onClose: () => void; title?: string; children: ReactNode; width?: number; footer?: ReactNode; labelledBy?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>("[autofocus],textarea,input,button")?.focus(), 30);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); clearTimeout(t); document.body.style.overflow = ""; prev?.focus?.(); };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ab-muted/40 md:pt-[5vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={labelledBy ? undefined : title} aria-labelledby={labelledBy}
+        className="flex h-full w-full flex-col overflow-hidden bg-ab-bg md:h-auto md:max-h-[90vh] md:rounded-2xl" style={{ maxWidth: width }}>
+        <div className="flex h-[53px] shrink-0 items-center gap-6 px-4">
+          <button onClick={onClose} aria-label="Close" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><X className="h-5 w-5" strokeWidth={2} /></button>
+          {title ? <h2 className="truncate text-[20px] font-bold leading-6 text-ab-text">{title}</h2> : null}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {footer ? <div className="shrink-0 border-t border-ab-line px-4 py-3">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}

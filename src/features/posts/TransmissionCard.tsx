@@ -1,0 +1,368 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, Flame, Star, Timer, EyeOff,
+} from "lucide-react";
+import { BeingAvatar } from "@/components/ui/BeingAvatar";
+import { toast } from "@/components/ui/toast";
+import { compose } from "@/components/shell/compose-store";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { SPECIES, speciesKeyFromName } from "@/features/species/species";
+import { tribeNameForSpecies } from "@/features/species/tribes";
+import { compact, formatRelative, useNow } from "@/lib/format";
+import { segments } from "@/lib/text";
+import { deleteTransmission, editTransmission, followUser, isVideoUrl, recordView, setBlock, setMute, toggleReaction, unfollowUser } from "@/lib/api";
+import type { AppError } from "@/lib/errors";
+import type { Post, ReactionType, ResonateVariant } from "@/lib/types";
+import { emitFollowChanged, emitPostPatched, emitPostRemoved, onFollowChanged, onPostPatched } from "./events";
+import { QuotedPost } from "./QuotedPost";
+import { PollView } from "./PollView";
+import { ReportDialog } from "@/features/safety/ReportDialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EditPostDialog } from "./EditPostDialog";
+import { ShareToFriendDialog } from "./ShareToFriendDialog";
+import { siteUrl, timeUntil } from "@/lib/site";
+
+export const COSMIC_REACTIONS: { key: ResonateVariant; glyph: string; label: string }[] = [
+  { key: "resonate", glyph: "✦", label: "Resonate" },
+  { key: "ignite", glyph: "🔥", label: "Ignite" },
+  { key: "awe", glyph: "🌌", label: "Awe" },
+  { key: "laugh", glyph: "😆", label: "Laugh" },
+];
+const SHADOW = "shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]";
+const item = "flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]";
+const red = "flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-bold text-ab-danger transition-colors hover:bg-ab-text/[0.04]";
+const viewed = new Set<string>();
+
+type Menu = null | "more" | "repost" | "share";
+
+export const TransmissionCard = memo(function TransmissionCard({ post: initial, showThreadLine, compactCard, onRemoved }: {
+  post: Post; showThreadLine?: boolean; compactCard?: boolean; onRemoved?: (id: string) => void;
+}) {
+  const router = useRouter();
+  const now = useNow();
+  const { user } = useAuth();
+  const [post, setPost] = useState(initial);
+  const [menu, setMenu] = useState<Menu>(null);
+  const [pop, setPop] = useState(false);
+  const [following, setFollowing] = useState<boolean | null>(null);
+  const [dialog, setDialog] = useState<null | "report" | "block" | "delete" | "edit" | "share">(null);
+  const [hidden, setHidden] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => setPost(initial), [initial]);
+  useEffect(() => onPostPatched(({ id, patch }) => { if (id === post.id) setPost((p) => ({ ...p, ...patch } as Post)); }), [post.id]);
+  useEffect(() => onFollowChanged(({ userId, state }) => { if (userId === post.author_id) setFollowing(state === "following"); }), [post.author_id]);
+
+  // Count a view once per session when at least 60% of the card stays visible for 1s.
+  useEffect(() => {
+    if (!user || !ref.current || viewed.has(post.id)) return;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) t = setTimeout(() => { viewed.add(post.id); void recordView(post.id); io.disconnect(); }, 1000);
+      else if (t) clearTimeout(t);
+    }, { threshold: 0.6 });
+    io.observe(ref.current);
+    return () => { io.disconnect(); if (t) clearTimeout(t); };
+  }, [post.id, user]);
+
+  const a = post.author;
+  const mine = !!user && post.author_id === user.id;
+  const url = `${siteUrl()}/post/${post.id}`;
+  const species = speciesKeyFromName(a?.species);
+  const spInfo = SPECIES[species];
+  const tags = segments(post.content).filter((s) => s.kind === "hashtag").map((s) => (s as { tag: string }).tag);
+  const viewer = post.viewer ?? {};
+  const resonated = viewer.resonate as ResonateVariant | undefined;
+  const reposted = !!viewer.transmit, saved = !!viewer.codex, activated = !!viewer.activate;
+  const showFollow = !!user && !mine && !!a && following === false;
+  const showFollowing = !!user && !mine && !!a && following === true;
+  const images = (post.media_urls ?? []).filter((u) => !isVideoUrl(u));
+  const video = (post.media_urls ?? []).find(isVideoUrl);
+
+  const requireAuth = () => { if (!user) { router.push("/auth?next=" + encodeURIComponent(location.pathname)); return false; } return true; };
+
+  async function react(type: ReactionType, variant?: ResonateVariant, on?: boolean) {
+    if (!requireAuth()) return;
+    const before = post;
+    const has = !!post.viewer?.[type];
+    const turningOn = on ?? (type === "resonate" && variant && has && post.viewer.resonate !== variant ? true : !has);
+    const delta = turningOn === has ? 0 : turningOn ? 1 : -1;
+    const nextViewer = { ...post.viewer } as Post["viewer"];
+    if (turningOn) nextViewer[type] = type === "resonate" ? (variant ?? "resonate") : "on"; else delete nextViewer[type];
+    if (type === "resonate" && turningOn) delete nextViewer.dissonance;
+    if (type === "dissonance" && turningOn) delete nextViewer.resonate;
+    const countKey = type === "dissonance" ? null : (type as "resonate" | "activate" | "transmit" | "codex");
+    const optimistic: Post = { ...post, viewer: nextViewer, counts: countKey ? { ...post.counts, [countKey]: Math.max(0, (post.counts[countKey] ?? 0) + delta) } : post.counts };
+    setPost(optimistic);
+    try {
+      const r = await toggleReaction(post.id, type, variant, turningOn);
+      const patch = { viewer: r.viewer, counts: { ...optimistic.counts, ...r.counts } };
+      setPost((p) => ({ ...p, ...patch }));
+      emitPostPatched({ id: post.id, patch });
+    } catch (e) {
+      setPost(before);
+      toast.error("Couldn't update", (e as AppError).message);
+    }
+  }
+
+  async function toggleFollowAuthor() {
+    if (!requireAuth() || !a) return;
+    const was = following;
+    setFollowing(!was);
+    try {
+      if (was) { await unfollowUser(a.id); emitFollowChanged(a.id, "none"); }
+      else {
+        const r = await followUser(a.id);
+        if (r.state === "requested") { setFollowing(false); toast("Follow request sent", `@${a.handle} approves followers.`); }
+        emitFollowChanged(a.id, r.state);
+      }
+    } catch (e) { setFollowing(was); toast.error("Couldn't update follow", (e as AppError).message); }
+  }
+
+  const close = (fn: () => void | Promise<void>) => () => { setMenu(null); void fn(); };
+  const copy = async () => { try { await navigator.clipboard.writeText(url); toast("Copied to clipboard"); } catch { toast.error("Couldn't copy the link"); } };
+  const openPost = () => router.push(`/post/${post.id}`);
+
+  const menuItems: { icon: typeof User; label: string; cls: string; click: () => void; divider?: boolean }[] = mine ? [
+    ...(!post.parent_id && !post.deleted ? [{ icon: PenLine, label: "Edit post", cls: item, click: close(() => setDialog("edit")) }] : []),
+    ...(!post.parent_id ? [{ icon: Pin, label: post.pinned ? "Unpin from your profile" : "Pin to your profile", cls: item, click: close(async () => {
+      try { await editTransmission(post.id, { pinned: !post.pinned }); setPost((p) => ({ ...p, pinned: !p.pinned })); toast(post.pinned ? "Unpinned from your profile" : "Pinned to your profile"); }
+      catch (e) { toast.error("Couldn't pin", (e as AppError).message); }
+    }) }] : []),
+    { icon: Trash2, label: "Delete", cls: red, click: close(() => setDialog("delete")) },
+    { icon: LinkIcon, label: "Copy link", cls: item, divider: true, click: close(copy) },
+  ] : [
+    ...(a ? [{ icon: User, label: `View @${a.handle}`, cls: item, click: close(() => router.push(`/profile/${a.handle}`)) }] : []),
+    { icon: Zap, label: activated ? "Remove activation" : "Activate this transmission", cls: item, click: close(() => react("activate")) },
+    { icon: Frown, label: "Not interested in this post", cls: item, click: close(async () => { await react("dissonance", undefined, true); setHidden(true); toast("Thanks — you'll see fewer posts like this"); }) },
+    ...(tags[0] ? [{ icon: Hash, label: `Mute #${tags[0]}`, cls: item, click: close(async () => { if (!requireAuth()) return; try { await setMute("keyword", "#" + tags[0], true); toast(`#${tags[0]} muted`); } catch (e) { toast.error("Couldn't mute", (e as AppError).message); } }) }] : []),
+    ...(a ? [{ icon: muted ? Volume2 : VolumeX, label: muted ? `Unmute @${a.handle}` : `Mute @${a.handle}`, cls: item, click: close(async () => {
+      if (!requireAuth()) return;
+      try { await setMute("being", a.id, !muted); setMuted(!muted); toast(muted ? `@${a.handle} unmuted` : `@${a.handle} muted — you won't see their posts`); } catch (e) { toast.error("Couldn't mute", (e as AppError).message); }
+    }) }] : []),
+    ...(a ? [{ icon: Ban, label: `Block @${a.handle}`, cls: item, click: close(() => { if (requireAuth()) setDialog("block"); }) }] : []),
+    { icon: LinkIcon, label: "Copy link", cls: item, divider: true, click: close(copy) },
+    { icon: Flag, label: "Report post", cls: red, click: close(() => { if (requireAuth()) setDialog("report"); }) },
+  ];
+
+  if (hidden) {
+    return (
+      <div className="flex items-center justify-between border-b border-ab-line px-4 py-3 text-[15px] text-ab-muted">
+        <span>This transmission is hidden for you.</span>
+        <button onClick={async () => { await react("dissonance", undefined, false); setHidden(false); }} className="font-bold text-ab-ink hover:underline">Undo</button>
+      </div>
+    );
+  }
+
+  const badge = post.is_burst ? { label: "Burst", icon: Timer, color: "var(--ab-ink)" }
+    : post.counts.resonate > 500 && Date.now() - new Date(post.created_at).getTime() < 3 * 86400_000 ? { label: "Trending", icon: Flame, color: "#ff7a1a" }
+    : post.frequency_tag === "StarMessage" ? { label: "Star message", icon: Star, color: "var(--ab-ink)" } : null;
+  const visLabel = post.visibility === "followers" ? "Followers" : null;
+  const heartGlyph = resonated ? COSMIC_REACTIONS.find((r) => r.key === resonated)?.glyph : null;
+  const timeLabel = formatRelative(post.created_at, now);
+
+  return (
+    <article ref={ref} aria-label={`Transmission by ${a?.display_name ?? "a deleted being"}`} className="relative border-b border-ab-line px-4 pt-3 transition-colors duration-150 hover:bg-ab-text/[0.02]">
+      {post.reposted_by ? (
+        <div className="mb-1 flex items-center gap-1.5 pl-[52px] text-[13px] font-bold leading-4 text-ab-muted"><Repeat2 className="h-3.5 w-3.5" strokeWidth={2} /><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 hover:underline">{post.reposted_by.display_name} reposted</Link></div>
+      ) : null}
+      {!compactCard ? (
+        <div className="mb-1 flex items-center gap-1.5 pl-[52px] text-[13px] font-medium leading-4 text-ab-muted">
+          <Orbit className="h-3.5 w-3.5" strokeWidth={2} />
+          {post.community ? <Link href={`/communities/${post.community.slug}`} className="!min-h-0 hover:underline">{post.community.name}</Link>
+            : <Link href={`/explore?tribe=${species}`} className="!min-h-0 hover:underline">{tribeNameForSpecies(species)}</Link>}
+          {badge ? <><span aria-hidden>·</span><span className="flex items-center gap-1" style={{ color: badge.color }}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} />{badge.label}</span></> : null}
+          {visLabel ? <><span aria-hidden>·</span><span className="flex items-center gap-1"><Lock className="h-3 w-3" strokeWidth={2} />{visLabel}</span></> : null}
+        </div>
+      ) : null}
+      <div className="flex gap-3">
+        <div className="flex shrink-0 flex-col items-center">
+          {a ? (
+            <Link href={`/profile/${a.handle}`} aria-label={`@${a.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2 transition-opacity hover:opacity-90"><BeingAvatar being={a} /></Link>
+          ) : <div className="h-10 w-10 shrink-0 rounded-full bg-ab-surf2" />}
+          {showThreadLine ? <div className="mt-1 w-0.5 flex-1 bg-ab-line2" /> : null}
+        </div>
+        <div className="min-w-0 max-w-[720px] flex-1 pb-1">
+          <header className="flex items-start gap-2">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
+              {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 truncate font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted being</span>}
+              {a?.is_demo ? <span title="Automated demo profile — not a real person" className="ml-0.5 inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold leading-4 text-ab-muted"><Bot className="h-3 w-3" strokeWidth={2} />Demo</span> : null}
+              {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
+              <span className="text-ab-muted" aria-hidden>·</span>
+              <span className="flex shrink-0 items-center gap-1 text-ab-muted"><span className="h-1.5 w-1.5 rounded-full" style={{ background: spInfo.badgeColor }} />{spInfo.name}</span>
+              <span className="text-ab-muted" aria-hidden>·</span>
+              <Link href={`/post/${post.id}`} className="!min-h-0 shrink-0 text-ab-muted hover:underline"><time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{timeLabel}</time></Link>
+              {post.edited_at ? <span className="shrink-0 text-ab-muted">· Edited</span> : null}
+            </div>
+            <div className="-mt-1 flex shrink-0 items-center gap-1">
+              {showFollow ? <button onClick={toggleFollowAuthor} className="h-7 rounded-full bg-ab-text px-3.5 text-[13px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">Follow</button> : null}
+              {showFollowing ? <button onClick={toggleFollowAuthor} className="group/f h-7 min-w-[92px] rounded-full border border-ab-line2 px-3.5 text-[13px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger"><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></button> : null}
+              {!post.deleted ? (
+                <div className="relative">
+                  <button aria-label="More" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? null : "more")} className="flex h-[34px] w-[34px] items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-accent/10 hover:text-ab-ink"><MoreHorizontal className="h-[18px] w-[18px]" strokeWidth={2} /></button>
+                  {menu === "more" ? (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
+                      <div role="menu" className={`absolute right-0 top-9 z-50 w-[300px] overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
+                        {menuItems.map((m) => (
+                          <div key={m.label}>
+                            {m.divider ? <div className="my-1 border-t border-ab-line" /> : null}
+                            <button role="menuitem" onClick={m.click} className={m.cls}><m.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} /><span className="truncate">{m.label}</span></button>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </header>
+
+          {mine && post.moderation_state !== "visible" ? (
+            <p className="mt-1 flex items-center gap-1.5 rounded-md bg-ab-danger/10 px-2 py-1 text-[13px] font-semibold text-ab-danger"><EyeOff className="h-3.5 w-3.5" />Hidden from others while our moderators review it. <Link href={`/safety/appeal?type=transmission&id=${post.id}`} className="underline">Request a review</Link></p>
+          ) : null}
+
+          {post.deleted ? (
+            <p className="mt-0.5 text-[15px] leading-5 text-ab-muted">This transmission was deleted by its author.</p>
+          ) : (
+            <>
+              {post.content ? (
+                <p onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className="mt-0.5 cursor-pointer whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">
+                  {segments(post.content).map((s, i) =>
+                    s.kind === "text" ? <span key={i}>{s.text}</span>
+                    : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className="text-ab-ink hover:underline">{s.text}</Link>
+                    : s.kind === "mention" ? <Link key={i} href={`/profile/${s.handle}`} className="text-ab-ink hover:underline">{s.text}</Link>
+                    : <a key={i} href={s.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="text-ab-ink hover:underline">{s.text}</a>)}
+                </p>
+              ) : null}
+              {images.length > 1 ? (
+                <div className="ab-noscroll mt-3 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl">
+                  {images.map((src, i) => <img key={src} src={src} alt={`Image ${i + 1} of ${images.length}`} loading="lazy" decoding="async" className="aspect-[4/3] w-[85%] shrink-0 snap-start rounded-2xl border border-ab-line object-cover" />)}
+                </div>
+              ) : images.length === 1 ? (
+                <img src={images[0]} alt="" loading="lazy" decoding="async" onDoubleClick={() => react("resonate", "resonate", true)} className="mt-3 aspect-[4/3] w-full rounded-2xl border border-ab-line object-cover" />
+              ) : null}
+              {video ? (
+                <div className="relative mt-3 aspect-video w-full overflow-hidden rounded-2xl border border-ab-line bg-black">
+                  <video src={video} controls playsInline preload="metadata" muted className="absolute inset-0 h-full w-full object-cover" />
+                </div>
+              ) : null}
+              {post.link_url && !post.media_urls?.length ? (
+                <a href={post.link_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 block overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
+                  {post.link_preview?.image_url ? <div className="aspect-[1.91/1] w-full bg-cover bg-center" style={{ backgroundImage: `url("${encodeURI(post.link_preview.image_url)}")` }} /> : null}
+                  <div className="px-3 py-2">
+                    <p className="truncate text-[13px] text-ab-muted">{post.link_preview?.site_name || safeHost(post.link_url)}</p>
+                    {post.link_preview?.title ? <p className="truncate text-[15px] text-ab-text">{post.link_preview.title}</p> : null}
+                    {post.link_preview?.description ? <p className="line-clamp-2 text-[13px] text-ab-muted">{post.link_preview.description}</p> : null}
+                  </div>
+                </a>
+              ) : null}
+              {post.quote ? <div className="mt-3"><QuotedPost post={post.quote as Post} /></div> : null}
+              {post.poll ? <PollView post={post} onChange={(poll) => setPost((p) => ({ ...p, poll }))} /> : null}
+              {post.is_burst && post.expires_at ? <p className="mt-2 text-[13px] text-ab-muted">Disappears {timeUntil(post.expires_at, now)}</p> : null}
+            </>
+          )}
+
+          {!post.deleted ? (
+            <div className="-ml-2 mt-1 flex max-w-[480px] items-center justify-between text-ab-muted">
+              <button onClick={() => { if (!requireAuth()) return; compose.open({ replyTo: post }); }} aria-label={`Reply, ${post.counts.replies} replies`} className="group flex items-center text-[13px] transition-colors hover:text-ab-ink">
+                <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10"><MessageCircle className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
+                <span className="min-w-[2ch] tabular-nums">{compact(post.counts.replies)}</span>
+              </button>
+              <div className="relative">
+                <button onClick={() => setMenu(menu === "repost" ? null : "repost")} aria-label={`Repost, ${post.counts.transmit}`} aria-pressed={reposted}
+                  className={`group flex items-center text-[13px] transition-colors hover:text-[#00ba7c] ${reposted ? "text-[#00ba7c]" : ""}`}>
+                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-[#00ba7c]/10"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
+                  <span className="min-w-[2ch] tabular-nums">{compact(post.counts.transmit)}</span>
+                </button>
+                {menu === "repost" ? (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
+                    <div role="menu" className={`absolute left-0 top-9 z-50 w-48 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
+                      <button role="menuitem" onClick={close(async () => { await react("transmit"); toast(reposted ? "Repost removed" : "↩ Transmission reposted to your feed"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} />{reposted ? "Undo repost" : "Repost"}</button>
+                      <button role="menuitem" onClick={close(() => { if (requireAuth()) compose.open({ quote: post }); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><PenLine className="h-[18px] w-[18px]" strokeWidth={1.75} />Quote</button>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+              <div className="relative" onMouseEnter={() => { if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop(true), 450); }} onMouseLeave={() => { if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop(false), 250); }}>
+                <button aria-label={`Resonate, ${post.counts.resonate}`} aria-pressed={!!resonated} onClick={() => react("resonate", resonated ?? "resonate")}
+                  className={`group flex items-center text-[13px] transition-colors hover:text-[#f91880] ${resonated ? "text-[#f91880]" : ""}`}>
+                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-[#f91880]/10">
+                    {heartGlyph && resonated !== "resonate" ? <span className="text-[16px] leading-none">{heartGlyph}</span> : <Heart className="h-[18px] w-[18px]" strokeWidth={1.75} fill={resonated ? "#f91880" : "none"} />}
+                  </span>
+                  <span className="min-w-[2ch] tabular-nums">{compact(post.counts.resonate)}</span>
+                </button>
+                {pop ? (
+                  <div role="menu" aria-label="Choose a reaction" className={`absolute bottom-full left-0 z-[60] mb-1 flex items-center gap-0.5 rounded-full border border-ab-line bg-ab-bg p-1 ${SHADOW}`}>
+                    {COSMIC_REACTIONS.map((r) => (
+                      <button key={r.key} role="menuitemradio" aria-checked={resonated === r.key} title={r.label} onClick={() => { setPop(false); void react("resonate", r.key, resonated === r.key ? false : true); }}
+                        className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-125 ${resonated === r.key ? "bg-ab-accent/15" : ""}`}><span className="text-[20px] leading-none">{r.glyph}</span></button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              <span className="group flex items-center text-[13px]" title="Views by signed-in beings">
+                <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full"><ChartNoAxesColumn className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
+                <span className="min-w-[2ch] tabular-nums">{compact(post.counts.views)}</span>
+              </span>
+              <div className="flex items-center">
+                <button onClick={async () => { await react("codex"); toast(saved ? "Removed from your Codex" : "Saved to your Codex", saved ? undefined : "Find it in Bookmarks."); }} aria-label={saved ? "Remove from Codex (bookmarks)" : "Save to Codex (bookmark)"} aria-pressed={saved}
+                  className={`group flex items-center text-[13px] transition-colors hover:text-ab-ink ${saved ? "text-ab-ink" : ""}`}>
+                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10"><Bookmark className="h-[18px] w-[18px]" strokeWidth={1.75} fill={saved ? "currentColor" : "none"} /></span>
+                </button>
+                <div className="relative">
+                  <button onClick={() => setMenu(menu === "share" ? null : "share")} aria-label="Share" aria-haspopup="menu" className="group flex items-center text-ab-muted transition-colors hover:text-ab-ink">
+                    <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10"><Share className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
+                  </button>
+                  {menu === "share" ? (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
+                      <div role="menu" className={`absolute right-0 top-9 z-50 w-60 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
+                        <button role="menuitem" onClick={close(copy)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />Copy link</button>
+                        <button role="menuitem" onClick={close(() => { if (requireAuth()) setDialog("share"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Send className="h-[18px] w-[18px]" strokeWidth={1.75} />Send to a friend</button>
+                        <ShareOut href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}`} icon={Twitter} label="Share to X" onDone={() => setMenu(null)} />
+                        <ShareOut href={`https://wa.me/?text=${encodeURIComponent(url)}`} icon={MessageSquare} label="WhatsApp" onDone={() => setMenu(null)} />
+                        <ShareOut href={`https://t.me/share/url?url=${encodeURIComponent(url)}`} icon={Send} label="Telegram" onDone={() => setMenu(null)} />
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : <div className="h-3" />}
+        </div>
+      </div>
+
+      <ReportDialog open={dialog === "report"} onClose={() => setDialog(null)} targetType={post.parent_id ? "comment" : "transmission"} targetId={post.id} onReported={() => setHidden(true)} />
+      <ConfirmDialog open={dialog === "block"} onClose={() => setDialog(null)} title={`Block @${a?.handle}?`} confirmLabel="Block" danger
+        body="They won't be able to follow you or see your transmissions, and you won't see theirs. Existing follows between you are removed."
+        onConfirm={async () => { if (!a) return; try { await setBlock(a.id, true); setHidden(true); toast(`@${a.handle} blocked`); } catch (e) { toast.error("Couldn't block", (e as AppError).message); } }} />
+      <ConfirmDialog open={dialog === "delete"} onClose={() => setDialog(null)} title="Delete transmission?" confirmLabel="Delete" danger
+        body="This can't be undone. If others have replied, their replies stay and your transmission is shown as deleted."
+        onConfirm={async () => {
+          try { const r = await deleteTransmission(post.id); toast("Your transmission was deleted");
+            if (r.result === "tombstoned") setPost((p) => ({ ...p, deleted: true, content: "", media_urls: [] }));
+            else { emitPostRemoved(post.id); onRemoved?.(post.id); setHidden(true); }
+          } catch (e) { toast.error("Couldn't delete", (e as AppError).message); }
+        }} />
+      {dialog === "edit" ? <EditPostDialog post={post} onClose={() => setDialog(null)} onSaved={(content) => setPost((p) => ({ ...p, content, edited_at: new Date().toISOString() }))} /> : null}
+      {dialog === "share" ? <ShareToFriendDialog url={url} onClose={() => setDialog(null)} /> : null}
+    </article>
+  );
+});
+
+function ShareOut({ href, icon: I, label, onDone }: { href: string; icon: typeof Send; label: string; onDone: () => void }) {
+  return (
+    <a role="menuitem" href={href} target="_blank" rel="noopener noreferrer" onClick={(e: MouseEvent) => { e.stopPropagation(); onDone(); }}
+      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><I className="h-[18px] w-[18px]" strokeWidth={1.75} />{label}</a>
+  );
+}
+
+function safeHost(u: string) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } }

@@ -1,0 +1,685 @@
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * ============================================================
+ * ALIENBOOK DESIGN SYSTEM
+ * Cosmic neon palette: deep space black, deep purple #2A1154,
+ * teal #d3f82b, magenta #FF44A8.
+ * All semantic tokens live here — never hardcode colors in JSX.
+ * ============================================================
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Signature cosmic tokens */
+  --color-teal: var(--teal);
+  --color-magenta: var(--magenta);
+  --color-cosmic-purple: var(--cosmic-purple);
+  --color-cosmic-purple-light: var(--cosmic-purple-light);
+  --color-starlight: var(--starlight);
+
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Inter", "Space Grotesk", system-ui, sans-serif;
+}
+
+:root {
+  --radius: 1rem;
+
+  /* Deep space base */
+  --background: #05020d;
+  --foreground: #eae6ff;
+
+  --card: #100826;
+  --card-foreground: #eae6ff;
+  --popover: #140a2e;
+  --popover-foreground: #eae6ff;
+
+  /* Teal primary */
+  --primary: #d3f82b;
+  --primary-foreground: #04110e;
+
+  /* Magenta secondary */
+  --secondary: #ff44a8;
+  --secondary-foreground: #170310;
+
+  --muted: #1a1140;
+  --muted-foreground: #a89ccf;
+
+  /* Deep purple accent */
+  --accent: #2a1154;
+  --accent-foreground: #eae6ff;
+
+  --destructive: #ff5470;
+  --destructive-foreground: #ffffff;
+
+  --border: #2e1c5c;
+  --input: #241645;
+  --ring: #d3f82b;
+
+  /* Named cosmic tokens */
+  --teal: #d3f82b;
+  --magenta: #ff44a8;
+  --cosmic-purple: #2a1154;
+  --cosmic-purple-light: #5b2a9e;
+  --starlight: #cbb8ff;
+
+  /* Gradients */
+  --gradient-cosmic: linear-gradient(135deg, #2a1154 0%, #05020d 55%, #12043a 100%);
+  --gradient-neon: linear-gradient(120deg, #d3f82b 0%, #7a5cff 50%, #ff44a8 100%);
+  --gradient-aura: radial-gradient(circle at 50% 40%, #d3f82b 0%, #7a5cff 45%, transparent 75%);
+  --gradient-magenta: linear-gradient(135deg, #ff44a8 0%, #7a5cff 100%);
+  --gradient-teal: linear-gradient(135deg, #d3f82b 0%, #23b6ff 100%);
+
+  /* Glows & shadows */
+  --glow-teal: 0 0 24px rgba(211, 248, 43, 0.55), 0 0 48px rgba(211, 248, 43, 0.25);
+  --glow-magenta: 0 0 24px rgba(255, 68, 168, 0.55), 0 0 48px rgba(255, 68, 168, 0.25);
+  --glow-purple: 0 0 32px rgba(122, 92, 255, 0.5);
+  --shadow-cosmic: 0 24px 60px -20px rgba(4, 1, 20, 0.9), 0 0 0 1px rgba(122, 92, 255, 0.12);
+  --shadow-float: 0 30px 80px -30px rgba(122, 92, 255, 0.6);
+}
+
+/* ============================================================
+ * BLACK MODE (OLED) — toggled via Settings. Pure-black surfaces,
+ * neon accents kept for identity. Applied by adding .oled to <html>.
+ * ============================================================ */
+.oled {
+  --background: #000000;
+  --foreground: #f2f2f7;
+
+  --card: #0a0a0a;
+  --card-foreground: #f2f2f7;
+  --popover: #0d0d0d;
+  --popover-foreground: #f2f2f7;
+
+  --muted: #121212;
+  --muted-foreground: #9a9aa5;
+
+  --accent: #161616;
+  --accent-foreground: #f2f2f7;
+
+  --border: #202024;
+  --input: #1a1a1e;
+
+  --cosmic-purple: #101014;
+  --cosmic-purple-light: #26262c;
+
+  --gradient-cosmic: linear-gradient(135deg, #0a0a0a 0%, #000000 60%, #050505 100%);
+}
+
+
+
+
+/* ============================================================
+ * LIGHT MODE — bright, high-contrast theme (Twitter "Default").
+ * Toggled via Settings by adding .light to <html>. Brand teal &
+ * purple accents are adapted deeper so they stay legible on white.
+ * The override rules below re-map the app's dark-first alpha and
+ * hardcoded surface colors to light equivalents in one place.
+ * ============================================================ */
+.light {
+  --background: #ffffff;
+  --foreground: #0f1419;
+
+  --card: #ffffff;
+  --card-foreground: #0f1419;
+  --popover: #ffffff;
+  --popover-foreground: #0f1419;
+
+  --primary: #4f7a00;
+  --primary-foreground: #ffffff;
+
+  --secondary: #d9169a;
+  --secondary-foreground: #ffffff;
+
+  --muted: #eef1f6;
+  --muted-foreground: #536471;
+
+  --accent: #f2eefb;
+  --accent-foreground: #2a1154;
+
+  --destructive: #f4212e;
+  --destructive-foreground: #ffffff;
+
+  --border: #e6e8ec;
+  --input: #eef1f6;
+  --ring: #5f8f00;
+
+  --teal: #5f8f00;
+  --magenta: #d9169a;
+  --cosmic-purple: #f2eefb;
+  --cosmic-purple-light: #b79bf0;
+  --starlight: #6b21a8;
+
+  --gradient-cosmic: linear-gradient(135deg, #ffffff 0%, #f6f4fc 60%, #eef1ff 100%);
+  --gradient-aura: radial-gradient(circle at 50% 40%, #d3f82b 0%, #7a5cff 45%, transparent 75%);
+  /* Gradient TEXT must stay legible on white: replace the bright lime start
+     with the deeper brand green so headings don't wash out to white-on-white. */
+  --gradient-neon: linear-gradient(120deg, #4f7a00 0%, #6d3fd6 50%, #d9169a 100%);
+  --gradient-teal: linear-gradient(135deg, #4f7a00 0%, #1785c9 100%);
+
+  --shadow-cosmic: 0 24px 60px -20px rgba(20, 24, 60, 0.18), 0 0 0 1px rgba(20, 24, 60, 0.06);
+  --shadow-float: 0 30px 80px -30px rgba(20, 24, 60, 0.28);
+  --glow-purple: 0 0 32px rgba(122, 92, 255, 0.25);
+}
+
+/* Light scrollbar so it doesn't look like a dark-mode artifact */
+.light ::-webkit-scrollbar-thumb {
+  background: linear-gradient(var(--teal), var(--magenta));
+  opacity: 0.6;
+}
+
+/* --- compatibility overrides: dark-first utilities -> light --- */
+/* white-alpha overrides count: 32 */
+.light .bg-white\/10 { background-color: rgba(15, 20, 40, 0.100); }
+.light .bg-white\/25 { background-color: rgba(15, 20, 40, 0.250); }
+.light .bg-white\/5 { background-color: rgba(15, 20, 40, 0.050); }
+.light .bg-white\/70 { background-color: rgba(15, 20, 40, 0.700); }
+.light .bg-white\/\[0\.02\] { background-color: rgba(15, 20, 40, 0.020); }
+.light .bg-white\/\[0\.03\] { background-color: rgba(15, 20, 40, 0.030); }
+.light .bg-white\/\[0\.05\] { background-color: rgba(15, 20, 40, 0.050); }
+.light .bg-white\/\[0\.06\] { background-color: rgba(15, 20, 40, 0.060); }
+.light .border-white\/10 { border-color: rgba(15, 20, 40, 0.160); }
+.light .border-white\/15 { border-color: rgba(15, 20, 40, 0.230); }
+.light .border-white\/\[0\.06\] { border-color: rgba(15, 20, 40, 0.104); }
+.light .border-white\/\[0\.08\] { border-color: rgba(15, 20, 40, 0.132); }
+.light .border-white\/\[0\.12\] { border-color: rgba(15, 20, 40, 0.188); }
+.light .border-white\/\[0\.1\] { border-color: rgba(15, 20, 40, 0.160); }
+.light .hover\:bg-white\/10:hover { background-color: rgba(15, 20, 40, 0.100); }
+.light .hover\:bg-white\/5:hover { background-color: rgba(15, 20, 40, 0.050); }
+.light .hover\:bg-white\/\[0\.02\]:hover { background-color: rgba(15, 20, 40, 0.020); }
+.light .hover\:bg-white\/\[0\.03\]:hover { background-color: rgba(15, 20, 40, 0.030); }
+.light .hover\:bg-white\/\[0\.05\]:hover { background-color: rgba(15, 20, 40, 0.050); }
+.light .hover\:bg-white\/\[0\.06\]:hover { background-color: rgba(15, 20, 40, 0.060); }
+.light .hover\:bg-white\/\[0\.07\]:hover { background-color: rgba(15, 20, 40, 0.070); }
+.light .hover\:border-white\/20:hover { border-color: rgba(15, 20, 40, 0.300); }
+.light .hover\:text-white\/70:hover { color: rgba(30, 37, 61, 0.850); }
+.light .text-white\/30 { color: rgba(30, 37, 61, 0.450); }
+.light .text-white\/40 { color: rgba(30, 37, 61, 0.550); }
+.light .text-white\/50 { color: rgba(30, 37, 61, 0.650); }
+.light .text-white\/55 { color: rgba(30, 37, 61, 0.700); }
+.light .text-white\/60 { color: rgba(30, 37, 61, 0.750); }
+.light .text-white\/65 { color: rgba(30, 37, 61, 0.800); }
+.light .text-white\/70 { color: rgba(30, 37, 61, 0.850); }
+.light .text-white\/75 { color: rgba(30, 37, 61, 0.900); }
+.light .text-white\/80 { color: rgba(30, 37, 61, 0.950); }
+
+/* dark hardcoded backgrounds -> light surfaces */
+.light .bg-\[\#05020d\] { background-color: #f6f7fb; }
+.light .bg-\[\#05030f\] { background-color: #f6f7fb; }
+.light .bg-\[\#0A0A1A\] { background-color: #f6f7fb; }
+.light .bg-\[\#0a0a14\] { background-color: #f6f7fb; }
+.light .bg-\[\#0d0d1a\] { background-color: #ffffff; }
+.light .bg-\[\#140b2e\] { background-color: #ffffff; }
+/* bright accent text -> deeper for contrast on white */
+.light .text-\[\#d3f82b\] { color: #4f7a00; }
+.light .text-\[\#FFD700\] { color: #a67c00; }
+.light .text-\[\#3fd07d\] { color: #1f9d57; }
+/* translucent dark surface bars (headers, sticky bars) -> light glass */
+.light .bg-\[\#0a0a14\]\/95 { background-color: rgba(255, 255, 255, 0.95); }
+.light .bg-\[\#0a0a14\]\/85 { background-color: rgba(255, 255, 255, 0.85); }
+.light .bg-\[\#0a0a14\]\/80 { background-color: rgba(255, 255, 255, 0.80); }
+.light .bg-\[\#0a0a14\]\/60 { background-color: rgba(255, 255, 255, 0.60); }
+.light .bg-\[\#140b2e\]\/80 { background-color: rgba(255, 255, 255, 0.85); }
+.light .bg-\[\#05030f\]\/95 { background-color: rgba(255, 255, 255, 0.95); }
+/* dropdown/menu slate surfaces -> light */
+.light .bg-slate-900 { background-color: #ffffff; }
+.light .bg-slate-800 { background-color: #f6f7fb; }
+.light .bg-slate-950 { background-color: #ffffff; }
+
+
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    /* Momentum / inertial scrolling on iOS + prevent scroll-chaining jank */
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: none;
+  }
+
+  /* Smooth momentum scrolling inside any scrollable region (feed, chat, modals) */
+  .overflow-y-auto,
+  .overflow-auto,
+  .overflow-y-scroll {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: var(--magenta);
+    color: #fff;
+  }
+
+  /* Neon scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--background);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(var(--teal), var(--magenta));
+    border-radius: 999px;
+  }
+
+  /* Clear, high-contrast focus states */
+  :focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+/* ============================================================
+ * UTILITIES
+ * ============================================================ */
+
+@utility text-gradient-neon {
+  background: var(--gradient-neon);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-pan 8s ease infinite;
+}
+
+@utility text-gradient-teal {
+  background: var(--gradient-teal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@utility bg-cosmic {
+  background: var(--gradient-cosmic);
+}
+
+@utility glass {
+  background: color-mix(in oklab, var(--card) 70%, transparent);
+  backdrop-filter: blur(16px);
+  border: 1px solid color-mix(in oklab, var(--cosmic-purple-light) 40%, transparent);
+}
+
+@utility glow-teal {
+  box-shadow: var(--glow-teal);
+}
+
+@utility glow-magenta {
+  box-shadow: var(--glow-magenta);
+}
+
+@utility card-cosmic {
+  background: linear-gradient(160deg, color-mix(in oklab, var(--card) 92%, transparent), color-mix(in oklab, var(--accent) 40%, transparent));
+  border: 1px solid color-mix(in oklab, var(--cosmic-purple-light) 35%, transparent);
+  box-shadow: var(--shadow-cosmic);
+}
+
+/* Gradient outline that lights up on hover */
+@utility neon-outline {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--gradient-neon);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.35;
+    transition: opacity 0.3s ease;
+  }
+  &:hover::before {
+    opacity: 1;
+  }
+}
+
+@utility hover-glow {
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--glow-purple);
+  }
+}
+
+@utility aura-ring {
+  background: conic-gradient(from 0deg, var(--teal), var(--magenta), var(--cosmic-purple-light), var(--teal));
+  animation: spin-slow 6s linear infinite;
+}
+
+/* ============================================================
+ * KEYFRAMES
+ * ============================================================ */
+
+@keyframes gradient-pan {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 18px rgba(211, 248, 43, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 42px rgba(211, 248, 43, 0.8);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-float {
+  animation: float-y 6s ease-in-out infinite;
+}
+.animate-pulse-glow {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+.animate-rise {
+  animation: rise-in 0.6s ease-out both;
+}
+.animate-spin-slow {
+  animation: spin-slow 8s linear infinite;
+}
+
+/* Brief teal flash + pop applied when a living number changes value. */
+@keyframes numberPop {
+  0% {
+    color: #d3f82b;
+    transform: scale(1.15);
+  }
+  100% {
+    color: inherit;
+    transform: scale(1);
+  }
+}
+.number-pop {
+  animation: numberPop 0.6s ease-out;
+  display: inline-block;
+}
+
+/* Soft teal pulse used for "gaining frequency" indicators. */
+@keyframes freqPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.animate-freq-pulse {
+  animation: freqPulse 1.6s ease-in-out infinite;
+}
+
+/* Fresh transmission glow — teal halo that fades after a few seconds */
+@keyframes freshGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(211, 248, 43, 0.55);
+    border-color: rgba(211, 248, 43, 0.85);
+  }
+  70% {
+    box-shadow: 0 0 26px 4px rgba(211, 248, 43, 0.35);
+    border-color: rgba(211, 248, 43, 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(211, 248, 43, 0);
+    border-color: rgba(211, 248, 43, 0.4);
+  }
+}
+.animate-fresh-glow {
+  animation: freshGlow 2.4s ease-out forwards;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ENGAGEMENT SYSTEM — reaction bar micro-animations
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Star particle burst on Resonate */
+@keyframes particleBurst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--px), var(--py)) scale(0.3);
+  }
+}
+.particle-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: particleBurst 0.45s ease-out forwards;
+}
+
+/* Icon spring pop */
+@keyframes iconPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.4); }
+  100% { transform: scale(1); }
+}
+.icon-pop { animation: iconPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Lightning spin + glow */
+@keyframes boltSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.bolt-spin { animation: boltSpin 0.3s ease-out; }
+@keyframes yellowPulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.55); }
+  100% { box-shadow: 0 0 22px 8px rgba(255, 215, 0, 0); }
+}
+.yellow-pulse { animation: yellowPulse 0.5s ease-out; }
+
+/* Repost double-arrow rotation */
+@keyframes repostSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.repost-spin { animation: repostSpin 0.4s ease-out; }
+
+/* Save sparkle diamonds */
+@keyframes sparkleTwinkle {
+  0% { opacity: 0; transform: scale(0) translateY(0); }
+  40% { opacity: 1; transform: scale(1) translateY(-6px); }
+  100% { opacity: 0; transform: scale(0.4) translateY(-14px); }
+}
+.sparkle-twinkle { animation: sparkleTwinkle 0.5s ease-out forwards; }
+
+/* Comment slide-in */
+@keyframes commentSlideIn {
+  0% { opacity: 0; transform: translateX(-20px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.comment-slide-in { animation: commentSlideIn 0.25s ease-out; }
+
+/* Avatar bounce on new comment */
+@keyframes avatarBounce {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+.avatar-bounce { animation: avatarBounce 0.3s ease-out; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   COSMIC MEMBERSHIP — badge + card animations
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ✦ Star Being — slow teal glow pulse */
+@keyframes mbStarPulse {
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+.mb-badge-star { display: inline-flex; animation: mbStarPulse 2s ease-in-out infinite; }
+
+/* 💎 Council — rotating shimmer */
+@keyframes mbProShimmer {
+  0% { filter: hue-rotate(0deg) drop-shadow(0 0 4px rgba(74,158,255,0.6)); transform: rotate(0deg); }
+  50% { filter: hue-rotate(25deg) drop-shadow(0 0 8px rgba(74,158,255,0.9)); }
+  100% { filter: hue-rotate(0deg) drop-shadow(0 0 4px rgba(74,158,255,0.6)); transform: rotate(360deg); }
+}
+.mb-badge-pro { display: inline-flex; animation: mbProShimmer 3s linear infinite; }
+
+/* 👑 Galactic Authority — golden shimmer + sparkles */
+@keyframes mbGoldShimmer {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(255,215,0,0.6)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 10px rgba(255,215,0,1)); transform: scale(1.1); }
+}
+.mb-badge-gold { position: relative; display: inline-flex; animation: mbGoldShimmer 2.4s ease-in-out infinite; }
+@keyframes mbSpark {
+  0% { opacity: 0; transform: translate(0,0) scale(0.4); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(0.9); }
+}
+.mb-spark {
+  position: absolute;
+  font-size: 0.5em;
+  pointer-events: none;
+  animation: mbSpark 1.8s ease-in-out infinite;
+}
+.mb-spark-1 { top: -30%; right: -30%; --sx: 4px; --sy: -4px; animation-delay: 0s; }
+.mb-spark-2 { bottom: -30%; left: -30%; --sx: -4px; --sy: 4px; animation-delay: 0.9s; }
+
+/* Gold tier card — animated shimmer border */
+@keyframes mbGoldBorder {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.mb-gold-border {
+  background: linear-gradient(110deg, #FFD700, #fff3b0, #FFD700, #b8860b, #FFD700);
+  background-size: 200% 100%;
+  animation: mbGoldBorder 3s linear infinite;
+}
+
+/* Membership hero title — slow breathing */
+@keyframes mbBreathe {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; }
+}
+.mb-breathe { animation: mbBreathe 4s ease-in-out infinite; }
+
+/* Portal glow pulse around hero title */
+@keyframes mbPortal {
+  0%, 100% { box-shadow: 0 0 60px 10px rgba(211, 248, 43,0.25); }
+  50% { box-shadow: 0 0 100px 30px rgba(211, 248, 43,0.45); }
+}
+.mb-portal { animation: mbPortal 4s ease-in-out infinite; }
+
+/* Drifting nebula particles for the hero */
+@keyframes mbDrift {
+  0% { transform: translateY(0) translateX(0); opacity: 0; }
+  20% { opacity: 0.8; }
+  100% { transform: translateY(-120px) translateX(20px); opacity: 0; }
+}
+.mb-particle { position: absolute; border-radius: 9999px; animation: mbDrift linear infinite; }
+
+/* Gold shimmer frame around a feed post (Galactic Authority) */
+@keyframes mbPostGold {
+  0% { border-color: rgba(255,215,0,0.5); box-shadow: 0 0 12px rgba(255,215,0,0.15); }
+  50% { border-color: rgba(255,215,0,0.9); box-shadow: 0 0 20px rgba(255,215,0,0.35); }
+  100% { border-color: rgba(255,215,0,0.5); box-shadow: 0 0 12px rgba(255,215,0,0.15); }
+}
+.mb-post-gold { animation: mbPostGold 3s ease-in-out infinite; }
