@@ -54,11 +54,26 @@ profiles.id ─N:M─ transmissions.id via reactions(user_id, transmission_id, t
 | `20261129000500_storage_media.sql` | A | `post-media` bucket + limits |
 | `20261129000600_frequency_bursts_extras.sql` | A | Frequency, bursts, batch views |
 | `20261129000700…750_*.sql` | A | admin, messaging, communities/academy, creative, discovery, extras |
+| `20261129000800_followups.sql` | A | channels staff-only, export of all personal data sections |
+| `20261129000810_feed_performance.sql` | A | set-wise RLS, ranking keys + indexes, per-kind feeds, bounded search/`suggest`, view counter, realtime broadcasts |
+| `20261129000820_security_hardening.sql` | A | security review fixes (DM integrity, staff authenticators, reports, attempt-based limits, Soul Match, community bans/scope, edit/poll fixes) |
 | `20261129000900_phase_b_privacy_signup.sql` | **B** | profile column privileges, server-only notifications, signup hardening, registration gate |
+| `20261129000910_phase_b_security.sql` | **B** | revoke direct conversation/poll inserts, owner-only storage listing, legacy karma/role RPCs, private votes/awards |
 Phase A is backward compatible with the previous site; phase B must ship together with the new frontend.
 Each file has a rollback in `supabase/rollback/` (non-destructive: restores behaviour, keeps data).
 
 ## Verification
-- `supabase/tests/core_security.test.sql` — 49 assertions (all pass locally).
+- `supabase/tests/core_security.test.sql` — 52 assertions; `admin_rbac.test.sql` — 17; `security_fixes.test.sql` — 27 (all pass on both local stacks; rehearsal: `docs/reports/migration-rehearsal.md`).
 - `supabase/tests/admin_rbac.test.sql` — admin RBAC assertions.
 - Data integrity counts before/after: see `docs/reports/data-integrity.md`.
+
+## Added by 000810 / 000820 / 000910
+| Object | Purpose |
+|---|---|
+| `public.transmission_stats (transmission_id pk → transmissions, views bigint)` | per-post view counter maintained by an `after insert/delete` trigger on `post_views`; backfilled from existing rows; read only through `post_json` (RLS on, no policies) |
+| `private.rate_events (user_id, kind, at)` | append-only attempt log behind every rate limit (`private.recent_count`), so deleting rows no longer resets limits; per-user rows older than 2 days are pruned opportunistically |
+| `private.staff_factor_approvals (factor_id pk, user_id, approved_by, approved_at)` | allow-list of approved staff authenticators (H-1); filled when a role is granted and by `admin_approve_staff_factors` |
+| `transmissions.moderation_scope text` (`community` / `platform`, null when visible) | set by trigger on every moderation-state change; community moderators can only restore `community`-scope removals |
+| Ranking functions `private.t_engagement`, `t_best_key`, `t_hot_key`, `epoch_hours` (immutable) | expression indexes `idx_transmissions_best_key`, `_hot_key`, `_top_key` (partial: top-level, not deleted) |
+| Feed indexes | `idx_transmissions_author_posts`, `_community_feed`, `_media_feed`, `_bursts`; `idx_profiles_protected`, `idx_profiles_handle_lower_pattern` |
+| Triggers | `transmissions_broadcast_new_post`, `messages_broadcast_new_message` (realtime), `conversations_guard`, `conversation_members_integrity`, `messages_block_guard`, `user_roles_approve_factors`, `dating_likes_guard`, `transmissions_moderation_scope`, `profiles_a_sanitize`, `oracle_messages_guard`, `post_views_count` |

@@ -50,14 +50,19 @@ Daily demo automation (external, unchanged) ──► Postgres directly (as post
 
 Rules: features import from `lib/` and `components/`, never from each other except through small published components (`TransmissionCard`, `BackHeader`, `useFeed`); shared types live in `src/lib/types.ts`.
 
-## Feeds
+## Feeds (000810)
 | Kind | Source | Pagination |
 |---|---|---|
-| `latest`, `tag`, `hashtag`, `media`, `community`, `profile_*` | `get_feed` keyset on `(created_at, id)` | cursor `{before, before_id}` |
-| `following` | own + followed authors' posts **and** their reposts (`transmit`), de-duplicated | cursor on `(sort_at, id)` |
-| `best`/`hot`/`rising`/`top` | candidate set (latest 1,500 within 30 days / 7 days for top) ranked by `private.rank_score` | offset |
+| `latest`, `tag`, `hashtag`, `media`, `community`, `profile_*` | `get_feed`: one index-friendly query per kind (`idx_transmissions_feed`, `_tag_feed`, hashtag table, `_media_feed`, `_community_feed`, `_author_posts`; likes driven from `reactions`) | keyset cursor `{before, before_id}` on `(created_at, id)` |
+| `following` | bounded fan-in on read: the newest `limit` posts per followed being (+ the viewer) and their newest reposts, each an index probe, de-duplicated and merged | cursor on `(sort_at, id)` |
+| `best` / `hot` / `top` | immutable ranking keys whose order equals `private.rank_score` (`private.t_best_key`, `t_hot_key`, `t_engagement`) with partial indexes, so the query reads exactly the `offset+limit` top rows; `best` adds the 200 newest posts of followed beings (last 7 days) for the relationship boost | offset (≤ 1,500) |
+| `rising` | velocity score over the newest posts of the last 48 h | offset |
 | `bookmarks` | own `codex` reactions | cursor on reaction time |
-Viewer filters (mutes, muted keywords, "not interested") are applied server-side by `private.hidden_for_viewer`.
+Viewer exclusions (muted beings, muted words, "Not interested"/Dissonance) are loaded once per call into arrays and applied inline. RLS on `transmissions`/`follows` evaluates the viewer's follow and block sets once per query (InitPlan arrays) and the protected-author test as an inlined `EXISTS`, so per-row cost is a few microseconds (measured: 1,500-row scan 91 ms → 1.8 ms). View counts come from `transmission_stats` (trigger-maintained) instead of `count(*)` per post. Search ranks the newest 300 full-text matches (prefix match on the last word); typeahead uses `search(q, 'suggest')` (beings, tags, communities — no posts). Load-test results: `docs/reports/performance.md`.
 
 ## Realtime
-`notifications` (own rows) and `messages` (member rows) drive unread badges; feed shows a "See N new transmissions" pill instead of shifting the list; presence channel gives the real "here now" count; typing indicators use broadcast (no DB writes).
+No unfiltered `postgres_changes` subscriptions (each would make Realtime run an RLS check per online client per insert):
+- new public top-level posts → trigger broadcast on public topic `feed:public` (`{id, author_id}` only; content is fetched through RLS) → "See N new transmissions" pill;
+- new DMs → trigger broadcast on private topic `user:<member id>` (`{conversation_id, message_id, sender_id}`, no ciphertext), authorised by the `realtime.messages` policy "user topic: own inbox" → unread badge and inbox;
+- `notifications` filtered by `user_id`, thread-level subscriptions filtered by `conversation_id`;
+- presence (random per-tab keys, never user ids) gives the "here now" count; typing indicators use private broadcast `dm:<id>` (no DB writes).
