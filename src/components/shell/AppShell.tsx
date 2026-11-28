@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Feather, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut } from "lucide-react";
+import { Feather, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
@@ -45,6 +45,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     `flex h-9 w-9 items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors xl:w-auto xl:flex-1 ${on ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:text-ab-text"}`;
   // Full-screen creation surfaces and chat have their own primary actions.
   const hideFab = ["/messages", "/beams", "/create", "/studio"].some((p) => pathname === p || pathname.startsWith(p + "/"));
+  // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. On the feed the right rail
+  // takes over from lg, so the stack shows only between md and lg there.
+  const isFeed = pathname === "/" || pathname === "/feed";
+  const fabCircle = "flex h-12 w-12 items-center justify-center rounded-full border border-ab-line bg-ab-bg text-ab-text shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition-colors hover:bg-ab-surf2";
 
   return (
     <>
@@ -194,6 +198,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button onClick={openCompose} aria-label="Post" className="fixed bottom-[72px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-[0_8px_24px_rgba(0,0,0,0.5)] md:hidden">
           <Feather className="h-6 w-6" strokeWidth={2} />
         </button>
+      ) : null}
+      {!hideFab ? (
+        <div className={`fixed bottom-24 right-4 z-40 hidden flex-col gap-2 md:bottom-6 md:flex ${isFeed ? "lg:hidden" : ""}`}>
+          <Link href="/ali" aria-label="Ali" title="Ali" aria-current={pathname === "/ali" ? "page" : undefined} className={fabCircle}><AliGlyph size={24} /></Link>
+          <Link href="/messages" aria-label="Chat" title="Chat" className={fabCircle}><MessageCircle className="h-6 w-6" strokeWidth={1.75} aria-hidden /></Link>
+        </div>
       ) : null}
       <CreateSheet />
       <ComposeModal />

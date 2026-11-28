@@ -9,7 +9,8 @@ import type { AppError } from "@/lib/errors";
 import type { DeviceIdentity } from "./crypto";
 import { markConversationRead, respondMessageRequest, setBlock } from "./api";
 import { useThread } from "./useThread";
-import { useSafetyNumber } from "./useSafetyNumber";
+import { useSafetyNumbers, type Safety } from "./useSafetyNumber";
+import { DM_MEMBERS_CHANGED, memberHandles, memberNames } from "./members";
 import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
 import { ChatInfoDrawer } from "./ChatInfoDrawer";
@@ -33,9 +34,14 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
   onToggleMute: () => void; onTogglePin: () => void; onHide: (messageId: string) => void;
   onRefresh: () => Promise<unknown>; onRead: () => void; onLeave: () => void; onBack: () => void;
 }) {
-  const peer = conv.members[0] ?? null;
+  // members excludes me. One-to-one actions (block, call, receipts) use `peer`; everything that says who
+  // can read the chat (header, safety numbers) lists every member, so nobody can hide behind members[0].
+  const members = conv.members;
+  const peer = members[0] ?? null;
+  const multi = members.length > 1;
   const t = useThread({ conv, identity, uid, onRead, onMembersChanged: () => void onRefresh() });
-  const { safety, setVerified } = useSafetyNumber(identity, peer);
+  const { safety: safetyById, setVerified } = useSafetyNumbers(identity, members);
+  const safetyOf = (id: string): Safety => safetyById[id] ?? { state: "loading" };
   const [showSafety, setShowSafety] = useState(false);
   const [info, setInfo] = useState(false);
   const [call, setCall] = useState<"audio" | "video" | null>(null);
@@ -123,6 +129,9 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
     catch (e) { toast.error("Couldn't unblock", (e as AppError).message); }
   };
 
+  const keyChangedFor = members.filter((m) => t.keyChanged.includes(m.id));
+  const safety: Safety = peer ? safetyOf(peer.id) : { state: "no-key" };
+  const typingName = t.typing ? members.find((m) => m.id === t.typing)?.display_name : undefined;
   const lastMine = [...visible].reverse().find((m) => m.mine && m.status === "sent");
   const peerReadAt = peer ? t.readAt[peer.id] : undefined;
   const peerReadMs = peerReadAt ? Date.parse(peerReadAt) : 0;
@@ -130,7 +139,14 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
   const peerText = (m: ChatMessage) => (m.text || "").trim();
 
   let notice: ReactNode = null;
-  if (pendingForMe) {
+  if (t.membersChanged) {
+    notice = (
+      <div role="alert" className="flex items-start gap-2 border-t border-ab-line px-4 py-4 text-[14px] text-ab-text">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-ab-danger" strokeWidth={2} />
+        <p className="min-w-0"><span className="font-bold">{DM_MEMBERS_CHANGED}.</span> <span className="text-ab-muted">Nothing is encrypted to this chat any more. Members: {members.length ? memberHandles(members) : "none"}.</span></p>
+      </div>
+    );
+  } else if (pendingForMe) {
     notice = (
       <div className="border-t border-ab-line px-4 py-3">
         <p className="text-[15px] font-bold text-ab-text">{peer?.display_name ?? "Someone"} wants to message you</p>
@@ -169,10 +185,14 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
       <div className="flex h-[53px] shrink-0 items-center gap-3 border-b border-ab-line px-3">
         <button type="button" onClick={onBack} aria-label="Back to chats" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08] md:hidden"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></button>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold text-ab-text">{peer?.display_name ?? "Conversation"}{peer?.is_demo ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Demo</span> : null}</h2>
-          <p className="flex items-center gap-1 truncate text-[12px] text-ab-muted"><Lock className="h-3 w-3 shrink-0" strokeWidth={2} />Encrypted · {peer ? `@${peer.handle}` : ""}{peer?.request_state === "pending" ? " · Request sent" : ""}</p>
+          <h2 className="truncate text-[17px] font-bold text-ab-text">{members.length ? memberNames(members) : "Conversation"}{members.some((m) => m.is_demo) ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Demo</span> : null}</h2>
+          {t.membersChanged ? (
+            <p className="flex items-center gap-1 truncate text-[12px] font-semibold text-ab-danger"><ShieldAlert className="h-3 w-3 shrink-0" strokeWidth={2} />Members changed · {memberHandles(members)}</p>
+          ) : (
+            <p className="flex items-center gap-1 truncate text-[12px] text-ab-muted"><Lock className="h-3 w-3 shrink-0" strokeWidth={2} />Encrypted · {memberHandles(members)}{!multi && peer?.request_state === "pending" ? " · Request sent" : ""}</p>
+          )}
         </div>
-        {peer ? (
+        {peer && !multi ? (
           <>
             <button type="button" onClick={() => setCall("audio")} aria-label="Voice call" title="Voice call" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><Phone className="h-5 w-5" strokeWidth={1.75} /></button>
             <button type="button" onClick={() => setCall("video")} aria-label="Video call" title="Video call" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><Video className="h-5 w-5" strokeWidth={1.75} /></button>
@@ -183,21 +203,28 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
       </div>
 
       {showSafety ? (
-        <div className="shrink-0 border-b border-ab-line bg-ab-surf px-4 py-3">
-          <p className="text-[13px] font-bold text-ab-text">Safety number{safety.state === "ready" && safety.verified ? " · Verified" : ""}</p>
-          {safety.state === "ready" ? (
-            <>
-              <p className="mt-1 break-words font-mono text-[15px] tracking-wider text-ab-ink" data-testid="safety-number">{safety.number}</p>
-              <p className="mt-1 text-[12px] text-ab-muted">Compare this number with your contact. If it matches on both devices, the conversation is secure.</p>
-            </>
-          ) : <p className="mt-1 text-[12px] text-ab-muted">{safety.state === "loading" ? "Computing…" : `Not available until ${peerName} sets up encryption.`}</p>}
+        <div className="max-h-[40vh] shrink-0 overflow-y-auto border-b border-ab-line bg-ab-surf px-4 py-3">
+          <p className="text-[13px] font-bold text-ab-text">{multi ? `Safety numbers · ${members.length} members can read this chat` : "Safety number"}{!multi && safety.state === "ready" && safety.verified ? " · Verified" : ""}</p>
+          {members.map((m) => {
+            const s = safetyOf(m.id);
+            return (
+              <div key={m.id} className={multi ? "mt-2" : undefined}>
+                {multi ? <p className="mt-1 truncate text-[12px] font-semibold text-ab-text">{m.display_name} <span className="font-normal text-ab-muted">@{m.handle}</span>{s.state === "ready" && s.verified ? " · Verified" : ""}</p> : null}
+                {s.state === "ready" ? <p className="mt-1 break-words font-mono text-[15px] tracking-wider text-ab-ink" data-testid="safety-number">{s.number}</p>
+                  : <p className="mt-1 text-[12px] text-ab-muted">{s.state === "loading" ? "Computing…" : `Not available until @${m.handle} sets up encryption.`}</p>}
+              </div>
+            );
+          })}
+          {members.some((m) => safetyOf(m.id).state === "ready") ? (
+            <p className="mt-1 text-[12px] text-ab-muted">{multi ? "Compare each number with that being. Everyone listed here can read messages sent in this chat." : "Compare this number with your contact. If it matches on both devices, the conversation is secure."}</p>
+          ) : null}
         </div>
       ) : null}
 
-      {peer && t.keyChanged.includes(peer.id) && !keyNoticeHidden ? (
+      {keyChangedFor.length > 0 && !keyNoticeHidden ? (
         <div className="flex shrink-0 items-start gap-2 border-b border-ab-line bg-ab-surf px-4 py-2.5 text-[13px] text-ab-text">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-ab-ink" strokeWidth={2} />
-          <p className="min-w-0 flex-1">{peerName}&apos;s safety number changed. This happens when they set up encryption on a new device. <button type="button" onClick={() => setShowSafety(true)} className="font-bold underline">View it</button></p>
+          <p className="min-w-0 flex-1">{keyChangedFor.length === 1 ? `@${keyChangedFor[0].handle}'s safety number changed.` : `Safety numbers changed for ${memberHandles(keyChangedFor)}.`} This happens when they set up encryption on a new device. <button type="button" onClick={() => setShowSafety(true)} className="font-bold underline">View it</button></p>
           <button type="button" onClick={() => setKeyNoticeHidden(true)} aria-label="Dismiss" className="text-ab-muted"><X className="h-4 w-4" strokeWidth={2} /></button>
         </div>
       ) : null}
@@ -232,10 +259,10 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
             </div>
           );
         })}
-        {t.typing && peer ? <p className="pl-1 pt-1 text-[13px] text-ab-muted" aria-live="polite">{peer.display_name} is typing…</p> : null}
+        {typingName ? <p className="pl-1 pt-1 text-[13px] text-ab-muted" aria-live="polite">{typingName} is typing…</p> : null}
       </div>
 
-      {peer?.request_state === "pending" && !pendingForMe && !notice ? (
+      {!multi && peer?.request_state === "pending" && !pendingForMe && !notice ? (
         <p className="shrink-0 border-t border-ab-line px-4 pt-2 text-[12px] text-ab-muted">Message request: {peerName} will see your messages in their requests and can accept or decline.</p>
       ) : null}
       {notice ?? (
@@ -244,8 +271,8 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
       )}
 
       {info && peer ? (
-        <ChatInfoDrawer peer={peer} muted={muted} pinned={pinned} safety={safety} deviceFp={identity.fingerprint}
-          onToggleMute={onToggleMute} onTogglePin={onTogglePin} onVerify={(on) => void setVerified(on)}
+        <ChatInfoDrawer members={members} muted={muted} pinned={pinned} safety={safetyById} deviceFp={identity.fingerprint} membersChanged={t.membersChanged}
+          onToggleMute={onToggleMute} onTogglePin={onTogglePin} onVerify={(id, on) => void setVerified(id, on)}
           onBlock={() => { setInfo(false); setConfirmBlock(true); }} onUnblock={() => { setInfo(false); void unblock(); }}
           onReport={() => { setInfo(false); setReport({ text: visible.filter((m) => !m.mine && !m.locked).map(peerText).filter(Boolean).slice(-5).join("\n") }); }}
           onClose={() => setInfo(false)} />

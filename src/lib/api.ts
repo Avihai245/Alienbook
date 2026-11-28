@@ -117,7 +117,9 @@ export async function saveNotificationPrefs(userId: string, patch: Record<string
 }
 
 // ── search & discovery ───────────────────────────────────────────────
-export const search = (q: string, kind: "all" | "beings" | "posts" | "tags" | "communities" = "all", limit = 20) =>
+/** "suggest" is the typeahead: beings, tags and communities only (posts stays empty, no full-text scan). */
+export type SearchKind = "all" | "beings" | "posts" | "tags" | "communities" | "suggest";
+export const search = (q: string, kind: SearchKind = "all", limit = 20) =>
   rpc<{ beings: Profile[]; posts: Post[]; tags: { tag: string; count: number }[]; communities: Community[] }>("search", { _q: q, _kind: kind, _limit: limit });
 export const getTrending = (hours = 72) =>
   rpc<{ hashtags: { tag: string; count: number }[]; frequencies: { tag: string; count: number }[] }>("get_trending", { _hours: hours });

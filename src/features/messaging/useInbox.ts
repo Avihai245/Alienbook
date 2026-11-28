@@ -1,12 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
-import { getInbox } from "./api";
+import { subscribeUserTopic } from "@/lib/userTopic";
+import { fetchMessage, getInbox } from "./api";
 import type { InboxConversation, MessageRow } from "./types";
 
-// One realtime stream of message INSERTs (RLS limits it to my conversations) fans out to the list
-// and to the open thread.
+// New messages arrive as ids on my private `user:<uid>` broadcast topic (shared with the unread badge).
+// Each one is fetched once through RLS, then fanned out to the list and to the open thread.
 type Listener = (row: MessageRow) => void;
 const listeners = new Set<Listener>();
 export function onMessageInsert(l: Listener) { listeners.add(l); return () => { listeners.delete(l); }; }
@@ -43,30 +43,38 @@ export function useInbox(uid: string, openId: string | null) {
 
   useEffect(() => {
     void load();
-    const ch = supabase()
-      .channel(`chat-inbox:${uid}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (p) => {
-        const row = p.new as MessageRow;
-        listeners.forEach((l) => l(row));
-        setConvs((prev) => {
-          if (!prev) return prev;
-          const i = prev.findIndex((c) => c.id === row.conversation_id);
-          if (i < 0) { scheduleReload(); return prev; }
-          const c = prev[i];
-          const incoming = row.sender_id !== uid && row.conversation_id !== openRef.current;
-          const next: InboxConversation = {
-            ...c, last_message_at: row.created_at, unread: c.unread + (incoming ? 1 : 0),
-            last_message: { id: row.id, sender_id: row.sender_id, ciphertext: row.ciphertext, nonce: row.nonce, media_type: row.media_type, created_at: row.created_at },
-          };
-          return [next, ...prev.slice(0, i), ...prev.slice(i + 1)];
-        });
-      })
-      .subscribe((status) => { if (status === "SUBSCRIBED") void load(); });
+    let alive = true;
+    const apply = (row: MessageRow) => {
+      listeners.forEach((l) => l(row));
+      setConvs((prev) => {
+        if (!prev) return prev;
+        const i = prev.findIndex((c) => c.id === row.conversation_id);
+        if (i < 0) { scheduleReload(); return prev; }
+        const c = prev[i];
+        // Fetches can finish out of order, and a message is only counted once.
+        if (c.last_message?.id === row.id || (c.last_message && c.last_message.created_at > row.created_at)) return prev;
+        const incoming = row.sender_id !== uid && row.conversation_id !== openRef.current;
+        const next: InboxConversation = {
+          ...c, last_message_at: row.created_at, unread: c.unread + (incoming ? 1 : 0),
+          last_message: { id: row.id, sender_id: row.sender_id, ciphertext: row.ciphertext, nonce: row.nonce, media_type: row.media_type, created_at: row.created_at },
+        };
+        return [next, ...prev.slice(0, i), ...prev.slice(i + 1)];
+      });
+    };
+    const off = subscribeUserTopic(uid, {
+      onSubscribed: () => void load(),
+      onMessage: (e) => {
+        fetchMessage(e.message_id)
+          .then((row) => { if (!alive) return; if (row) apply(row); else scheduleReload(); })
+          .catch(() => { if (alive) scheduleReload(); });
+      },
+    });
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     return () => {
-      void supabase().removeChannel(ch);
+      alive = false;
+      off();
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
       if (reloadTimer.current) clearTimeout(reloadTimer.current);

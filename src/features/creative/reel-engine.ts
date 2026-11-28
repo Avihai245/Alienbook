@@ -3,21 +3,13 @@
 // Live 540×960 canvas compositing (filters, FX, text, captions, synthesized music, animated scene
 // templates) and burn-in export to WebM through captureStream + MediaRecorder. Fully on-device.
 import { CL, FAM, ROWS } from "./templates-data";
+import { PRESETS, pickRecorderMime, type PresetKey } from "./presets";
+
+// Filter presets and the recorder MIME pick live in ./presets so screens that only need those
+// (Being Studio) do not pull in the scene templates and the engine.
+export { PRESETS, pickRecorderMime, type PresetKey };
 
 export const W = 540, H = 960;
-
-export type PresetKey = "none" | "pleiadian" | "sirian" | "lyran" | "reptilian" | "aurora" | "solar" | "dream" | "void";
-export const PRESETS: Record<PresetKey, { name: string; f: (k: number) => string; tint: string | null }> = {
-  none: { name: "Original", f: () => "", tint: null },
-  pleiadian: { name: "Pleiadian", f: (k) => `saturate(${1 + 0.35 * k}) hue-rotate(${-18 * k}deg) brightness(${1 + 0.08 * k}) contrast(${1 + 0.06 * k})`, tint: "#7ec8e3" },
-  sirian: { name: "Sirian", f: (k) => `hue-rotate(${14 * k}deg) saturate(${1 + 0.3 * k}) contrast(${1 + 0.15 * k})`, tint: "#3a5bff" },
-  lyran: { name: "Lyran", f: (k) => `sepia(${0.4 * k}) saturate(${1 + 0.5 * k}) brightness(${1 + 0.07 * k})`, tint: "#ffb14a" },
-  reptilian: { name: "Reptilian", f: (k) => `hue-rotate(${55 * k}deg) saturate(${1 + 0.6 * k}) contrast(${1 + 0.25 * k})`, tint: "#3fd07d" },
-  aurora: { name: "Aurora", f: (k) => `hue-rotate(${110 * k}deg) saturate(${1 + 0.8 * k}) brightness(${1 + 0.05 * k})`, tint: "#b58cff" },
-  solar: { name: "Solar", f: (k) => `sepia(${0.55 * k}) saturate(${1 + 0.6 * k}) brightness(${1 + 0.1 * k})`, tint: "#ffd24a" },
-  dream: { name: "Dream", f: (k) => `blur(${1.2 * k}px) brightness(${1 + 0.1 * k}) saturate(${1 + 0.2 * k})`, tint: "#ff9ad5" },
-  void: { name: "Void", f: (k) => `grayscale(${k}) contrast(${1 + 0.3 * k}) brightness(${1 - 0.15 * k})`, tint: null },
-};
 
 export const TRACKS = [
   { id: "none", name: "No music", note: "" }, { id: "drift", name: "Ambient Drift", note: "Slow pads" }, { id: "heart", name: "528 Hz Heart", note: "Solfeggio tone" },
@@ -104,11 +96,6 @@ function synth(ctx: AudioContext, out: AudioNode, id: string) {
     try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(g.gain.value, ctx.currentTime); g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.25); } catch { /* closed */ }
     setTimeout(() => nodes.forEach((n) => { try { (n as AudioScheduledSourceNode).stop?.(); n.disconnect(); } catch { /* already stopped */ } }), 400);
   };
-}
-
-export function pickRecorderMime() {
-  if (typeof MediaRecorder === "undefined") return undefined;
-  return ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m));
 }
 
 export class ReelEngine {

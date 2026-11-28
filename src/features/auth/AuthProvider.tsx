@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/client";
 import { getMyProfile, getUnreadCounts, touchActivity } from "@/lib/api";
+import { closeUserTopic, subscribeUserTopic } from "@/lib/userTopic";
 import type { MyProfile, UnreadCounts } from "@/lib/types";
 
 type AuthState = {
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const { data: sub } = sb.auth.onAuthStateChange((_event, s) => {
       setSession(s);
-      if (s) { void refreshProfile(); } else { setProfile(null); setUnread(EMPTY); }
+      if (s) { void refreshProfile(); } else { setProfile(null); setUnread(EMPTY); closeUserTopic(); }
     });
     return () => { alive = false; sub.subscription.unsubscribe(); };
   }, [refreshProfile]);
@@ -67,15 +68,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!uid) return;
     if (touched.current !== uid) { touched.current = uid; void touchActivity(); }
     void refreshUnread();
-    // Realtime: RLS limits these streams to rows this being may read.
+    // One message usually fires both streams below (the message and its notification): coalesce.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const soon = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { timer = null; void refreshUnread(); }, 250);
+    };
+    // Realtime: my own notification rows (filtered by user_id, so only my rows are RLS-checked)…
     const ch = supabase()
       .channel(`unread:${uid}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, () => void refreshUnread())
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => void refreshUnread())
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, soon)
       .subscribe();
+    // …and new messages in my conversations, broadcast by the database to my private `user:<uid>` topic.
+    const off = subscribeUserTopic(uid, { onMessage: soon, onSubscribed: soon });
     const onFocus = () => void refreshUnread();
     window.addEventListener("focus", onFocus);
-    return () => { void supabase().removeChannel(ch); window.removeEventListener("focus", onFocus); };
+    return () => {
+      off();
+      if (timer) clearTimeout(timer);
+      void supabase().removeChannel(ch);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [uid, refreshUnread]);
 
   const signOut = useCallback(async () => {

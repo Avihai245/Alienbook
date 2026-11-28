@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
-import { BellOff, Lock, Pin, Search, SquarePen } from "lucide-react";
+import { BellOff, Lock, Pin, Search, ShieldAlert, SquarePen } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useNow } from "@/lib/useNow";
@@ -9,6 +9,7 @@ import type { AppError } from "@/lib/errors";
 import type { DeviceIdentity } from "./crypto";
 import { previewOf } from "./decrypt";
 import { chatTime } from "./format";
+import { dmMembersChanged, memberNames } from "./members";
 import type { InboxConversation } from "./types";
 
 export type Filter = "all" | "unread" | "requests";
@@ -31,7 +32,9 @@ const Row = memo(function Row({ c, active, identity, uid, muted, pinned }: { c: 
   const sub = usePreview(c, identity, uid);
   useNow();
   const unread = c.unread > 0 && c.request_state === "accepted";
-  const title = peer?.display_name ?? c.title ?? "Conversation";
+  // Every member is named (members excludes me), so an unexpected extra member is visible in the list.
+  const title = c.members.length ? memberNames(c.members) : c.title ?? "Conversation";
+  const changed = dmMembersChanged(c);
   return (
     <Link href={`/messages/${c.id}`} aria-current={active ? "page" : undefined}
       className={`flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.04] ${active ? "bg-ab-text/[0.06]" : ""}`}>
@@ -39,7 +42,8 @@ const Row = memo(function Row({ c, active, identity, uid, muted, pinned }: { c: 
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-[15px] ${unread ? "font-extrabold" : "font-bold"} text-ab-text`}>
-            {title}{peer?.is_demo ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Demo</span> : null}
+            {changed ? <ShieldAlert className="mr-1 inline h-4 w-4 align-[-2px] text-ab-danger" strokeWidth={2} aria-label="Members changed" /> : null}
+            {title}{c.members.some((m) => m.is_demo) ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Demo</span> : null}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             {pinned ? <Pin className="h-3.5 w-3.5 text-ab-muted" strokeWidth={2} aria-label="Pinned" /> : null}

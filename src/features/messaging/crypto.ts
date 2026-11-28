@@ -155,7 +155,8 @@ export async function encryptMessage(args: {
 }
 
 export class DecryptError extends Error {
-  constructor(public reason: "legacy" | "not-for-device" | "corrupt") { super(reason); }
+  readonly reason: "legacy" | "not-for-device" | "corrupt";
+  constructor(reason: "legacy" | "not-for-device" | "corrupt") { super(reason); this.reason = reason; }
 }
 
 export type Decrypted = { payload: Payload; senderKey: string; mediaKey: CryptoKey };

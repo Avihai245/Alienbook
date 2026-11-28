@@ -16,6 +16,17 @@ type Option =
   | { kind: "being"; being: Profile }
   | { kind: "community"; community: Pick<Community, "id" | "slug" | "name" | "member_count"> };
 
+type Suggestions = { q: string; beings: Profile[]; tags: { tag: string; count: number }[]; communities: Option[] };
+
+/** Typeahead needs 2+ characters after a leading # or @ (1-character lookups can't use an index). */
+const canSuggest = (term: string) => term.replace(/^[#@]/, "").length >= 2;
+const CACHE_MAX = 30;
+function remember(cache: Map<string, Suggestions>, key: string, value: Suggestions) {
+  cache.delete(key);
+  cache.set(key, value);
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+}
+
 // Recent searches stay on this device, per account.
 const recentKey = () => `ab_recent_searches:${currentUid()}`;
 function readRecent(): string[] { try { const v = JSON.parse(localStorage.getItem(recentKey()) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 6) : []; } catch { return []; } }
@@ -33,7 +44,7 @@ export function SearchBox({ value, onSubmit, placeholder = "Search posts, beings
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [loading, setLoading] = useState(false);
-  const [res, setRes] = useState<{ q: string; beings: Profile[]; tags: { tag: string; count: number }[]; communities: Option[] } | null>(null);
+  const [res, setRes] = useState<Suggestions | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const wrap = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -42,19 +53,33 @@ export function SearchBox({ value, onSubmit, placeholder = "Search posts, beings
   useEffect(() => setQ(value), [value]);
   useEffect(() => { if (open) setRecent(readRecent()); }, [open]);
 
-  // Debounced suggestions (250 ms). Responses for stale input are dropped.
+  // Debounced suggestions (200 ms) from search(_kind 'suggest'): beings, tags and communities, never the
+  // posts full-text search (that runs once the query is submitted, on the results page). Every request
+  // gets a sequence number and only the newest one may update the list, so slow, out-of-order responses
+  // for earlier keystrokes are dropped. Recent answers are cached for backspacing.
+  const seq = useRef(0);
+  const cache = useRef(new Map<string, Suggestions>());
   useEffect(() => {
     const term = q.trim();
-    if (!open || term.length < 1 || (term.startsWith("#") && term.length < 2)) { setRes(null); setLoading(false); return; }
+    const mine = ++seq.current;
+    if (!open || !canSuggest(term)) { setRes(null); setLoading(false); return; }
+    const hit = cache.current.get(term.toLowerCase());
+    if (hit) { setRes({ ...hit, q: term }); setLoading(false); return; }
     setLoading(true);
-    let live = true;
     const t = setTimeout(() => {
-      search(term, "all", 5)
-        .then((r) => { if (live) setRes({ q: term, beings: r.beings.slice(0, 5), tags: r.tags.slice(0, 4), communities: r.communities.slice(0, 3).map((c) => ({ kind: "community", community: c }) as Option) }); })
-        .catch(() => { if (live) setRes(null); })
-        .finally(() => { if (live) setLoading(false); });
-    }, 250);
-    return () => { live = false; clearTimeout(t); };
+      search(term, "suggest", 5)
+        .then((r) => {
+          const s: Suggestions = {
+            q: term, beings: r.beings.slice(0, 5), tags: r.tags.slice(0, 4),
+            communities: r.communities.slice(0, 3).map((c) => ({ kind: "community", community: c }) as Option),
+          };
+          remember(cache.current, term.toLowerCase(), s);
+          if (mine === seq.current) setRes(s);
+        })
+        .catch(() => { if (mine === seq.current) setRes(null); })
+        .finally(() => { if (mine === seq.current) setLoading(false); });
+    }, 200);
+    return () => clearTimeout(t);
   }, [q, open]);
 
   useEffect(() => {

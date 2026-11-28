@@ -11,7 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/Spinner";
 import type { AppError } from "@/lib/errors";
 import type { Visibility } from "@/lib/types";
-import { OverlayEditor, OverlayLayer, chip } from "./OverlayEditor";
+import { LazyOverlayEditor, OverlayLayer, chip } from "./OverlayLayer";
 import { drawOverlays, type Overlay } from "./overlays";
 import { canvasFilterSupported, canvasToBlob, publishCreation } from "./publish";
 
@@ -250,7 +250,7 @@ export function PostStudio() {
                           <button onClick={() => upItem({ adj: { ...NO_ADJ }, filter: "none" })} className="mt-3 text-[13px] font-semibold text-ab-muted underline underline-offset-4 hover:text-ab-text">Reset all</button>
                         </>
                       ) : null}
-                      {tab === "overlays" ? <OverlayEditor overlays={it.overlays} selected={sel} onSelect={setSel} setOverlays={setOverlays} species={profile?.species} /> : null}
+                      {tab === "overlays" ? <LazyOverlayEditor overlays={it.overlays} selected={sel} onSelect={setSel} setOverlays={setOverlays} species={profile?.species} /> : null}
                       {!filterOk.current && (tab === "filters" || tab === "adjust") ? <p className="mt-3 text-[12px] text-ab-muted">This browser can&apos;t bake filters into the exported photo; it will be posted without them.</p> : null}
                     </>
                   ) : null}

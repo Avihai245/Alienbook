@@ -1,17 +1,18 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, Flame, Clock, TrendingUp, Trophy, ChevronDown, Check, ArrowUp } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Composer } from "@/features/posts/Composer";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner, CenterSpinner } from "@/components/ui/Spinner";
-import { supabase } from "@/lib/supabase/client";
 import type { FeedKind, Post } from "@/lib/types";
 import { useFeed, useSentinel } from "./useFeed";
 import { BurstRail } from "./BurstRail";
 import { RightRail } from "./RightRail";
 import { TopicsRow } from "./TopicsRow";
+import { BeingsCarousel, useBeingSuggestions } from "./BeingsCarousel";
+import { onNewPublicPost } from "./publicFeed";
 
 // SORTS_V2 from the design (S:2969).
 const SORTS: { key: FeedKind; label: string; icon: typeof Sparkles }[] = [
@@ -42,16 +43,25 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   const feed = useFeed(kind, { enabled: !authLoading, initial: kind === "latest" ? initial : undefined });
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
 
-  // Realtime: count new top-level transmissions; show a pill instead of shifting the list.
-  useEffect(() => {
-    const ch = supabase().channel("feed:new")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "transmissions" }, (p) => {
-        const row = p.new as { parent_id: string | null; author_id: string };
-        if (!row.parent_id && row.author_id !== user?.id) setFresh((n) => n + 1);
-      })
-      .subscribe();
-    return () => { void supabase().removeChannel(ch); };
-  }, [user?.id]);
+  // Realtime: the database broadcasts each new top-level public post on "feed:public" ({ id, author_id }).
+  // Count them (once each, never our own) and show a pill instead of shifting the list.
+  const freshIds = useRef(new Set<string>());
+  const resetFresh = () => { freshIds.current.clear(); setFresh(0); };
+  useEffect(() => onNewPublicPost(({ id, author_id }) => {
+    // The Following tab only shows followed beings, so a count of every new public post would mislead there.
+    if (tab !== "foryou" || author_id === user?.id || freshIds.current.has(id)) return;
+    freshIds.current.add(id);
+    setFresh(freshIds.current.size);
+  }), [user?.id, tab]);
+  const showFresh = () => {
+    resetFresh();
+    if (sort !== "latest") { setSort("latest"); persist("ab_feed_sort", "latest"); } else feed.reload();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // "Beings tuned to your frequency" sits before the 5th card on For you (design: sugBefore at i === 4).
+  const beings = useBeingSuggestions();
+  const sugAt = tab === "foryou" && beings.length > 0 ? (feed.items.length > 4 ? 4 : feed.done && !feed.loading && feed.items.length > 0 ? feed.items.length : -1) : -1;
 
   const sortMeta = useMemo(() => SORTS.find((s) => s.key === sort) ?? SORTS[0], [sort]);
   const tabCls = (on: boolean) => `relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${on ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`;
@@ -67,7 +77,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               <div className="flex items-center">
                 <div role="tablist" aria-label="Feed" className="flex flex-1">
                   {(["foryou", "following"] as const).map((t) => (
-                    <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); persist("ab_feed_tab", t); setFresh(0); }} className={tabCls(tab === t)}>
+                    <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); persist("ab_feed_tab", t); resetFresh(); }} className={tabCls(tab === t)}>
                       {t === "foryou" ? "For you" : "Following"}
                       {tab === t ? <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
                     </button>
@@ -101,14 +111,20 @@ export function FeedView({ initial }: { initial?: Post[] }) {
 
             {fresh > 0 ? (
               <div className="sticky top-[110px] z-10 flex justify-center md:top-[60px]">
-                <button onClick={() => { setFresh(0); if (kind !== "latest") { setSort("latest"); persist("ab_feed_sort", "latest"); } else feed.reload(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                <button onClick={showFresh}
                   className="mt-2 flex items-center gap-1.5 rounded-full bg-ab-accent px-4 py-2 text-[14px] font-bold text-ab-onaccent shadow-[0_6px_24px_rgba(0,0,0,0.35)]">
                   <ArrowUp className="h-4 w-4" />See {fresh} new {fresh === 1 ? "transmission" : "transmissions"}
                 </button>
               </div>
             ) : null}
 
-            {feed.items.map((p) => <TransmissionCard key={p.id + (p.reposted_by?.handle ?? "")} post={p} />)}
+            {feed.items.map((p, i) => (
+              <Fragment key={p.id + (p.reposted_by?.handle ?? "")}>
+                {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
+                <TransmissionCard post={p} />
+              </Fragment>
+            ))}
+            {sugAt >= 0 && sugAt === feed.items.length ? <BeingsCarousel beings={beings} /> : null}
 
             {feed.loading && feed.items.length === 0 ? <FeedSkeleton /> : null}
             {feed.error && feed.items.length === 0 ? (

@@ -14,7 +14,7 @@ import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
 import type { Visibility } from "@/lib/types";
-import { chip } from "./OverlayEditor";
+import { chip } from "./OverlayLayer";
 import { CATALOG, CATS, PRESETS, ReelEngine, SCENES, TRACKS, fillTokens, sceneThumb, type Caption, type FxKey, type Params, type PresetKey, type TextLayer } from "./reel-engine";
 import { publishCreation } from "./publish";
 

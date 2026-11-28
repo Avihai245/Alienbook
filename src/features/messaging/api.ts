@@ -26,6 +26,13 @@ export async function fetchMessages(conversationId: string, before?: { created_a
   return (data ?? []) as MessageRow[];
 }
 
+/** One message by id (RLS: members only). null when it is gone or not visible to me. */
+export async function fetchMessage(id: string): Promise<MessageRow | null> {
+  const { data, error } = await supabase().from("messages").select(MESSAGE_COLS).eq("id", id).maybeSingle();
+  if (error) throw toAppError(error);
+  return (data as MessageRow | null) ?? null;
+}
+
 export async function insertMessage(row: Omit<MessageRow, "created_at">): Promise<MessageRow> {
   const { data, error } = await supabase().from("messages").insert(row).select(MESSAGE_COLS).single();
   if (error) throw toAppError(error);

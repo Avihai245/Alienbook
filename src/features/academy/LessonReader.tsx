@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Fragment, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, CircleCheck, Headphones, Lock } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
 import { CenterSpinner } from "@/components/ui/Spinner";
@@ -10,9 +10,10 @@ import { toast } from "@/components/ui/toast";
 import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
 import { paragraphs, takeaways, wordCount, readMinutes } from "./content";
-import { completeLesson, uncompleteLesson } from "./api";
+import { completeLesson, startCourse, uncompleteLesson } from "./api";
 import { Shell, useLinkedCommunity, useStart } from "./CoursePage";
 import { LessonFigure } from "./LessonFigure";
+import { ListenPill, NarrationPlayer, useNarration } from "./Narration";
 import { useAcademy, type Course } from "./useAcademy";
 import { CourseArt } from "./ui";
 
@@ -40,7 +41,8 @@ export function LessonReader({ id, lessonId }: { id: string; lessonId: string })
   if (!c) return <Shell><EmptyState title="This course doesn't exist" body="The link may be mistyped, or the course was removed." action="Browse courses" href="/channels" /></Shell>;
   const idx = c.lessons.findIndex((l) => l.id === lessonId);
   if (idx < 0) return <Shell><EmptyState title="This lesson doesn't exist" body={`“${c.title}” has no lesson at this address.`} action="Back to the course" href={`/channels/${c.id}`} /></Shell>;
-  if (!c.unlocked) return <LockedLesson c={c} title={c.lessons[idx].title} onStarted={() => patch((d) => ({ ...d, channels: d.channels.map((x) => (x.id === c.id ? { ...x, unlocked: true, learners: x.learners + 1 } : x)) }))} />;
+  // Only paid courses gate their lessons; free courses can be read before enrolling.
+  if (!c.unlocked && c.price > 0) return <LockedLesson c={c} title={c.lessons[idx].title} onStarted={() => patch((d) => ({ ...d, channels: d.channels.map((x) => (x.id === c.id ? { ...x, unlocked: true, learners: x.learners + 1 } : x)) }))} />;
   return <Reader key={lessonId} c={c} idx={idx} onPatch={patch} />;
 }
 
@@ -79,7 +81,9 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
   const [reflection, setReflection] = useState("");
   const [fs, setFs] = useFontScale();
   const [cm] = useLinkedCommunity(c.community);
-  const paras = paragraphs(L.body);
+  const paras = useMemo(() => paragraphs(L.body), [L.body]);
+  const n = useNarration(paras);
+  const paraRefs = useRef<(HTMLParagraphElement | null)[]>([]);
   const take = takeaways(L.body);
   const words = wordCount(L.body);
   const prev = c.lessons[idx - 1], next = c.lessons[idx + 1];
@@ -90,10 +94,26 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
       : d.progress.filter((p) => !(p.channel_id === c.id && p.lesson_key === L.id)),
   }));
 
+  // Follow along: keep the paragraph being read in view.
+  useEffect(() => {
+    if (!n.follow || n.para < 0) return;
+    const el = paraRefs.current[n.para];
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, [n.para, n.follow]);
+
   const complete = async () => {
     if (!user || busy) return;
     setBusy(true);
     try {
+      // Progress is stored for enrolled learners. Reading a free course is open; recording the first
+      // completed lesson enrolls the learner (free, no Starseeds involved).
+      if (!c.unlocked) {
+        if (c.price > 0) return;
+        await startCourse(c.id);
+        onPatch((d) => ({ ...d, channels: d.channels.map((x) => (x.id === c.id ? { ...x, unlocked: true, learners: x.learners + 1 } : x)) }));
+      }
       await completeLesson(user.id, c.id, L.id);
       setDone(true);
       toast(next ? "Lesson complete" : "Course complete ✦", next ? `Next: ${next.title}` : `You finished ${c.title}.`);
@@ -137,24 +157,18 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
           <h1 className="mt-1 text-[34px] font-extrabold leading-[40px] tracking-[-0.025em] text-white @xl:text-[42px] @xl:leading-[46px]">{L.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-white/70">
             <span>{readMinutes(L.body)} min read</span><span>{words.toLocaleString("en-US")} words</span>{c.holder_handle ? <span>@{c.holder_handle}{c.holder?.is_demo ? " (demo)" : ""}</span> : null}
+            <ListenPill n={n} />
           </div>
         </div>
       </CourseArt>
 
       <article className="mx-auto max-w-[620px] px-6 pb-16 pt-8">
-        <div className="mb-6 overflow-hidden rounded-2xl border border-ab-line bg-ab-bg/90">
-          <div className="flex items-center gap-3 p-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ab-surf2 text-ab-muted"><Headphones className="h-5 w-5" strokeWidth={1.75} /></span>
-            <div className="min-w-0 flex-1"><p className="text-[15px] font-bold text-ab-text">Audio narration coming soon</p><p className="text-[12px] leading-4 text-ab-muted">Narrated lessons need a voice service that isn&apos;t connected yet. Read along for now.</p></div>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-ab-line px-3 py-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-ab-muted">Text size</span>
-            <span className="flex items-center gap-1">
-              <button onClick={() => setFs(fs - 0.1)} disabled={fs <= 0.85} aria-label="Smaller text" className="flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A-</button>
-              <button onClick={() => setFs(fs + 0.1)} disabled={fs >= 1.6} aria-label="Larger text" className="flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A+</button>
-            </span>
-          </div>
-        </div>
+        <NarrationPlayer n={n} color={c.color} textSize={
+          <span className="flex items-center gap-1">
+            <button onClick={() => setFs(fs - 0.1)} disabled={fs <= 0.85} aria-label="Smaller text" className="flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A-</button>
+            <button onClick={() => setFs(fs + 0.1)} disabled={fs >= 1.6} aria-label="Larger text" className="flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A+</button>
+          </span>
+        } />
 
         {take.length > 1 ? (
           <div className="mb-8 rounded-2xl border border-ab-line bg-ab-surf p-5">
@@ -165,9 +179,13 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
         {L.visual ? <LessonFigure v={L.visual} color={c.color} /> : null}
 
         <div className="space-y-6">
-          {paras.map((p, i) => i === 0 ? (
-            <p key={i} className="text-ab-text" style={p1Style}><DropCap text={p} color={c.color} /></p>
-          ) : <p key={i} className="text-ab-text2" style={pStyle}><Rich text={p} /></p>)}
+          {paras.map((p, i) => {
+            // The paragraph being read aloud gets a soft highlight in the course color.
+            const hl = n.para === i ? { background: c.color + "14", boxShadow: `0 0 0 8px ${c.color}14`, borderRadius: 6 } : undefined;
+            return i === 0 ? (
+              <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="text-ab-text transition-colors" style={{ ...p1Style, ...hl }}><DropCap text={p} color={c.color} /></p>
+            ) : <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="text-ab-text2 transition-colors" style={{ ...pStyle, ...hl }}><Rich text={p} /></p>;
+          })}
         </div>
 
         <div className="mt-12 rounded-2xl border border-ab-line p-5">
@@ -180,8 +198,10 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
             {done ? (
               <span className="flex items-center gap-3"><span className="flex h-11 items-center gap-2 text-[15px] font-bold text-ab-ink"><CircleCheck className="h-5 w-5" strokeWidth={2} />Completed</span>
                 <button onClick={undo} className="text-[13px] font-semibold text-ab-muted hover:text-ab-text hover:underline">Mark as not done</button></span>
-            ) : (
+            ) : user ? (
               <button onClick={complete} disabled={busy} className="flex h-11 items-center gap-2 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-50"><Check className="h-4 w-4" strokeWidth={3} />{busy ? "Saving…" : "Complete lesson"}</button>
+            ) : (
+              <Link href={`/auth?next=${encodeURIComponent(`/channels/${c.id}/${L.id}`)}`} className="flex h-11 items-center gap-2 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover">Sign in to save progress</Link>
             )}
             <Link href={next ? `/channels/${c.id}/${next.id}` : `/channels/${c.id}`} className="flex h-11 items-center gap-1.5 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]">{next ? "Next lesson" : "Back to path"}<ArrowRight className="h-4 w-4" strokeWidth={2} /></Link>
           </div>

@@ -7,6 +7,7 @@ import { decryptRows, rememberSent } from "./decrypt";
 import { notePeerKey } from "./keystore";
 import { onMessageInsert } from "./useInbox";
 import { imageSize, kindOf } from "./media";
+import { DM_MEMBERS_CHANGED, dmMembersChanged } from "./members";
 import {
   PAGE_SIZE, addReaction, fetchMessages, fetchReactions, insertMessage, markConversationRead, mediaPathFor, removeReaction, removeUpload, uploadEncrypted,
 } from "./api";
@@ -43,6 +44,10 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
   const acceptedRef = useRef(accepted);
   acceptedRef.current = accepted;
   const memberKeys = conv.members.map((m) => `${m.id}:${m.public_key ?? ""}`).join(",");
+  // C-1: never encrypt to a "dm" that has anything but exactly one other member.
+  const membersChanged = dmMembersChanged(conv);
+  const membersChangedRef = useRef(membersChanged);
+  membersChangedRef.current = membersChanged;
 
   // Trust store: every key this device has seen published for each member.
   useEffect(() => {
@@ -168,7 +173,7 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
   }, [conv.id, uid]);
 
   const notifyTyping = useCallback((on = true) => {
-    if (!acceptedRef.current) return; // a pending request doesn't reveal that it was opened
+    if (!acceptedRef.current || membersChangedRef.current) return; // a pending request doesn't reveal that it was opened
     const now = Date.now();
     if (on && now - lastTypingSent.current < 2500) return;
     lastTypingSent.current = on ? now : 0;
@@ -182,6 +187,7 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
     const text = input.text.slice(0, 4000);
     const file = input.file ?? null;
     if (!text.trim() && !file) return;
+    if (membersChangedRef.current) throw new Error(DM_MEMBERS_CHANGED);
     if (missingKeys.length) throw new Error("recipient-has-no-key");
     const id = crypto.randomUUID();
     let meta: MediaMeta | null = null;
@@ -220,6 +226,7 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
   }, [conv.id, identity, uid, memberKeys, notifyTyping]);
 
   const retry = useCallback(async (m: ChatMessage) => {
+    if (membersChangedRef.current) throw new Error(DM_MEMBERS_CHANGED);
     setMessages((cur) => cur.filter((x) => x.id !== m.id));
     await send({ text: m.text, file: m.localFile ?? null, fileName: m.media?.name, durationSec: m.media?.dur });
   }, [send]);
@@ -240,6 +247,6 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
 
   return {
     messages, status, error, hasMore, loadingOlder, loadOlder, reactions, readAt, typing, keyChanged,
-    send, retry, discard, toggleReaction, notifyTyping, missingKeys, markRead,
+    send, retry, discard, toggleReaction, notifyTyping, missingKeys, markRead, membersChanged,
   };
 }

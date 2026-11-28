@@ -33,8 +33,8 @@ export async function newUser(prefix: string, opts: { onboarded?: boolean } = {}
 
 export function cleanupUsers() {
   if (!created.length) return;
-  try { sql(`delete from auth.users where id in (${created.map(lit).join(",")})`); } catch (e) { console.warn("cleanup failed", e); }
-  created.length = 0;
+  // One statement per being: deleting several interlinked beings in one statement trips an FK ordering issue (QA-P3).
+  for (const id of created.splice(0)) { try { sql(`delete from auth.users where id = ${lit(id)}`); } catch (e) { console.warn("cleanup failed", id, String(e).slice(0, 300)); } }
 }
 
 export async function jwtOf(u: { email: string; password: string }) {

@@ -17,9 +17,9 @@ import { updateMyProfile } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/Spinner";
 import type { AppError } from "@/lib/errors";
-import { OverlayEditor, OverlayLayer, chip } from "./OverlayEditor";
+import { LazyOverlayEditor, OverlayLayer, chip } from "./OverlayLayer";
 import { drawOverlaysSync, loadImage, type Overlay } from "./overlays";
-import { PRESETS, pickRecorderMime, type PresetKey } from "./reel-engine";
+import { PRESETS, pickRecorderMime, type PresetKey } from "./presets";
 import { STAGE_H, STAGE_SCENES, STAGE_W, paintStage, rgba } from "./stage";
 import { canvasToBlob, publishCreation } from "./publish";
 
@@ -291,7 +291,7 @@ export function BeingStudio() {
           <div className="min-w-0 rounded-2xl border border-ab-line p-4">
             <h2 className="text-[22px] font-extrabold leading-6 text-ab-text">Text and stickers</h2>
             <p className="mb-4 mt-1 text-[13px] text-ab-muted">Everything updates live and is baked into what you share.</p>
-            <OverlayEditor overlays={overlays} selected={sel} onSelect={setSel} setOverlays={setOverlays} species={cfg?.species ?? profile?.species} />
+            <LazyOverlayEditor overlays={overlays} selected={sel} onSelect={setSel} setOverlays={setOverlays} species={cfg?.species ?? profile?.species} />
           </div>
         </div>
       </section>

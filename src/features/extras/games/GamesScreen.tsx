@@ -1,20 +1,33 @@
 "use client";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AudioLines, Blocks, BrainCircuit, Eye, Grid2x2, Play, Rocket, Search, Target, Worm, Zap, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { CenterSpinner } from "@/components/ui/Spinner";
+import { CenterSpinner, Spinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/toast";
 import { errMessage, useAsync, useFeatureFlag } from "@/features/extras/shared/api";
 import { ScreenHeader, TabBar, chipCls } from "@/features/extras/shared/ui";
-import { AbCover, AbGame } from "./AbGame";
 import { MatchGame, SignalPulse, TriviaGame, BackBtn } from "./BuiltInGames";
 import { Missions } from "./Missions";
 import { Leaderboard } from "./Leaderboard";
 import { CATEGORIES, COVER_OF, GAMES, GAME_BY_KEY, featuredGame, formatScore, type GameEntry } from "./catalog";
 import { myGameBests, submitGameScore } from "./api";
+
+// The canvas engine (52 games plus the <ab-game>/<ab-cover> custom elements, ~38 KB gzip) is split out of
+// the route bundle and loaded in the browser only: it installs window.ABG and custom elements.
+// All three share one chunk. Placeholders keep the square canvas size so nothing jumps when it arrives.
+const DemoGame = dynamic(() => import("./AbGame").then((m) => m.AbGame), {
+  ssr: false, loading: () => <div aria-hidden className="aspect-square w-full bg-black" />,
+});
+const PlayableGame = dynamic(() => import("./AbGame").then((m) => m.AbGame), {
+  ssr: false, loading: () => <div className="flex aspect-square w-full items-center justify-center bg-black"><Spinner label="Loading game" /></div>,
+});
+const GameCover = dynamic(() => import("./AbGame").then((m) => m.AbCover), {
+  ssr: false, loading: () => <div aria-hidden className="absolute inset-0 bg-black" />,
+});
 
 type TabKey = "play" | "missions" | "board" | "events";
 const ICONS: Record<GameEntry["icon"], LucideIcon> = { Grid2x2, BrainCircuit, Worm, Blocks, Rocket, AudioLines, Target, Zap, Eye };
@@ -76,7 +89,7 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
             <button onClick={() => onPlay(feat.key)} className="mt-6 flex h-12 items-center gap-2 rounded-full bg-ab-accent px-7 text-[16px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Play className="h-5 w-5" strokeWidth={2} />Play {feat.name}</button>
           </div>
           <div className="relative mx-auto w-full max-w-[340px] overflow-hidden rounded-3xl border border-white/20 bg-black shadow-[0_0_60px_rgba(211,248,43,0.15)]">
-            <AbGame game={feat.key} demo />
+            <DemoGame game={feat.key} demo />
             <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ab-accent" />Demo</span>
           </div>
         </div>
@@ -100,7 +113,7 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
           return (
             <button key={g.key} onClick={() => onPlay(g.key)} className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-ab-line bg-ab-surf text-left transition-colors hover:border-ab-accent">
               <div className="relative aspect-[16/10] overflow-hidden bg-black">
-                {g.kind === "arcade" ? <div className="absolute inset-0 flex items-center justify-center"><div className="aspect-square h-full"><AbGame game={g.key} demo /></div></div> : <AbCover game={COVER_OF[g.key] ?? "match"} />}
+                {g.kind === "arcade" ? <div className="absolute inset-0 flex items-center justify-center"><div className="aspect-square h-full"><DemoGame game={g.key} demo /></div></div> : <GameCover game={COVER_OF[g.key] ?? "match"} />}
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                 <span className="absolute left-3 top-3 font-mono text-[12px] font-bold tracking-widest text-white/70">{String(i + 1).padStart(2, "0")}</span>
                 <span className="absolute right-3 top-3 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-ab-ink">{g.cat}</span>
@@ -151,7 +164,7 @@ function Player({ game, onExit, onBoard }: { game: GameEntry; onExit: () => void
         <p className="w-16 text-right text-[15px] font-bold tabular-nums text-ab-ink" aria-live="off">{live}</p>
       </div>
       <div className="mt-3 overflow-hidden rounded-2xl border border-ab-line">
-        <AbGame key={game.key} game={game.key} label={game.name} onScore={setLive} onReady={(api) => setRestart(() => api.restart)}
+        <PlayableGame key={game.key} game={game.key} label={game.name} onScore={setLive} onReady={(api) => setRestart(() => api.restart)}
           onOver={(s) => { setLive(s); void finish(s); }} />
       </div>
       <p className="mt-3 text-center text-[13px] text-ab-muted">{game.help}</p>

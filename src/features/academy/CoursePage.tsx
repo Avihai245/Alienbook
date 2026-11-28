@@ -61,7 +61,7 @@ export function useStart(c: Course | null, onStarted: () => void) {
       </div>
     </Modal></Portal>
   ) : null;
-  const label = !user ? (c && c.price > 0 ? "Sign in to unlock" : "Sign in to start") : c && c.price > 0 ? `Unlock ✦ ${c.price}` : "Start course";
+  const label = !user ? (c && c.price > 0 ? "Sign in to unlock" : "Sign in to enroll") : c && c.price > 0 ? `Unlock ✦ ${c.price}` : "Enroll";
   return { start, busy, dialog, label };
 }
 
@@ -100,7 +100,10 @@ function CourseView({ c, onPatch }: { c: Course; onPatch: Patch }) {
   const [leaving, setLeaving] = useState(false);
   const setUnlocked = (on: boolean) => onPatch((d) => ({ ...d, channels: d.channels.map((x) => (x.id === c.id ? { ...x, unlocked: on, learners: Math.max(0, x.learners + (on ? 1 : -1)) } : x)) }));
   const s = useStart(c, () => setUnlocked(true));
-  const locked = !c.unlocked;
+  // Only paid courses are locked. Free courses are open to read right away (design: "Begin path /
+  // Enroll / Codex"); enrolling just saves progress to the account.
+  const locked = !c.unlocked && c.price > 0;
+  const enrolled = c.unlocked;
   const next = c.nextLesson;
   const tabCls = (on: boolean) => `relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${on ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`;
 
@@ -125,7 +128,7 @@ function CourseView({ c, onPatch }: { c: Course; onPatch: Patch }) {
           <div className="mt-4 flex items-start gap-3 rounded-xl border border-ab-line p-3">
             <Lock className="mt-0.5 h-5 w-5 shrink-0 text-ab-muted" strokeWidth={1.75} />
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] text-ab-text">{c.price > 0 ? `This course is unlocked with ✦ ${c.price.toLocaleString("en-US")} Starseeds. Access never expires.` : "This course is free. Start it to read the lessons and keep your progress across devices."}</p>
+              <p className="text-[15px] text-ab-text">{`This course is unlocked with ✦ ${c.price.toLocaleString("en-US")} Starseeds. Access never expires.`}</p>
               <button onClick={s.start} disabled={s.busy} className="mt-3 h-10 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-50">{s.busy ? "Starting…" : s.label}</button>
             </div>
           </div>
@@ -133,8 +136,13 @@ function CourseView({ c, onPatch }: { c: Course; onPatch: Patch }) {
           <>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {next ? <Link href={`/channels/${c.id}/${next.id}`} className="flex h-10 items-center rounded-full bg-ab-text px-5 text-[15px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">{c.doneCount === 0 ? "Begin path" : c.doneCount === c.lessons.length ? "Review path" : "Continue"}</Link> : null}
-              <button onClick={() => (c.price === 0 ? setLeaving(true) : undefined)} aria-disabled={c.price > 0} title={c.price > 0 ? "Unlocked courses stay in your library" : "Leave this course"}
-                className="group/en flex h-10 items-center gap-1.5 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]"><Check className="h-4 w-4 text-ab-ink" strokeWidth={2.5} />Enrolled</button>
+              {enrolled ? (
+                <button onClick={() => (c.price === 0 ? setLeaving(true) : undefined)} aria-disabled={c.price > 0} title={c.price > 0 ? "Unlocked courses stay in your library" : "Leave this course"}
+                  className="group/en flex h-10 items-center gap-1.5 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]"><Check className="h-4 w-4 text-ab-ink" strokeWidth={2.5} />Enrolled</button>
+              ) : (
+                <button onClick={s.start} disabled={s.busy} title="Save your progress to your account"
+                  className="flex h-10 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06] disabled:opacity-50">{s.busy ? "Enrolling…" : s.label}</button>
+              )}
               <button onClick={() => { downloadCodex(c); toast("Codex downloaded ✦"); }} className="flex h-10 items-center gap-1.5 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Download className="h-4 w-4" strokeWidth={2} />Codex</button>
               <span className="ml-auto text-[13px] text-ab-muted">{c.doneCount} of {c.lessons.length} complete</span>
             </div>

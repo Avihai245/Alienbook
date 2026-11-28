@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Sparkles, Timer } from "lucide-react";
+import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Sparkles, Timer, WandSparkles, Clapperboard } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { createPoll, createTransmission, getThread, isVideoUrl, uploadMedia } from "@/lib/api";
 import { supabase } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/toast";
+import { compose } from "@/components/shell/compose-store";
 import { firstUrl } from "@/lib/text";
 import type { AppError } from "@/lib/errors";
 import type { FrequencyTag, Post, Visibility } from "@/lib/types";
@@ -131,6 +132,13 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   }
 
   const expanded = focused || text.length > 0 || media.length > 0 || !!poll;
+  // The design keeps the toolbar and Post visible on the inline composer even before it is focused
+  // (only the audience pill waits for focus). Replies keep their compact collapsed state.
+  const showTools = expanded || variant === "inline";
+  // Editor (/create) and Beam (/beams/create) start a new post elsewhere, so they are offered only
+  // for a plain new transmission.
+  const studioLinks = !replyTo && !quote && !communityId;
+  const leaveForStudio = () => { if (variant === "modal") compose.close(); };
   const AudIcon = audience === "followers" ? Users : Globe;
   const counterCls = remaining < 0 ? "text-[13px] font-bold text-ab-danger" : remaining < 100 ? "text-[13px] font-semibold text-ab-danger" : "text-[13px] text-ab-muted";
 
@@ -142,28 +150,6 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
       <div className="flex gap-3">
         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></div>
         <div className="min-w-0 flex-1">
-          {expanded && !replyTo ? (
-            <div className="relative mb-1">
-              <button onClick={() => setAudOpen((v) => !v)} aria-haspopup="menu" aria-expanded={audOpen} className="flex h-6 items-center gap-1 rounded-full border border-ab-line2 px-3 text-[13px] font-bold text-ab-ink">
-                <AudIcon className="h-3.5 w-3.5" strokeWidth={2} />{AUDIENCES.find((a) => a.key === audience)?.label}<ChevronDown className="h-3.5 w-3.5" />
-              </button>
-              {audOpen ? (
-                <>
-                  <div className="fixed inset-0 z-[55]" onClick={() => setAudOpen(false)} />
-                  <div role="menu" className="absolute left-0 top-8 z-[60] w-72 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
-                    <p className="px-4 pb-1 pt-2 text-[17px] font-extrabold text-ab-text">Choose audience</p>
-                    {AUDIENCES.map((a) => (
-                      <button key={a.key} role="menuitemradio" aria-checked={audience === a.key} onClick={() => { setAudience(a.key); setAudOpen(false); }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-ab-text/[0.04]">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ab-accent/15 text-ab-ink"><a.icon className="h-5 w-5" /></span>
-                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold text-ab-text">{a.label}</span><span className="block text-[13px] text-ab-muted">{a.sub}</span></span>
-                        {audience === a.key ? <Check className="h-5 w-5 text-ab-ink" /> : null}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              ) : null}
-            </div>
-          ) : null}
           <label className="sr-only" htmlFor={`composer-${variant}`}>{placeholder}</label>
           <textarea id={`composer-${variant}`} ref={taRef} autoFocus={autoFocus} value={text} onFocus={() => setFocused(true)}
             onChange={(e) => setText(e.target.value)}
@@ -208,17 +194,47 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
             </div>
           ) : null}
 
+          {/* Audience (design M:981-999): after the text and attachments, once the composer is in use. */}
+          {expanded && !replyTo ? (
+            <div className="relative mt-1 border-b border-ab-line pb-3">
+              <button onClick={() => setAudOpen((v) => !v)} aria-haspopup="menu" aria-expanded={audOpen} className="-ml-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-[14px] font-bold text-ab-ink transition-colors hover:bg-ab-accent/10">
+                <AudIcon className="h-4 w-4" strokeWidth={2} />{AUDIENCES.find((a) => a.key === audience)?.label}<ChevronDown className="h-3.5 w-3.5" />
+              </button>
+              {audOpen ? (
+                <>
+                  <div className="fixed inset-0 z-[55]" onClick={() => setAudOpen(false)} />
+                  <div role="menu" className="absolute left-0 top-full z-[60] mt-1 w-72 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
+                    <p className="px-4 pb-1 pt-2 text-[15px] font-bold text-ab-text">Who can see this?</p>
+                    {AUDIENCES.map((a) => (
+                      <button key={a.key} role="menuitemradio" aria-checked={audience === a.key} onClick={() => { setAudience(a.key); setAudOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-ab-text/[0.04]">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><a.icon className="h-5 w-5" strokeWidth={2} /></span>
+                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold text-ab-text">{a.label}</span><span className="block text-[13px] text-ab-muted">{a.sub}</span></span>
+                        {audience === a.key ? <Check className="h-5 w-5 text-ab-ink" strokeWidth={2.25} /> : null}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
           {emojiOpen ? (
             <div className="mt-2 grid grid-cols-9 gap-1 rounded-2xl border border-ab-line p-2">
               {EMOJI.map((e) => <button key={e} onClick={() => { setText((t) => t + e); taRef.current?.focus(); }} className="flex h-9 items-center justify-center rounded-md text-[20px] hover:bg-ab-text/[0.06]" aria-label={`Insert ${e}`}>{e}</button>)}
             </div>
           ) : null}
 
-          {expanded ? (
-            <div className="flex items-center justify-between border-t border-ab-line pt-3 mt-1">
-              <div className="-ml-2 flex items-center text-ab-ink">
+          {showTools ? (
+            <div className={`flex items-center justify-between gap-2 ${(expanded && !replyTo) || variant === "inline" ? "pt-2" : "mt-1 border-t border-ab-line pt-3"}`}>
+              <div className="-ml-2 flex min-w-0 flex-wrap items-center text-ab-ink">
                 <input ref={fileRef} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-                <button onClick={() => fileRef.current?.click()} disabled={!!poll} aria-label="Add photo or video" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10 disabled:opacity-40"><ImageIcon className="h-5 w-5" strokeWidth={1.75} /></button>
+                <button onClick={() => fileRef.current?.click()} disabled={!!poll} aria-label="Add photo or video" title="Media" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10 disabled:opacity-40"><ImageIcon className="h-5 w-5" strokeWidth={1.75} /></button>
+                {studioLinks ? (
+                  <>
+                    <Link href="/create" onClick={leaveForStudio} aria-label="Edit photos and video" title="Edit: crop, filters, multiple photos" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><WandSparkles className="h-5 w-5" strokeWidth={1.75} /></Link>
+                    <Link href="/beams/create" onClick={leaveForStudio} aria-label="Make a beam" title="Make a beam" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><Clapperboard className="h-5 w-5" strokeWidth={1.75} /></Link>
+                  </>
+                ) : null}
                 {!replyTo ? <button onClick={() => setPoll(poll ? null : ["", ""])} disabled={media.length > 0} aria-label="Add poll" aria-pressed={!!poll} className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10 disabled:opacity-40"><ListTodo className="h-5 w-5" strokeWidth={1.75} /></button> : null}
                 <button onClick={() => setEmojiOpen((v) => !v)} aria-label="Emoji" aria-pressed={emojiOpen} className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><Smile className="h-5 w-5" strokeWidth={1.75} /></button>
                 {!replyTo ? (
