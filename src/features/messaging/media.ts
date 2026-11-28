@@ -18,12 +18,24 @@ export function kindOf(mime: string): MediaKind {
   return "file";
 }
 
+// The MIME type comes from the (untrusted) sender. Blob URLs share our origin, so only inert media
+// types are ever used; anything else (HTML, SVG, scripts…) becomes an opaque download.
+const SAFE: Record<MediaKind, RegExp> = {
+  image: /^image\/(jpeg|png|webp|gif|avif)$/,
+  video: /^video\/(mp4|webm|quicktime|ogg)$/,
+  audio: /^audio\/(webm|ogg|mp4|mpeg|aac|wav|x-m4a)$/,
+  file: /^$/,
+};
+export function safeMime(kind: MediaKind, mime: string): string {
+  return SAFE[kind].test(mime) ? mime : "application/octet-stream";
+}
+
 /** Blob URL with the decrypted attachment of a message. */
 export function attachmentUrl(conversationId: string, m: ChatMessage): Promise<string> {
   const cached = urls.get(m.id);
   if (cached) return Promise.resolve(cached);
   if (m.localFile) {
-    const u = URL.createObjectURL(m.localFile);
+    const u = URL.createObjectURL(m.media ? new Blob([m.localFile], { type: safeMime(m.media.kind, m.media.mime) }) : m.localFile);
     urls.set(m.id, u);
     return Promise.resolve(u);
   }
@@ -34,7 +46,7 @@ export function attachmentUrl(conversationId: string, m: ChatMessage): Promise<s
     if (!key || !m.mediaPath || !m.mediaNonce || !m.media) throw new Error("attachment-unavailable");
     const enc = await downloadEncrypted(m.mediaPath);
     const plain = await decryptMedia(key, conversationId, m.id, m.mediaNonce, enc);
-    const u = URL.createObjectURL(new Blob([plain], { type: m.media.mime || "application/octet-stream" }));
+    const u = URL.createObjectURL(new Blob([plain], { type: safeMime(m.media.kind, m.media.mime) }));
     urls.set(m.id, u);
     return u;
   })().finally(() => pending.delete(m.id));

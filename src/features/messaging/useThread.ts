@@ -141,10 +141,6 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
         const r = p.new as MessageReaction;
         setReactions((cur) => (cur.some((c) => c.id === r.id) ? cur : [...cur, r]));
       })
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "message_reactions" }, (p) => {
-        const id = (p.old as { id?: string }).id;
-        if (id) setReactions((cur) => cur.filter((c) => c.id !== id));
-      })
       .subscribe();
     const onVis = () => { if (document.visibilityState === "visible") markRead(); };
     document.addEventListener("visibilitychange", onVis);
@@ -154,6 +150,11 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
   // Typing indicator: private Realtime broadcast channel, members only, nothing stored.
   useEffect(() => {
     const ch = supabase().channel(`dm:${conv.id}`, { config: { private: true, broadcast: { self: false } } });
+    // Reaction removals arrive here (members-only channel) rather than through an unfiltered DELETE stream.
+    ch.on("broadcast", { event: "reaction-removed" }, ({ payload }) => {
+      const id = (payload as { id?: string })?.id;
+      if (id) setReactions((cur) => cur.filter((c) => c.id !== id));
+    });
     ch.on("broadcast", { event: "typing" }, ({ payload }) => {
       const who = (payload as { uid?: string; on?: boolean })?.uid;
       if (!who || who === uid) return;
@@ -230,6 +231,7 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
     if (mine) {
       setReactions((cur) => cur.filter((r) => r.id !== mine.id));
       try { await removeReaction(mine.id); } catch (e) { setReactions((cur) => [...cur, mine]); throw e; }
+      void typingCh.current?.send({ type: "broadcast", event: "reaction-removed", payload: { id: mine.id } });
     } else {
       const r = await addReaction(conv.id, messageId, uid, emoji);
       setReactions((cur) => (cur.some((c) => c.id === r.id) ? cur : [...cur, r]));

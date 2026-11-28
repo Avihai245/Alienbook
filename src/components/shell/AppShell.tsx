@@ -6,6 +6,7 @@ import { Feather, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut } from "l
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
+import { DeviceKeyProvider } from "@/features/messaging/useDeviceKey";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
@@ -196,6 +197,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
       <CreateSheet />
       <ComposeModal />
+      {/* Publishes an encryption key for a being's first device so others can message them right away.
+          It never replaces an existing key (other devices set up from Chat). */}
+      {user ? <DeviceKeyProvider userId={user.id}>{null}</DeviceKeyProvider> : null}
     </div>
     </>
   );
