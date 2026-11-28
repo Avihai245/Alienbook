@@ -165,8 +165,9 @@ test("S04 create text, image, poll, followers-only and Burst posts", async ({ br
 // but `authenticated` has no UPDATE privilege on post_type → 403 "permission denied for table transmissions".
 // The transmission insert already succeeded, so the user gets "Couldn't send" while an orphan text post is
 // published (retrying duplicates it). No poll can be created from the app (0 rows in polls).
+// Fixed during the review by supabase/migrations/20261129000820_security_hardening.sql (create_poll is now
+// SECURITY DEFINER); kept as a regression test.
 test("S04b create a poll from the composer", async ({ browser }) => {
-  test.fail(true, "QA-01: create_poll fails with 403 (post_type not updatable by authenticated)");
   const { ctx, page } = await ctxFor(browser, author);
   await compose(page, `QA poll ${stamp}`);
   await page.getByRole("button", { name: "Add poll" }).click();
@@ -461,8 +462,9 @@ test("S17 report a post → row in reports, visible to staff RPC", async ({ brow
 
 // BUG QA-03 (P2): report_content() does not check that the reporter can see the target. Anyone can report
 // (and, with 3 accounts, auto-hide) a followers-only post or a post by someone who blocked them, or any UUID.
+// Fixed during the review by 20261129000820_security_hardening.sql (reports_before_insert checks visibility);
+// kept as a regression test.
 test("S17b cannot report a post you cannot see", async () => {
-  test.fail(true, "QA-03: report_content does not call private.can_view_transmission");
   const hidden = await post(author, `QA hidden from stranger ${stamp}`, { visibility: "followers" });
   const r = await rpc(stranger.jwt, "report_content", { _type: "transmission", _target: hidden, _reason: "spam" });
   expect(r.status).toBeGreaterThanOrEqual(400);
@@ -756,7 +758,8 @@ test("S30b offline bookmark/repost/not-interested must not claim success", async
   await f.ctx.setOffline(true);
   await card(f.page, `QA offline codex ${stamp}`).getByRole("button", { name: /Save to Codex/ }).click();
   await expect(f.page.getByText(/Couldn.t update/)).toBeVisible();
-  await expect(f.page.getByText("Saved to your Codex")).toHaveCount(0);
+  await f.page.waitForTimeout(1500); // the success toast is fired right after the failure toast
+  expect(await f.page.getByText("Saved to your Codex").count()).toBe(0);
   await f.ctx.close();
 });
 
@@ -794,4 +797,33 @@ test("S32 automation insert as postgres with back-dated created_at shows up with
   } finally {
     sql(`delete from transmissions where id = ${lit(id)}`);
   }
+});
+
+test("S33 edit own post: content updated, "Edited" shown, revision kept", async ({ browser }) => {
+  const pid = await post(author, `QA edit me ${stamp}`);
+  const a = await ctxFor(browser, author);
+  await a.page.goto(`/post/${pid}`);
+  await openMore(a.page, `QA edit me ${stamp}`);
+  await a.page.getByRole("menuitem", { name: "Edit post" }).click();
+  await a.page.getByLabel("Transmission text").fill(`QA edited ${stamp}`);
+  await a.page.getByRole("dialog").getByRole("button", { name: /Save|Update/ }).click();
+  await expect(card(a.page, `QA edited ${stamp}`)).toBeVisible();
+  await a.page.reload();
+  await expect(a.page.getByText(/Edited/).first()).toBeVisible();
+  expect(sql(`select edit_count || '|' || (select count(*) from transmission_revisions where transmission_id = t.id) from transmissions t where id = ${lit(pid)}`)).toMatch(/^1\|1$/);
+  await a.ctx.close();
+});
+
+test("S34 delete own reply; thread stays consistent", async ({ browser }) => {
+  const root = await post(author, `QA delete thread ${stamp}`);
+  const rid = await post(follower, `QA reply to delete ${stamp}`, { parent_id: root });
+  const f = await ctxFor(browser, follower);
+  await f.page.goto(`/post/${root}`);
+  await openMore(f.page, `QA reply to delete ${stamp}`);
+  await f.page.getByRole("menuitem", { name: "Delete" }).click();
+  await f.page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(f.page.getByText(`QA reply to delete ${stamp}`)).toHaveCount(0);
+  await expect.poll(() => sql(`select reply_count from transmissions where id = ${lit(root)}`)).toBe("0");
+  expect(sql(`select count(*) from transmissions where id = ${lit(rid)} and deleted_at is null`)).toBe("0");
+  await f.ctx.close();
 });

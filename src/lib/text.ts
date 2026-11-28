@@ -8,11 +8,12 @@ export type Segment =
 
 // Letters, digits and combining marks of every script (Hebrew, Arabic, Cyrillic, Devanagari, CJK …), plus _.
 const WORD = "\\p{L}\\p{N}\\p{M}_";
-const TOKEN = new RegExp(`(https?:\\/\\/[^\\s<>"']+)|(#[${WORD}]{1,50})|(@[${WORD}]{2,30})`, "gu");
+// Handles are ASCII (^[a-z0-9_]{3,20}$, same as the database mention trigger), so mentions are too.
+const TOKEN = new RegExp(`(https?:\\/\\/[^\\s<>"']+)|(#[${WORD}]{1,50})|(@[A-Za-z0-9_]{2,30})`, "gu");
 // A # or @ glued to the end of a word is not a tag or mention ("foo#bar", "bob@example.com").
 // Checked on the preceding character instead of a lookbehind so older Safari can parse the module.
 // "&#" (entity-like) and "/#" (URL fragment) are not tags either, matching the database trigger
-// (private.transmissions_after_insert: '(^|[^[:alnum:]_&/])#([[:alnum:]_]{1,50})').
+// (private.transmissions_after_insert in 000820: [[:alnum:]_] plus combining-mark ranges, not after a word, & or /).
 const TAG_GLUE = new RegExp(`[${WORD}&/]`, "u");
 const MENTION_GLUE = new RegExp(`[${WORD}.]`, "u");
 // Sentence punctuation that usually follows a link rather than belonging to it.

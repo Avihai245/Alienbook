@@ -16,6 +16,7 @@
 --   M-9  Blocks are enforced in every conversation type.
 --   M-10 Community moderators can only restore removals made by community moderators (moderation_scope).
 --   L-3  Quote notifications only when the quoted author can see the quote.   L-4 URLs validated on edit.
+--   Hashtags: any script incl. combining marks (vowel points, Devanagari matras), not glued to a word, '&#' or '/#'.
 --   L-5  onboarding_complete cannot be switched back off by the client.   L-8 votes fixed once a poll closes.
 --   L-9  Control/format characters stripped from display names.   L-10 ad timeseries window clamped; oracle rows bounded.
 --   L-11 Deleting a private community hides its posts instead of re-audiencing them to followers.
@@ -378,6 +379,13 @@ end $$;
 drop trigger if exists oracle_messages_guard on public.oracle_messages;
 create trigger oracle_messages_guard before insert on public.oracle_messages for each row execute function private.oracle_messages_guard();
 
+-- ───────────────────────────── hashtags in every script ─────────────────────────────
+-- The trigger below extracts tags in any script (incl. combining marks); the old ASCII-only check would have
+-- rejected the whole post. Existing rows (ASCII) satisfy the new rule.
+alter table public.transmission_hashtags drop constraint if exists transmission_hashtags_tag_check;
+alter table public.transmission_hashtags add constraint transmission_hashtags_tag_check
+  check (char_length(tag) between 1 and 50 and tag = lower(tag) and tag !~ '[[:space:]#@/&]');
+
 -- ───────────────────────────── L-11 deleting a private community ─────────────────────────────
 create or replace function private.communities_before_delete() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -539,7 +547,7 @@ begin
   end if;
 
   insert into public.transmission_hashtags (transmission_id, tag, created_at)
-  select new.id, lower(x[2]), new.created_at from regexp_matches(new.content, '(^|[^[:alnum:]_&/])#([[:alnum:]_]{1,50})', 'g') x
+  select new.id, left(lower(x[2]), 50), new.created_at from regexp_matches(new.content, '(^|[^[:alnum:]_&/̀-ͯ҃-҉֑-ׇؐ-ًؚ-ٰٟۖ-ۭऀ-ःऺ-ॏ॑-ॗॢ-ॣঁ-ঃ়-ৗัิ-ฺ็-๎᪰-᫿᷀-᷿⃐-⃿︠-︯])#([[:alnum:]_̀-ͯ҃-҉֑-ׇؐ-ًؚ-ٰٟۖ-ۭऀ-ःऺ-ॏ॑-ॗॢ-ॣঁ-ঃ়-ৗัิ-ฺ็-๎᪰-᫿᷀-᷿⃐-⃿︠-︯]{1,50})', 'g') x
   on conflict do nothing;
 
   for m in select distinct lower(x[1]) from regexp_matches(new.content, '@([A-Za-z0-9_]{2,30})', 'g') x limit 10 loop

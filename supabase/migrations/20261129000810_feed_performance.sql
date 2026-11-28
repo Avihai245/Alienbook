@@ -474,7 +474,9 @@ language plpgsql security definer set search_path = '' as $$
 declare m uuid;
 begin
   if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is null then return null; end if;
-  for m in select cm.user_id from public.conversation_members cm where cm.conversation_id = new.conversation_id loop
+  -- members who declined the request get no signal (they cannot read the conversation's new messages anyway)
+  for m in select cm.user_id from public.conversation_members cm
+            where cm.conversation_id = new.conversation_id and cm.request_state is distinct from 'declined' loop
     perform realtime.send(jsonb_build_object('conversation_id', new.conversation_id, 'message_id', new.id, 'sender_id', new.sender_id),
                           'message', 'user:' || m::text, true);
   end loop;

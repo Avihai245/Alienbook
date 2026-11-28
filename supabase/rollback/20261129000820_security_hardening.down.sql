@@ -345,3 +345,6 @@ drop function if exists private.oracle_messages_guard();
 drop function if exists private.validate_post_urls(text[], text);
 drop function if exists private.record_revision(uuid, text, text[]);
 drop function if exists private.admin_audit_system(text, text, text, jsonb);
+-- ASCII-only tag rule again; NOT VALID keeps any non-ASCII tags written while 000820 was live.
+alter table public.transmission_hashtags drop constraint if exists transmission_hashtags_tag_check;
+alter table public.transmission_hashtags add constraint transmission_hashtags_tag_check check (tag ~ '^[a-z0-9_]{1,50}$') not valid;

@@ -247,6 +247,16 @@ select pg_temp.check('L-9: bidi/zero-width/control characters are stripped from 
   (select display_name = 'Alienbook Official Support' from public.profiles where id = '30000000-0000-4000-8000-000000000009'),
   (select display_name from public.profiles where id = '30000000-0000-4000-8000-000000000009'));
 
+-- ── hashtags in every script (000820) ──────────────────────────────────
+select pg_temp.as_user('30000000-0000-4000-8000-000000000003');
+insert into public.transmissions (id, author_id, content) values
+  ('32000000-0000-4000-8000-000000000020', '30000000-0000-4000-8000-000000000003', E'שלום #שָׁלוֹם #हिंदी #Café foo#bar x/#y &#39; #ok_1');
+select pg_temp.as_owner_with(null);
+select pg_temp.check('hashtags: any script incl. vowel points; glued, URL-fragment and entity forms ignored',
+  (select array_agg(tag order by tag) from public.transmission_hashtags where transmission_id = '32000000-0000-4000-8000-000000000020')
+    = (select array_agg(x order by x) from unnest(array['שָׁלוֹם', 'हिंदी', 'café', 'ok_1']) x),
+  (select array_agg(tag order by tag)::text from public.transmission_hashtags where transmission_id = '32000000-0000-4000-8000-000000000020'));
+
 -- ── summary ─────────────────────────────────────────────────────────────
 select pg_temp.as_owner_with(null);
 \pset tuples_only on

@@ -30,7 +30,7 @@ describe("segments()", () => {
     ["mention needs 2+ characters", "@a", [txt("@a")]],
     ["email is not a mention", "mail bob@example.com", [txt("mail bob@example.com")]],
     ["dot before @ is not a mention", "x.@alice", [txt("x.@alice")]],
-    ["Hebrew mention", "תודה @דני", [txt("תודה "), at("דני")]],
+    ["no mention without an ASCII handle (handles are a-z0-9_)", "תודה @דני", [txt("תודה @דני")]],
     ["url", "go https://example.com/a?b=1 now", [txt("go "), url("https://example.com/a?b=1"), txt(" now")]],
     ["http url", "http://example.com", [url("http://example.com", "http://example.com/")]],
     ["trailing period is not part of the url", "see https://x.com/a.", [txt("see "), url("https://x.com/a"), txt(".")]],
