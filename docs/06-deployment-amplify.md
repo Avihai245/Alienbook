@@ -1,0 +1,48 @@
+# 06 — AWS Amplify, environments, deployment & rollback plan
+
+## Environment variables (no secrets in Amplify)
+| Name | Where | Value | Secret? |
+|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Amplify (per branch) | `https://ubkpgylpykejjeserkev.supabase.co` (prod) / staging project URL | No |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Amplify (per branch) | the project's publishable key (`sb_publishable_…`) | No (public by design; RLS protects data) |
+| `NEXT_PUBLIC_SITE_URL` | Amplify (per branch) | `https://<domain>` | No |
+| `NEXT_PUBLIC_AUTH_PROVIDERS` | Amplify (optional) | e.g. `google,twitter` once those providers are configured in Supabase Auth | No |
+| `ALLOWED_ORIGINS` | Supabase Edge Function secret (link-preview) | comma-separated site origins | No |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Only** inside Supabase Edge Functions (provided automatically) | — | Yes — never in Amplify, Git or the browser |
+
+## Amplify configuration
+- Build spec: `amplify.yml` (Node 22, `npm ci`, type-check, `next build`, artifacts `.next`, caches `.next/cache` + `node_modules`). Platform must be **Web Compute (SSR)**.
+- Branches: `main` → production; `staging` → staging (separate env vars pointing at a staging Supabase project). Enable branch auto-build only for these two.
+- Routing: handled by Next.js (no SPA rewrites needed); direct links and refresh work for every route because each route is server-rendered.
+- Headers: CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy and `no-store` + `noindex` for private areas are emitted by Next (`next.config.ts`).
+- Custom domain + SSL: configure in Amplify → Domain management (ACM certificate, auto-renewed).
+- Caching: public SSR pages revalidate every 60 s (`anonServerClient`), sitemap hourly; personalised data is never rendered on the server.
+
+**Status:** this environment has no AWS access, so the Amplify app, existing branches, domain, IAM and build logs could not be inspected or changed (BLOCKED). The build itself is verified locally with `npm run build`.
+
+## Supabase settings to confirm (dashboard; not reachable from this environment)
+1. Auth → URL configuration: Site URL = production domain; Redirect URLs include `https://<domain>/auth/callback`, `https://<domain>/auth/reset` (and the staging domain).
+2. Auth → Password security: enable **Leaked password protection**, min length 8.
+3. Auth → MFA: TOTP enabled (required for staff).
+4. Auth → Email confirmations: enabled; SMTP: custom SMTP for production volume.
+5. Auth → Rate limits: keep defaults or tighten sign-in/sign-up limits.
+6. Providers: enable Google / X only if desired, then set `NEXT_PUBLIC_AUTH_PROVIDERS`.
+7. Bootstrap one super admin: `insert into public.user_roles(user_id, role) values ('<your user id>', 'super_admin');`.
+
+## Deployment plan (requires owner approval before step 3)
+1. **Backup**: confirm a fresh point-in-time backup / take a manual backup in Supabase (Database → Backups). Record counts (`docs/reports/data-integrity.md` query).
+2. **Staging**: create a Supabase staging branch or project, apply `supabase/baseline` + all migrations, deploy the `staging` Amplify branch against it, run `npm run test:rls` and `npm run test:e2e` against staging.
+3. **Production DB — phase A** (backward compatible; the old site keeps working): apply migrations `000001` → `000750` in order (Supabase SQL editor / `supabase db push` / MCP `apply_migration`). Verify the daily automation's next run (around 14:30 UTC) still inserts rows (Admin → Automation).
+4. **Production web**: merge to `main` → Amplify builds and deploys the new site.
+5. **Production DB — phase B**: immediately after the new site is live, apply `000900` (profile column privileges, server-only notifications, signup hardening).
+6. **Deploy Edge Function** `link-preview` and set `ALLOWED_ORIGINS`.
+7. **Smoke test** (10 min): sign in with an existing account, post/reply/react/follow, DM, open a protected profile in a private window, check Admin → Dashboard counts vs. step-1 counts.
+
+## Rollback plan
+| Failure | Action | Data impact |
+|---|---|---|
+| Frontend bug | Amplify → redeploy previous build (one click) | none |
+| Phase B breaks the old site (if rolled back to it) | run `supabase/rollback/20261129000900_*.down.sql` | none |
+| Serious DB regression | run rollbacks in reverse order: 900 → 750…700 → 600 → 500 → 400 → 300 → 200 → 100 | none — rollbacks restore behaviour and keep new tables/columns |
+| Data corruption | Supabase point-in-time restore to the step-1 backup | loses writes after the backup → last resort |
+Rollback rehearsal results: `docs/reports/migration-rehearsal.md`.

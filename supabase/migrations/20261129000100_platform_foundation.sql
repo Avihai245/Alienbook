@@ -105,6 +105,7 @@ create index if not exists idx_transmissions_parent_created on public.transmissi
 create index if not exists idx_transmissions_inserted on public.transmissions (inserted_at desc);
 create index if not exists idx_transmissions_tag_feed on public.transmissions (frequency_tag, created_at desc) where parent_id is null;
 create index if not exists idx_transmissions_search on public.transmissions using gin (search_tsv);
+create index if not exists idx_transmissions_content_trgm on public.transmissions using gin (content extensions.gin_trgm_ops);
 create index if not exists idx_transmissions_quote_of on public.transmissions (quote_of) where quote_of is not null;
 create index if not exists idx_transmissions_moderation on public.transmissions (moderation_state) where moderation_state <> 'visible';
 

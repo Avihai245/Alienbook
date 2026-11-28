@@ -14,3 +14,18 @@ export const getFrequency = (handle?: string) => rpc<Frequency | null>("get_freq
 export const getBursts = () => rpc<Post[]>("get_bursts");
 export const recordViews = (ids: string[]) => rpc("record_post_views", { _ids: ids }).catch(() => undefined);
 export const speciesPopulation = () => rpc<Record<string, number>>("species_population");
+
+// Batches view records: cards call queueView(id); one RPC per ~2s flushes up to 50 ids.
+const pendingViews = new Set<string>();
+let viewTimer: ReturnType<typeof setTimeout> | null = null;
+export function queueView(id: string) {
+  pendingViews.add(id);
+  if (viewTimer) return;
+  viewTimer = setTimeout(() => {
+    const ids = [...pendingViews].slice(0, 50);
+    ids.forEach((i) => pendingViews.delete(i));
+    viewTimer = null;
+    if (ids.length) void recordViews(ids);
+    if (pendingViews.size) queueView([...pendingViews][0]);
+  }, 2000);
+}

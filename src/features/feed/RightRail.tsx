@@ -112,6 +112,14 @@ export function RightRail() {
           </Link>
         ) : null}
 
+        {user ? (
+          <section className={`${box} px-4 py-3`}>
+            <h2 className={title}>Get verified</h2>
+            <p className="mt-1 text-[15px] leading-5 text-ab-text">Verification and Premium are coming soon. See the plans and join the waitlist.</p>
+            <Link href="/membership" className="mt-3 inline-flex h-9 items-center rounded-full bg-[#1d9bf0] px-4 text-[15px] font-bold text-white transition-opacity hover:opacity-90">Get verified</Link>
+          </section>
+        ) : null}
+
         {!newsHidden && today.length > 0 ? (
           <section className={`${box} px-4 py-3`}>
             <div className="flex items-center justify-between">

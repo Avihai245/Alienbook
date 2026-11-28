@@ -14,7 +14,8 @@ import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import { tribeNameForSpecies } from "@/features/species/tribes";
 import { compact, formatRelative, useNow } from "@/lib/format";
 import { segments } from "@/lib/text";
-import { deleteTransmission, editTransmission, followUser, isVideoUrl, recordView, setBlock, setMute, toggleReaction, unfollowUser } from "@/lib/api";
+import { deleteTransmission, editTransmission, followUser, isVideoUrl, setBlock, setMute, toggleReaction, unfollowUser } from "@/lib/api";
+import { queueView } from "@/lib/api-extra";
 import type { AppError } from "@/lib/errors";
 import type { Post, ReactionType, ResonateVariant } from "@/lib/types";
 import { emitFollowChanged, emitPostPatched, emitPostRemoved, onFollowChanged, onPostPatched } from "./events";
@@ -64,7 +65,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     if (!user || !ref.current || viewed.has(post.id)) return;
     let t: ReturnType<typeof setTimeout> | null = null;
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) t = setTimeout(() => { viewed.add(post.id); void recordView(post.id); io.disconnect(); }, 1000);
+      if (e.isIntersecting) t = setTimeout(() => { viewed.add(post.id); queueView(post.id); io.disconnect(); }, 1000);
       else if (t) clearTimeout(t);
     }, { threshold: 0.6 });
     io.observe(ref.current);

@@ -17,6 +17,13 @@ language sql stable set search_path = '' as $$
     'created_at', p.created_at) end;
 $$;
 
+-- Public profile JSON by id. SECURITY DEFINER so callers never need whole-row access to profiles
+-- (column privileges hide private fields from anon/authenticated); only public fields are returned.
+create or replace function private.pj(_id uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select private.profile_json(p) from public.profiles p where p.id = _id;
+$$;
+
 create or replace function private.poll_json(_tid uuid, _viewer uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -31,7 +38,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 create or replace function private.post_json(t public.transmissions, _viewer uuid, _depth integer default 0) returns jsonb
-language plpgsql stable set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare a public.profiles; q public.transmissions; c record; mine jsonb; lp public.link_previews; res jsonb;
 begin
   if t.id is null then return null; end if;
@@ -63,7 +70,7 @@ begin
     'viewer', coalesce(mine, '{}'::jsonb),
     'poll', private.poll_json(t.id, _viewer));
   if t.quote_of is not null and _depth = 0 then
-    select * into q from public.transmissions where id = t.quote_of;   -- RLS decides whether the quote is visible
+    if private.can_view_transmission(t.quote_of, _viewer) then select * into q from public.transmissions where id = t.quote_of; end if;
     res := res || jsonb_build_object('quote', case when q.id is null then jsonb_build_object('unavailable', true) else private.post_json(q, _viewer, 1) end);
   end if;
   return res;
@@ -246,7 +253,7 @@ end $$;
 
 -- ───────────────────────────── profiles ─────────────────────────────
 create or replace function public.get_profile(_handle text) returns jsonb
-language plpgsql stable security invoker set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare v uuid := (select auth.uid()); p public.profiles;
 begin
   select * into p from public.profiles where lower(handle) = lower(btrim(_handle, '@ '));
@@ -287,19 +294,18 @@ begin
   select id into pid from public.profiles where lower(handle) = lower(btrim(_handle, '@ '));
   if pid is null then return jsonb_build_object('items', '[]'::jsonb); end if;
   with page as (
-    select f.created_at, p from public.follows f
-      join public.profiles p on p.id = case when _kind = 'following' then f.following_id else f.follower_id end
+    select f.created_at, case when _kind = 'following' then f.following_id else f.follower_id end as uid from public.follows f
      where (case when _kind = 'following' then f.follower_id else f.following_id end) = pid
        and (_before is null or f.created_at < _before)
      order by f.created_at desc limit lim
   )
-  select jsonb_agg(private.profile_json(x.p) || jsonb_build_object('viewer_following', private.follows(v, (x.p).id), 'followed_at', x.created_at) order by x.created_at desc),
+  select jsonb_agg(private.pj(x.uid) || jsonb_build_object('viewer_following', private.follows(v, x.uid), 'followed_at', x.created_at) order by x.created_at desc),
          count(*), min(x.created_at) into items, n, last_at from page x;
   return jsonb_build_object('items', coalesce(items, '[]'::jsonb), 'next', case when n = lim then jsonb_build_object('before', last_at) end);
 end $$;
 
 create or replace function public.suggest_beings(_limit integer default 5) returns jsonb
-language sql stable security invoker set search_path = '' as $$
+language sql stable security definer set search_path = '' as $$
   with me as (select (select auth.uid()) as v),
   mine as (select p.species from public.profiles p, me where p.id = me.v)
   select coalesce(jsonb_agg(private.profile_json(s.p)), '[]'::jsonb) from (
@@ -321,8 +327,8 @@ begin
   if char_length(q) < 1 then return jsonb_build_object('beings', beings, 'posts', posts, 'tags', tags, 'communities', comms); end if;
   q := left(q, 100);
   if _kind in ('all','beings') then
-    select coalesce(jsonb_agg(private.profile_json(x.p)), '[]') into beings from (
-      select p from public.profiles p
+    select coalesce(jsonb_agg(private.pj(x.id)), '[]') into beings from (
+      select p.id from public.profiles p
        where (p.handle ilike '%' || replace(btrim(q, '@'), '%', '') || '%' or p.display_name ilike '%' || replace(q, '%', '') || '%')
          and not private.is_blocked_pair(v, p.id)
          and not exists (select 1 from public.privacy_settings ps where ps.user_id = p.id and not ps.show_in_search and p.id <> v)
@@ -391,10 +397,9 @@ end $$;
 
 create or replace function public.get_reactors(_tid uuid, _type public.reaction_type default 'resonate', _limit integer default 40)
 returns jsonb language sql stable security invoker set search_path = '' as $$
-  select coalesce(jsonb_agg(private.profile_json(p) || jsonb_build_object('variant', r.variant) order by r.created_at desc), '[]'::jsonb)
+  select coalesce(jsonb_agg(private.pj(r.user_id) || jsonb_build_object('variant', r.variant) order by r.created_at desc), '[]'::jsonb)
     from (select * from public.reactions r where r.transmission_id = _tid and r.type = _type and _type in ('resonate','activate','transmit')
-           order by r.created_at desc limit least(greatest(_limit, 1), 100)) r
-    join public.profiles p on p.id = r.user_id;
+           order by r.created_at desc limit least(greatest(_limit, 1), 100)) r;
 $$;
 
 -- Author-only or moderator deletion. A transmission with replies becomes a tombstone so the
@@ -470,8 +475,8 @@ end $$;
 
 create or replace function public.list_follow_requests() returns jsonb
 language sql stable security invoker set search_path = '' as $$
-  select coalesce(jsonb_agg(private.profile_json(p) || jsonb_build_object('requested_at', r.created_at) order by r.created_at desc), '[]'::jsonb)
-    from public.follow_requests r join public.profiles p on p.id = r.requester_id where r.target_id = (select auth.uid());
+  select coalesce(jsonb_agg(private.pj(r.requester_id) || jsonb_build_object('requested_at', r.created_at) order by r.created_at desc), '[]'::jsonb)
+    from public.follow_requests r where r.target_id = (select auth.uid());
 $$;
 
 create or replace function public.set_block(_target uuid, _blocked boolean) returns jsonb
@@ -498,8 +503,8 @@ end $$;
 create or replace function public.list_my_safety() returns jsonb
 language sql stable security invoker set search_path = '' as $$
   select jsonb_build_object(
-    'blocked', coalesce((select jsonb_agg(private.profile_json(p)) from public.blocks b join public.profiles p on p.id = b.blocked_id where b.blocker_id = (select auth.uid())), '[]'::jsonb),
-    'muted_beings', coalesce((select jsonb_agg(private.profile_json(p)) from public.mutes m join public.profiles p on p.id::text = m.target where m.muter_id = (select auth.uid()) and m.target_type = 'being'), '[]'::jsonb),
+    'blocked', coalesce((select jsonb_agg(private.pj(b.blocked_id)) from public.blocks b where b.blocker_id = (select auth.uid())), '[]'::jsonb),
+    'muted_beings', coalesce((select jsonb_agg(private.pj(m.target::uuid)) from public.mutes m where m.muter_id = (select auth.uid()) and m.target_type = 'being' and m.target ~ '^[0-9a-f-]{36}$'), '[]'::jsonb),
     'muted_keywords', coalesce((select jsonb_agg(m.target) from public.mutes m where m.muter_id = (select auth.uid()) and m.target_type = 'keyword'), '[]'::jsonb));
 $$;
 
@@ -544,7 +549,7 @@ begin
   )
   select jsonb_agg(jsonb_build_object('id', p.id, 'type', p.type, 'read', p.read, 'created_at', p.created_at,
            'entity_type', p.entity_type, 'entity_id', p.entity_id, 'payload', p.payload,
-           'actor', (select private.profile_json(a) from public.profiles a where a.id = p.actor_id)) order by p.created_at desc),
+           'actor', private.pj(p.actor_id)) order by p.created_at desc),
          count(*), min(p.created_at) into items, n, last_at from page p;
   return jsonb_build_object('items', coalesce(items, '[]'::jsonb), 'next', case when n = lim then jsonb_build_object('before', last_at) end);
 end $$;
@@ -612,8 +617,8 @@ language sql stable security invoker set search_path = '' as $$
       'id', c.id, 'type', c.type, 'title', c.title, 'last_message_at', c.last_message_at,
       'request_state', me.request_state, 'last_read_at', me.last_read_at,
       'unread', (select count(*) from public.messages m where m.conversation_id = c.id and m.sender_id <> me.user_id and m.created_at > me.last_read_at),
-      'members', (select coalesce(jsonb_agg(private.profile_json(p) || jsonb_build_object('request_state', cm.request_state, 'last_read_at', cm.last_read_at)), '[]'::jsonb)
-                    from public.conversation_members cm join public.profiles p on p.id = cm.user_id
+      'members', (select coalesce(jsonb_agg(private.pj(cm.user_id) || jsonb_build_object('request_state', cm.request_state, 'last_read_at', cm.last_read_at)), '[]'::jsonb)
+                    from public.conversation_members cm
                    where cm.conversation_id = c.id and cm.user_id <> me.user_id)) as x
       from public.conversation_members me join public.conversations c on c.id = me.conversation_id
      where me.user_id = (select auth.uid()) and me.request_state <> 'declined'

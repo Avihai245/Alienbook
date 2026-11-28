@@ -14,6 +14,13 @@ language sql stable set search_path = '' as $$
   select current_user not in ('anon', 'authenticated');
 $$;
 
+-- During account deletion the profile row is about to disappear; counter triggers must not update
+-- it (a second update would re-check the auth.users foreign key against an already-deleted row).
+create or replace function private.not_deleting(_uid uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select _uid is not null and _uid::text is distinct from nullif(current_setting('ab.deleting_profile', true), '');
+$$;
+
 create or replace function private.setting_int(_key text, _default integer) returns integer
 language sql stable security definer set search_path = '' as $$
   select coalesce((select (value #>> '{}')::integer from public.app_settings where key = _key), _default);
@@ -166,7 +173,7 @@ create or replace function private.touch_activity(_uid uuid) returns void
 language sql security definer set search_path = '' as $$
   insert into public.user_activity_days (user_id, day) values (_uid, (now() at time zone 'utc')::date)
   on conflict (user_id, day) do update set actions = public.user_activity_days.actions + 1;
-  update public.profiles set last_active_at = now() where id = _uid and (last_active_at is null or last_active_at < now() - interval '5 minutes');
+  update public.profiles set last_active_at = now() where id = _uid and private.not_deleting(_uid) and (last_active_at is null or last_active_at < now() - interval '5 minutes');
 $$;
 
 -- Notification fan-in with preferences, blocks, demo recipients and dedupe handled in one place.
@@ -310,7 +317,7 @@ begin
                          'root_id', new.root_id, 'excerpt', left(new.content, 140)),
       null);
   else
-    update public.profiles set posts_count = posts_count + 1 where id = new.author_id;
+    update public.profiles set posts_count = posts_count + 1 where id = new.author_id and private.not_deleting(new.author_id);
   end if;
 
   if new.quote_of is not null then
@@ -345,7 +352,7 @@ begin
   if old.parent_id is not null then
     update public.transmissions set reply_count = greatest(0, reply_count - 1) where id = old.parent_id;
   elsif old.deleted_at is null then
-    update public.profiles set posts_count = greatest(0, posts_count - 1) where id = old.author_id;
+    update public.profiles set posts_count = greatest(0, posts_count - 1) where id = old.author_id and private.not_deleting(old.author_id);
   end if;
   return null;
 end $$;
@@ -392,7 +399,7 @@ begin
     on conflict do nothing;
   end if;
   if new.deleted_at is not null and old.deleted_at is null and new.parent_id is null then
-    update public.profiles set posts_count = greatest(0, posts_count - 1) where id = new.author_id;
+    update public.profiles set posts_count = greatest(0, posts_count - 1) where id = new.author_id and private.not_deleting(new.author_id);
   end if;
   return null;
 end $$;
@@ -477,16 +484,16 @@ language plpgsql security definer set search_path = '' as $$
 declare actor_demo boolean;
 begin
   if tg_op = 'INSERT' then
-    update public.profiles set followers_count = followers_count + 1 where id = new.following_id;
-    update public.profiles set following_count = following_count + 1 where id = new.follower_id;
+    update public.profiles set followers_count = followers_count + 1 where id = new.following_id and private.not_deleting(new.following_id);
+    update public.profiles set following_count = following_count + 1 where id = new.follower_id and private.not_deleting(new.follower_id);
     delete from public.follow_requests where requester_id = new.follower_id and target_id = new.following_id;
     perform private.notify(new.following_id, new.follower_id, 'new_follower', 'profile', new.follower_id,
       jsonb_build_object('handle', private.handle_of(new.follower_id)), 'follow:' || new.follower_id);
     select is_demo into actor_demo from public.profiles where id = new.follower_id;
     if not coalesce(actor_demo, false) then perform private.touch_activity(new.follower_id); end if;
   else
-    update public.profiles set followers_count = greatest(0, followers_count - 1) where id = old.following_id;
-    update public.profiles set following_count = greatest(0, following_count - 1) where id = old.follower_id;
+    update public.profiles set followers_count = greatest(0, followers_count - 1) where id = old.following_id and private.not_deleting(old.following_id);
+    update public.profiles set following_count = greatest(0, following_count - 1) where id = old.follower_id and private.not_deleting(old.follower_id);
   end if;
   return null;
 end $$;
@@ -575,6 +582,7 @@ alter table public.transmissions add constraint transmissions_author_id_fkey
 create or replace function private.profiles_before_delete() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform set_config('ab.deleting_profile', old.id::text, true);
   with recursive descendants as (
     select t.id as anc, c.id, c.author_id from public.transmissions t join public.transmissions c on c.parent_id = t.id where t.author_id = old.id
     union all

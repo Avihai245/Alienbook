@@ -51,3 +51,12 @@ a:hover { color: inherit; }
 .sr-only-focusable:not(:focus):not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ab-skeleton { background: linear-gradient(90deg, var(--ab-surf2) 0%, var(--ab-line) 50%, var(--ab-surf2) 100%); background-size: 200% 100%; animation: ab-shimmer 1.4s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .ab-skeleton { animation: none; } }
+
+/* <ab-ali> glyph colors (freq-field.js) */
+html[data-theme] { --ab-ali-lime: #d3f82b; --ab-ali-spark: #d3f82b; --ab-ali-glow: .5; }
+html[data-theme="light"] { --ab-ali-lime: #1f1c33; --ab-ali-spark: #9a7a12; --ab-ali-glow: .28; }
+@keyframes ab-ali-o { to { transform: rotate(360deg); } }
+@keyframes ab-ali-p { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.08); } }
+.ab-ali-orbit { transform-box: view-box; transform-origin: 32px 32px; animation: ab-ali-o 7s linear infinite; }
+.ab-ali-pulse { transform-box: fill-box; transform-origin: center; animation: ab-ali-p 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ab-ali-orbit, .ab-ali-pulse { animation: none; } }

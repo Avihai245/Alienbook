@@ -11,6 +11,7 @@ import type { FeedKind, Post } from "@/lib/types";
 import { useFeed, useSentinel } from "./useFeed";
 import { BurstRail } from "./BurstRail";
 import { RightRail } from "./RightRail";
+import { TopicsRow } from "./TopicsRow";
 
 // SORTS_V2 from the design (S:2969).
 const SORTS: { key: FeedKind; label: string; icon: typeof Sparkles }[] = [
@@ -96,6 +97,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             </div>
 
             <Composer variant="inline" />
+            {tab === "foryou" && sort === "best" ? <TopicsRow /> : null}
 
             {fresh > 0 ? (
               <div className="sticky top-[110px] z-10 flex justify-center md:top-[60px]">

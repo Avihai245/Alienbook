@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Feather, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
-import { AliMark } from "@/components/brand/AliMark";
+import { AliGlyph } from "@/components/brand/AliGlyph";
+import { SpaceBackground } from "./SpaceBackground";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
@@ -21,7 +22,7 @@ function badgeFor(item: NavItem, unread: { notifications: number; messages: numb
 }
 
 function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; size?: number }) {
-  if (item.icon === "ali") return <AliMark size={size} className={active ? "text-ab-ink" : "text-ab-text"} />;
+  if (item.icon === "ali") return <AliGlyph size={size} />;
   const I = item.icon;
   return <I style={{ width: size, height: size }} strokeWidth={active ? 2.5 : 1.75} />;
 }
@@ -44,6 +45,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const hideFab = pathname.startsWith("/messages");
 
   return (
+    <>
+    <SpaceBackground />
     <div className="relative z-10 min-h-screen pb-16 md:pb-0">
       <a href="#main" className="sr-only-focusable fixed left-2 top-2 z-[200] rounded-full bg-ab-accent px-4 py-2 font-bold text-ab-onaccent">Skip to content</a>
       <div className="mx-auto flex w-full max-w-none justify-center">
@@ -193,5 +196,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CreateSheet />
       <ComposeModal />
     </div>
+    </>
   );
 }

@@ -6,9 +6,11 @@ export function describeNotification(n: Notification): { text: string; href: str
   const handle = n.actor?.handle ?? p.handle ?? "someone";
   const post = p.root_id ? `/post/${p.root_id}` : p.transmission_id ? `/post/${p.transmission_id}` : n.entity_id ? `/post/${n.entity_id}` : "/notifications";
   switch (n.type) {
+    case "follow": // legacy type written by the previous site
     case "new_follower": return { text: " followed you", href: `/profile/${handle}`, icon: "follow" };
     case "follow_request": return { text: " requested to follow you", href: "/follow?tab=requests", icon: "follow" };
     case "follow_accept": return { text: " accepted your follow request", href: `/profile/${handle}`, icon: "follow" };
+    case "resonate": // legacy type written by the previous site
     case "reaction": {
       const g = ({ ignite: "🔥", awe: "🌌", laugh: "😆" } as Record<string, string>)[p.variant ?? ""] ?? "✦";
       return { text: ` resonated ${g} with your transmission`, href: post, icon: "like" };

@@ -1,0 +1,24 @@
+version: 1
+# AWS Amplify Hosting — Next.js SSR (platform: WEB_COMPUTE).
+# Only public NEXT_PUBLIC_* variables are needed; no secrets are configured in Amplify.
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 22 && nvm use 22
+        - node -v && npm -v
+        - npm ci --no-audit --no-fund
+    build:
+      commands:
+        # Make NEXT_PUBLIC_* available to the SSR runtime as well as to the build.
+        - env | grep -E '^NEXT_PUBLIC_' > .env.production || true
+        - npm run typecheck
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*
+      - node_modules/**/*

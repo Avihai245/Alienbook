@@ -1,0 +1,2 @@
+-- Postgres cannot drop enum values. The added values (super_admin, support, analyst) are inert when unused:
+-- delete from public.user_roles where role::text in ('super_admin','support','analyst');

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Sparkles, Timer } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { createPoll, createTransmission, isVideoUrl, uploadMedia } from "@/lib/api";
+import { createPoll, createTransmission, getThread, isVideoUrl, uploadMedia } from "@/lib/api";
+import { supabase } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/toast";
 import { firstUrl } from "@/lib/text";
 import type { AppError } from "@/lib/errors";
 import type { FrequencyTag, Post, Visibility } from "@/lib/types";
-import { emitPostCreated } from "./events";
+import { emitPostCreated, emitPostPatched } from "./events";
 import { QuotedPost } from "./QuotedPost";
 
 const MAX = 2200;
@@ -101,6 +102,12 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
       });
       if (poll && !replyTo) {
         await createPoll(id, poll.map((o) => o.trim()).filter(Boolean), new Date(Date.now() + pollDays * 86400_000).toISOString());
+      }
+      if (urls.length === 0 && linkUrl) {
+        // Fetch the Open Graph preview server-side (SSRF-guarded Edge Function), then refresh the card.
+        void supabase().functions.invoke("link-preview", { body: { url: linkUrl } })
+          .then(() => getThread(id)).then((t) => { if (t.post?.link_preview) emitPostPatched({ id, patch: { link_preview: t.post.link_preview } }); })
+          .catch(() => undefined);
       }
       setText(""); setMedia([]); setPoll(null); setBurst(false); setFocused(variant !== "inline");
       emitPostCreated({ id, parentId: replyTo?.id ?? null });
