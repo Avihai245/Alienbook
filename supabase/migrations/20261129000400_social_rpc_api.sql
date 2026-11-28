@@ -24,6 +24,12 @@ language sql stable security definer set search_path = '' as $$
   select private.profile_json(p) from public.profiles p where p.id = _id;
 $$;
 
+-- privacy_settings rows are owner-only under RLS, so invoker RPCs check them through this helper.
+create or replace function private.hidden_from_search(_uid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.privacy_settings ps where ps.user_id = _uid and not ps.show_in_search);
+$$;
+
 create or replace function private.poll_json(_tid uuid, _viewer uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -331,7 +337,7 @@ begin
       select p.id from public.profiles p
        where (p.handle ilike '%' || replace(btrim(q, '@'), '%', '') || '%' or p.display_name ilike '%' || replace(q, '%', '') || '%')
          and not private.is_blocked_pair(v, p.id)
-         and not exists (select 1 from public.privacy_settings ps where ps.user_id = p.id and not ps.show_in_search and p.id <> v)
+         and (p.id = v or not private.hidden_from_search(p.id))
        order by (lower(p.handle) = lower(btrim(q, '@'))) desc, extensions.similarity(p.handle, btrim(q, '@')) desc, p.followers_count desc
        limit lim) x;
   end if;

@@ -12,6 +12,7 @@ import { CenterSpinner, Spinner } from "@/components/ui/Spinner";
 import { Modal } from "@/components/ui/Modal";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { fullDate } from "@/lib/format";
+import { recordHistory } from "@/features/discovery/history";
 import type { Post, Profile, ReactionType } from "@/lib/types";
 
 export function BackHeader({ title, sub }: { title: string; sub?: string }) {
@@ -71,7 +72,7 @@ export function PostDetail({ id }: { id: string }) {
   useEffect(() => {
     let on = true;
     setState("loading");
-    getThread(id).then((t) => { if (!on) return; if (!t.post) { setState("missing"); return; } setPost(t.post); setAncestors(t.ancestors); setState("ok"); })
+    getThread(id).then((t) => { if (!on) return; if (!t.post) { setState("missing"); return; } setPost(t.post); setAncestors(t.ancestors); setState("ok"); try { recordHistory(t.post); } catch { /* local history is best-effort */ } })
       .catch(() => on && setState("error"));
     return () => { on = false; };
   }, [id]);

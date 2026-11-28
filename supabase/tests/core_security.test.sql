@@ -124,6 +124,12 @@ select pg_temp.must_fail('blocked being cannot follow', $$insert into public.fol
 select pg_temp.check('blocked being cannot see blocker''s public posts', pg_temp.count_of($$select 1 from public.transmissions where id = '20000000-0000-4000-8000-000000000001'$$) = 0);
 select pg_temp.must_fail('blocked being cannot open a DM', $$select public.start_conversation('10000000-0000-4000-8000-000000000001')$$, 'cannot message');
 
+-- search respects show_in_search (privacy_settings is owner-only under RLS)
+select pg_temp.as_admin();
+insert into public.privacy_settings (user_id, show_in_search) values ('10000000-0000-4000-8000-000000000003', false) on conflict (user_id) do update set show_in_search = false;
+select pg_temp.as_user('10000000-0000-4000-8000-000000000002');
+select pg_temp.check('search hides beings who opted out', not exists (select 1 from jsonb_array_elements(public.search('t_stranger','beings',20)->'beings') b where b->>'handle' = 't_stranger'));
+
 -- protected accounts
 select pg_temp.as_user('10000000-0000-4000-8000-000000000002');
 insert into public.privacy_settings (user_id, protected_account) values ('10000000-0000-4000-8000-000000000002', true);
