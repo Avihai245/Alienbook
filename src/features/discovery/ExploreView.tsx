@@ -13,6 +13,7 @@ import { DB_SPECIES, TRIBES } from "@/features/species/tribes";
 import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import { search, suggestBeings } from "@/lib/api";
 import { toAppError, type AppError } from "@/lib/errors";
+import { hashtagOf } from "@/lib/text";
 import type { FeedKind, Post, Profile } from "@/lib/types";
 import { discoverBeings, getTribeFeed, listCommunities, type CommunityCard } from "./api";
 import { SearchBox } from "./SearchBox";
@@ -56,7 +57,7 @@ export function ExploreView() {
   const tribeParam = (params.get("tribe") ?? "").toLowerCase() || null;
   const tribe = tribeParam && (DB_SPECIES as readonly string[]).includes(tribeParam) ? tribeParam : null;
   const media: "photos" | "videos" = params.get("media") === "videos" || params.get("tab") === "videos" ? "videos" : "photos";
-  const hashtag = /^#[A-Za-z0-9_]{1,50}$/.test(q) ? q.slice(1).toLowerCase() : null;
+  const hashtag = hashtagOf(q); // Unicode tags too (#שלום), same rule as the links in posts
 
   const mode: "browse" | "search" | "hashtag" | "frequency" | "tribe" | "badtribe" =
     tribeParam && !tribe ? "badtribe" : hashtag ? "hashtag" : q ? "search" : frequency ? "frequency" : tribe ? "tribe" : "browse";

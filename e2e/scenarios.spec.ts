@@ -7,6 +7,9 @@ import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { collectErrors } from "./helpers";
 import { PNG_1PX, cleanupUsers, lit, newUser, noHorizontalScroll, post, restCall, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
 
+// The dev server compiles routes on first hit; give multi-context scenarios room.
+test.describe.configure({ timeout: 150_000 });
+
 let author: QaUser;    // posts content
 let follower: QaUser;  // follows author
 let stranger: QaUser;  // does not follow author
@@ -665,9 +668,11 @@ test("S27 mobile 390px: main screens have no horizontal scroll and the compose F
   }
   expect(bad).toEqual([]);
   await m.page.goto("/feed");
-  await m.page.getByRole("button", { name: "Post", exact: true }).click();
-  await m.page.getByRole("dialog").getByRole("textbox").first().fill(`QA mobile compose ${stamp}`);
-  await m.page.getByRole("dialog").getByRole("button", { name: "Post", exact: true }).click();
+  await m.page.getByRole("button", { name: "Post", exact: true }).click();          // FAB → "Create" sheet
+  await m.page.getByRole("dialog", { name: "Create" }).getByRole("button", { name: /What.s happening/ }).click();
+  const dlg = m.page.getByRole("dialog").filter({ has: m.page.getByRole("textbox") }).last();
+  await dlg.getByRole("textbox").first().fill(`QA mobile compose ${stamp}`);
+  await dlg.getByRole("button", { name: "Post", exact: true }).click();
   await expect(m.page.getByText("Your transmission was sent")).toBeVisible();
   await m.ctx.close();
 });
@@ -723,6 +728,8 @@ test("S30 network failure while reacting: optimistic state rolls back with an er
   const f = await ctxFor(browser, follower);
   await f.page.goto(`/post/${pid}`);
   const c = card(f.page, `QA offline react ${stamp}`);
+  await expect(c).toBeVisible();
+  await f.page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
   await f.ctx.setOffline(true);
   const like = c.getByRole("button", { name: /^Resonate/ });
   await like.click();
@@ -744,6 +751,8 @@ test("S30b offline bookmark/repost/not-interested must not claim success", async
   const pid = await post(author, `QA offline codex ${stamp}`);
   const f = await ctxFor(browser, follower);
   await f.page.goto(`/post/${pid}`);
+  await expect(card(f.page, `QA offline codex ${stamp}`)).toBeVisible();
+  await f.page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
   await f.ctx.setOffline(true);
   await card(f.page, `QA offline codex ${stamp}`).getByRole("button", { name: /Save to Codex/ }).click();
   await expect(f.page.getByText(/Couldn.t update/)).toBeVisible();

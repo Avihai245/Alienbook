@@ -11,7 +11,9 @@ const WORD = "\\p{L}\\p{N}\\p{M}_";
 const TOKEN = new RegExp(`(https?:\\/\\/[^\\s<>"']+)|(#[${WORD}]{1,50})|(@[${WORD}]{2,30})`, "gu");
 // A # or @ glued to the end of a word is not a tag or mention ("foo#bar", "bob@example.com").
 // Checked on the preceding character instead of a lookbehind so older Safari can parse the module.
-const TAG_GLUE = new RegExp(`[${WORD}]`, "u");
+// "&#" (entity-like) and "/#" (URL fragment) are not tags either, matching the database trigger
+// (private.transmissions_after_insert: '(^|[^[:alnum:]_&/])#([[:alnum:]_]{1,50})').
+const TAG_GLUE = new RegExp(`[${WORD}&/]`, "u");
 const MENTION_GLUE = new RegExp(`[${WORD}.]`, "u");
 // Sentence punctuation that usually follows a link rather than belonging to it.
 const TRAILING = /[.,;:!?…。、，！？»”’*]/u;
@@ -85,6 +87,13 @@ export function segments(input: string): Segment[] {
 export function firstUrl(input: string): string | null {
   for (const s of segments(input)) if (s.kind === "url") return s.href;
   return null;
+}
+
+/** "#Tag" → "tag" when the whole query is one hashtag (search box, /explore?q=%23tag), else null. */
+const WHOLE_TAG = new RegExp(`^#([${WORD}]{1,50})$`, "u");
+export function hashtagOf(query: string): string | null {
+  const m = WHOLE_TAG.exec(query.trim());
+  return m ? m[1].toLowerCase() : null;
 }
 
 export function hashtags(input: string): string[] {

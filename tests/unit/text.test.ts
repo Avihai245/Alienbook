@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { firstUrl, hashtags, segments, trimUrl, type Segment } from "@/lib/text";
+import { firstUrl, hashtagOf, hashtags, segments, trimUrl, type Segment } from "@/lib/text";
 
 const url = (text: string, href = text): Segment => ({ kind: "url", text, href });
 const tag = (t: string): Segment => ({ kind: "hashtag", text: "#" + t, tag: t.toLowerCase() });
@@ -24,6 +24,7 @@ describe("segments()", () => {
     ["hashtag with combining marks (Devanagari)", "#हिंदी", [tag("हिंदी")]],
     ["hashtag capped at 50 characters", "#" + "a".repeat(55), [tag("a".repeat(50)), txt("aaaaa")]],
     ["lone #", "# not a tag", [txt("# not a tag")]],
+    ["&# and /# are not tags (same as the database trigger)", "&#38; a/#b", [txt("&#38; a/#b")]],
     ["mention", "hi @alice_b!", [txt("hi "), at("alice_b"), txt("!")]],
     ["mention lowercased", "@Alice", [at("Alice")]],
     ["mention needs 2+ characters", "@a", [txt("@a")]],
@@ -83,6 +84,17 @@ describe("trimUrl()", () => {
     ["https://x.com/a]", "https://x.com/a"],
   ];
   for (const [input, want] of cases) it(`${input} → ${want}`, () => assert.equal(trimUrl(input), want));
+});
+
+describe("hashtagOf()", () => {
+  it("accepts a single hashtag query in any script", () => {
+    assert.equal(hashtagOf("#Alien"), "alien");
+    assert.equal(hashtagOf("  #שלום "), "שלום");
+    assert.equal(hashtagOf("#日本語"), "日本語");
+  });
+  it("rejects anything else", () => {
+    for (const q of ["alien", "#", "#a b", "##a", "#" + "a".repeat(51), "#a!"]) assert.equal(hashtagOf(q), null, q);
+  });
 });
 
 describe("firstUrl() / hashtags()", () => {

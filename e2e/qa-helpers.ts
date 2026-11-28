@@ -68,7 +68,7 @@ export async function uiSignIn(page: Page, u: { email: string; password: string 
   await page.getByLabel("Email").fill(u.email);
   await page.getByLabel("Password", { exact: true }).fill(u.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.waitForURL(/\/(feed|onboarding)/, { timeout: 30_000 });
+  await page.waitForURL(/\/(feed|onboarding)/, { timeout: 60_000 });
 }
 
 export async function noHorizontalScroll(page: Page) {
