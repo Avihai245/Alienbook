@@ -75,3 +75,11 @@ export async function deleteAccountCompletely(uid: string, confirmHandle: string
     for (const k of Object.keys(localStorage)) if (k.endsWith(`:${uid}`) && (k.startsWith("ab_history:") || k.startsWith("ab_recent_searches:"))) localStorage.removeItem(k);
   } catch { /* ignore */ }
 }
+
+/** Drops the persisted Supabase session (storage key "alienbook-auth", see lib/supabase/client) without a network call. */
+export function forgetLocalSession() {
+  try {
+    for (const k of Object.keys(localStorage)) if (k === "alienbook-auth" || k.startsWith("alienbook-auth-")) localStorage.removeItem(k);
+    sessionStorage.clear();
+  } catch { /* private mode */ }
+}

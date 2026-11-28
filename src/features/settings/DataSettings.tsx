@@ -1,18 +1,15 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Download, Trash2, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Spinner } from "@/components/ui/Spinner";
 import { toast } from "@/components/ui/toast";
-import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
-import { deleteAccountCompletely, downloadMyData } from "./deleteAccount";
+import { deleteAccountCompletely, downloadMyData, forgetLocalSession } from "./deleteAccount";
 import { Help, SectionTitle, SettingsPage, dangerBtn, input, outlineBtn, primaryBtn } from "./ui";
 
 /** /settings/data — export (export_my_data → JSON file) and permanent account deletion. */
 export function DataSettings() {
-  const router = useRouter();
   const { user, profile } = useAuth();
   const [exporting, setExporting] = useState(false);
   const [open, setOpen] = useState(false);
@@ -35,12 +32,12 @@ export function DataSettings() {
     setError(null); setStep("Starting…");
     try {
       await deleteAccountCompletely(user.id, typed.trim().replace(/^@/, ""), setStep);
-      setStep("Signing out…");
-      // The auth user no longer exists; drop the local session without a server round trip.
-      await supabase().auth.signOut({ scope: "local" }).catch(() => undefined);
-      try { sessionStorage.clear(); } catch { /* ignore */ }
+      setStep("Your account has been deleted. Taking you home…");
       toast("Your account has been deleted", "Thank you for being part of Alienbook.");
-      router.replace("/");
+      // The auth user no longer exists, so a server sign-out would only fail: forget the session on this
+      // device and reload, which also discards every bit of in-memory state from the deleted account.
+      forgetLocalSession();
+      setTimeout(() => window.location.replace("/"), 1200);
     } catch (e) {
       setStep(null);
       setError((e as AppError).message ?? String(e));

@@ -55,9 +55,10 @@ export function CommunitiesHome() {
     if (authLoading) return;
     if (tab === "mine" && !user) { setItems([]); setNext(null); setLoading(false); return; }
     setItems([]); void load(0);
-  }, [load, authLoading, tab, user]);
+  }, [load, authLoading, tab, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sentinel = useSentinel(() => { if (next != null && !loading) void load(next); }, next != null && !loading);
+  const more = useCallback(() => { if (next != null && !loading) void load(next); }, [next, loading, load]);
+  const sentinel = useSentinel(more, next != null && !loading);
   const openCreate = () => { if (!user) { toast("Sign in to create a community"); router.push("/auth?next=" + encodeURIComponent("/communities?create=1")); return; } setCreating(true); };
   const tabCls = (on: boolean) => `relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${on ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`;
   const chip = (on: boolean) => `h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? "border-ab-text bg-ab-text text-ab-bg" : "border-ab-line2 text-ab-text2 hover:text-ab-text"}`;

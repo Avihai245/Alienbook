@@ -67,9 +67,9 @@ export function DiscoverHome() {
               <Link href="/karma" className="inline-flex items-center rounded-full border border-white/30 px-7 py-3.5 text-[16px] font-bold text-white transition-colors hover:bg-white/10">See your frequency</Link>
             </div>
             <div className="mt-10 grid max-w-[520px] grid-cols-3 divide-x divide-white/15 rounded-2xl border border-white/15 bg-white/[0.03] backdrop-blur">
-              <div className="px-4 py-3.5"><p className="text-[22px] font-extrabold leading-8 text-white sm:text-[28px]">Lineages</p><p className="text-[12px] text-white/60">choose how you appear</p></div>
-              <div className="px-4 py-3.5"><p className="text-[22px] font-extrabold leading-8 text-white sm:text-[28px]">{LEVELS[0].dim}→{LEVELS[LEVELS.length - 1].dim}</p><p className="text-[12px] text-white/60">frequency ladder</p></div>
-              <div className="px-4 py-3.5"><p className="text-[22px] font-extrabold leading-8 text-white sm:text-[28px]">Karma</p><p className="text-[12px] text-white/60">earned by giving</p></div>
+              <div className="min-w-0 px-3 py-3.5 sm:px-4"><p className="truncate text-[17px] font-extrabold leading-8 text-white sm:text-[28px]">Lineages</p><p className="text-[12px] text-white/60">choose how you appear</p></div>
+              <div className="min-w-0 px-3 py-3.5 sm:px-4"><p className="truncate text-[17px] font-extrabold leading-8 text-white sm:text-[28px]">{LEVELS[0].dim}→{LEVELS[LEVELS.length - 1].dim}</p><p className="text-[12px] text-white/60">frequency ladder</p></div>
+              <div className="min-w-0 px-3 py-3.5 sm:px-4"><p className="truncate text-[17px] font-extrabold leading-8 text-white sm:text-[28px]">Karma</p><p className="text-[12px] text-white/60">earned by giving</p></div>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-white/60">
               <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-ab-accent" strokeWidth={2} />End-to-end encrypted chat</span>

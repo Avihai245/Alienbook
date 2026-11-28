@@ -40,6 +40,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Allows a verification build next to a running dev server (NEXT_DIST_DIR=.next-verify). Amplify uses .next.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   poweredByHeader: false,
   images: { unoptimized: true },
