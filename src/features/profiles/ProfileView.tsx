@@ -40,7 +40,9 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const [karma, setKarma] = useState<number | null>(null);
 
   const load = () => getProfile(handle).then(setP).catch(() => setP(null));
-  useEffect(() => { setP(undefined); void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [handle, user?.id]);
+  // Reload when the profile or the viewer changes (load is recreated every render).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setP(undefined); void load(); }, [handle, user?.id]);
   useEffect(() => { if (p) getFrequency(p.handle).then((f) => setKarma(f?.karma ?? null)).catch(() => undefined); }, [p?.handle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canView = !!p && p.viewer.can_view_posts && !p.viewer.blocked;
