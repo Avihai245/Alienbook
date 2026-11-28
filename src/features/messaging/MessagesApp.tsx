@@ -106,6 +106,14 @@ function Messages({ uid }: { uid: string }) {
   }, [openId, router]);
   const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
   const conv = inbox.find(openId);
+  // Opening a message request shows the requests tab next to it.
+  const openPending = !!conv && conv.request_state === "pending";
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (openPending) setFilterState("requests");
+    else if (wasPending.current && conv?.request_state === "accepted") setFilterState("all"); // just accepted
+    wasPending.current = openPending;
+  }, [openPending, conv?.request_state]);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
 
@@ -193,15 +201,15 @@ function Messages({ uid }: { uid: string }) {
     <main className={MAIN}>
       <aside className={listCls} aria-label="Chats">
         {!online ? <p className="flex shrink-0 items-center gap-2 bg-ab-surf2 px-4 py-2 text-[13px] font-semibold text-ab-text" role="status"><WifiOff className="h-4 w-4" strokeWidth={2} />You&apos;re offline. New messages will appear when you reconnect.</p> : null}
-        {keyState.status === "needs-setup" || keyState.status === "unsupported" || keyState.status === "error" ? (
-          <div className="mx-3 mb-2 mt-2 shrink-0 rounded-xl border border-ab-line bg-ab-surf p-3">
+        <ConversationList convs={inbox.convs} error={inbox.error} onRetry={() => void inbox.load()} openId={openId} identity={identity} uid={uid}
+          muted={prefs.muted} pinned={prefs.pinned} onNew={() => setNewOpen(true)} filter={filter} onFilter={setFilter}
+          banner={keyState.status === "needs-setup" || keyState.status === "unsupported" || keyState.status === "error" ? (
+          <div className="mx-3 mb-2 shrink-0 rounded-xl border border-ab-line bg-ab-surf p-3">
             <p className="text-[14px] font-bold text-ab-text">This device can&apos;t read your messages yet</p>
             <p className="mt-0.5 text-[13px] text-ab-muted">{keyState.status === "needs-setup" ? "Your encryption key isn't on this device." : "End-to-end encryption isn't available in this browser."}</p>
             <button type="button" onClick={() => setGateOpen(true)} className="mt-2 h-9 rounded-full bg-ab-accent px-4 text-[13px] font-bold text-ab-onaccent md:hidden">Details</button>
           </div>
-        ) : null}
-        <ConversationList convs={inbox.convs} error={inbox.error} onRetry={() => void inbox.load()} openId={openId} identity={identity} uid={uid}
-          muted={prefs.muted} pinned={prefs.pinned} onNew={() => setNewOpen(true)} filter={filter} onFilter={setFilter} />
+          ) : null} />
       </aside>
       {portal ? createPortal(<section className={paneCls} aria-label="Conversation">{pane}</section>, document.body)
         : <section className={paneCls} aria-label="Conversation">{pane}</section>}

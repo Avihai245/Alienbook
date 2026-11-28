@@ -66,9 +66,9 @@ function Attachment({ conversationId, m }: { conversationId: string; m: ChatMess
 }
 
 export const MessageBubble = memo(function MessageBubble({
-  m, conversationId, receipt, seen, reactions, myId, peerName, onReact, onDeleteForMe, onReport, onRetry, onDiscard,
+  m, conversationId, receipt, seen, reactions, myId, peerName, canReact, onReact, onDeleteForMe, onReport, onRetry, onDiscard,
 }: {
-  m: ChatMessage; conversationId: string; receipt: string | null; seen: boolean; reactions: MessageReaction[]; myId: string; peerName: string;
+  m: ChatMessage; conversationId: string; receipt: string | null; seen: boolean; canReact: boolean; reactions: MessageReaction[]; myId: string; peerName: string;
   onReact: (emoji: string) => void; onDeleteForMe: () => void; onReport: () => void; onRetry: () => void; onDiscard: () => void;
 }) {
   const [menu, setMenu] = useState(false);
@@ -105,12 +105,12 @@ export const MessageBubble = memo(function MessageBubble({
       </button>
       {menu ? (
         <div role="menu" className={`absolute bottom-10 z-30 w-[268px] overflow-hidden rounded-2xl border border-ab-line bg-ab-bg shadow-[0_12px_40px_rgba(0,0,0,0.45)] ${m.mine ? "right-0" : "left-0"}`}>
-          <div className="flex justify-between gap-0.5 border-b border-ab-line p-1.5">
+          {canReact ? <div className="flex justify-between gap-0.5 border-b border-ab-line p-1.5">
             {QUICK_REACTIONS.map((e) => (
               <button key={e} type="button" role="menuitem" aria-label={`React ${e}`} onClick={() => { setMenu(false); onReact(e); }}
                 className="flex h-9 w-9 items-center justify-center rounded-full text-[20px] transition-transform hover:scale-110 hover:bg-ab-text/[0.08]">{e}</button>
             ))}
-          </div>
+          </div> : null}
           {text ? <button type="button" role="menuitem" onClick={() => { setMenu(false); void navigator.clipboard?.writeText(text).then(() => toast("Copied")).catch(() => undefined); }}
             className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-semibold text-ab-text hover:bg-ab-text/[0.06]"><Copy className="h-4 w-4" strokeWidth={2} />Copy text</button> : null}
           <button type="button" role="menuitem" onClick={() => { setMenu(false); onDeleteForMe(); }}
@@ -158,7 +158,7 @@ export const MessageBubble = memo(function MessageBubble({
       {grouped.length ? (
         <div className={`mt-0.5 flex flex-wrap gap-1 ${m.mine ? "justify-end pr-1" : "pl-1"}`}>
           {grouped.map(([emoji, g]) => (
-            <button key={emoji} type="button" onClick={() => onReact(emoji)} aria-pressed={g.mine} aria-label={`${emoji} ${g.n}${g.mine ? ", including you" : ""}`}
+            <button key={emoji} type="button" onClick={() => onReact(emoji)} disabled={!canReact} aria-pressed={g.mine} aria-label={`${emoji} ${g.n}${g.mine ? ", including you" : ""}`}
               className={`flex h-6 items-center gap-1 rounded-full border px-2 text-[13px] ${g.mine ? "border-ab-accent/60 bg-ab-accent/15 text-ab-text" : "border-ab-line bg-ab-surf text-ab-text"}`}>
               <span>{emoji}</span>{g.n > 1 ? <span className="text-[12px] font-semibold">{g.n}</span> : null}
             </button>

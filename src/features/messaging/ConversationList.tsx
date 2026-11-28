@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BellOff, Lock, Pin, Search, SquarePen } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -69,9 +69,9 @@ export function ListSkeleton() {
   );
 }
 
-export function ConversationList({ convs, error, onRetry, openId, identity, uid, muted, pinned, onNew, filter, onFilter }: {
+export function ConversationList({ convs, error, onRetry, openId, identity, uid, muted, pinned, onNew, filter, onFilter, banner }: {
   convs: InboxConversation[] | null; error: AppError | null; onRetry: () => void; openId: string | null; identity: DeviceIdentity | null; uid: string;
-  muted: string[]; pinned: string[]; onNew: () => void; filter: Filter; onFilter: (f: Filter) => void;
+  muted: string[]; pinned: string[]; onNew: () => void; filter: Filter; onFilter: (f: Filter) => void; banner?: ReactNode;
 }) {
   const [q, setQ] = useState("");
   const setFilter = onFilter;
@@ -109,6 +109,7 @@ export function ConversationList({ convs, error, onRetry, openId, identity, uid,
         </div>
       </div>
       <p className="flex shrink-0 items-center gap-1.5 px-4 pb-2 text-[12px] text-ab-muted"><Lock className="h-3.5 w-3.5" strokeWidth={2} />End-to-end encrypted on your device</p>
+      {banner}
       {filter === "requests" ? <p className="shrink-0 px-4 pb-2 text-[13px] text-ab-muted">Message requests are from beings you don&apos;t follow. They won&apos;t know you&apos;ve seen a request until you accept it.</p> : null}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && !convs ? <EmptyState tone="error" title="Couldn't load your chats" body={error.message} action="Try again" onAction={onRetry} /> : null}

@@ -30,7 +30,7 @@ test("new being signs up and completes onboarding", async ({ page }) => {
   await page.getByRole("button", { name: "Enter Alienbook" }).click();
   await page.waitForURL(/\/feed/);
   await page.goto(`/profile/${handle}`);
-  await expect(page.getByRole("heading", { name: "E2E Being" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "E2E Being" })).toBeVisible();
   await expect(page.getByText("Arcturian").first()).toBeVisible();
 });
 
@@ -80,7 +80,7 @@ test("API: cannot forge counters, impersonate, or read followers-only posts", as
   const jwt = await token(users.bob);
   const me = await (await rest("rpc/get_my_profile", { method: "POST", jwt, body: "{}" })).json();
   const forged = await rest("transmissions", { method: "POST", jwt, body: JSON.stringify({ author_id: me.id, content: "x", resonate_count: 99999 }) });
-  expect(forged.status).toBe(401);
+  expect([401, 403]).toContain(forged.status); // column privilege: counters are not writable
   const imp = await rest("transmissions", { method: "POST", jwt, body: JSON.stringify({ author_id: "00000000-0000-0000-0000-000000000000", content: "x" }) });
   expect([401, 403]).toContain(imp.status);
   const notif = await rest("notifications", { method: "POST", jwt, body: JSON.stringify({ user_id: me.id, type: "system", payload: {} }) });

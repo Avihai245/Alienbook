@@ -224,6 +224,7 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
               <MessageBubble m={m} conversationId={conv.id} myId={uid} peerName={peerName}
                 receipt={lastMine && m.id === lastMine.id ? (seen ? "Seen" : "Sent") : null}
                 seen={m.mine && peerReadMs >= Date.parse(m.createdAt)}
+                canReact={!pendingForMe && !peer?.blocked && peer?.request_state !== "declined"}
                 reactions={t.reactions.filter((r) => r.message_id === m.id)}
                 onReact={(e) => react(m.id, e)} onDeleteForMe={() => onHide(m.id)}
                 onReport={() => setReport({ messageId: m.id, text: peerText(m) })}
