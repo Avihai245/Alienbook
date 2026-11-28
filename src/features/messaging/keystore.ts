@@ -1,0 +1,79 @@
+// Device key storage in IndexedDB. CryptoKey objects are stored as structured clones, so the
+// non-extractable private key never exists as bytes in JavaScript. Nothing here holds plaintext.
+import type { DeviceIdentity } from "./crypto";
+
+const DB = "alienbook-e2ee";
+const VERSION = 1;
+const DEVICE = "device";
+const PEERS = "peers";
+
+export type PeerRecord = {
+  userId: string;
+  /** Fingerprints of every public key this device has seen published for the being, oldest first. */
+  seen: string[];
+  /** Fingerprint the viewer marked as verified (compared the safety number), if any. */
+  verified: string | null;
+};
+
+let dbp: Promise<IDBDatabase> | null = null;
+function open(): Promise<IDBDatabase> {
+  if (dbp) return dbp;
+  dbp = new Promise<IDBDatabase>((resolve, reject) => {
+    let req: IDBOpenDBRequest;
+    try { req = indexedDB.open(DB, VERSION); } catch (e) { reject(e); return; }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(DEVICE)) db.createObjectStore(DEVICE, { keyPath: "userId" });
+      if (!db.objectStoreNames.contains(PEERS)) db.createObjectStore(PEERS, { keyPath: "key" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error("indexeddb-unavailable"));
+    req.onblocked = () => reject(new Error("indexeddb-blocked"));
+  }).catch((e) => { dbp = null; throw e; });
+  return dbp;
+}
+
+function tx<T>(store: string, mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  return open().then((db) => new Promise<T | undefined>((resolve, reject) => {
+    const t = db.transaction(store, mode);
+    const r = run(t.objectStore(store));
+    t.oncomplete = () => resolve(r ? r.result : undefined);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+  }));
+}
+
+export async function loadDeviceKey(userId: string): Promise<DeviceIdentity | null> {
+  const rec = await tx<DeviceIdentity>(DEVICE, "readonly", (s) => s.get(userId));
+  return rec && rec.privateKey ? rec : null;
+}
+export async function saveDeviceKey(id: DeviceIdentity): Promise<void> {
+  await tx(DEVICE, "readwrite", (s) => { s.put(id); });
+}
+
+// Peer records are keyed per viewer so two accounts on one browser never share trust state.
+const peerKey = (viewer: string, peer: string) => `${viewer}:${peer}`;
+export async function loadPeer(viewer: string, peer: string): Promise<PeerRecord | null> {
+  const rec = await tx<PeerRecord & { key: string }>(PEERS, "readonly", (s) => s.get(peerKey(viewer, peer)));
+  return rec ? { userId: rec.userId, seen: rec.seen ?? [], verified: rec.verified ?? null } : null;
+}
+async function savePeer(viewer: string, rec: PeerRecord): Promise<void> {
+  await tx(PEERS, "readwrite", (s) => { s.put({ ...rec, key: peerKey(viewer, rec.userId) }); });
+}
+
+/** Records the peer's current key. Returns the record and whether it differs from the last key seen. */
+export async function notePeerKey(viewer: string, peer: string, fingerprint: string): Promise<{ record: PeerRecord; changed: boolean }> {
+  const rec = (await loadPeer(viewer, peer)) ?? { userId: peer, seen: [], verified: null };
+  const last = rec.seen[rec.seen.length - 1];
+  if (last === fingerprint) return { record: rec, changed: false };
+  const next: PeerRecord = { ...rec, seen: [...rec.seen.filter((f) => f !== fingerprint), fingerprint].slice(-20) };
+  await savePeer(viewer, next);
+  return { record: next, changed: !!last };
+}
+
+export async function setPeerVerified(viewer: string, peer: string, fingerprint: string | null): Promise<PeerRecord> {
+  const rec = (await loadPeer(viewer, peer)) ?? { userId: peer, seen: fingerprint ? [fingerprint] : [], verified: null };
+  const next = { ...rec, verified: fingerprint };
+  await savePeer(viewer, next);
+  return next;
+}

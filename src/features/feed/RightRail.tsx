@@ -159,7 +159,7 @@ export function RightRail() {
             <ul className="mt-1">
               {who.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <Link href={`/profile/${p.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><BeingAvatar being={p} /></Link>
+                  <Link href={`/profile/${p.handle}`} aria-label={`@${p.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><BeingAvatar being={p} /></Link>
                   <Link href={`/profile/${p.handle}`} className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-bold text-ab-text">{p.display_name}{p.is_demo ? <span className="ml-1 rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">Demo</span> : null}</p>
                     <p className="truncate text-[13px] text-ab-muted">@{p.handle}</p>
@@ -172,7 +172,7 @@ export function RightRail() {
           </section>
         ) : null}
 
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-3 gap-y-1 px-4 text-[13px] text-ab-muted">
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-3 px-4 text-[13px] text-ab-muted [&_a]:inline-block [&_a]:py-1">
           <Link href="/more" className="hover:underline">About</Link>
           <Link href="/karma" className="hover:underline">Frequency Guide</Link>
           <Link href="/legal/community-guidelines" className="hover:underline">Community rules</Link>

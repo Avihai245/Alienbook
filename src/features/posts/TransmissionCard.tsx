@@ -171,13 +171,13 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   return (
     <article ref={ref} aria-label={`Transmission by ${a?.display_name ?? "a deleted being"}`} className="relative border-b border-ab-line px-4 pt-3 transition-colors duration-150 hover:bg-ab-text/[0.02]">
       {post.reposted_by ? (
-        <div className="mb-1 flex items-center gap-1.5 pl-[52px] text-[13px] font-bold leading-4 text-ab-muted"><Repeat2 className="h-3.5 w-3.5" strokeWidth={2} /><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 hover:underline">{post.reposted_by.display_name} reposted</Link></div>
+        <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-bold leading-4 text-ab-muted"><Repeat2 className="h-3.5 w-3.5" strokeWidth={2} /><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.reposted_by.display_name} reposted</Link></div>
       ) : null}
       {!compactCard ? (
-        <div className="mb-1 flex items-center gap-1.5 pl-[52px] text-[13px] font-medium leading-4 text-ab-muted">
+        <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-medium leading-4 text-ab-muted">
           <Orbit className="h-3.5 w-3.5" strokeWidth={2} />
-          {post.community ? <Link href={`/communities/${post.community.slug}`} className="!min-h-0 hover:underline">{post.community.name}</Link>
-            : <Link href={`/explore?tribe=${species}`} className="!min-h-0 hover:underline">{tribeNameForSpecies(species)}</Link>}
+          {post.community ? <Link href={`/communities/${post.community.slug}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.community.name}</Link>
+            : <Link href={`/explore?tribe=${species}`} className="!min-h-0 -my-1 py-1 hover:underline">{tribeNameForSpecies(species)}</Link>}
           {badge ? <><span aria-hidden>·</span><span className="flex items-center gap-1" style={{ color: badge.color }}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} />{badge.label}</span></> : null}
           {visLabel ? <><span aria-hidden>·</span><span className="flex items-center gap-1"><Lock className="h-3 w-3" strokeWidth={2} />{visLabel}</span></> : null}
         </div>
@@ -192,13 +192,13 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
         <div className="min-w-0 max-w-[720px] flex-1 pb-1">
           <header className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
-              {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 truncate font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted being</span>}
+              {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted being</span>}
               {a?.is_demo ? <span title="Automated demo profile — not a real person" className="ml-0.5 inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold leading-4 text-ab-muted"><Bot className="h-3 w-3" strokeWidth={2} />Demo</span> : null}
               {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
               <span className="text-ab-muted" aria-hidden>·</span>
               <span className="flex shrink-0 items-center gap-1 text-ab-muted"><span className="h-1.5 w-1.5 rounded-full" style={{ background: spInfo.badgeColor }} />{spInfo.name}</span>
               <span className="text-ab-muted" aria-hidden>·</span>
-              <Link href={`/post/${post.id}`} className="!min-h-0 shrink-0 text-ab-muted hover:underline"><time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{timeLabel}</time></Link>
+              <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{timeLabel}</time></Link>
               {post.edited_at ? <span className="shrink-0 text-ab-muted">· Edited</span> : null}
             </div>
             <div className="-mt-1 flex shrink-0 items-center gap-1">
