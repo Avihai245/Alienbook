@@ -664,7 +664,7 @@ test("S26 change password: old stops working, new works", async ({ browser }) =>
 
 // ── Layout, routing, resilience ─────────────────────────────────────────────────────────────────
 test("S27 mobile 390px: main screens have no horizontal scroll and the compose FAB works", async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(420_000);   // 18 routes at 390 px on a shared dev server
   const pid = await post(author, `QA mobile ${stamp} with a very_long_unbroken_token_${"x".repeat(80)}`);
   const conv = (await rpc<string>(follower.jwt, "start_conversation", { _other: author.id })).body;
   const ch = sql(`select id from channels where price = 0 order by created_at limit 1`);

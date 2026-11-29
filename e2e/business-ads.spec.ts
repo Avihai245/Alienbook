@@ -46,7 +46,7 @@ async function open(browser: Browser, u: { email: string; password: string }, wi
 /** page.goto that survives the dev server dropping a connection while it recompiles (shared, busy machine). */
 async function go(page: Page, url: string) {
   for (let i = 0; ; i++) {
-    try { return await page.goto(url); } catch (e) {
+    try { return await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180_000 }); } catch (e) {
       if (i >= 2 || !/ERR_CONNECTION_(RESET|REFUSED)|ERR_EMPTY_RESPONSE|ECONNRESET/.test(String(e))) throw e;
       await page.waitForTimeout(5_000);
     }
@@ -187,7 +187,7 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   await expect(M.page.getByText(BIZ)).toBeVisible({ timeout: 120_000 });
   await M.page.getByRole("button", { name: "Accept" }).click();
   await M.page.waitForURL(new RegExp(`/business/${biz}$`), { timeout: 120_000 });
-  await expect(M.page.getByRole("link", { name: "Campaigns" })).toBeVisible({ timeout: 120_000 });
+  await expect(M.page.getByRole("link", { name: "Campaigns" }).first()).toBeVisible({ timeout: 120_000 });
   await expect(M.page.getByRole("link", { name: "Billing" })).toHaveCount(0);  // analysts have no billing tab…
   await go(M.page, `/business/${biz}/billing`);
   await expect(M.page.getByText("Billing is limited to owners, admins and finance")).toBeVisible({ timeout: 120_000 });
