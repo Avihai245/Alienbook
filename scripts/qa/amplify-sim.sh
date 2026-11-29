@@ -58,7 +58,7 @@ for r in / /feed /explore /communities /channels /auth /auth/reset /onboarding /
   c=$(code "$r"); [ "$c" = 200 ] && ok "GET $r → 200" || bad "GET $r → $c"
 done
 handle=$(PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -Atc "select handle from profiles where is_demo order by followers_count desc limit 1" 2>/dev/null)
-post=$(PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -Atc "select id from transmissions where visibility='public' and parent_id is null and moderation_state is distinct from 'removed' order by created_at desc limit 1" 2>/dev/null)
+post=$(PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -Atc "select id from transmissions t where visibility='public' and parent_id is null and deleted_at is null and author_id is not null and moderation_state is distinct from 'removed' and exists (select 1 from profiles p where p.id = t.author_id and not p.is_protected and p.account_status = 'active') order by created_at desc limit 1" 2>/dev/null)
 [ -n "$handle" ] && { c=$(code "/profile/$handle"); [ "$c" = 200 ] && ok "GET /profile/<demo> → 200" || bad "profile → $c"; curl -s "http://localhost:$PORT/profile/$handle" | grep -q "@$handle" && ok "profile is server-rendered (handle in HTML without JS)" || bad "profile HTML lacks the handle"; }
 [ -n "$post" ] && { c=$(code "/post/$post"); [ "$c" = 200 ] && ok "GET /post/<id> → 200" || bad "post → $c"; curl -s "http://localhost:$PORT/post/$post" | grep -q 'application/ld+json' && ok "post page has JSON-LD (SSR)" || bad "post page lacks JSON-LD"; }
 for r in /admin /admin/users /this-route-does-not-exist; do c=$(code "$r"); [ "$c" = 404 ] && ok "GET $r → 404" || bad "GET $r → $c"; done
