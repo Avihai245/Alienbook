@@ -106,7 +106,9 @@ export const setPaused = (id: string, paused: boolean) => rpc<{ ok: boolean; sta
 export const deleteCampaign = (id: string) => rpc<{ ok: boolean; deleted: boolean }>("ad_campaign_delete", { _campaign: id });
 export const insights = (business: string, campaign: string | null, days: number) =>
   rpc<{ days: number; series: DayPoint[] }>("business_insights", { _business: business, _campaign: campaign, _days: days });
-export const estimateReach = (business: string, t: Targeting) => rpc<{ reach: number; total: number }>("ad_estimate_reach", { _business: business, _targeting: t });
+/** `reach` is rounded to 10; below `minimum` (ads.min_audience) it is withheld (null) and `below_minimum` is set. */
+export type ReachEstimateResult = { reach: number | null; total: number; below_minimum?: boolean; minimum?: number };
+export const estimateReach = (business: string, t: Targeting) => rpc<ReachEstimateResult>("ad_estimate_reach", { _business: business, _targeting: t });
 export async function listAudiences(business: string): Promise<Audience[]> {
   const { data, error } = await supabase().from("ad_audiences").select("id,name,species,communities,hashtags,locations,updated_at").eq("business_id", business).order("name");
   if (error) throw toAppError(error);

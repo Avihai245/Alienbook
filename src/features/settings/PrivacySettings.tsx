@@ -91,6 +91,11 @@ export function PrivacySettings() {
       <ToggleRow label="Hide sensitive media" checked={s.hide_sensitive} disabled={busy("hide_sensitive")} onChange={(v) => save("hide_sensitive", v)}
         sub="Saved to your account. Alienbook doesn't label sensitive media yet; when labels arrive, media marked sensitive will be blurred for you while this is on." />
 
+      <SectionTitle id="ads">Ads</SectionTitle>
+      <ToggleRow label="Personalized ads" checked={s.personalized_ads} disabled={busy("personalized_ads")}
+        onChange={(v) => save("personalized_ads", v, v ? "Personalized ads are on" : "Personalized ads are off")}
+        sub="Lets advertisers reach you by your lineage, your communities, hashtags in your public transmissions and the location on your profile. When off, you can still see Sponsored cards, but only ones shown to everyone on Alienbook." />
+
       <SectionTitle id="muted-words">Muted words</SectionTitle>
       <Help>Transmissions containing a muted word or phrase are hidden from your feeds, search and Explore. Matching ignores upper and lower case.</Help>
       <form onSubmit={addWord} className="flex flex-col gap-2 px-4 pb-2 sm:flex-row">
