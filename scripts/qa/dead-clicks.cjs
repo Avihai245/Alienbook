@@ -211,7 +211,8 @@ async function main() {
             if (!(await loc.isVisible().catch(() => false))) return "gone";
             await page.evaluate(() => { window.__ab.mode = "base"; window.__ab.base = new WeakSet(); });
             await page.waitForTimeout(350);
-            const before = await page.evaluate(() => ({ url: location.href, clip: window.__ab.clip, open: window.__ab.open, share: window.__ab.share, focus: document.activeElement && document.activeElement.getAttribute("data-dc") }));
+            const before = await page.evaluate((id) => ({ url: location.href, clip: window.__ab.clip, open: window.__ab.open, share: window.__ab.share, focus: document.activeElement && document.activeElement.getAttribute("data-dc"),
+              own: (() => { const e = document.querySelector(`[data-dc="${id}"]`); return e ? ["aria-selected", "aria-pressed", "aria-expanded", "aria-checked", "class"].map((a) => e.getAttribute(a)).join("|") : "gone"; })() }), el.id);
             await page.evaluate(() => { window.__ab.mode = "measure"; window.__ab.hits = 0; });
             const r0 = reqs, d0 = dialogs, w0 = downloads;
             let clickErr = null;
@@ -221,11 +222,13 @@ async function main() {
               return "gone";
             }
             const effect = async () => page.evaluate((b) => ({ url: location.href !== b.url, mut: window.__ab.hits + window.__ab.scroll, clip: window.__ab.clip > b.clip, open: window.__ab.open > b.open, share: window.__ab.share > b.share,
-              focus: !!document.activeElement && document.activeElement !== document.body && document.activeElement.getAttribute("data-dc") !== b.focus && !document.activeElement.matches(`[data-dc="${b.id}"]`) }), { ...before, id: el.id }).catch(() => ({ url: true }));
+              focus: !!document.activeElement && document.activeElement !== document.body && document.activeElement.getAttribute("data-dc") !== b.focus && !document.activeElement.matches(`[data-dc="${b.id}"]`),
+              // the element's own state (selected / pressed / expanded / checked / class) changed — independent of the background-noise filter
+              self: (() => { const e = document.querySelector(`[data-dc="${b.id}"]`); const now = e ? ["aria-selected", "aria-pressed", "aria-expanded", "aria-checked", "class"].map((a) => e.getAttribute(a)).join("|") : "gone"; return now !== b.own; })() }), { ...before, id: el.id }).catch(() => ({ url: true }));
             await page.waitForTimeout(600);
             let e = await effect();
-            let any = e.url || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0;
-            if (!any) { await page.waitForTimeout(1400); e = await effect(); any = e.url || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0; }
+            let any = e.url || e.self || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0;
+            if (!any) { await page.waitForTimeout(1400); e = await effect(); any = e.url || e.self || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0; }
             await page.evaluate(() => { window.__ab.mode = "off"; }).catch(() => undefined);
             void reopen;
             return any ? (e.url ? "nav" : "ok") : "dead";
