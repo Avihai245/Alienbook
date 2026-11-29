@@ -187,7 +187,7 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   await expect(M.page.getByText(BIZ)).toBeVisible({ timeout: 120_000 });
   await M.page.getByRole("button", { name: "Accept" }).click();
   await M.page.waitForURL(new RegExp(`/business/${biz}$`), { timeout: 120_000 });
-  await expect(M.page.getByRole("link", { name: "Campaigns" })).toBeVisible({ timeout: 120_000 });
+  await expect(M.page.getByRole("link", { name: "Campaigns" }).first()).toBeVisible({ timeout: 120_000 });
   await expect(M.page.getByRole("link", { name: "Billing" })).toHaveCount(0);  // analysts have no billing tab…
   await go(M.page, `/business/${biz}/billing`);
   await expect(M.page.getByText("Billing is limited to owners, admins and finance")).toBeVisible({ timeout: 120_000 });
