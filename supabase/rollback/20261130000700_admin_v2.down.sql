@@ -23,7 +23,8 @@ drop index if exists private.rate_events_kind_at;
 drop index if exists public.idx_reactions_created;
 drop index if exists public.idx_reports_created;
 drop index if exists public.idx_profiles_restricted;
-delete from public.app_settings where key like 'anomaly.%';
+-- The `anomaly.*` thresholds in app_settings are kept on purpose: staff may have tuned them, nothing
+-- reads them without the functions above, and the forward migration seeds them with `on conflict do nothing`.
 
 -- Previous bodies (as of 20261130000600), grants and comments are kept by create or replace.
 CREATE OR REPLACE FUNCTION public.admin_session()
