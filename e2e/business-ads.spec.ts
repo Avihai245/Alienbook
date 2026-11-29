@@ -137,10 +137,13 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   const reach = A.page.getByTestId("reach");
   await expect(reach).toBeVisible({ timeout: 60_000 });
   const everyone = Number((await reach.innerText()).split(" ")[0].replace(/,/g, ""));
-  const realCount = Number(sql(`select count(*) from profiles p where not p.is_demo and p.account_status = 'active' and p.id <> ${lit(adv.id)}`));
-  expect(everyone).toBe(realCount);                                            // estimated reach is a real count, minus the advertiser's own team
+  // estimated reach = real established viewers minus the advertiser's own team, rounded to 10 (k-anonymity, 000800)
+  const bizId = sql(`select business_id from business_members where user_id = ${lit(adv.id)} order by created_at desc limit 1`);
+  const est = (sp: string) => Number(sql(`select (round(private.ad_audience_size(${lit(bizId)}, ${sp}, '{}', '{}', '{}') / 10.0) * 10)::int`));
+  expect(everyone).toBe(est("'{}'"));
   await A.page.getByRole("checkbox", { name: /Pleiad/ }).click();
-  await expect.poll(async () => Number((await reach.innerText()).split(" ")[0].replace(/,/g, "")), { timeout: 30_000 }).toBeLessThan(everyone);
+  const pleiad = est("array['pleiadian']");
+  await expect.poll(async () => { const t = await reach.innerText(); return /^\d/.test(t) ? Number(t.split(" ")[0].replace(/,/g, "")) : 0; }, { timeout: 30_000 }).toBe(pleiad);
   await shot(A.page, "04-flow-audience-1440");
   await A.page.getByRole("checkbox", { name: /Pleiad/ }).click();              // back to everyone so the fresh viewer is in the audience
   await A.page.getByRole("button", { name: "Continue" }).click();
