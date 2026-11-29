@@ -1,9 +1,11 @@
--- Business Manager / Ads (migration 20261130000200). NON-PRODUCTION databases only. One transaction, rolled back.
+-- Business Manager / Ads (migration 20261130000200). NON-PRODUCTION databases only.
 --   psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/business_ads.test.sql
 -- Covers: role matrix, isolation between businesses, payment/approval bypass attempts, delivery rules
 -- (targeting, frequency cap, pacing, budgets, spend cap), click/impression fraud rules, ledger + invoices,
--- staff RPC permissions. Real parallel serving (no overspend) is exercised by e2e/business-ads.spec.ts.
-begin;
+-- staff RPC permissions, and real concurrency (section 0).
+-- Section 0 needs separate sessions, so it runs through dblink on its own committed fixtures and deletes them
+-- again (as the database owner with triggers off — possible only on a local stack). Everything after it is one
+-- transaction that is rolled back.
 set client_min_messages = warning;
 \o /dev/null
 
@@ -41,6 +43,155 @@ end $$;
 create function pg_temp.runs(_sql text) returns boolean language plpgsql as $$
 begin execute _sql; return true; exception when others then return false; end $$;
 grant execute on all functions in schema pg_temp to anon, authenticated;
+
+-- ── 0. concurrency: parallel serving cannot overspend, parallel replays count once ──────
+-- 15 sessions hit one ad account at the same moment: an open transaction holds the account row while they
+-- queue up (asserted via pg_stat_activity), then releases it. Balance $3.00, CPM $1,000 = $1.00 per impression.
+--   a) one viewer, 5 sessions in parallel  → exactly 1 impression (dedupe under concurrency)
+--   b) 10 viewers in parallel, $2.00 left  → exactly 2 impressions, balance never below what was accrued
+create temp table t_conc_ext as select exists (select 1 from pg_extension where extname = 'dblink') as had;
+create extension if not exists dblink with schema extensions;   -- removed again below unless it was already installed
+create function pg_temp.conc_cleanup() returns text language sql as $f$ select $q$
+  begin;
+  set local session_replication_role = replica;
+  create temp table bac_b on commit drop as select id from public.businesses where name = 'BA concurrency race';
+  create temp table bac_c on commit drop as select id from public.ad_campaigns where business_id in (select id from bac_b);
+  create temp table bac_u on commit drop as select id from auth.users where email like 'bac\_%@x.test';
+  delete from public.ad_invoice_lines where business_id in (select id from bac_b);
+  delete from public.ad_invoices where business_id in (select id from bac_b);
+  delete from public.ad_ledger where business_id in (select id from bac_b);
+  delete from public.ad_daily_stats where business_id in (select id from bac_b);
+  delete from public.ad_impressions where campaign_id in (select id from bac_c) or user_id in (select id from bac_u);
+  delete from public.ad_clicks where campaign_id in (select id from bac_c) or user_id in (select id from bac_u);
+  delete from public.ad_reviews where campaign_id in (select id from bac_c);
+  delete from public.ad_targeting where campaign_id in (select id from bac_c);
+  delete from public.ad_creatives where business_id in (select id from bac_b);
+  delete from public.ad_campaigns where business_id in (select id from bac_b);
+  delete from public.ad_accounts where business_id in (select id from bac_b);
+  delete from public.business_members where business_id in (select id from bac_b);
+  delete from public.businesses where id in (select id from bac_b);
+  delete from public.admin_audit_log where actor_id in (select id from bac_u) or target_id in (select id::text from bac_b);
+  delete from public.notifications where user_id in (select id from bac_u) or actor_id in (select id from bac_u);
+  commit;
+  delete from private.staff_factor_approvals where user_id in (select id from auth.users where email like 'bac\_%@x.test');
+  delete from public.user_roles where user_id in (select id from auth.users where email like 'bac\_%@x.test');
+  delete from auth.users where email like 'bac\_%@x.test';
+$q$ $f$;
+
+do $conc$
+declare
+  conn text := format('dbname=%s user=postgres password=postgres host=%s port=%s', current_database(), host(inet_server_addr()), inet_server_port());
+  own uuid := '40000000-0000-4000-8001-000000000001'; staff uuid := '40000000-0000-4000-8001-000000000002';
+  biz uuid; camp uuid; ad uuid; acc uuid; waiting int; served int; i int; ok boolean; state text; ledger text; old jsonb;
+  claims text; worker text;
+begin
+  perform extensions.dblink_connect('bac_ctl', conn);
+  perform extensions.dblink_exec('bac_ctl', pg_temp.conc_cleanup());
+  select jsonb_object_agg(key, value) into old from public.app_settings
+   where key in ('features.ads', 'ads.impression_min_gap_seconds', 'ads.frequency_cap_per_day', 'ads.billing_threshold_cents', 'ads.pacing_burst_pct');
+  begin
+    -- committed fixtures: owner, staff (admin with an approved factor), 12 viewers
+    perform extensions.dblink_exec('bac_ctl', $q$
+      insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+      select '00000000-0000-0000-0000-000000000000', ('40000000-0000-4000-8001-0000000000' || n)::uuid, 'authenticated', 'authenticated',
+             'bac_' || h || '@x.test', '', now(), '{"provider":"email"}', json_build_object('handle', 'bac_' || h)::jsonb, now(), now()
+        from (values ('01','owner'), ('02','staff'), ('10','v0'), ('11','v1'), ('12','v2'), ('13','v3'), ('14','v4'), ('15','v5'), ('16','v6'),
+                     ('17','v7'), ('18','v8'), ('19','v9'), ('20','va'), ('21','vb')) v(n, h);
+      update public.profiles set onboarding_complete = true, is_test = true where id::text like '40000000-0000-4000-8001-0000000000%';
+      insert into public.user_roles (user_id, role) values ('40000000-0000-4000-8001-000000000002', 'admin');
+      insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+      values (gen_random_uuid(), '40000000-0000-4000-8001-000000000002', 'bac-test', 'totp', 'verified', now(), now());
+      insert into private.staff_factor_approvals (factor_id, user_id)
+      select f.id, f.user_id from auth.mfa_factors f where f.friendly_name = 'bac-test' on conflict do nothing;
+      update public.app_settings set value = 'true' where key = 'features.ads';
+      update public.app_settings set value = '30' where key = 'ads.impression_min_gap_seconds';
+      update public.app_settings set value = '3' where key = 'ads.frequency_cap_per_day';
+      update public.app_settings set value = '500' where key = 'ads.billing_threshold_cents';
+      update public.app_settings set value = '10' where key = 'ads.pacing_burst_pct';
+    $q$);
+    -- advertiser builds the campaign through its RPCs
+    perform extensions.dblink_exec('bac_ctl', format($q$select set_config('request.jwt.claims', %L, false); set role authenticated;$q$,
+                                                    json_build_object('sub', own, 'role', 'authenticated', 'aal', 'aal1')));
+    select x.id into biz from extensions.dblink('bac_ctl', $q$select public.business_create('BA concurrency race', '{}') ->> 'id'$q$) as x(id uuid);
+    select x.id into camp from extensions.dblink('bac_ctl', format($q$select public.ad_campaign_save(%L, null,
+      '{"name":"race","objective":"awareness","daily_budget_cents":10000,"bid_cents":100000}') ->> 'id'$q$, biz)) as x(id uuid);
+    select x.id into ad from extensions.dblink('bac_ctl', format($q$select public.ad_save(%L, null, '{"headline":"Race","url":"/explore"}') ->> 'id'$q$, camp)) as x(id uuid);
+    perform * from extensions.dblink('bac_ctl', format($q$select public.ad_submit_for_review(%L)::text$q$, camp)) as x(t text);
+    -- staff funds and approves through the audited RPCs
+    perform extensions.dblink_exec('bac_ctl', format($q$reset role; select set_config('request.jwt.claims', %L, false); set role authenticated;
+      select public.admin_ads_adjust_balance(%L, 'credit', 300, 'concurrency test credit'); select public.admin_ads_review_decide(%L, 'approved', null); reset role;$q$,
+      json_build_object('sub', staff, 'role', 'authenticated', 'aal', 'aal2'), biz, ad));
+    select a.id into acc from public.ad_accounts a where a.business_id = biz;
+
+    -- worker sessions: w1..w5 are the same viewer (v0), w6..w15 are viewers v1..v9 and va
+    for i in 1..15 loop
+      worker := 'bac_w' || i;
+      perform extensions.dblink_connect(worker, conn);
+      claims := json_build_object('sub', case when i <= 5 then '40000000-0000-4000-8001-000000000010'
+                                              else '40000000-0000-4000-8001-0000000000' || (case when i = 15 then '20' else (10 + i - 5)::text end) end,
+                                  'role', 'authenticated', 'aal', 'aal1')::text;
+      perform extensions.dblink_exec(worker, format($q$select set_config('request.jwt.claims', %L, false); set role authenticated;$q$, claims));
+    end loop;
+
+    for state in select unnest(array['same viewer', 'many viewers']) loop
+      perform extensions.dblink_connect('bac_lock', conn);
+      perform extensions.dblink_exec('bac_lock', format('begin; select 1 from public.ad_accounts where id = %L for update; set local application_name = %L;', acc, 'bac_lock'));
+      for i in (case when state = 'same viewer' then 1 else 6 end)..(case when state = 'same viewer' then 5 else 15 end) loop
+        perform extensions.dblink_send_query('bac_w' || i, format('select public.record_ad_impression(%L::uuid)', ad));
+      end loop;
+      -- every session must be queued behind the held row (otherwise this would not be a real race)
+      for i in 1..100 loop
+        perform pg_stat_clear_snapshot();                                     -- pg_stat_activity is cached per transaction otherwise
+        select count(*) into waiting from pg_stat_activity a where a.wait_event_type in ('Lock', 'LWLock') and a.query like 'select public.record_ad_impression(%';
+        exit when waiting >= (case when state = 'same viewer' then 5 else 10 end);
+        perform pg_sleep(0.05);
+      end loop;
+      perform pg_temp.check(format('concurrency (%s): the sessions really ran in parallel and queued on the account', state),
+                            waiting = (case when state = 'same viewer' then 5 else 10 end), format('%s waiting', waiting));
+      perform extensions.dblink_exec('bac_lock', 'commit');
+      perform extensions.dblink_disconnect('bac_lock');
+      served := 0;
+      for i in (case when state = 'same viewer' then 1 else 6 end)..(case when state = 'same viewer' then 5 else 15 end) loop
+        select x.ok into ok from extensions.dblink_get_result('bac_w' || i) as x(ok boolean);
+        perform * from extensions.dblink_get_result('bac_w' || i) as x(ok boolean);
+        served := served + coalesce(ok, false)::int;
+      end loop;
+      if state = 'same viewer' then
+        perform pg_temp.check('concurrency: 5 parallel replays by one viewer are counted once', served = 1, format('%s counted', served));
+      else
+        perform pg_temp.check('concurrency: 10 viewers in parallel against $2.00 → exactly 2 paid impressions', served = 2, format('%s served', served));
+      end if;
+    end loop;
+
+    select a.balance_cents || '/' || a.unbilled_mc || '/' || a.spent_mc || '/' || c.impressions || '/' || (select count(*) from public.ad_impressions i where i.campaign_id = c.id)
+      into state from public.ad_accounts a join public.ad_campaigns c on c.account_id = a.id where c.id = camp;
+    perform pg_temp.check('concurrency: accrued exactly the balance (300 cents), counters equal the impression rows', state = '300/300000/300000/3/3', state);
+    perform extensions.dblink_exec('bac_ctl', format($q$select set_config('request.jwt.claims', %L, false); set role authenticated; select public.business_billing(%L); reset role;$q$,
+                                                    json_build_object('sub', own, 'role', 'authenticated', 'aal', 'aal1'), biz));
+    select string_agg(l.kind || ':' || l.amount_cents || ':' || l.balance_after_cents, ',' order by l.id) into ledger from public.ad_ledger l where l.business_id = biz;
+    perform pg_temp.check('concurrency: settlement posts one charge equal to the balance; the ledger ends at 0, never below',
+                          ledger = 'credit:300:300,charge:-300:0', ledger);
+    perform extensions.dblink_exec('bac_ctl', format($q$select set_config('request.jwt.claims', %L, false); set role authenticated;$q$,
+                                                    json_build_object('sub', '40000000-0000-4000-8001-000000000021', 'role', 'authenticated', 'aal', 'aal1')));
+    select x.ok into ok from extensions.dblink('bac_ctl', format('select public.record_ad_impression(%L::uuid)', ad)) as x(ok boolean);
+    select x.n into waiting from extensions.dblink('bac_ctl', format($q$select count(*) from jsonb_array_elements(public.get_feed_ads(5)) e where e ->> 'ad_id' = %L$q$, ad)) as x(n int);
+    perform pg_temp.check('concurrency: an exhausted account serves nothing more to a fresh viewer', ok is false and waiting = 0, format('%s / %s ads', ok, waiting));
+  exception when others then
+    get stacked diagnostics state = message_text;
+    perform pg_temp.check('concurrency section ran to the end', false, state);
+  end;
+  -- always: restore settings, drop every committed fixture, close sessions
+  perform extensions.dblink_exec('bac_ctl', 'reset role');
+  perform extensions.dblink_exec('bac_ctl', format($q$update public.app_settings s set value = o.value from jsonb_each(%L::jsonb) o where s.key = o.key$q$, old));
+  perform extensions.dblink_exec('bac_ctl', pg_temp.conc_cleanup());
+  foreach worker in array (select coalesce(array_agg(c), '{}') from unnest(extensions.dblink_get_connections()) c) loop
+    perform extensions.dblink_disconnect(worker);
+  end loop;
+end $conc$;
+do $$ begin if not (select had from t_conc_ext) then drop extension dblink; end if; end $$;
+drop table t_conc_ext;
+
+begin;
 
 -- ── fixtures ────────────────────────────────────────────────────────────
 -- 1 owner · 2 admin · 3 advertiser · 4 analyst · 5 finance · 6 rival owner · 7-9,b viewers · a staff admin · c moderator · d analyst (staff) · e support

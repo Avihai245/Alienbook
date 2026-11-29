@@ -774,10 +774,25 @@ begin
     result := result || jsonb_build_object('support_requests', coalesce(extra, '[]'::jsonb));
   end if;
 
-  if to_regclass('public.business_members') is not null
-     and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'business_members' and c.column_name = 'user_id') then
-    execute 'select coalesce(jsonb_agg(to_jsonb(b) - ''user_id''), ''[]'') from public.business_members b where b.user_id = $1' into extra using v;
+  -- Business Manager (20261130000200): which businesses I belong to and my role there. The business's own
+  -- records (billing, campaigns, invoices) belong to the business and are exported from Business Manager.
+  if to_regclass('public.business_members') is not null and to_regclass('public.businesses') is not null then
+    execute $q$
+      select coalesce(jsonb_agg(jsonb_build_object('business_id', m.business_id, 'business', b.name, 'role', m.role, 'since', m.created_at)
+                                order by m.created_at), '[]'::jsonb)
+        from public.business_members m left join public.businesses b on b.id = m.business_id
+       where m.user_id = $1 $q$
+      into extra using v;
     result := result || jsonb_build_object('business_memberships', extra);
+  end if;
+  if to_regclass('public.business_invitations') is not null then
+    execute $q$
+      select coalesce(jsonb_agg(jsonb_build_object('business_id', i.business_id, 'role', i.role, 'status', i.status, 'at', i.created_at)
+                                order by i.created_at), '[]'::jsonb)
+        from public.business_invitations i where i.invitee_id = $1 and i.status = 'pending' $q$
+      into extra using v;
+    -- open invitations (accepted ones are memberships above); index idx_business_invitations_invitee
+    result := result || jsonb_build_object('business_invitations_pending', extra);
   end if;
   if to_regclass('public.ad_accounts') is not null
      and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'ad_accounts' and c.column_name = 'owner_id') then

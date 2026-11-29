@@ -176,7 +176,8 @@ export function CampaignEditor() {
         {problem || err ? <p role="alert" className="mt-4 text-[13px] text-ab-danger">{err ?? problem}</p> : null}
       </Card>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* right padding keeps the actions clear of the shell's floating Ali/Chat buttons */}
+      <div className="mt-4 flex flex-wrap items-center gap-2 md:pr-[72px]">
         <Link href={editing ? `${base}/campaigns/${cid}` : `${base}/campaigns`} className={btnGhost}>Cancel</Link>
         <span className="flex-1" />
         {step > 0 ? <button type="button" className={btnGhost} onClick={() => setStep(step - 1)}>Back</button> : null}

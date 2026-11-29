@@ -41,6 +41,12 @@ test("system notices use payload text and an in-app href (support, reduced reach
   assert.equal(m.href, "/safety");
 });
 
+test("business notices name Alienbook Business and link in-app", () => {
+  const b = describeNotification(base({ type: "business", entity_type: "business", payload: { text: "You were invited to join Acme on Alienbook Business as admin.", href: "/business" } }));
+  assert.deepEqual([b.subject, b.text, b.href, b.system], ["Alienbook Business", ": You were invited to join Acme on Alienbook Business as admin.", "/business", true]);
+  assert.equal(describeNotification(base({ type: "business", entity_type: "business", payload: { href: "https://evil.example" } })).href, "/business");
+});
+
 test("payload links never leave the site", () => {
   for (const bad of ["https://evil.example/x", "//evil.example", "javascript:alert(1)", "/\\evil", "support", "", null, 5]) assert.equal(safeHref(bad), null);
   assert.equal(safeHref("/support/tickets/1?x=1#a"), "/support/tickets/1?x=1#a");
@@ -49,7 +55,7 @@ test("payload links never leave the site", () => {
 });
 
 test("every known type has a sentence and an in-app destination", () => {
-  for (const type of ["new_follower", "follow_request", "follow_accept", "reaction", "activate", "repost", "quote", "comment", "reply", "mention", "message", "message_request", "dating_match", "community", "system", "something_new"]) {
+  for (const type of ["new_follower", "follow_request", "follow_accept", "reaction", "activate", "repost", "quote", "comment", "reply", "mention", "message", "message_request", "dating_match", "community", "system", "business", "something_new"]) {
     const d = describeNotification(base({ type }), "me");
     assert.ok(d.text.trim().length > 3, type);
     assert.match(d.href, /^\/[a-z]/, type);

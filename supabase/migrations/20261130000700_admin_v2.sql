@@ -258,11 +258,11 @@ begin
   f := private.setting_num('anomaly.signup_spike_factor', 3); mn := private.setting_num('anomaly.signup_spike_min', 20);
   select count(*) filter (where p.created_at > now() - interval '24 hours'),
          round(count(*) filter (where p.created_at <= now() - interval '24 hours') / 14.0, 1)
-    into v, base from public.profiles p where p.created_at > now() - interval '15 days' and not p.is_demo;
+    into v, base from public.profiles p where p.created_at > now() - interval '15 days' and not p.is_demo and not p.is_test;
   thr := greatest(mn, ceil(f * base));
   out := out || jsonb_build_object('key', 'signup_spike', 'label', 'Signup spike', 'severity', 'medium', 'firing', v >= thr,
     'value', v, 'baseline', base, 'threshold', thr, 'unit', 'signups in 24 h',
-    'explain', format('Fires when signups in the last 24 h reach %s× the 14-day daily average (and at least %s).', f, mn),
+    'explain', format('Fires when real signups (not demo, not test accounts) in the last 24 h reach %s× the 14-day daily average (and at least %s).', f, mn),
     'href', '/admin/users?filter=real', 'subjects', '[]'::jsonb);
 
   -- 2. bursts from new accounts (attempt log, last hour)
@@ -676,8 +676,8 @@ begin
       'audit_export', 'super_admin' = any(roles),
       'ranking', roles && array['super_admin','admin','analyst'],
       'ranking_edit', roles && array['super_admin','admin'],
-      'support', roles && array['super_admin','admin','support','moderator'],
-      'ads', roles && array['super_admin','admin','moderator'],
+      'support', roles && array['super_admin','admin','support'],          -- = the Support desk RPCs
+      'ads', roles && array['super_admin','admin','moderator'],            -- moderator: campaign review
       'revenue', roles && array['super_admin','admin','analyst']));
 end $$;
 

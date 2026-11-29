@@ -433,6 +433,15 @@ begin
   execute format('insert into public.key_backups (%s) values (%s)', cols, vals);
 end $$;
 \endif
+select to_regclass('public.business_members') is not null and to_regclass('public.businesses') is not null as has_business \gset
+\if :has_business
+insert into public.businesses (id, name, created_by) values
+  ('5a300000-0000-4000-8000-000000000001', 'pa fan1 shop', '5a000000-0000-4000-8000-000000000002'),
+  ('5a300000-0000-4000-8000-000000000002', 'pa other shop', '5a000000-0000-4000-8000-000000000003');
+insert into public.business_members (business_id, user_id, role) values
+  ('5a300000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000002', 'owner'),
+  ('5a300000-0000-4000-8000-000000000002', '5a000000-0000-4000-8000-000000000003', 'owner');
+\endif
 \if :has_stories
 insert into public.story_views (transmission_id, viewer_id) values ('5a100000-0000-4000-8000-000000000003', '5a000000-0000-4000-8000-000000000002');
 \endif
@@ -461,6 +470,12 @@ select pg_temp.check('export: key backup metadata only — never the wrapped key
 \endif
 \if :has_stories
 select pg_temp.check('export: stories I viewed', jsonb_array_length(pg_temp.k('x') -> 'story_views') = 1);
+\endif
+\if :has_business
+select pg_temp.check('export: my business memberships (name and role), not other businesses',
+  pg_temp.k('x') -> 'business_memberships' @> '[{"business":"pa fan1 shop","role":"owner"}]'::jsonb
+  and jsonb_array_length(pg_temp.k('x') -> 'business_memberships') = 1 and pg_temp.k('x')::text !~ 'pa other shop',
+  pg_temp.k('x') -> 'business_memberships' #>> '{}');
 \endif
 select pg_temp.as_anon();
 select pg_temp.must_fail('export: anonymous callers are refused', $$select public.export_my_data()$$, 'permission denied');

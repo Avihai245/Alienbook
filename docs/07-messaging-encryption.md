@@ -164,6 +164,11 @@ blob (≈340 characters), timestamps. `export_my_data` (Profile workstream) list
 - Rollback (`supabase/rollback/20261130000600_messaging_keys.down.sql`) removes the functions, trigger, policies
   and grants and keeps both tables (unreachable) so re-applying the migration restores every backup.
   A client built from this version against a rolled-back database shows an error in Chat; roll the client back too.
+- Database logging: the RPC arguments (proof token, blob) must not reach server logs. The local stack logs
+  `log_statement = ddl`, `log_parameter_max_length_on_error = 0` (checked 2026-11-29), so neither a successful
+  nor a failing `key_backup_*` call writes its parameters. Keep these values on production (do not turn on
+  `log_statement = all` / `mod` or parameter logging). Even if a proof token leaked, it only lets that being's
+  own session download a blob it still cannot open (`auth` and `enc` are independent HKDF outputs).
 - Support script for "I lost my code": if any device still opens Chat → Encryption and devices → New recovery
   code. Otherwise only the reset path exists; staff cannot help, by design.
 

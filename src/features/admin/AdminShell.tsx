@@ -12,8 +12,9 @@ import { ErrorBlock, Pill, RoleBadge } from "./ui";
 import { Spinner } from "@/components/ui/Spinner";
 import type { AdminPermissions, AdminSession, AdsStats, SupportStats } from "./types";
 
-/** Aggregates of the Support and Ads workstreams: undefined = still loading, null = not available (RPC missing or not for this role). */
-export type Extras = { support: SupportStats | null | undefined; ads: AdsStats | null | undefined };
+/** Aggregates of the Support and Ads workstreams: undefined = still loading, null = not available (RPC missing or not for this role).
+ * `live` says whether that workstream's backend is deployed at all (its pages are linked once it is). */
+export type Extras = { support: SupportStats | null | undefined; ads: AdsStats | null | undefined; live: { support: boolean; ads: boolean } };
 type Ctx = { session: AdminSession; can: (p: keyof AdminPermissions) => boolean; refresh: () => Promise<void>; extras: Extras };
 const AdminCtx = createContext<Ctx | null>(null);
 export function useAdmin(): Ctx {
@@ -82,14 +83,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const ready = useRef(false);
   const token = auth?.access_token ?? null;
-  const [extras, setExtras] = useState<Extras>({ support: undefined, ads: undefined });
+  const [extras, setExtras] = useState<Extras>({ support: undefined, ads: undefined, live: { support: false, ads: false } });
   const okPerms = state.kind === "ok" ? state.s.permissions : null;
   const wantSupport = !!okPerms, wantAds = !!okPerms && (okPerms.ads || okPerms.revenue);
   useEffect(() => {
     if (!wantSupport) return;
     let on = true;
-    void supportStats().then((v) => { if (on) setExtras((x) => ({ ...x, support: v })); });
-    if (wantAds) void adsStats().then((v) => { if (on) setExtras((x) => ({ ...x, ads: v })); });
+    void supportStats().then((v) => { if (on) setExtras((x) => ({ ...x, support: v.data, live: { ...x.live, support: v.deployed } })); });
+    if (wantAds) void adsStats().then((v) => { if (on) setExtras((x) => ({ ...x, ads: v.data, live: { ...x.live, ads: v.deployed } })); });
     else setExtras((x) => ({ ...x, ads: null }));
     return () => { on = false; };
   }, [wantSupport, wantAds]);
@@ -120,7 +121,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const s = state.s;
   const can = (p: keyof AdminPermissions) => !!s.permissions[p];
-  const groups = NAV.map((g) => ({ ...g, items: g.items.filter((n) => can(n.perm) && (!n.needs || extras[n.needs] != null)) })).filter((g) => g.items.length > 0);
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter((n) => can(n.perm) && (!n.needs || extras.live[n.needs])) })).filter((g) => g.items.length > 0);
   const isOn = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(href + "/"));
   const current = groups.find((g) => g.items.some((n) => isOn(n.href)));
 

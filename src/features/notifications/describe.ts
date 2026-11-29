@@ -63,6 +63,11 @@ export function describeNotification(n: Notification, myHandle?: string | null):
       if (p.event === "join_request") return by(` asked to join ${p.name ?? "your community"}`, p.slug ? `/communities/${p.slug}?tab=mod` : href, "community");
       return by(" — community update", href, "community");
     }
+    case "business": {
+      // Business Manager notices (team invitations, campaign review, billing): the sentence is in payload.text.
+      const raw = typeof p.text === "string" ? p.text : "There's an update in Alienbook Business.";
+      return { text: ": " + raw, href: safeHref(p.href) ?? "/business", icon: "system", subject: "Alienbook Business", system: true };
+    }
     default: {
       // System notices (support replies, reach limits, moderation outcomes, report reviews). The sender may
       // give an in-app link in payload.href; otherwise link to the affected item.

@@ -26,11 +26,14 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 // ── session ──────────────────────────────────────────────────────────
 export const adminSession = () => rpc<AdminSession>("admin_session");
 
-/** For aggregates another workstream owns: null while the RPC is not deployed or not allowed for this role. */
-async function rpcOptional<T>(fn: string, args: Record<string, unknown> = {}): Promise<T | null> {
+/** Aggregates another workstream owns. `data` is null while the RPC is missing or not allowed for this role;
+ * `deployed` is true when the database answered for an existing function (also a role refusal), so the
+ * console can link to that workstream's pages even for roles that may not read its summary. */
+export type Optional<T> = { data: T | null; deployed: boolean };
+async function rpcOptional<T>(fn: string, args: Record<string, unknown> = {}): Promise<Optional<T>> {
   const { data, error } = await supabase().rpc(fn, args);
-  if (error) return null;
-  return (data ?? null) as T | null;
+  if (!error) return { data: (data ?? null) as T | null, deployed: true };
+  return { data: null, deployed: error.code === "42501" };     // refused by role/MFA: exists. Missing (PGRST202), network: no
 }
 
 // ── overview, growth, health ─────────────────────────────────────────

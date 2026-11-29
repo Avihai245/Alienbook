@@ -166,6 +166,22 @@ exception when others then insert into _t (label, ok, detail) values ('attention
 end $$;
 reset role;
 
+-- signup spike counts real signups only: test accounts (QA, staff checks) never raise it
+do $$
+declare before numeric; sig numeric;
+begin
+  select (x ->> 'value')::numeric into before from jsonb_array_elements(private.attention(false)) x where x ->> 'key' = 'signup_spike';
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', h || '@v2spike.local', '', now(),
+         '{"provider":"email"}', json_build_object('handle', h, 'display_name', h)::jsonb, now(), now()
+    from unnest(array['v2spk1','v2spk2','v2spk3','v2spk4','v2spk5']) h;
+  update public.profiles set is_test = true where handle in ('v2spk1','v2spk2','v2spk3');
+  select (x ->> 'value')::numeric into sig from jsonb_array_elements(private.attention(false)) x where x ->> 'key' = 'signup_spike';
+  if sig <> before + 2 then raise exception 'signup spike counted test accounts: before %, after %', before, sig; end if;
+  insert into _t (label, ok) values ('attention: signup spike counts real signups only (test accounts and demo excluded)', true);
+exception when others then insert into _t (label, ok, detail) values ('attention signup spike', false, sqlerrm);
+end $$;
+
 -- ───────────── 5. rollup: idempotent, matches the source tables ─────────────
 do $$
 declare today date := (now() at time zone 'utc')::date; a jsonb; b jsonb; direct int; rolled int;

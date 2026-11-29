@@ -5,6 +5,7 @@
 // Run: E2E_SUPABASE_ANON_KEY=… npx playwright test e2e/personal-area.spec.ts --project=desktop --trace off
 // Screenshots go to PA_SHOTS (default test-results/personal-area).
 import { mkdirSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { API, ANON } from "./helpers";
 import { newUser, cleanupUsers, sql, lit, rpc, post, uiSignIn, noHorizontalScroll, type QaUser } from "./qa-helpers";
@@ -47,6 +48,18 @@ async function shot(page: Page, name: string, opts: { themes?: boolean } = {}) {
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
   await page.setViewportSize({ width: 1440, height: 900 });
 }
+/** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) for a base32 secret — what an authenticator app shows. */
+function totp(secret: string, at = Date.now()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const h = createHmac("sha1", key).update(msg).digest();
+  const o = h[h.length - 1] & 0xf;
+  return (((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000) + "").padStart(6, "0");
+}
 const react = (u: QaUser, id: string, type: string, variant: string | null = null) => rpc(u.jwt, "toggle_reaction", { _tid: id, _type: type, _variant: variant, _on: true });
 
 test.beforeAll(async ({ browser }) => {
@@ -82,8 +95,8 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await chip.click();
   const menu = a.getByRole("menu", { name: "Your account" });
   const hrefs = await menu.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("href")).filter(Boolean));
-  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/notifications", "/messages", "/insights", "/settings", "/safety", "/support"]);
-  await a.screenshot({ path: `${SHOTS}/hub-menu-1024.png` });
+  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/stories/archive", "/notifications", "/messages", "/insights", "/settings", "/safety", "/support"]);
+  await a.screenshot({ path: `${SHOTS}/hub-menu-1024-a.png` });
   await a.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await a.setViewportSize({ width: 1440, height: 900 });
@@ -115,12 +128,60 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await a.goto("/feed");
   await a.getByRole("button", { name: `Open menu for @${A.handle}` }).click();
   const drawer = a.getByRole("complementary", { name: "Menu" });
-  for (const name of ["Profile", "Notifications", "Chat", "Support", "Edit profile", "Saved (Codex)", "Insights", "Settings and privacy", "Safety and appeals"]) {
+  for (const name of ["Profile", "Notifications", "Chat", "Support", "Business", "Edit profile", "Saved (Codex)", "Your bursts", "Insights", "Settings and privacy", "Safety and appeals"]) {
     await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
   }
   await drawer.getByRole("navigation", { name: "Your account" }).scrollIntoViewIfNeeded();
   await a.screenshot({ path: `${SHOTS}/hub-drawer-390.png` });
   await a.setViewportSize({ width: 1440, height: 900 });
+});
+
+test("rail: fits 1440×900 and 1280×720 without a scroll area (also for staff); every destination stays reachable from More", async () => {
+  const rail = async () => a.evaluate(() => {
+    const nav = document.querySelector('nav[aria-label="Primary"]') as HTMLElement;
+    const ul = nav.querySelector("ul") as HTMLElement;
+    const shown = [...ul.querySelectorAll("li")].filter((l) => (l as HTMLElement).offsetParent !== null).map((l) => l.querySelector("a")!.getAttribute("href"));
+    const chip = nav.lastElementChild!.getBoundingClientRect();
+    return { navOverflow: nav.scrollHeight - nav.clientHeight, listOverflow: ul.scrollHeight - ul.clientHeight, chipBottom: chip.bottom, vh: innerHeight, shown };
+  });
+  const check = async (staff: boolean) => {
+    for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]] as const) {
+      await a.setViewportSize({ width: w, height: h });
+      await a.waitForTimeout(300);
+      const r = await rail();
+      expect(r.navOverflow, `${w}×${h}`).toBeLessThanOrEqual(0);
+      expect(r.listOverflow, `${w}×${h}`).toBeLessThanOrEqual(0);
+      expect(r.chipBottom, `${w}×${h}`).toBeLessThanOrEqual(r.vh);
+      for (const must of ["/feed", "/explore", "/notifications", "/messages", "/ali", `/profile/${A.handle}`, "/more", ...(staff ? ["/admin"] : [])]) expect(r.shown, `${w}×${h}`).toContain(must);
+      await a.screenshot({ path: `${SHOTS}/rail-${w}x${h}${staff ? "-staff" : ""}.png` });
+    }
+  };
+  await a.goto("/feed");
+  await expect(a.getByRole("button", { name: `Account menu for @${A.handle}` })).toBeVisible({ timeout: 60_000 });
+  await check(false);
+  // staff see one more entry (Admin) and the rail still fits
+  sql(`insert into user_roles (user_id, role) values (${lit(A.id)}, 'analyst') on conflict do nothing`);
+  await a.reload();
+  await expect(a.getByRole("link", { name: "Admin" }).first()).toBeAttached({ timeout: 60_000 });
+  await check(true);
+  sql(`delete from user_roles where user_id = ${lit(A.id)}`);
+  // the account menu opens fully at icon-rail widths (not clipped by the rail)
+  await a.setViewportSize({ width: 1024, height: 768 });
+  await a.reload();
+  await a.getByRole("button", { name: `Account menu for @${A.handle}` }).click();
+  const menu = a.getByRole("menu", { name: "Your account" });
+  const box = await menu.boundingBox();
+  expect(box!.width).toBeGreaterThan(200);
+  await expect(menu.getByRole("menuitem", { name: "Settings and privacy" })).toBeVisible();
+  await a.screenshot({ path: `${SHOTS}/hub-menu-1024.png` });
+  await a.keyboard.press("Escape");
+  // More lists every rail destination, including the ones a short screen leaves out of the rail
+  await a.setViewportSize({ width: 1440, height: 900 });
+  await a.goto("/more");
+  const more = a.getByRole("navigation", { name: "More" });
+  for (const href of ["/beams", "/avatar", "/sound", "/creator", "/membership", "/support", "/business", "/insights", "/settings"]) {
+    await expect(more.locator(`a[href="${href}"]`).first()).toBeVisible({ timeout: 60_000 });
+  }
 });
 
 test("insights: real numbers for the owner only, top posts, per-post insights", async () => {
@@ -432,10 +493,34 @@ test("security: password and email changes need the current password; other sess
   const r3 = await fetch(`${API}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: third.body.refresh_token }) });
   expect(r3.status).toBeGreaterThanOrEqual(400);
 
-  // MFA screen: factors list / set-up entry renders for this being
+  // MFA: a verified authenticator (enrolled through GoTrue, as the set-up screen does) is listed; removing it
+  // needs the account password AND a current code from this aal1 session.
+  const tok = (await login(next)).body as { access_token?: string };
+  const auth = { apikey: ANON, Authorization: `Bearer ${tok.access_token}`, "Content-Type": "application/json" };
+  const enrol = await (await fetch(`${API}/auth/v1/factors`, { method: "POST", headers: auth, body: JSON.stringify({ factor_type: "totp", friendly_name: "PA phone" }) })).json() as { id: string; totp: { secret: string } };
+  expect(enrol.id, JSON.stringify(enrol)).toBeTruthy();
+  const ch = await (await fetch(`${API}/auth/v1/factors/${enrol.id}/challenge`, { method: "POST", headers: auth, body: "{}" })).json() as { id: string };
+  const ver = await fetch(`${API}/auth/v1/factors/${enrol.id}/verify`, { method: "POST", headers: auth, body: JSON.stringify({ challenge_id: ch.id, code: totp(enrol.totp.secret) }) });
+  expect(ver.status).toBe(200);
   await a.goto("/settings/security");
-  await expect(a.getByText(/Two-factor authentication is/).or(a.getByText(/Authenticator app \(TOTP\)/)).first()).toBeVisible({ timeout: 30_000 });
+  await expect(a.getByText("PA phone")).toBeVisible({ timeout: 30_000 });
+  await expect(a.getByText(/Authenticator app \(TOTP\) · on/)).toBeVisible();
   await shot(a, "settings-security");
+  await a.getByRole("button", { name: "Remove PA phone" }).click();
+  // wrong password → refused, factor stays
+  await a.getByLabel("Current password", { exact: true }).fill("not-my-password");
+  await a.getByLabel("Authenticator code").fill(totp(enrol.totp.secret));
+  await a.getByRole("button", { name: "Remove and turn off" }).click();
+  await expect(a.getByText("That isn't your current password.").first()).toBeVisible({ timeout: 30_000 });
+  expect(sql(`select count(*) from auth.mfa_factors where user_id = ${lit(A.id)} and status = 'verified'`)).toBe("1");
+  // password + a fresh code (next 30 s window, codes are single-use) → removed
+  await a.waitForTimeout(30_500 - (Date.now() % 30_000));
+  await a.getByLabel("Current password", { exact: true }).fill(next);
+  await a.getByLabel("Authenticator code").fill(totp(enrol.totp.secret));
+  await a.getByRole("button", { name: "Remove and turn off" }).click();
+  await expect(a.getByText("Two-factor authentication is off").first()).toBeVisible({ timeout: 30_000 });
+  expect(sql(`select count(*) from auth.mfa_factors where user_id = ${lit(A.id)}`)).toBe("0");
+  await expect(a.getByRole("button", { name: "Set up authenticator app" })).toBeVisible();
 });
 
 test("pwa: valid manifest, icons served, no service worker", async () => {
