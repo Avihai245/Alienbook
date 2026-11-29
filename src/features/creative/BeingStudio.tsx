@@ -128,7 +128,17 @@ export function BeingStudio() {
     c.width = STAGE_W; c.height = STAGE_H; const x = c.getContext("2d"); if (!x) return;
     let raf = 0; const t0 = performance.now();
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const loop = (now: number) => { raf = requestAnimationFrame(loop); draw(x, reduce && !burn.current ? 1.2 : (now - t0) / 1000, burn.current); };
+    // 30 fps is enough for the gentle bob (clips are recorded at 30 fps too); with reduced motion the frame is static,
+    // so it is only refreshed 4× a second (picks up images that finish loading). Filters + shadows are costly per frame
+    // on devices without GPU-accelerated canvas.
+    let last = -Infinity;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const still = reduce && !burn.current;
+      if (now - last < (still ? 250 : 1000 / 30) - 1) return;
+      last = now;
+      draw(x, still ? 1.2 : (now - t0) / 1000, burn.current);
+    };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [draw]);
