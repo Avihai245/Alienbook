@@ -49,3 +49,11 @@ describe("toAppError()", () => {
     assert.deepEqual(toAppError(new Error("boom")), { code: "unknown", message: GENERIC, retryable: true });
   });
 });
+
+it("a failed fetch reported by postgrest-js is a network error, and mapping twice keeps it", () => {
+  const e = toAppError({ code: "", message: "TypeError: Failed to fetch", details: "TypeError: Failed to fetch\n at …", hint: "" });
+  assert.equal(e.code, "network");
+  assert.deepEqual(toAppError(e), e);
+  assert.equal(toAppError({ code: "", message: "TypeError: NetworkError when attempting to fetch resource." }).code, "network");
+  assert.equal(toAppError({ code: "22023", message: "fetch failed is a word here" }).code, "22023");
+});

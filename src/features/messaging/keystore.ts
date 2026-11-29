@@ -27,6 +27,11 @@ export type PeerRecord = {
   seen: string[];
   /** Fingerprint the viewer marked as verified (compared the safety number), if any. */
   verified: string | null;
+  /**
+   * Fingerprint of a key change the viewer has not acknowledged yet. The "safety number changed" notice
+   * stays (across reloads) until the viewer dismisses it or verifies the new number.
+   */
+  alert: string | null;
 };
 
 let dbp: Promise<IDBDatabase> | null = null;
@@ -77,25 +82,35 @@ export async function patchDeviceKey(userId: string, fingerprint: string, patch:
 const peerKey = (viewer: string, peer: string) => `${viewer}:${peer}`;
 export async function loadPeer(viewer: string, peer: string): Promise<PeerRecord | null> {
   const rec = await tx<PeerRecord & { key: string }>(PEERS, "readonly", (s) => s.get(peerKey(viewer, peer)));
-  return rec ? { userId: rec.userId, seen: rec.seen ?? [], verified: rec.verified ?? null } : null;
+  return rec ? { userId: rec.userId, seen: rec.seen ?? [], verified: rec.verified ?? null, alert: rec.alert ?? null } : null;
 }
 async function savePeer(viewer: string, rec: PeerRecord): Promise<void> {
   await tx(PEERS, "readwrite", (s) => { s.put({ ...rec, key: peerKey(viewer, rec.userId) }); });
 }
 
-/** Records the peer's current key. Returns the record and whether it differs from the last key seen. */
+/**
+ * Records the peer's current key. `changed` is true when it differs from the key seen before, and stays
+ * true for that key until the viewer acknowledges the change (ackPeerKeyChange / setPeerVerified).
+ */
 export async function notePeerKey(viewer: string, peer: string, fingerprint: string): Promise<{ record: PeerRecord; changed: boolean }> {
-  const rec = (await loadPeer(viewer, peer)) ?? { userId: peer, seen: [], verified: null };
+  const rec = (await loadPeer(viewer, peer)) ?? { userId: peer, seen: [], verified: null, alert: null };
   const last = rec.seen[rec.seen.length - 1];
-  if (last === fingerprint) return { record: rec, changed: false };
-  const next: PeerRecord = { ...rec, seen: [...rec.seen.filter((f) => f !== fingerprint), fingerprint].slice(-20) };
+  if (last === fingerprint) return { record: rec, changed: rec.alert === fingerprint };
+  const next: PeerRecord = { ...rec, seen: [...rec.seen.filter((f) => f !== fingerprint), fingerprint].slice(-20), alert: last ? fingerprint : null };
   await savePeer(viewer, next);
   return { record: next, changed: !!last };
 }
 
+/** The viewer has seen the "safety number changed" notice for the peer's current key and dismissed it. */
+export async function ackPeerKeyChange(viewer: string, peer: string): Promise<void> {
+  const rec = await loadPeer(viewer, peer);
+  if (rec?.alert) await savePeer(viewer, { ...rec, alert: null });
+}
+
 export async function setPeerVerified(viewer: string, peer: string, fingerprint: string | null): Promise<PeerRecord> {
-  const rec = (await loadPeer(viewer, peer)) ?? { userId: peer, seen: fingerprint ? [fingerprint] : [], verified: null };
-  const next = { ...rec, verified: fingerprint };
+  const rec = (await loadPeer(viewer, peer)) ?? { userId: peer, seen: fingerprint ? [fingerprint] : [], verified: null, alert: null };
+  // Verifying the current number also acknowledges a pending change notice for it.
+  const next = { ...rec, verified: fingerprint, alert: fingerprint && rec.alert === fingerprint ? null : rec.alert };
   await savePeer(viewer, next);
   return next;
 }

@@ -47,7 +47,6 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
   const [call, setCall] = useState<"audio" | "video" | null>(null);
   const [report, setReport] = useState<{ messageId?: string; text: string } | null>(null);
   const [confirmBlock, setConfirmBlock] = useState(false);
-  const [keyNoticeHidden, setKeyNoticeHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const topSentinel = useRef<HTMLDivElement>(null);
@@ -221,11 +220,11 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
         </div>
       ) : null}
 
-      {keyChangedFor.length > 0 && !keyNoticeHidden ? (
+      {keyChangedFor.length > 0 ? (
         <div className="flex shrink-0 items-start gap-2 border-b border-ab-line bg-ab-surf px-4 py-2.5 text-[13px] text-ab-text">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-ab-ink" strokeWidth={2} />
           <p className="min-w-0 flex-1">{keyChangedFor.length === 1 ? `@${keyChangedFor[0].handle}'s safety number changed.` : `Safety numbers changed for ${memberHandles(keyChangedFor)}.`} This happens when they reset their encryption key, for example after losing their recovery code. Restoring on a new device does not change it. <button type="button" onClick={() => setShowSafety(true)} className="font-bold underline">View it</button></p>
-          <button type="button" onClick={() => setKeyNoticeHidden(true)} aria-label="Dismiss" className="text-ab-muted"><X className="h-4 w-4" strokeWidth={2} /></button>
+          <button type="button" onClick={t.dismissKeyChange} aria-label="Dismiss safety number notice" className="-my-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ab-muted hover:bg-ab-text/[0.06]"><X className="h-4 w-4" strokeWidth={2} /></button>
         </div>
       ) : null}
 

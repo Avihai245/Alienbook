@@ -158,7 +158,7 @@ function Preview() {
     finally { setBusy(false); }
   };
   return (
-    <Section title="Feed as a being sees it" id="rk-preview" sub="Builds the first 20 posts of one being's For you feed with the current parameters and shows why each post is there. Nothing is recorded as viewed.">
+    <Section title="Feed as a being sees it" id="rk-preview" sub="Builds the first 20 posts of one being's For you feed with the current parameters and shows why each post is there.">
       <form className="flex max-w-[520px] flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); void run(); }}>
         <label htmlFor="rk-handle" className="sr-only">Being handle</label>
         <input id="rk-handle" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@handle" autoComplete="off" spellCheck={false} className={inputCls} />

@@ -3,9 +3,10 @@
 // created here is deleted in afterAll; content uses a per-run stamp.
 // Tests marked test.fail() reproduce an open bug (see the "Bug list" in docs/reports/qa-e2e.md); when
 // the bug is fixed the test starts passing and Playwright reports it — flip it to a normal test.
-import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { test, expect, type Page } from "@playwright/test";
 import { collectErrors } from "./helpers";
-import { PNG_1PX, cleanupUsers, lit, newUser, noHorizontalScroll, post, restCall, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
+import { PNG_1PX, cleanupUsers, lit, newUser, post, restCall, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
 
 // The dev server compiles routes on first hit; give multi-context scenarios room.
 test.describe.configure({ timeout: 150_000 });
@@ -388,10 +389,19 @@ test("S15 DM: message request → accept → reply; ciphertext only; block stops
   const a = await newUser("dma"); const b = await newUser("dmb");
   const A = await ctxFor(browser, a); const B = await ctxFor(browser, b);
   const errs = [...collectErrors(A.page), ...collectErrors(B.page)];
-  for (const x of [A, B]) { await x.page.goto("/messages"); await expect(x.page.getByText(/Welcome to your inbox|End-to-end encrypted/).first()).toBeVisible(); }
+  for (const x of [A, B]) {
+    await x.page.goto("/messages");
+    await expect(x.page.getByText(/Welcome to your inbox|End-to-end encrypted/).first()).toBeVisible();
+    // first-time setup: save the recovery code (multi-device E2EE backup), confirm with its last 4 characters
+    const code = (await x.page.getByText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){7}$/).first().textContent({ timeout: 30_000 }))!.trim();
+    await x.page.getByRole("checkbox", { name: /I saved my recovery code/ }).check();
+    await x.page.getByLabel(/type the last 4 characters/).fill(code.slice(-4));
+    await x.page.getByRole("button", { name: "Finish setup" }).click();
+    await expect(x.page.getByRole("heading", { name: "Save your recovery code" })).toHaveCount(0, { timeout: 30_000 });
+  }
   await expect.poll(() => sql(`select count(*) from user_keys where user_id in (${lit(a.id)}, ${lit(b.id)})`)).toBe("2");
   await A.page.goto(`/profile/${b.handle}`);
-  await A.page.getByRole("button", { name: "Message", exact: true }).click();
+  await A.page.getByRole("button", { name: `Message @${b.handle}` }).click();
   await A.page.waitForURL(/\/messages\/[0-9a-f-]{36}/);
   const secret = `QA hello ${stamp}`;
   await A.page.getByLabel("Encrypted message").fill(secret);
@@ -628,7 +638,7 @@ test("S25 data export downloads JSON with my content and no one else's private d
   const dl = p.page.waitForEvent("download");
   await p.page.getByRole("button", { name: "Download my data" }).click();
   const file = await (await dl).path();
-  const data = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+  const data = JSON.parse(readFileSync(file, "utf8"));
   const text = JSON.stringify(data);
   expect(text).toContain(follower.handle);
   expect(text).not.toContain(stranger.email);
@@ -640,6 +650,7 @@ test("S26 change password: old stops working, new works", async ({ browser }) =>
   const p = await ctxFor(browser, u);
   await p.page.goto("/settings/account");
   const next = `Qa-new-pass-${stamp}-9`;
+  await p.page.getByLabel("Current password", { exact: true }).fill(u.password);   // re-authentication (QA-08)
   await p.page.getByLabel("New password", { exact: true }).fill(next);
   await p.page.getByLabel("Confirm new password").fill(next);
   await p.page.getByRole("button", { name: "Change password" }).click();
@@ -670,7 +681,8 @@ test("S27 mobile 390px: main screens have no horizontal scroll and the compose F
   }
   expect(bad).toEqual([]);
   await m.page.goto("/feed");
-  await m.page.getByRole("button", { name: "Post", exact: true }).click();          // FAB → "Create" sheet
+  // the floating compose button (the inline composer has its own "Post" button) → "Create" sheet
+  await m.page.locator("button.fixed[aria-label='Post']").click();
   await m.page.getByRole("dialog", { name: "Create" }).getByRole("button", { name: /What.s happening/ }).click();
   const dlg = m.page.getByRole("dialog").filter({ has: m.page.getByRole("textbox") }).last();
   await dlg.getByRole("textbox").first().fill(`QA mobile compose ${stamp}`);

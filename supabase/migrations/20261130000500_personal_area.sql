@@ -767,29 +767,58 @@ begin
     result := result || jsonb_build_object('message_key_backups', extra);
   end if;
 
-  if to_regclass('public.support_tickets') is not null and to_regclass('public.support_messages') is not null then
-    -- the caller's tickets with the public thread they can also read in the app (staff replies included,
-    -- as "Support"); internal notes, assignees and staff identities never leave the desk
-    execute $q$
-      select coalesce(jsonb_agg(jsonb_build_object(
-               'number', t.number, 'category', t.category, 'subject', t.subject, 'status', t.status, 'context', t.context,
-               'created_at', t.created_at, 'resolved_at', t.resolved_at, 'closed_at', t.closed_at,
-               'satisfaction', t.satisfaction, 'satisfaction_comment', t.satisfaction_comment,
-               'messages', coalesce((select jsonb_agg(jsonb_build_object(
-                                        'from', case when m.author_id = $1 then 'you' else m.author_role end,
-                                        'kind', m.kind, 'body', m.body, 'created_at', m.created_at) order by m.created_at, m.id)
-                                       from public.support_messages m where m.ticket_id = t.id and not m.internal), '[]'::jsonb))
-               order by t.created_at), '[]'::jsonb)
-        from public.support_tickets t where t.requester_id = $1 $q$
-      into extra using v;
-    result := result || jsonb_build_object('support_tickets', extra);
+  -- Support desk (20261130000300): that workstream owns the shape — the caller's requests with the public
+  -- thread; internal notes, assignees and staff identities never leave the desk.
+  if to_regprocedure('private.support_export(uuid)') is not null then
+    execute 'select private.support_export($1)' into extra using v;
+    result := result || jsonb_build_object('support_requests', coalesce(extra, '[]'::jsonb));
   end if;
 
-  if to_regclass('public.business_members') is not null
-     and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'business_members' and c.column_name = 'user_id') then
-    execute 'select coalesce(jsonb_agg(to_jsonb(b) - ''user_id''), ''[]'') from public.business_members b where b.user_id = $1' into extra using v;
+  -- Business Manager (20261130000200): which businesses I belong to and my role there. The business's own
+  -- records (billing, campaigns, invoices) belong to the business and are exported from Business Manager.
+  if to_regclass('public.business_members') is not null and to_regclass('public.businesses') is not null then
+    execute $q$
+      select coalesce(jsonb_agg(jsonb_build_object('business_id', m.business_id, 'business', b.name, 'role', m.role, 'since', m.created_at)
+                                order by m.created_at), '[]'::jsonb)
+        from public.business_members m left join public.businesses b on b.id = m.business_id
+       where m.user_id = $1 $q$
+      into extra using v;
     result := result || jsonb_build_object('business_memberships', extra);
   end if;
+  if to_regclass('public.business_invitations') is not null then
+    execute $q$
+      select coalesce(jsonb_agg(jsonb_build_object('business_id', i.business_id, 'role', i.role, 'status', i.status, 'at', i.created_at)
+                                order by i.created_at), '[]'::jsonb)
+        from public.business_invitations i where i.invitee_id = $1 and i.status = 'pending' $q$
+      into extra using v;
+    -- open invitations (accepted ones are memberships above); index idx_business_invitations_invitee
+    result := result || jsonb_build_object('business_invitations_pending', extra);
+  end if;
+  -- Ads seen by me (Business/Ads, 20261130000200): only what describes my own activity. Never the advertiser's
+  -- cost, billing flags, invalid-click reasons or staff resolution notes. Each query uses a (user_id|reporter_id,
+  -- created_at) index.
+  if to_regclass('public.ad_hidden') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''campaign_id'', h.campaign_id, ''at'', h.created_at) order by h.created_at), ''[]'') from public.ad_hidden h where h.user_id = $1'
+      into extra using v;
+    result := result || jsonb_build_object('ads_hidden', extra);
+  end if;
+  if to_regclass('public.ad_reports') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''creative_id'', r.creative_id, ''reason'', r.reason, ''details'', r.details, ''status'', r.status,
+                                  ''at'', r.created_at, ''resolved_at'', r.resolved_at) order by r.created_at), ''[]'') from public.ad_reports r where r.reporter_id = $1'
+      into extra using v;
+    result := result || jsonb_build_object('ads_reported', extra);
+  end if;
+  if to_regclass('public.ad_impressions') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''campaign_id'', i.campaign_id, ''creative_id'', i.creative_id, ''at'', i.created_at) order by i.created_at), ''[]'') from public.ad_impressions i where i.user_id = $1'
+      into extra using v;
+    result := result || jsonb_build_object('ad_impressions', extra);
+  end if;
+  if to_regclass('public.ad_clicks') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''campaign_id'', c.campaign_id, ''creative_id'', c.creative_id, ''at'', c.created_at) order by c.created_at), ''[]'') from public.ad_clicks c where c.user_id = $1'
+      into extra using v;
+    result := result || jsonb_build_object('ad_clicks', extra);
+  end if;
+
   if to_regclass('public.ad_accounts') is not null
      and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'ad_accounts' and c.column_name = 'owner_id') then
     execute 'select coalesce(jsonb_agg(to_jsonb(a)), ''[]'') from public.ad_accounts a where a.owner_id = $1' into extra using v;

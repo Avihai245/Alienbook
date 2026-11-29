@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { ColumnChart, LineChart } from "@/features/admin/charts";
 import { insights, listCampaigns } from "./api";
 import { useBusiness } from "./BusinessShell";
-import { btnGhost, btnPrimary, Card, DeliveryPill, Empty, ErrorBlock, Loading, money, nf, pct, Section, selectCls, Stat, useAsync } from "./ui";
+import { btnGhost, btnPrimary, Card, count, DeliveryPill, Empty, ErrorBlock, Loading, money, nf, pct, Section, selectCls, Stat, useAsync } from "./ui";
 
 export function OverviewView() {
   const { ctx, id, base } = useBusiness();
@@ -65,7 +65,7 @@ export function OverviewView() {
               <li key={c.id}><Link href={`${base}/campaigns/${c.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-ab-line bg-ab-surf px-4 py-3 hover:bg-ab-text/[0.04]">
                 <span className="min-w-0 flex-1 basis-[180px] truncate text-[15px] font-bold text-ab-text">{c.name}</span>
                 <DeliveryPill d={c.delivery} />
-                <span className="text-[13px] tabular-nums text-ab-muted">{nf(c.impressions)} impressions · {nf(c.clicks)} clicks · {money(c.spend_cents)}</span>
+                <span className="text-[13px] tabular-nums text-ab-muted">{count(c.impressions, "impression")} · {count(c.clicks, "click")} · {money(c.spend_cents)}</span>
               </Link></li>
             ))}
           </ul>

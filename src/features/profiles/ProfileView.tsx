@@ -164,7 +164,9 @@ export function ProfileScreen({ handle }: { handle: string }) {
                 {canMessage ? <button onClick={message} aria-label={`Message @${p.handle}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-ab-line2 text-ab-text transition-colors hover:bg-ab-text/[0.08]"><Mail className="h-[18px] w-[18px]" strokeWidth={1.75} /></button> : null}
                 {p.viewer.blocked ? <button onClick={() => void setBlock(p.id, false).then(load)} className="h-9 rounded-full bg-ab-danger px-4 text-[15px] font-bold text-white">Blocked</button>
                 : !canFollow ? null : (
-                  <button onClick={toggleFollow} className={followCls}>
+                  // The visible word changes on hover (Following → Unfollow); the accessible name stays stable and says what a click does.
+                  <button onClick={toggleFollow} className={followCls}
+                    aria-label={p.viewer.following ? `Following @${p.handle}. Activate to unfollow` : p.viewer.requested ? `Requested. Activate to cancel your follow request to @${p.handle}` : undefined}>
                     {p.viewer.following ? <><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></> : p.viewer.requested ? <><span className="group-hover/f:hidden">Requested</span><span className="hidden group-hover/f:inline">Cancel</span></> : "Follow"}
                   </button>
                 )}

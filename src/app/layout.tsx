@@ -10,7 +10,10 @@ export const metadata: Metadata = {
   title: { default: "Alienbook — The Social Network for Star People", template: "%s | Alienbook" },
   description: "Real transmissions from awakened beings across the galaxy. Share, resonate and discover on Alienbook.",
   applicationName: "Alienbook",
-  icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }] },
+  // Installed web app (manifest: src/app/manifest.ts). No service worker: nothing signed-in is cached offline.
+  appleWebApp: { capable: true, title: "Alienbook", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
+  icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
   openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook", description: "Connect. Share. Discover.", images: [{ url: "/og.png", width: 1200, height: 630 }] },
   twitter: { card: "summary_large_image", title: "Alienbook", description: "Connect. Share. Discover." },
   robots: { index: true, follow: true },

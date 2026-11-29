@@ -3,8 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AudioLines, Rocket, UserPlus, Phone, ShieldCheck, Users, Heart, ShoppingBag, Sparkles, Gamepad2, Activity, Bookmark,
-  History, Megaphone, ScanFace, Settings, ChevronRight, LogOut, LogIn, FileText, type LucideIcon,
+  History, Megaphone, ScanFace, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon,
 } from "lucide-react";
+import { NAV_V2 } from "@/components/shell/nav";
+import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { ScreenHeader } from "./ui";
 import { LEGAL_DOCS } from "@/features/legal/docs";
@@ -17,15 +19,25 @@ const LINKS: [string, string, LucideIcon][] = [
   ["Bookmarks", "/bookmarks", Bookmark], ["History", "/history", History], ["Ads Studio", "/ads", Megaphone], ["Avatar studio", "/avatar", ScanFace],
   ["Settings", "/settings", Settings],
 ];
+// Everything in the navigation rail is also listed here: on short screens the rail keeps only its most-used
+// entries (see AppShell), so this page is where every destination can always be reached.
+const HERE = new Set(LINKS.map(([, href]) => href));
+const FROM_RAIL = NAV_V2.filter((n) => !HERE.has(n.to) && n.to !== "/more");
 const row = "flex items-center gap-4 border-b border-ab-line px-4 py-4 text-[17px] font-semibold text-ab-text transition-colors hover:bg-ab-text/[0.03]";
 
 export function MoreView() {
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut, isStaff } = useAuth();
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <ScreenHeader title="More" />
       <nav aria-label="More">
+        {FROM_RAIL.filter((n) => !n.staff || isStaff).map((n) => (
+          <Link key={n.to} href={n.to === "/profile" && profile ? `/profile/${profile.handle}` : n.to} className={row}>
+            {n.icon === "ali" ? <AliGlyph size={24} /> : <n.icon className="h-6 w-6 shrink-0" strokeWidth={1.75} />}{n.label}<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} />
+          </Link>
+        ))}
+        <Link href="/insights" className={row}><BarChart3 className="h-6 w-6 shrink-0" strokeWidth={1.75} />Insights<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} /></Link>
         {LINKS.map(([label, href, I]) => (
           <Link key={href} href={href} className={row}><I className="h-6 w-6 shrink-0" strokeWidth={1.75} />{label}<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} /></Link>
         ))}

@@ -5,14 +5,17 @@
 // Run: E2E_SUPABASE_ANON_KEY=… npx playwright test e2e/personal-area.spec.ts --project=desktop --trace off
 // Screenshots go to PA_SHOTS (default test-results/personal-area).
 import { mkdirSync } from "node:fs";
-import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { createHmac } from "node:crypto";
+import { test, expect as baseExpect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { API, ANON } from "./helpers";
-import { newUser, cleanupUsers, sql, lit, rpc, post, uiSignIn, noHorizontalScroll, type QaUser } from "./qa-helpers";
+import { newUser, cleanupUsers, sql, lit, rpc, post, noHorizontalScroll, type QaUser } from "./qa-helpers";
 
+// The machine is shared by several agents running `next dev` + browsers: give every wait generous room.
+const expect = baseExpect.configure({ timeout: 45_000 });
 const SHOTS = process.env.PA_SHOTS || "test-results/personal-area";
 mkdirSync(SHOTS, { recursive: true });
 test.describe.configure({ mode: "serial" });
-test.setTimeout(600_000);   // `next dev` on a shared machine compiles every route on first visit
+test.setTimeout(1_200_000);   // `next dev` on a shared machine compiles every route on first visit
 
 let A: QaUser, B: QaUser, C: QaUser;
 let p1 = "", p2 = "";
@@ -31,7 +34,19 @@ async function session(browser: Browser, u: QaUser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await quietDevOverlay(ctx);
   const page = await ctx.newPage();
-  await uiSignIn(page, u);
+  // Sign in through GoTrue and hand the session to the app the way supabase-js stores it. (The UI sign-in form
+  // is covered by other suites; here `next dev` full-reloads /auth whenever another agent edits a file, which
+  // swallows the submit.) Then wait until the app has hydrated with this being.
+  const r = await fetch(`${API}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email: u.email, password: u.password }) });
+  const sess = await r.json();
+  expect(r.status, JSON.stringify(sess)).toBe(200);
+  await page.goto("/legal/terms", { timeout: 180_000 });
+  await page.evaluate((v) => localStorage.setItem("alienbook-auth", v), JSON.stringify(sess));
+  for (let i = 0; ; i++) {
+    await page.goto("/feed", { timeout: 180_000 });
+    try { await page.getByRole("button", { name: `Account menu for @${u.handle}` }).waitFor({ timeout: 90_000 }); break; }
+    catch (e) { if (i === 2) throw e; }
+  }
   return { ctx, page };
 }
 async function shot(page: Page, name: string, opts: { themes?: boolean } = {}) {
@@ -47,10 +62,37 @@ async function shot(page: Page, name: string, opts: { themes?: boolean } = {}) {
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
   await page.setViewportSize({ width: 1440, height: 900 });
 }
+/** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) for a base32 secret — what an authenticator app shows. */
+function totp(secret: string, at = Date.now()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const h = createHmac("sha1", key).update(msg).digest();
+  const o = h[h.length - 1] & 0xf;
+  return (((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000) + "").padStart(6, "0");
+}
+/**
+ * Navigate as a signed-in being and wait until the app has hydrated (the account chip is there). While other
+ * agents edit files, `next dev` sometimes serves a page whose client bundle never loads — server HTML only,
+ * which looks signed out. That is the dev server, not the app: reload (at most twice) instead of failing.
+ * Needs a viewport ≥ 768 px (the chip lives in the rail).
+ */
+async function open(page: Page, url: string) {
+  const u = page === a ? A : page === b ? B : C;
+  for (let i = 0; i < 3; i++) {
+    if (i === 0) await page.goto(url); else await page.reload();
+    try { await page.getByRole("button", { name: `Account menu for @${u.handle}` }).waitFor({ timeout: 60_000 }); return; }
+    catch { console.log(`  open ${url}: not hydrated, reloading`); }
+  }
+  throw new Error(`${url} never hydrated for @${u.handle}`);
+}
 const react = (u: QaUser, id: string, type: string, variant: string | null = null) => rpc(u.jwt, "toggle_reaction", { _tid: id, _type: type, _variant: variant, _on: true });
 
 test.beforeAll(async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(900_000);
   A = await newUser("paa"); B = await newUser("pab"); C = await newUser("pac");
   p1 = await post(A, `Insights post one ${A.handle}`);
   p2 = await post(A, `Insights post two ${A.handle}`);
@@ -82,15 +124,17 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await chip.click();
   const menu = a.getByRole("menu", { name: "Your account" });
   const hrefs = await menu.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("href")).filter(Boolean));
-  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/notifications", "/messages", "/insights", "/settings", "/safety", "/support"]);
-  await a.screenshot({ path: `${SHOTS}/hub-menu-1024.png` });
+  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/stories/archive", "/notifications", "/messages", "/insights", "/settings", "/safety", "/support"]);
+  await a.screenshot({ path: `${SHOTS}/hub-menu-1024-a.png` });
   await a.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await a.setViewportSize({ width: 1440, height: 900 });
   // no dead links: each destination renders its own screen, signed in
   const more = ["/settings/account", "/settings/security", "/settings/privacy", "/settings/notifications", "/settings/blocked", "/settings/data", "/safety/appeal", `/profile/${A.handle}/followers`, `/profile/${A.handle}/following`];
   for (const href of [...(hrefs as string[]), ...more]) {
+    const t0 = Date.now();
     const res = await a.goto(href);
+    console.log(`  hub ${href} ${Date.now() - t0} ms`);
     expect(res?.status(), href).toBe(200);
     await expect(a.locator("main").first()).toBeVisible();
     await expect(a.getByText("This page doesn't exist")).toHaveCount(0);
@@ -113,25 +157,80 @@ test("hub: every personal destination is reachable from the account menu (deskto
   // mobile drawer
   await a.setViewportSize({ width: 390, height: 844 });
   await a.goto("/feed");
+  await expect(a.getByRole("button", { name: `Open menu for @${A.handle}` })).toBeVisible({ timeout: 90_000 });
   await a.getByRole("button", { name: `Open menu for @${A.handle}` }).click();
   const drawer = a.getByRole("complementary", { name: "Menu" });
-  for (const name of ["Profile", "Notifications", "Chat", "Support", "Edit profile", "Saved (Codex)", "Insights", "Settings and privacy", "Safety and appeals"]) {
-    await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
+  for (const name of ["Profile", "Notifications", "Chat", "Support", "Business", "Edit profile", "Saved (Codex)", "Your bursts", "Insights", "Settings and privacy", "Safety and appeals"]) {
+    await expect(drawer.getByRole("link", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}(, \\d+ unread)?$`) })).toBeVisible();
   }
   await drawer.getByRole("navigation", { name: "Your account" }).scrollIntoViewIfNeeded();
   await a.screenshot({ path: `${SHOTS}/hub-drawer-390.png` });
   await a.setViewportSize({ width: 1440, height: 900 });
 });
 
+test("rail: fits 1440×900 and 1280×720 without a scroll area (also for staff); every destination stays reachable from More", async () => {
+  const rail = async () => a.evaluate(() => {
+    const nav = document.querySelector('nav[aria-label="Primary"]') as HTMLElement;
+    const ul = nav.querySelector("ul") as HTMLElement;
+    const shown = [...ul.querySelectorAll("li")].filter((l) => (l as HTMLElement).offsetParent !== null).map((l) => l.querySelector("a")!.getAttribute("href"));
+    const chip = nav.lastElementChild!.getBoundingClientRect();
+    return { navOverflow: nav.scrollHeight - nav.clientHeight, listOverflow: ul.scrollHeight - ul.clientHeight, chipBottom: chip.bottom, vh: innerHeight, shown };
+  });
+  const check = async (staff: boolean) => {
+    for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]] as const) {
+      await a.setViewportSize({ width: w, height: h });
+      await a.waitForTimeout(300);
+      const r = await rail();
+      expect(r.navOverflow, `${w}×${h}`).toBeLessThanOrEqual(0);
+      expect(r.listOverflow, `${w}×${h}`).toBeLessThanOrEqual(0);
+      expect(r.chipBottom, `${w}×${h}`).toBeLessThanOrEqual(r.vh);
+      for (const must of ["/feed", "/explore", "/notifications", "/messages", "/ali", `/profile/${A.handle}`, "/more", ...(staff ? ["/admin"] : [])]) expect(r.shown, `${w}×${h}`).toContain(must);
+      await a.screenshot({ path: `${SHOTS}/rail-${w}x${h}${staff ? "-staff" : ""}.png` });
+    }
+  };
+  await open(a, "/feed");
+  await expect(a.getByRole("button", { name: `Account menu for @${A.handle}` })).toBeVisible({ timeout: 60_000 });
+  await check(false);
+  // staff see one more entry (Admin) and the rail still fits
+  sql(`insert into user_roles (user_id, role) values (${lit(A.id)}, 'analyst') on conflict do nothing`);
+  await a.reload();
+  await expect(a.getByRole("link", { name: "Admin" }).first()).toBeAttached({ timeout: 60_000 });
+  await check(true);
+  sql(`delete from user_roles where user_id = ${lit(A.id)}`);
+  // the account menu opens fully at icon-rail widths (not clipped by the rail)
+  await a.setViewportSize({ width: 1024, height: 768 });
+  await a.reload();
+  await a.getByRole("button", { name: `Account menu for @${A.handle}` }).click();
+  const menu = a.getByRole("menu", { name: "Your account" });
+  const box = await menu.boundingBox();
+  expect(box!.width).toBeGreaterThan(200);
+  await expect(menu.getByRole("menuitem", { name: "Settings and privacy" })).toBeVisible();
+  // …and paints above the feed: the topmost element in the middle of each item belongs to the menu
+  const onTop = await menu.getByRole("menuitem").evaluateAll((els) => els.every((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width * 0.75, r.top + r.height / 2));
+  }));
+  expect(onTop).toBe(true);
+  await a.screenshot({ path: `${SHOTS}/hub-menu-1024.png` });
+  await a.keyboard.press("Escape");
+  // More lists every rail destination, including the ones a short screen leaves out of the rail
+  await a.setViewportSize({ width: 1440, height: 900 });
+  await open(a, "/more");
+  const more = a.getByRole("navigation", { name: "More" });
+  for (const href of ["/beams", "/avatar", "/sound", "/creator", "/membership", "/support", "/business", "/insights", "/settings"]) {
+    await expect(more.locator(`a[href="${href}"]`).first()).toBeVisible({ timeout: 60_000 });
+  }
+});
+
 test("insights: real numbers for the owner only, top posts, per-post insights", async () => {
   // B visits A's profile: counted once, anonymously
-  await b.goto(`/profile/${A.handle}`);
-  await expect(b.getByRole("heading", { name: A.name })).toBeVisible();
+  await open(b, `/profile/${A.handle}`);
+  await expect(b.getByRole("heading", { name: A.name, level: 2 })).toBeVisible();
   await expect.poll(() => sql(`select coalesce(sum(profile_visits),0) from insights_daily where user_id = ${lit(A.id)}`), { timeout: 20_000 }).toBe("1");
   await b.reload();
-  await expect(b.getByRole("heading", { name: A.name })).toBeVisible();
+  await expect(b.getByRole("heading", { name: A.name, level: 2 })).toBeVisible();
 
-  await a.goto("/insights");
+  await open(a, "/insights");
   const tiles = a.getByTestId("insight-tiles");
   await expect(tiles).toBeVisible({ timeout: 30_000 });
   const tile = (label: string) => tiles.locator("div", { has: a.getByText(label, { exact: true }) }).first();
@@ -166,7 +265,7 @@ test("insights: real numbers for the owner only, top posts, per-post insights", 
   await shot(a, "post-insights", { themes: true });
 
   // another being cannot open A's post insights, in the UI or through the API
-  await b.goto(`/insights/post/${p1}`);
+  await open(b, `/insights/post/${p1}`);
   await expect(b.getByText("Insights aren't available")).toBeVisible({ timeout: 30_000 });
   const denied = await rpc(B.jwt, "post_insights", { _id: p1 });
   expect(denied.status).toBe(403);
@@ -175,12 +274,12 @@ test("insights: real numbers for the owner only, top posts, per-post insights", 
   expect(JSON.stringify(own.body)).not.toContain(A.handle);
   expect((await rpc(null, "creator_analytics", { _days: 7 })).status).toBeGreaterThanOrEqual(400);
   // empty state is honest
-  await b.goto("/insights");
+  await open(b, "/insights");
   await expect(b.getByTestId("insight-tiles")).toBeVisible({ timeout: 30_000 });
   await expect(b.getByText(/No transmission of yours was viewed/)).toBeVisible();
   await b.screenshot({ path: `${SHOTS}/insights-empty-1440.png` });
   // own profile links to Insights
-  await a.goto(`/profile/${A.handle}`);
+  await open(a, `/profile/${A.handle}`);
   await expect(a.getByRole("link", { name: "Insights" }).first()).toBeVisible();
   await shot(a, "profile-own", { themes: true });
 });
@@ -193,7 +292,7 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
   expect(counts.body.notifications).toBe(list.body.items.filter((i) => !i.read).length);
   expect(sql(`select count(*) from notifications where user_id = ${lit(A.id)}`)).toBe("6");
 
-  await a.goto("/notifications");
+  await open(a, "/notifications");
   const rows = a.locator("main a[data-type]");
   await expect(rows).toHaveCount(4, { timeout: 30_000 });
   const reaction = a.locator('main a[data-type="reaction"]');
@@ -216,7 +315,7 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
 
   // a system notice with { text, href } (what Support and reach notices send) renders and links in-app
   sql(`select private.notify(${lit(A.id)}, null, 'system', 'support_ticket', gen_random_uuid(), jsonb_build_object('text', 'Support replied to your request.', 'href', '/support'), 'pa-e2e-' || ${lit(A.id)})`);
-  await a.goto("/notifications");
+  await open(a, "/notifications");
   const sys = a.locator('main a[data-type="system"]');
   await expect(sys).toContainText("Alienbook Support: Support replied to your request.", { timeout: 30_000 });
   await expect(sys).toHaveAttribute("href", "/support");
@@ -228,7 +327,7 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
   await expect(a.getByRole("link", { name: /Notifications/ }).first().locator("span.bg-ab-accent")).toHaveCount(0);
 
   // preferences (two beings): A turns reactions off in the UI → C's reaction does not notify; replies still do
-  await a.goto("/settings/notifications");
+  await open(a, "/settings/notifications");
   const sw = a.getByRole("switch", { name: /Resonance and activations/ });
   await expect(sw).toBeVisible({ timeout: 30_000 });
   await sw.click();
@@ -243,7 +342,7 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
 
 test("privacy matrix: public, protected, approved follower, blocked both ways, muted, suspended, demo", async ({ browser }) => {
   // public + following
-  await b.goto(`/profile/${A.handle}`);
+  await open(b, `/profile/${A.handle}`);
   await expect(b.getByRole("button", { name: /Following/ })).toBeVisible();
   await expect(b.getByText(`Insights post one ${A.handle}`)).toBeVisible();
   await expect(b.getByRole("button", { name: `Message @${A.handle}` })).toBeVisible();
@@ -259,7 +358,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
 
   // muted: only the muter sees a marker
   expect((await rpc(C.jwt, "set_mute", { _type: "being", _target: A.id, _muted: true })).status).toBe(200);
-  await c.goto(`/profile/${A.handle}`);
+  await open(c, `/profile/${A.handle}`);
   await expect(c.getByText("Muted by you")).toBeVisible();
   await expect(c.getByText(`Insights post one ${A.handle}`)).toBeVisible();
   await c.screenshot({ path: `${SHOTS}/profile-muted-1440.png` });
@@ -267,17 +366,17 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
 
   // protected: C unfollows, A protects the account in the UI
   expect((await rpc(C.jwt, "unfollow_user", { _target: A.id })).status).toBe(200);
-  await a.goto("/settings/privacy");
+  await open(a, "/settings/privacy");
   const prot = a.getByRole("switch", { name: /Protect/i }).first();
   await expect(prot).toBeVisible({ timeout: 30_000 });
   await prot.click();
   await expect.poll(() => sql(`select is_protected from profiles where id = ${lit(A.id)}`)).toBe("t");
   // not following → no posts, lists hidden, can request
-  await c.goto(`/profile/${A.handle}`);
+  await open(c, `/profile/${A.handle}`);
   await expect(c.getByText("These transmissions are protected")).toBeVisible();
   await expect(c.getByText(`Insights post one ${A.handle}`)).toHaveCount(0);
   await shot(c, "profile-protected");
-  await c.goto(`/profile/${A.handle}/followers`);
+  await open(c, `/profile/${A.handle}/followers`);
   await expect(c.getByText("This list is protected")).toBeVisible();
   await g.goto(`/profile/${A.handle}`);
   await expect(g.getByText("These transmissions are protected")).toBeVisible({ timeout: 30_000 });
@@ -286,21 +385,21 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   const feedDenied = await rpc<{ items: unknown[] }>(C.jwt, "get_feed", { _kind: "profile_posts", _target: A.handle });
   expect(feedDenied.body.items.length).toBe(0);
   // request → approve → approved follower sees posts
-  await c.goto(`/profile/${A.handle}`);
+  await open(c, `/profile/${A.handle}`);
   await c.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(c.getByRole("button", { name: /Requested/ })).toBeVisible();
   await expect(c.getByText(/waiting for .* approval/)).toBeVisible();
   expect((await rpc(A.jwt, "respond_follow_request", { _requester: C.id, _accept: true })).status).toBeLessThan(300);
   await c.reload();
   await expect(c.getByText(`Insights post one ${A.handle}`)).toBeVisible({ timeout: 30_000 });
-  await c.goto(`/profile/${A.handle}/followers`);
-  await expect(c.getByRole("link", { name: `@${B.handle}` })).toBeVisible();
+  await open(c, `/profile/${A.handle}/followers`);
+  await expect(c.getByRole("link", { name: `@${B.handle}`, exact: true })).toBeVisible();
   // approved follower B (followed before protection) still sees posts
   await b.reload();
   await expect(b.getByText(`Insights post one ${A.handle}`)).toBeVisible({ timeout: 30_000 });
 
   // blocked: A blocks B from B's profile menu
-  await a.goto(`/profile/${B.handle}`);
+  await open(a, `/profile/${B.handle}`);
   await a.getByRole("button", { name: "More" }).click();
   await a.getByRole("menuitem", { name: `Block @${B.handle}` }).click();
   await a.getByRole("button", { name: "Block", exact: true }).click();
@@ -309,7 +408,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   await expect(a.getByRole("button", { name: `Message @${B.handle}` })).toHaveCount(0);
   await a.screenshot({ path: `${SHOTS}/profile-i-blocked-1440.png` });
   // B (blocked by A) — QA-13
-  await b.goto(`/profile/${A.handle}`);
+  await open(b, `/profile/${A.handle}`);
   await expect(b.getByText("You're blocked")).toBeVisible({ timeout: 30_000 });
   await expect(b.getByText(`@${A.handle} has blocked you`)).toBeVisible();
   await expect(b.getByRole("button", { name: "Follow", exact: true })).toHaveCount(0);
@@ -320,21 +419,21 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   await shot(b, "profile-blocked-by", { themes: true });
   expect((await rpc(B.jwt, "follow_user", { _target: A.id })).status).toBe(403);
   expect((await rpc(B.jwt, "start_conversation", { _other: A.id })).status).toBeGreaterThanOrEqual(400);
-  await b.goto(`/profile/${A.handle}/followers`);
+  await open(b, `/profile/${A.handle}/followers`);
   await expect(b.getByText("This list isn't available")).toBeVisible();
   // blocked list in settings with Unblock
-  await a.goto("/settings/blocked");
+  await open(a, "/settings/blocked");
   await expect(a.getByRole("link", { name: new RegExp(`@${B.handle}`) }).first()).toBeVisible({ timeout: 30_000 });
   await shot(a, "settings-blocked");
   await a.getByRole("button", { name: "Unblock" }).click();
   await expect(a.getByText("You haven't blocked anyone")).toBeVisible();
-  await b.goto(`/profile/${A.handle}`);
+  await open(b, `/profile/${A.handle}`);
   await expect(b.getByText("You're blocked")).toHaveCount(0);
   await expect(b.getByText("These transmissions are protected")).toBeVisible();   // the block removed the follow; A is protected
 
   // suspended
   sql(`update profiles set account_status = 'suspended', suspended_until = now() + interval '3 days' where id = ${lit(C.id)}`);
-  await b.goto(`/profile/${C.handle}`);
+  await open(b, `/profile/${C.handle}`);
   await expect(b.getByText("Account suspended")).toBeVisible({ timeout: 30_000 });
   await expect(b.getByRole("button", { name: "Follow", exact: true })).toHaveCount(0);
   await expect(b.getByRole("button", { name: `Message @${C.handle}` })).toHaveCount(0);
@@ -347,7 +446,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   // demo being: labelled, no message button
   const demo = sql("select handle from profiles where is_demo and account_status = 'active' order by followers_count desc limit 1");
   if (demo) {
-    await b.goto(`/profile/${demo}`);
+    await open(b, `/profile/${demo}`);
     await expect(b.getByText("Demo being · automated")).toBeVisible({ timeout: 30_000 });
     await expect(b.getByRole("button", { name: `Message @${demo}` })).toHaveCount(0);
     await expect(b.getByRole("button", { name: /^(Follow|Following)$/ })).toBeVisible();
@@ -365,7 +464,7 @@ test("robustness: network error on a profile is not 'doesn't exist'; a flaky sta
   await b.screenshot({ path: `${SHOTS}/profile-network-error-1440.png` });
   await b.unroute(`${API}/rest/v1/rpc/get_profile*`);
   await b.getByRole("button", { name: "Try again" }).click();
-  await expect(b.getByRole("heading", { name: C.name })).toBeVisible({ timeout: 30_000 });
+  await expect(b.getByRole("heading", { name: C.name, level: 2 })).toBeVisible({ timeout: 30_000 });
   // a handle that really does not exist still says so
   await b.goto("/profile/no_such_being_zz9");
   await expect(b.getByText("This account doesn't exist")).toBeVisible({ timeout: 30_000 });
@@ -395,7 +494,7 @@ test("security: password and email changes need the current password; other sess
   const other = await login(A.password);          // a second session, e.g. another device
   expect(other.status).toBe(200);
 
-  await a.goto("/settings/account");
+  await open(a, "/settings/account");
   await expect(a.getByLabel("Current password", { exact: true })).toBeVisible({ timeout: 30_000 });
   const next = A.password + "-new";
   // QA-08: wrong current password → refused, password unchanged
@@ -432,10 +531,36 @@ test("security: password and email changes need the current password; other sess
   const r3 = await fetch(`${API}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: third.body.refresh_token }) });
   expect(r3.status).toBeGreaterThanOrEqual(400);
 
-  // MFA screen: factors list / set-up entry renders for this being
-  await a.goto("/settings/security");
-  await expect(a.getByText(/Two-factor authentication is/).or(a.getByText(/Authenticator app \(TOTP\)/)).first()).toBeVisible({ timeout: 30_000 });
+  // MFA: a verified authenticator (enrolled through GoTrue, as the set-up screen does) is listed; removing it
+  // needs the account password AND a current code from this aal1 session.
+  // Enrol with this browser's own session: GoTrue signs out every other password-only (aal1) session of the
+  // being once a factor is verified, which is what a real user enrolling on this device would experience.
+  const tok = await a.evaluate(() => JSON.parse(localStorage.getItem("alienbook-auth") || "{}") as { access_token?: string });
+  const auth = { apikey: ANON, Authorization: `Bearer ${tok.access_token}`, "Content-Type": "application/json" };
+  const enrol = await (await fetch(`${API}/auth/v1/factors`, { method: "POST", headers: auth, body: JSON.stringify({ factor_type: "totp", friendly_name: "PA phone" }) })).json() as { id: string; totp: { secret: string } };
+  expect(enrol.id, JSON.stringify(enrol)).toBeTruthy();
+  const ch = await (await fetch(`${API}/auth/v1/factors/${enrol.id}/challenge`, { method: "POST", headers: auth, body: "{}" })).json() as { id: string };
+  const ver = await fetch(`${API}/auth/v1/factors/${enrol.id}/verify`, { method: "POST", headers: auth, body: JSON.stringify({ challenge_id: ch.id, code: totp(enrol.totp.secret) }) });
+  expect(ver.status).toBe(200);
+  await open(a, "/settings/security");
+  await expect(a.getByText("PA phone")).toBeVisible({ timeout: 30_000 });
+  await expect(a.getByText(/Authenticator app \(TOTP\) · on/)).toBeVisible();
   await shot(a, "settings-security");
+  await a.getByRole("button", { name: "Remove PA phone" }).click();
+  // wrong password → refused, factor stays
+  await a.getByLabel("Current password", { exact: true }).fill("not-my-password");
+  await a.getByLabel("Authenticator code").fill(totp(enrol.totp.secret));
+  await a.getByRole("button", { name: "Remove and turn off" }).click();
+  await expect(a.getByText("That isn't your current password.").first()).toBeVisible({ timeout: 30_000 });
+  expect(sql(`select count(*) from auth.mfa_factors where user_id = ${lit(A.id)} and status = 'verified'`)).toBe("1");
+  // password + a fresh code (next 30 s window, codes are single-use) → removed
+  await a.waitForTimeout(30_500 - (Date.now() % 30_000));
+  await a.getByLabel("Current password", { exact: true }).fill(next);
+  await a.getByLabel("Authenticator code").fill(totp(enrol.totp.secret));
+  await a.getByRole("button", { name: "Remove and turn off" }).click();
+  await expect(a.getByText("Two-factor authentication is off").first()).toBeVisible({ timeout: 30_000 });
+  expect(sql(`select count(*) from auth.mfa_factors where user_id = ${lit(A.id)}`)).toBe("0");
+  await expect(a.getByRole("button", { name: "Set up authenticator app" })).toBeVisible();
 });
 
 test("pwa: valid manifest, icons served, no service worker", async () => {

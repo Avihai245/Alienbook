@@ -31,11 +31,19 @@ const ICONS = {
 } as const;
 
 export function NotificationsView() {
-  const { user, loading: authLoading, unread, refreshUnread } = useAuth();
+  const { user, loading: authLoading, unread, refreshUnread, offline } = useAuth();
   const [filter, setFilter] = useState<Filter>("all");
   const fetcher = useCallback((c: Record<string, string | number> | null) => getNotifications(filter, c?.before as string | undefined).then((p) => ({ items: p.items, next: p.next })), [filter]);
   const list = usePaged<Notification>(user ? fetcher : null, `${user?.id ?? "anon"}:${filter}`);
   const sentinel = useSentinel(list.loadMore, !list.done && !list.loading && list.items.length > 0);
+
+  // The connection came back (AuthProvider clears `offline`): a list that failed while offline loads again by itself.
+  const wasOffline = useRef(offline);
+  const { error: listError, reload } = list;
+  useEffect(() => {
+    if (wasOffline.current && !offline && listError) reload();
+    wasOffline.current = offline;
+  }, [offline, listError, reload]);
 
   // Realtime: when the unread count rises (AuthProvider listens to the notifications table), pull the
   // newest page and prepend anything not already shown — the scroll position is preserved.

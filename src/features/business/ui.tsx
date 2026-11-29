@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Delivery } from "./api";
 
 // ── formatting ───────────────────────────────────────────────────────
@@ -13,6 +13,8 @@ export function money(cents: number | null | undefined, currency = "usd") {
   return `${n < 0 ? "-" : ""}${sym}${(Math.abs(n) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 export const nf = (n: number | null | undefined) => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+/** "1 click", "2 clicks". */
+export const count = (n: number | null | undefined, word: string) => `${nf(n)} ${word}${Number(n) === 1 ? "" : "s"}`;
 export const pct = (num: number, den: number) => (den > 0 ? `${(Math.round((num / den) * 10000) / 100).toFixed(2)}%` : "—");
 export function fmtDay(iso: string | null | undefined, withYear = true) {
   if (!iso) return "—";
@@ -60,13 +62,20 @@ export function Stat({ label, value, sub, href }: { label: string; value: ReactN
   );
   return href ? <Link href={href} className="block rounded-2xl border border-ab-line bg-ab-surf p-4 transition-colors hover:bg-ab-text/[0.04]">{inner}</Link> : <Card className="p-4">{inner}</Card>;
 }
+/** Label + control. The label names only the control (hint/error are linked with aria-describedby), so the
+ *  accessible name stays "Role", not "Role Advertiser" or "Link https:// address…". */
 export function Field({ label, children, hint, error }: { label: string; children: ReactNode; hint?: ReactNode; error?: string | null }) {
+  const uid = useId();
+  const child = isValidElement<{ id?: string; "aria-describedby"?: string }>(children) && ["input", "select", "textarea"].includes(children.type as string) ? children : null;
+  const id = child?.props.id ?? `f${uid}`;
+  const note = error || hint ? `${id}-note` : undefined;
+  const control = child ? cloneElement(child, { id, "aria-describedby": [child.props["aria-describedby"], note].filter(Boolean).join(" ") || undefined }) : children;
   return (
-    <label className="block">
-      <span className="mb-1 block text-[13px] font-semibold text-ab-muted">{label}</span>
-      {children}
-      {error ? <span role="alert" className="mt-1 block text-[12px] leading-4 text-ab-danger">{error}</span> : hint ? <span className="mt-1 block text-[12px] leading-4 text-ab-muted">{hint}</span> : null}
-    </label>
+    <div className="block">
+      <label htmlFor={child ? id : undefined} className="mb-1 block text-[13px] font-semibold text-ab-muted">{label}</label>
+      {control}
+      {error ? <span id={note} role="alert" className="mt-1 block text-[12px] leading-4 text-ab-danger">{error}</span> : hint ? <span id={note} className="mt-1 block text-[12px] leading-4 text-ab-muted">{hint}</span> : null}
+    </div>
   );
 }
 export function Pill({ children, tone = "muted", title }: { children: ReactNode; tone?: "muted" | "accent" | "danger" | "warn" | "info"; title?: string }) {

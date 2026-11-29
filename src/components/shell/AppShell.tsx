@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Feather, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, type LucideIcon } from "lucide-react";
+import { Feather, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, type LucideIcon } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
@@ -28,12 +28,36 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
   return <I style={{ width: size, height: size }} strokeWidth={active ? 2.5 : 1.75} />;
 }
 
+// The desktop rail must fit the screen without a hidden scroll area (1440×900, 1280×720 …). Frequently used
+// destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
+// and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
+const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/channels", "/communities", "/profile", "/more", "/admin"]);
+const RAIL_BY_PRIORITY = ["/creator", "/support", "/business", "/membership", "/beams", "/sound", "/avatar"];
+// Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
+// (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
+const SHOW_FROM: Record<number, string> = {
+  10: "hidden [@media(min-height:790px)]:list-item", 11: "hidden [@media(min-height:842px)]:list-item",
+  12: "hidden [@media(min-height:894px)]:list-item", 13: "hidden [@media(min-height:946px)]:list-item",
+  14: "hidden [@media(min-height:998px)]:list-item", 15: "hidden [@media(min-height:1050px)]:list-item",
+  16: "hidden [@media(min-height:1102px)]:list-item", 17: "hidden [@media(min-height:1154px)]:list-item",
+  18: "hidden [@media(min-height:1206px)]:list-item", 19: "hidden [@media(min-height:1258px)]:list-item",
+};
+/** Class for a rail entry: always shown, shown from a given height, or (beyond the table) only via "More". */
+function railClass(item: NavItem, nav: NavItem[]): string {
+  if (RAIL_ALWAYS.has(item.to)) return "";
+  const always = nav.filter((n) => RAIL_ALWAYS.has(n.to)).length;
+  const rest = nav.filter((n) => !RAIL_ALWAYS.has(n.to))
+    .sort((x, y) => (RAIL_BY_PRIORITY.indexOf(x.to) + 1 || 99) - (RAIL_BY_PRIORITY.indexOf(y.to) + 1 || 99));
+  return SHOW_FROM[always + rest.indexOf(item) + 1] ?? "hidden";
+}
+
 /** The personal area, reachable from the account chip (desktop) and the drawer (mobile). */
 function personalLinks(handle: string): { href: string; label: string; icon: LucideIcon }[] {
   return [
     { href: `/profile/${handle}`, label: "Profile", icon: User },
     { href: `/profile/${handle}?edit=1`, label: "Edit profile", icon: PenLine },
     { href: "/bookmarks", label: "Saved (Codex)", icon: Bookmark },
+    { href: "/stories/archive", label: "Your bursts", icon: Timer },
     { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/messages", label: "Messages", icon: MessageCircle },
     { href: "/insights", label: "Insights", icon: BarChart3 },
@@ -80,23 +104,24 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mx-auto flex w-full max-w-none justify-center">
         {/* NavRail v2 */}
         <aside className="hidden shrink-0 md:block md:w-[88px] xl:w-[275px]">
-          <nav aria-label="Primary" className="ab-noscroll sticky top-0 flex h-screen flex-col overflow-y-auto overflow-x-hidden px-2 py-1 xl:pr-6">
+          <nav aria-label="Primary" className="sticky top-0 z-40 flex h-screen flex-col px-2 py-1 xl:pr-6">
             <Link href="/feed" aria-label="Alienbook home feed" className="my-1 flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ab-text/[0.08] xl:w-fit xl:gap-2.5 xl:px-3">
               <AlienbookLogo size={30} className="shrink-0" />
               <span className="hidden text-[22px] font-extrabold tracking-[-0.03em] text-ab-text xl:inline"><span className="text-ab-ink">A</span>lienbook</span>
             </Link>
-            <ul className="flex shrink-0 flex-col gap-0.5">
+            {/* Only the list could ever scroll (screens under ~680 px tall); the account menu below is outside it, so it is never clipped. */}
+            <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]">
               {nav.map((n) => {
                 const active = isActive(pathname, n);
                 const b = user ? badgeFor(n, unread) : 0;
                 const href = n.to === "/profile" && profile ? `/profile/${profile.handle}` : n.to;
                 return (
-                  <li key={n.to}>
-                    <Link href={href} title={n.label} aria-current={active ? "page" : undefined}
-                      className="group flex w-fit items-center gap-5 rounded-full p-3 text-[19px] leading-6 tracking-[-0.01em] text-ab-text transition-colors hover:bg-ab-text/[0.08] xl:pr-6">
+                  <li key={n.to} className={railClass(n, nav)}>
+                    <Link href={href} title={n.label} aria-label={b > 0 ? `${n.label}, ${b} unread` : n.label} aria-current={active ? "page" : undefined}
+                      className="group flex w-fit items-center gap-5 rounded-full p-3 text-[19px] [@media(max-height:789px)]:py-2 leading-6 tracking-[-0.01em] text-ab-text transition-colors hover:bg-ab-text/[0.08] xl:pr-6">
                       <span className="relative flex shrink-0">
                         <NavIcon item={n} active={active} />
-                        {b > 0 ? <span className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold leading-none text-ab-onaccent">{b > 99 ? "99+" : b}</span> : null}
+                        {b > 0 ? <span aria-hidden className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold leading-none text-ab-onaccent">{b > 99 ? "99+" : b}</span> : null}
                       </span>
                       <span className={`hidden xl:inline ${active ? "font-bold" : ""}`}>{n.label}</span>
                     </Link>
@@ -181,10 +206,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                     const b = user ? badgeFor(n, unread) : 0;
                     const href = n.to === "/profile" && profile ? `/profile/${profile.handle}` : n.to;
                     return (
-                      <Link key={n.to} href={href} className="flex min-h-[50px] items-center gap-4 px-5 text-[17px] font-semibold tracking-[-0.005em] text-ab-text transition-colors active:bg-ab-text/[0.08]">
+                      <Link key={n.to} href={href} aria-label={b > 0 ? `${n.label}, ${b} unread` : undefined} className="flex min-h-[50px] items-center gap-4 px-5 text-[17px] font-semibold tracking-[-0.005em] text-ab-text transition-colors active:bg-ab-text/[0.08]">
                         <span className="relative flex shrink-0">
                           <NavIcon item={n} active={false} size={22} />
-                          {b > 0 ? <span className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold leading-none text-ab-onaccent">{b}</span> : null}
+                          {b > 0 ? <span aria-hidden className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold leading-none text-ab-onaccent">{b}</span> : null}
                         </span>
                         <span>{n.label}</span>
                       </Link>
@@ -230,9 +255,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             const active = isActive(pathname, t);
             const b = user ? badgeFor(t, unread) : 0;
             return (
-              <Link key={t.to} href={t.to} aria-label={t.label} aria-current={active ? "page" : undefined} className="relative flex flex-1 items-center justify-center text-ab-text">
+              <Link key={t.to} href={t.to} aria-label={b > 0 ? `${t.label}, ${b} unread` : t.label} aria-current={active ? "page" : undefined} className="relative flex flex-1 items-center justify-center text-ab-text">
                 <NavIcon item={t} active={active} />
-                {b > 0 ? <span className="absolute left-1/2 top-2 ml-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold text-ab-onaccent">{b}</span> : null}
+                {b > 0 ? <span aria-hidden className="absolute left-1/2 top-2 ml-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold text-ab-onaccent">{b}</span> : null}
               </Link>
             );
           })}

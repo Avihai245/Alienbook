@@ -13,7 +13,7 @@ import { describeTargeting } from "./AudienceFields";
 import { useBusiness } from "./BusinessShell";
 import { objectiveLabel } from "./CampaignsView";
 import { SponsoredCard } from "./SponsoredCard";
-import { Banner, btnDanger, btnGhost, btnPrimary, Card, DELIVERY, DeliveryPill, downloadCsv, ErrorBlock, errText, fmtDateTime, fmtDay, Loading, money, nf, pct, Pill, REVIEW, Section, selectCls, Stat, useAsync } from "./ui";
+import { Banner, btnDanger, btnGhost, btnPrimary, Card, count, DELIVERY, DeliveryPill, downloadCsv, ErrorBlock, errText, fmtDateTime, fmtDay, Loading, money, nf, pct, Pill, REVIEW, Section, selectCls, Stat, useAsync } from "./ui";
 
 const adToFeed = (a: Ad, advertiser: string): FeedAd => ({ ad_id: a.id, campaign_id: "", advertiser, headline: a.headline, body: a.body, media_url: a.media_url, cta_label: a.cta_label, destination_url: a.destination_url, in_app_target: a.in_app_target });
 
@@ -120,7 +120,7 @@ export function CampaignDetail() {
                 </div>
                 {a.review_status === "rejected" && a.status === "active" ? <p role="status" className="border-b border-ab-line bg-ab-danger/[0.06] px-4 py-2.5 text-[13px] leading-[18px] text-ab-text"><span className="font-bold">Not approved:</span> {a.rejection_reason ?? "See the advertising rules."} Edit the ad to send it back to review.</p> : null}
                 <div className="bg-ab-bg"><SponsoredCard ad={adToFeed(a, ctx.business.name)} preview /></div>
-                <p className="border-t border-ab-line px-4 py-2.5 text-[13px] tabular-nums text-ab-muted">{nf(a.impressions)} impressions · {nf(a.clicks)} clicks · CTR {pct(a.clicks, a.impressions)} · {money(a.spend_cents)}</p>
+                <p className="border-t border-ab-line px-4 py-2.5 text-[13px] tabular-nums text-ab-muted">{count(a.impressions, "impression")} · {count(a.clicks, "click")} · CTR {pct(a.clicks, a.impressions)} · {money(a.spend_cents)}</p>
               </li>
             ))}
           </ul>

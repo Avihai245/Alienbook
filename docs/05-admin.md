@@ -18,7 +18,7 @@ Every permission is enforced in Postgres by `public.admin_*` SECURITY DEFINER fu
 - Check: `e2e/admin-gate.spec.ts` (guest 404, forged pass 404, non-staff 404 even with their own token as pass, staff 200, after sign-out 404).
 
 ## Navigation
-Two levels: seven areas, and inside an area its pages. Items a role cannot use are not rendered; Support and Advertising appear once their backend answers (`admin_support_stats` / `admin_ads_stats`).
+Two levels: seven areas, and inside an area its pages. Items a role cannot use are not rendered; Support and Advertising appear once their backend is deployed (`admin_support_stats` / `admin_ads_stats` exist — a role refusal still counts as deployed, so a moderator sees campaign review without the money summary).
 
 | Area | Page | Route | Roles |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Two levels: seven areas, and inside an area its pages. Items a role cannot use a
 | Content & Safety | Reports & appeals | `/admin/reports` | super_admin, admin, moderator; support read |
 | | Content | `/admin/content` | super_admin, admin, moderator; support read |
 | | Communities | `/admin/communities` | super_admin, admin, moderator; support read |
-| Support | Support desk *(Support workstream)* | `/admin/support` | super_admin, admin, support, moderator |
+| Support | Support desk *(Support workstream)* | `/admin/support` | super_admin, admin, support (analyst sees the ticket counts on Overview) |
 | Advertising | Advertisers & campaigns *(Ads workstream)* | `/admin/ads` | super_admin, admin, moderator (review) |
 | | Revenue *(Ads workstream)* | `/admin/revenue` | super_admin, admin; analyst read |
 | Growth | Growth & engagement | `/admin/growth` | super_admin, admin, analyst |
@@ -70,7 +70,7 @@ Computed on request from short indexed windows; thresholds are `app_settings` ke
 
 | Rule | Fires when | Settings (default) | Opens |
 |---|---|---|---|
-| Signup spike | signups in 24 h ≥ factor × 14-day daily average, and ≥ minimum | `anomaly.signup_spike_factor` (3), `anomaly.signup_spike_min` (20) | Users |
+| Signup spike | real signups (test accounts and demo excluded) in 24 h ≥ factor × 14-day daily average, and ≥ minimum | `anomaly.signup_spike_factor` (3), `anomaly.signup_spike_min` (20) | Users |
 | Mass follows / reactions from new accounts | an account younger than N days makes ≥ F follows or ≥ R reactions in one hour (`private.rate_events`) | `anomaly.new_account_days` (3), `…_follows_per_hour` (40), `…_reactions_per_hour` (150) | the accounts |
 | Accounts hitting rate limits | ≥ N accounts used ≥ 90 % of an hourly limit in the last hour | `anomaly.rate_limit_accounts` (5) | the accounts |
 | Report surge on one being | ≥ N reports in 24 h against one being's profile or content | `anomaly.report_surge_reports` (3) | the being, Reports |

@@ -114,7 +114,7 @@ the key under the new version without the being re-entering anything (that migra
 | New recovery code (rotate) | On a device that has the key: new code shown and confirmed, slot replaced; the old code stops working | unchanged | nothing |
 | Add / change / remove passphrase | Second slot, same key | unchanged | nothing |
 | Remove backup | Rows deleted; set-up devices keep working; new devices cannot restore until a new code exists | unchanged | nothing |
-| "I lost my code" (and no device left) | Explicit screen listing the consequences + checkbox → new key published, old backups deleted by the trigger, then the save-code step for the new key | **replaced** | **"safety number changed"** banner, new number |
+| "I lost my code" (and no device left) | Explicit screen listing the consequences + checkbox → new key published, old backups deleted by the trigger, then the save-code step for the new key | **replaced** | **"safety number changed"** banner, new number. The notice is kept in the viewer's local trust store until dismissed (or the new number is verified), so it survives reloads |
 | Key exists elsewhere, no backup yet | Instructions to create a code on the working device, "check again", or reset | — | — |
 | Pre-existing device (key made before this change, not exportable) | "Turn on multi-device": creates a new exportable key, keeps the old one on that device | replaced once | one safety-number change |
 
@@ -164,6 +164,11 @@ blob (≈340 characters), timestamps. `export_my_data` (Profile workstream) list
 - Rollback (`supabase/rollback/20261130000600_messaging_keys.down.sql`) removes the functions, trigger, policies
   and grants and keeps both tables (unreachable) so re-applying the migration restores every backup.
   A client built from this version against a rolled-back database shows an error in Chat; roll the client back too.
+- Database logging: the RPC arguments (proof token, blob) must not reach server logs. The local stack logs
+  `log_statement = ddl`, `log_parameter_max_length_on_error = 0` (checked 2026-11-29), so neither a successful
+  nor a failing `key_backup_*` call writes its parameters. Keep these values on production (do not turn on
+  `log_statement = all` / `mod` or parameter logging). Even if a proof token leaked, it only lets that being's
+  own session download a blob it still cannot open (`auth` and `enc` are independent HKDF outputs).
 - Support script for "I lost my code": if any device still opens Chat → Encryption and devices → New recovery
   code. Otherwise only the reset path exists; staff cannot help, by design.
 
@@ -177,4 +182,7 @@ the two-device Playwright script described there.
 - A being who skips the backup stays single-device (banner in the chat list until a code is created).
 - Devices whose key predates this change must do the one-time upgrade (one safety-number change).
 - Group conversations are not offered in the product; the design carries over unchanged (one identity key per member).
+- Trust state (keys seen per contact, "verified" marks, unacknowledged safety-number changes) is kept per
+  device in IndexedDB, not in the backup: a freshly restored device starts with the contact's current key as
+  its baseline and does not show a change that happened before it was set up.
 - Read state syncs between a being's devices while Chat is open; the navigation badge on other screens catches up on focus or on the next message.
