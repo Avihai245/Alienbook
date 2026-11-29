@@ -120,6 +120,9 @@ async function open(browser: Browser, who: { email: string; password: string }) 
 async function close(key: string) { const p = P[key]; delete P[key]; if (p) await p.context().close().catch(() => undefined); }
 const dbArr = (a: string[] | undefined, t: "text" | "uuid") => (a?.length ? `array[${a.map(lit).join(",")}]::${t}[]` : `'{}'::${t}[]`);
 const csv = (q: string) => sql(q).split("\n").filter(Boolean);
+/** A dialog moves focus to its first control (the header's Close button) 30 ms after opening; type only after that, as a
+ *  person would — keys typed before it could land on Close (a space would close the dialog). */
+const settled = (dlg: Locator) => expect(dlg.getByRole("button", { name: "Close" }).first()).toBeFocused();
 
 function totp(secret: string) {
   const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = "";
@@ -543,6 +546,7 @@ test("targeting: six campaigns through the 5-step flow; estimated reach equals t
   await expect(page.getByText("No saved audiences")).toBeVisible();
   await page.getByRole("button", { name: "New audience" }).click();
   const modal = page.getByRole("dialog", { name: "New audience" });
+  await settled(modal);
   await expect(modal.getByRole("button", { name: "Save audience" })).toBeDisabled();       // a name is required
   // typed key by key like a person: the dialog must keep focus in the field (it used to jump to Close after one character)
   await modal.getByLabel("Name").pressSequentially(SAVED, { delay: 20 });
@@ -640,6 +644,7 @@ test("delivery: matched established viewers only — not other, opted-out, brand
       await k.getByRole("button", { name: "Ad options" }).click();
       await P.vp.getByRole("menuitem", { name: "Report ad" }).click();
       const dlg = P.vp.getByRole("dialog", { name: "Report this ad" });
+      await settled(dlg);
       await dlg.getByRole("radio", { name: "Scam or fraud" }).check();
       await dlg.getByLabel("Details (optional)").pressSequentially(`adt report ${S}`, { delay: 20 });
       await expect(dlg.getByLabel("Details (optional)")).toHaveValue(`adt report ${S}`);
@@ -1002,6 +1007,7 @@ test("Business Manager: every button per role (owner, admin, advertiser, analyst
       // spend cap: invalid → message; $250 → saved; empty → removed
       await page.getByRole("button", { name: "Set a cap" }).click();
       const cap = page.getByRole("dialog", { name: "Account spend cap" });
+      await settled(cap);
       await cap.getByLabel("Maximum total spend (USD)").fill("0.5");
       await cap.getByRole("button", { name: "Save" }).click();
       await expect(cap.getByText("Enter at least $1.00, or leave it empty for no cap.")).toBeVisible();

@@ -2,6 +2,7 @@
 --   1. catalogue invariants the sweep checks on every run (RLS everywhere, no anon writes, definer search_path, …)
 --   2. RLS-SWEEP-1: staff identities / staff-internal fields are not column-readable by beings
 --   3. RLS-SWEEP-2: private.notify / private.touch_activity are not executable by API roles; SECURITY DEFINER paths still notify
+--   4. RLS-SWEEP-4: view counts of posts the caller cannot see are not disclosed (post_view_count / record_post_view)
 -- NON-PRODUCTION databases only. One transaction, rolled back.
 begin;
 set client_min_messages = warning;
@@ -82,6 +83,9 @@ select '00000000-0000-0000-0000-000000000000', ('7a000000-0000-4000-8000-0000000
 update public.profiles set onboarding_complete = true, is_test = true where id::text like '7a000000-0000-4000-8000-%';
 insert into public.user_roles (user_id, role) values ('7a000000-0000-4000-8000-000000000002', 'moderator');
 insert into public.transmissions (id, author_id, content) values ('7b000000-0000-4000-8000-000000000001', '7a000000-0000-4000-8000-000000000003', 'rls sweep fixture post');
+insert into public.transmissions (id, author_id, content, visibility) values ('7b000000-0000-4000-8000-000000000005', '7a000000-0000-4000-8000-000000000003', 'rls sweep followers-only post', 'followers');
+insert into public.post_views (transmission_id, viewer_id) values ('7b000000-0000-4000-8000-000000000001', '7a000000-0000-4000-8000-000000000002'),
+                                                                   ('7b000000-0000-4000-8000-000000000005', '7a000000-0000-4000-8000-000000000001');
 insert into public.reports (id, reporter_id, target_type, target_id, reason, details, status, priority, assigned_to, resolved_by, resolved_at, resolution, resolution_note)
 values ('7b000000-0000-4000-8000-000000000002', '7a000000-0000-4000-8000-000000000001', 'transmission', '7b000000-0000-4000-8000-000000000001', 'spam', 'reporter details',
         'resolved', 2, '7a000000-0000-4000-8000-000000000002', '7a000000-0000-4000-8000-000000000002', now(), 'no_action', 'internal staff note');
@@ -142,6 +146,27 @@ select public.touch_activity();
 select pg_temp.as_owner();
 select pg_temp.check('public.touch_activity() (SECURITY DEFINER wrapper) still works',
   exists (select 1 from public.user_activity_days where user_id = '7a000000-0000-4000-8000-000000000001'));
+
+-- ── 4. RLS-SWEEP-4: view-count oracle ──────────────────────────────────
+-- 02 never follows the author (03); 01 follows 03 since section 3. Fixture views: public post by 02, followers-only post by 01.
+select pg_temp.as_user('7a000000-0000-4000-8000-000000000002');
+select pg_temp.check('post_view_count of an invisible followers-only post is 0 for a stranger',
+  public.post_view_count('7b000000-0000-4000-8000-000000000005') = 0);
+select pg_temp.check('record_post_view of an invisible post answers 0 for a stranger',
+  public.record_post_view('7b000000-0000-4000-8000-000000000005') = 0);
+select pg_temp.check('post_view_count of a visible post is unchanged', public.post_view_count('7b000000-0000-4000-8000-000000000001') = 1);
+select pg_temp.check('record_post_view does not recount a view from the same day', public.record_post_view('7b000000-0000-4000-8000-000000000001') = 1);
+select pg_temp.as_user('7a000000-0000-4000-8000-000000000001');
+select pg_temp.check('a follower sees the followers-only post''s view count', public.post_view_count('7b000000-0000-4000-8000-000000000005') = 1);
+select pg_temp.check('record_post_view still counts a new viewer of a visible post', public.record_post_view('7b000000-0000-4000-8000-000000000001') = 2);
+select pg_temp.as_anon();
+select pg_temp.check('anon: invisible post 0, public post still counted, guests not recorded',
+  public.post_view_count('7b000000-0000-4000-8000-000000000005') = 0 and public.record_post_view('7b000000-0000-4000-8000-000000000001') = 2);
+select pg_temp.as_user('7a000000-0000-4000-8000-000000000003');
+select pg_temp.check('the author sees the view count of the own followers-only post', public.post_view_count('7b000000-0000-4000-8000-000000000005') = 1);
+select pg_temp.as_owner();
+select pg_temp.check('the stranger''s call recorded no view of the invisible post',
+  (select count(*) from public.post_views where transmission_id = '7b000000-0000-4000-8000-000000000005') = 1);
 
 -- ── summary ─────────────────────────────────────────────────────────────
 select pg_temp.as_owner();
