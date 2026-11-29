@@ -3,9 +3,9 @@
 ## Environment variables (no secrets in Amplify)
 | Name | Where | Value | Secret? |
 |---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Amplify (per branch) | `https://ubkpgylpykejjeserkev.supabase.co` (prod) / staging project URL | No |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Amplify (per branch) | the project's publishable key (`sb_publishable_…`) | No (public by design; RLS protects data) |
-| `NEXT_PUBLIC_SITE_URL` | Amplify (per branch) | `https://<domain>` | No |
+| `NEXT_PUBLIC_SUPABASE_URL` | `.env.production` (default) or Amplify console (override) | `https://ubkpgylpykejjeserkev.supabase.co` (prod) / staging project URL | No |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `.env.production` (default) or Amplify console (override) | the project's publishable key (`sb_publishable_…`) | No (public by design; RLS protects data) |
+| `NEXT_PUBLIC_SITE_URL` | default: the branch's Amplify domain; Amplify console (override, e.g. custom domain) | `https://<domain>` | No |
 | `NEXT_PUBLIC_AUTH_PROVIDERS` | Amplify (optional) | e.g. `google,twitter` once those providers are configured in Supabase Auth | No |
 | `ALLOWED_ORIGINS` | Supabase Edge Function secret (link-preview) | comma-separated site origins | No |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Only** inside Supabase Edge Functions (provided automatically) | — | Yes — never in Amplify, Git or the browser |
@@ -21,22 +21,30 @@
 **Status:** this environment has no AWS access, so the Amplify app, existing branches, domain, IAM and build logs could not be inspected or changed (BLOCKED). The build itself is verified locally with `npm run build`.
 
 ## Connecting the existing Amplify app (owner checklist)
-The repository is ready for the Amplify app that already exists. In the Amplify console:
+The repository is ready for the Amplify app that already exists. **No environment variables are required in the console:**
+the public production values (Supabase URL + publishable key) are committed in `.env.production`, and the site URL defaults
+to the branch's Amplify domain (`https://<branch>.<app-id>.amplifyapp.com`, from Amplify's `AWS_BRANCH`/`AWS_APP_ID`).
 1. **App settings → General**: platform **Web Compute** (SSR; not "Web" static hosting). Build image: Amazon Linux 2023 (default).
    The build spec is `amplify.yml` in the repository (Amplify picks it up automatically; do not override it in the console).
-2. **Branches**: connect `main` (production). Optionally `staging` with its own variables pointing at a staging Supabase project.
-3. **Environment variables** (per branch): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the publishable key),
-   `NEXT_PUBLIC_SITE_URL` (the https address of the site, e.g. the Amplify domain or your custom domain).
-   **Do not add any secret** (service_role / `sb_secret_…`): the build refuses to run if one is configured.
-4. **First build**: the `preBuild` step runs `scripts/amplify-check-env.sh`, which **stops the build** with a clear message if a
-   variable is missing, is not https, is a secret key, or a service-role variable is present. Fix the variable and redeploy.
-5. After the deploy: add the Amplify domain (and custom domain) to Supabase **Auth → URL configuration** (Site URL + redirect
-   URLs `/auth/callback`, `/auth/reset`), then run the smoke test in step 7 of the deployment plan below.
+2. **Branch**: `main` (production). Optionally `staging` with console variables pointing at a staging Supabase project.
+3. **Environment variables — optional overrides only**: `NEXT_PUBLIC_SITE_URL` once a custom domain is attached (e.g.
+   `https://alienbook.example`); `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` only to point a branch at another
+   project. Console values win over `.env.production`. **Never add a secret** (service_role / `sb_secret_…`): the build refuses.
+4. **Build guard**: `preBuild` runs `scripts/amplify-check-env.sh`. It resolves the values like Next.js (console →
+   `.env.production.local` → `.env.production`) and **stops the build** with a clear message if one is missing or not https, if a
+   secret key appears in the console or in any env file, or if a service-role variable is set.
+5. After the deploy: add the site's domain to Supabase **Auth → URL configuration** (Site URL + redirect URLs `/auth/callback`,
+   `/auth/reset`), then run the smoke test in step 7 of the deployment plan below.
+
+**Order matters:** the new site needs the new database. Apply the migrations to production (deployment plan below) **before**
+`main` with `.env.production` is deployed; otherwise the new site would talk to the old schema.
 
 What was verified without AWS (`scripts/qa/amplify-sim.sh`): a clean clone runs exactly the `amplify.yml` commands (Node 22,
-`npm ci`, env check, `.env.production`, typecheck, build); the compute artifact is ~21 MB (limit 220 MB); `next start` serves
-every route; security headers, CSP `connect-src` with the Supabase origin, `no-store`/`noindex` on private areas, the `/admin`
-404 gate (also with a forged pass), SSR HTML with JSON-LD on public posts/profiles, robots and sitemap with the site URL.
+console values → `.env.production.local`, site-URL default, env check, `npm ci`, typecheck, build); with **no console values**
+(`SIM_NO_CONSOLE=1`) the build passes and the bundle carries the production URL and publishable key and no local address; the
+compute artifact is ~21 MB (limit 220 MB); `next start` serves every route; security headers, CSP `connect-src` with the Supabase
+origin, `no-store`/`noindex` on private areas, the `/admin` 404 gate (also with a forged pass), SSR HTML with JSON-LD on public
+posts/profiles, robots and sitemap with the site URL.
 
 ## Supabase settings to confirm (dashboard; not reachable from this environment)
 1. Auth → URL configuration: Site URL = production domain; Redirect URLs include `https://<domain>/auth/callback`, `https://<domain>/auth/reset` (and the staging domain).
