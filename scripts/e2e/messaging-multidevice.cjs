@@ -11,6 +11,16 @@ const { expect } = require(path.join(ROOT, "node_modules/@playwright/test"));
 const DIR = process.env.E2E_OUT || require("node:os").tmpdir() + "/alienbook-e2e-messaging";
 fs.mkdirSync(DIR, { recursive: true });
 const SHOTS = path.join(DIR, "shots");
+// A real 32×32 PNG fixture for the attachment steps (made here so the script does not depend on files elsewhere).
+const PHOTO = path.join(DIR, "test-photo.png");
+if (!fs.existsSync(PHOTO)) {
+  const zlib = require("node:zlib");
+  const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(32, 0); ihdr.writeUInt32BE(32, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc(32 * (1 + 32 * 3)); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) raw.set([x * 8, y * 8, 160], y * 97 + 1 + x * 3);
+  fs.writeFileSync(PHOTO, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]));
+}
 // Only the public anon key is read (from .env.local: NEXT_PUBLIC_SUPABASE_ANON_KEY).
 const envRaw = Object.fromEntries(fs.readFileSync(process.env.E2E_ENV_FILE || path.join(ROOT, ".env.local"), "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]));
 const env = { ANON_KEY: process.env.E2E_SUPABASE_ANON_KEY || envRaw.NEXT_PUBLIC_SUPABASE_ANON_KEY || envRaw.ANON_KEY };
@@ -206,7 +216,7 @@ async function step(name, fn) {
       return `conversation ${conv}; peer safety number ${safety0.slice(0, 11)}…`;
     });
     await step("laptop: sends an encrypted photo; peer sees it", async () => {
-      await laptop.page.locator('input[type="file"]').setInputFiles(path.join(DIR, "..", "test-photo.png"));
+      await laptop.page.locator('input[type="file"]').setInputFiles(PHOTO);
       await laptop.page.getByLabel("Encrypted message").fill(`photo ${stamp}`);
       await laptop.page.getByRole("button", { name: "Send" }).click();
       await expect(log(laptop)).toContainText(`photo ${stamp}`, T);
@@ -271,7 +281,7 @@ async function step(name, fn) {
       for (const d of [laptop, phone, peer]) await expect(log(d)).not.toContainText("Can't decrypt");
     });
     await step("phone: sends an encrypted photo from the restored device; laptop and peer open it", async () => {
-      await phone.page.locator('input[type="file"]').setInputFiles(path.join(DIR, "..", "test-photo.png"));
+      await phone.page.locator('input[type="file"]').setInputFiles(PHOTO);
       await phone.page.getByRole("button", { name: "Send" }).click();
       await expect(log(peer).locator("img[alt^='Photo']")).toHaveCount(2, T);
       await expect(log(laptop).locator("img[alt^='Photo']")).toHaveCount(2, T);
