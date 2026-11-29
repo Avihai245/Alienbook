@@ -29,7 +29,7 @@ Statuses: PASS = built, tested and working · PARTIAL = works with a stated gap 
 | Performance | set-wise RLS, index-backed feeds/search, broadcast realtime | 1k/10k/100k load tests through RLS (`performance.md`) | PASS | not measured on Supabase compute (no staging access) |
 | SEO | metadata, OG, JSON-LD, sitemap, robots, llms.txt, installable web app | build output, route crawl | PASS | — |
 | AWS Amplify | `amplify.yml`, env-var plan, headers, middleware-compatible SSR build | `next build` passes (78 pages + middleware) | **BLOCKED** | no AWS access from this environment — deployment and live verification must be done by the owner |
-| QA | 7 Playwright specs + scripts, 11 SQL suites, 168 unit tests | full E2E run 56 passed + 3 stale tests updated → pass; content/business reruns pass | PASS | runs were on a heavily shared machine (some reruns needed for timeouts) |
+| QA | 7 Playwright specs + scripts, 11 SQL suites, 168 unit tests | final regression on the merged `main` tree (after PR #3): **E2E 71/71 passed** (18.9 min, 1 worker), **SQL 11/11 suites green**, **unit 168/168** | PASS | PR #3 only hardened two tests (ambiguous link locator, timeouts on a shared dev server) — no app change |
 
 ## 2. Where we started
 A design prototype (ZIP) and a production Supabase project with 62 demo + 5 real profiles, ~1,046 posts, ~1,165 replies and 848 follows,
