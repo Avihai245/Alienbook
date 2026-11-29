@@ -46,7 +46,7 @@ async function open(browser: Browser, u: { email: string; password: string }, wi
 /** page.goto that survives the dev server dropping a connection while it recompiles (shared, busy machine). */
 async function go(page: Page, url: string) {
   for (let i = 0; ; i++) {
-    try { return await page.goto(url); } catch (e) {
+    try { return await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180_000 }); } catch (e) {
       if (i >= 2 || !/ERR_CONNECTION_(RESET|REFUSED)|ERR_EMPTY_RESPONSE|ECONNRESET/.test(String(e))) throw e;
       await page.waitForTimeout(5_000);
     }
