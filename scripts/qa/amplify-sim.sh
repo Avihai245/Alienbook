@@ -7,15 +7,25 @@
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 WORK=${1:-$(mktemp -d)}; PORT=${PORT:-3100}
-export NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL:-http://127.0.0.1:54321}
-export NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY:-$(grep '^NEXT_PUBLIC_SUPABASE_ANON_KEY=' "$ROOT/.env.local" | cut -d= -f2)}
-export NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:$PORT}
-case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "refusing: local stack only"; exit 2;; esac
+# SIM_NO_CONSOLE=1 simulates an Amplify app whose console has no environment variables: the build must still pass with
+# the committed public defaults (.env.production) and the branch domain, and is checked at artifact level only (the
+# HTTP smoke test is skipped because that bundle talks to the real project).
+if [ "${SIM_NO_CONSOLE:-0}" = 1 ]; then
+  unset NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY NEXT_PUBLIC_SITE_URL
+  export AWS_APP_ID=dsimulated0001 AWS_BRANCH=main
+else
+  export NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL:-http://127.0.0.1:54321}
+  export NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY:-$(grep '^NEXT_PUBLIC_SUPABASE_ANON_KEY=' "$ROOT/.env.local" | cut -d= -f2)}
+  export NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:$PORT}
+  case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "refusing: local stack only"; exit 2;; esac
+fi
 FAILS=0; ok() { echo "PASS  $*"; }; bad() { echo "FAIL  $*"; FAILS=$((FAILS+1)); }
 
 echo "== clean clone of $(git -C "$ROOT" rev-parse --short HEAD) into $WORK/app"
 rm -rf "$WORK/app"; git clone -q --no-hardlinks "$ROOT" "$WORK/app" || exit 1
 cd "$WORK/app"
+# SIM_ENV_PRODUCTION=<file>: use this .env.production (e.g. one not committed yet) instead of the committed one.
+if [ -n "${SIM_ENV_PRODUCTION:-}" ]; then cp "$SIM_ENV_PRODUCTION" .env.production && echo "   (using .env.production from $SIM_ENV_PRODUCTION)"; fi
 [ -f .env.local ] && { bad ".env.local is committed"; } || ok "no .env.local in the clone (Amplify gets env vars from the console)"
 
 echo "== amplify.yml commands"
@@ -39,8 +49,9 @@ while IFS=$'\t' read -r phase cmd; do
   t0=$(date +%s)
   if bash -c "$run" > "$WORK/step.log" 2>&1; then ok "$phase: $cmd ($(( $(date +%s) - t0 ))s)"; else bad "$phase: $cmd"; tail -20 "$WORK/step.log"; exit 1; fi
 done < "$WORK/cmds.txt"
-grep -q '^NEXT_PUBLIC_SUPABASE_URL=' .env.production && ok ".env.production carries NEXT_PUBLIC_* for the SSR runtime" || bad ".env.production missing NEXT_PUBLIC_SUPABASE_URL"
-grep -qvE '^NEXT_PUBLIC_' .env.production && bad ".env.production contains non-public variables" || ok ".env.production contains only NEXT_PUBLIC_* variables"
+grep -q '^NEXT_PUBLIC_SUPABASE_URL=' .env.production && ok "committed .env.production holds the public defaults" || bad ".env.production missing NEXT_PUBLIC_SUPABASE_URL"
+grep -vE '^\s*(#|$)' .env.production .env.production.local 2>/dev/null | grep -qvE ':NEXT_PUBLIC_' && bad "env files contain non-public variables" || ok "env files contain only NEXT_PUBLIC_* variables"
+grep -q '^NEXT_PUBLIC_SITE_URL=' .env.production.local && ok "site URL resolved for the build ($(grep '^NEXT_PUBLIC_SITE_URL=' .env.production.local | cut -d= -f2))" || bad "no site URL resolved"
 
 echo "== artifact ($BASE)"
 [ -f "$BASE/BUILD_ID" ] && ok "artifact $BASE/BUILD_ID exists" || bad "no BUILD_ID in $BASE"
@@ -50,6 +61,12 @@ echo "   $BASE total ${total} MB, without cache ${nocache} MB; node_modules ${nm
 if grep -rlE 'service_role|sb_secret_|SUPABASE_SERVICE_ROLE' "$BASE/static" >/dev/null 2>&1; then bad "secret-looking string in client bundle"; else ok "no service_role / secret key strings in the client bundle"; fi
 [ -f "$BASE/server/middleware.js" ] || ls "$BASE/server/" | grep -q middleware && ok "middleware compiled (admin gate)" || bad "middleware missing"
 
+if [ "${SIM_NO_CONSOLE:-0}" = 1 ]; then
+  grep -rlq "ubkpgylpykejjeserkev.supabase.co" "$BASE/static" && ok "client bundle uses the production Supabase URL from .env.production" || bad "production URL not in the bundle"
+  grep -rlq "sb_publishable_" "$BASE/static" && ok "client bundle uses the publishable key" || bad "publishable key not in the bundle"
+  grep -rlq "127.0.0.1:54321" "$BASE/static" && bad "local stack address leaked into the bundle" || ok "no local stack address in the bundle"
+  echo; echo "amplify-sim (no console config): $FAILS failure(s)"; exit $(( FAILS > 0 ))
+fi
 echo "== next start on :$PORT"
 if fuser "$PORT/tcp" >/dev/null 2>&1; then bad "port $PORT is already in use (stop the old server first)"; exit 1; fi
 (npx next start -p "$PORT" > "$WORK/start.log" 2>&1 &) ; for i in $(seq 1 60); do curl -s -o /dev/null "http://localhost:$PORT/legal/terms" && break; sleep 1; done
