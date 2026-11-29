@@ -5,6 +5,9 @@ import { STICKER_PACKS, mineFor } from "./stickers";
 import { SWATCHES, TEXT_STYLES, newSticker, newText, type Overlay, type TextOverlay } from "./overlays";
 import { chip } from "./OverlayLayer";
 
+/** Up to this many text lines + stickers per creation: every layer is drawn on every preview frame. */
+export const MAX_LAYERS = 20;
+
 /** Panel: add/edit text lines and pick stickers (design's Beam Studio "Text" tab plus the sticker packs). */
 export function OverlayEditor({ overlays, selected, onSelect, setOverlays, species }: {
   overlays: Overlay[]; selected: string | null; onSelect: (id: string | null) => void; setOverlays: (fn: (o: Overlay[]) => Overlay[]) => void; species?: string | null;
@@ -16,13 +19,14 @@ export function OverlayEditor({ overlays, selected, onSelect, setOverlays, speci
   const del = (id: string) => { setOverlays((os) => os.filter((o) => o.id !== id)); if (selected === id) onSelect(null); };
   const texts = overlays.filter((o): o is TextOverlay => o.kind === "text");
   const current = packs.find((p) => p.id === pack) ?? packs[0];
+  const full = overlays.length >= MAX_LAYERS;
 
   return (
     <div className="space-y-4">
       <div>
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ab-text"><Type className="h-4 w-4" strokeWidth={2} />Text</p>
-          <button type="button" onClick={() => { const t = newText(); setOverlays((os) => [...os, t]); onSelect(t.id); }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-4 text-[13px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Plus className="h-4 w-4" strokeWidth={2} />Add text</button>
+          <button type="button" disabled={full} onClick={() => { if (full) return; const t = newText(); setOverlays((os) => (os.length >= MAX_LAYERS ? os : [...os, t])); onSelect(t.id); }} className="disabled:opacity-50 inline-flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-4 text-[13px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Plus className="h-4 w-4" strokeWidth={2} />Add text</button>
         </div>
         <p className="mt-1 text-[12px] text-ab-muted">Select a layer, then drag it on the preview to place it.</p>
         <div className="mt-2 space-y-2">
@@ -54,13 +58,14 @@ export function OverlayEditor({ overlays, selected, onSelect, setOverlays, speci
 
       <div>
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ab-text"><Smile className="h-4 w-4" strokeWidth={2} />Stickers</p>
+        {full ? <p role="status" className="mt-1 text-[12px] text-ab-muted">You can use up to {MAX_LAYERS} stickers and text lines. Remove one to add another.</p> : null}
         <div className="ab-noscroll mt-2 flex gap-2 overflow-x-auto pb-1">
           {packs.map((p) => <button key={p.id} type="button" aria-pressed={pack === p.id} onClick={() => setPack(p.id)} className={chip(pack === p.id)}>{p.name}</button>)}
         </div>
         <div className="mt-2 grid grid-cols-5 gap-1.5 sm:grid-cols-6">
           {current.items.map((s) => (
-            <button key={s.id} type="button" title={s.name} aria-label={`Add sticker ${s.name}`} onClick={() => { const o = newSticker(s); setOverlays((os) => [...os, o]); onSelect(o.id); }}
-              className="aspect-square rounded-xl border border-ab-line bg-ab-surf p-1 transition-transform hover:scale-105 hover:border-ab-line2">
+            <button key={s.id} type="button" title={s.name} aria-label={`Add sticker ${s.name}`} disabled={full} onClick={() => { if (full) return; const o = newSticker(s); setOverlays((os) => (os.length >= MAX_LAYERS ? os : [...os, o])); onSelect(o.id); }}
+              className="disabled:cursor-not-allowed disabled:opacity-40 aspect-square rounded-xl border border-ab-line bg-ab-surf p-1 transition-transform hover:scale-105 hover:border-ab-line2">
               <img src={s.url} alt="" className="h-full w-full" />
             </button>
           ))}
