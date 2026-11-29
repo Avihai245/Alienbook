@@ -38,13 +38,12 @@ export function SecuritySettings() {
   const [removing, setRemoving] = useState<Factor | null>(null);
   const [removeCode, setRemoveCode] = useState("");
   const [removePw, setRemovePw] = useState("");
-  const sb = supabase();
 
   const load = useCallback(async () => {
-    const { data, error } = await sb.auth.mfa.listFactors();
+    const { data, error } = await supabase().auth.mfa.listFactors();
     if (error) { setFactors([]); toast.error("Couldn't load security settings", mfaMessage(error)); return; }
     setFactors(((data?.all ?? []) as Factor[]).filter((f) => f.factor_type === "totp"));
-  }, [sb]);
+  }, []);
   useEffect(() => { if (user) void load(); }, [user, load]);
 
   const verified = factors?.filter((f) => f.status === "verified") ?? [];
@@ -53,8 +52,8 @@ export function SecuritySettings() {
     setBusy(true);
     try {
       // Abandoned set-ups leave unverified factors behind; clear them so a new one can be created.
-      for (const f of factors ?? []) if (f.status === "unverified") await sb.auth.mfa.unenroll({ factorId: f.id });
-      const { data, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 10)}`, issuer: "Alienbook" });
+      for (const f of factors ?? []) if (f.status === "unverified") await supabase().auth.mfa.unenroll({ factorId: f.id });
+      const { data, error } = await supabase().auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 10)}`, issuer: "Alienbook" });
       if (error || !data) { toast.error("Couldn't start set-up", mfaMessage(error)); return; }
       setEnrol({ id: data.id, qr: qrSrc(data.totp.qr_code), secret: data.totp.secret, uri: data.totp.uri });
       setCode("");
@@ -65,7 +64,7 @@ export function SecuritySettings() {
     e.preventDefault();
     if (!enrol) return;
     setBusy(true);
-    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: enrol.id, code: code.replace(/\s/g, "") });
+    const { error } = await supabase().auth.mfa.challengeAndVerify({ factorId: enrol.id, code: code.replace(/\s/g, "") });
     setBusy(false);
     if (error) { toast.error("Couldn't turn on two-factor", mfaMessage(error)); return; }
     setEnrol(null); setCode("");
@@ -74,7 +73,7 @@ export function SecuritySettings() {
   };
 
   const cancelEnrol = async () => {
-    if (enrol) await sb.auth.mfa.unenroll({ factorId: enrol.id }).catch(() => undefined);
+    if (enrol) await supabase().auth.mfa.unenroll({ factorId: enrol.id }).catch(() => undefined);
     setEnrol(null); setCode(""); void load();
   };
 
@@ -88,12 +87,12 @@ export function SecuritySettings() {
       if (!check.ok) { toast.error("Couldn't turn off two-factor", check.message); return; }
       // …and removing a verified factor requires an aal2 session: verify a current code first if needed.
       if (aal !== "aal2") {
-        const v = await sb.auth.mfa.challengeAndVerify({ factorId: removing.id, code: removeCode.replace(/\s/g, "") });
+        const v = await supabase().auth.mfa.challengeAndVerify({ factorId: removing.id, code: removeCode.replace(/\s/g, "") });
         if (v.error) { toast.error("Couldn't verify", mfaMessage(v.error)); return; }
       }
-      const { error } = await sb.auth.mfa.unenroll({ factorId: removing.id });
+      const { error } = await supabase().auth.mfa.unenroll({ factorId: removing.id });
       if (error) { toast.error("Couldn't turn off two-factor", mfaMessage(error)); return; }
-      await sb.auth.refreshSession();
+      await supabase().auth.refreshSession();
       setRemoving(null); setRemoveCode(""); setRemovePw("");
       toast("Two-factor authentication is off");
       await load();
