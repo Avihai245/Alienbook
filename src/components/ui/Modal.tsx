@@ -18,7 +18,15 @@ export function Modal({ open, onClose, title, children, width = 600, footer, lab
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
     document.addEventListener("keydown", onKey);
-    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>("[autofocus],textarea,input,button")?.focus(), 30);
+    // Initial focus: an explicit autofocus, else the first field, else the first button (the Close button comes first in
+    // document order, so a plain "textarea,input,button" query would always land on Close).
+    const t = setTimeout(() => {
+      const root = ref.current; if (!root) return;
+      const pick = root.querySelector<HTMLElement>("[autofocus]")
+        ?? root.querySelector<HTMLElement>("textarea:not([disabled]),input:not([type=hidden]):not([disabled]),select:not([disabled])")
+        ?? root.querySelector<HTMLElement>("button:not([disabled])");
+      pick?.focus();
+    }, 30);
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); clearTimeout(t); document.body.style.overflow = ""; prev?.focus?.(); };
   }, [open]);

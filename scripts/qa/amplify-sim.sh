@@ -51,16 +51,18 @@ if grep -rlE 'service_role|sb_secret_|SUPABASE_SERVICE_ROLE' "$BASE/static" >/de
 [ -f "$BASE/server/middleware.js" ] || ls "$BASE/server/" | grep -q middleware && ok "middleware compiled (admin gate)" || bad "middleware missing"
 
 echo "== next start on :$PORT"
+if fuser "$PORT/tcp" >/dev/null 2>&1; then bad "port $PORT is already in use (stop the old server first)"; exit 1; fi
 (npx next start -p "$PORT" > "$WORK/start.log" 2>&1 &) ; for i in $(seq 1 60); do curl -s -o /dev/null "http://localhost:$PORT/legal/terms" && break; sleep 1; done
 H() { curl -s -o /dev/null -D - "http://localhost:$PORT$1" | tr -d '\r'; }
+body() { curl -s "http://localhost:$PORT$1"; }   # read fully: with pipefail, `curl | grep -q` fails when grep exits early (SIGPIPE)
 code() { curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT$1"; }
 for r in / /feed /explore /communities /channels /auth /auth/reset /onboarding /support /legal/terms /legal/privacy /business /settings /messages /notifications /bookmarks /insights /more /shop /calls /spaces /robots.txt /sitemap.xml /manifest.webmanifest /llms.txt; do
   c=$(code "$r"); [ "$c" = 200 ] && ok "GET $r → 200" || bad "GET $r → $c"
 done
 handle=$(PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -Atc "select handle from profiles where is_demo order by followers_count desc limit 1" 2>/dev/null)
 post=$(PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -Atc "select id from transmissions t where visibility='public' and parent_id is null and deleted_at is null and author_id is not null and moderation_state is distinct from 'removed' and exists (select 1 from profiles p where p.id = t.author_id and not p.is_protected and p.account_status = 'active') order by created_at desc limit 1" 2>/dev/null)
-[ -n "$handle" ] && { c=$(code "/profile/$handle"); [ "$c" = 200 ] && ok "GET /profile/<demo> → 200" || bad "profile → $c"; curl -s "http://localhost:$PORT/profile/$handle" | grep -q "@$handle" && ok "profile is server-rendered (handle in HTML without JS)" || bad "profile HTML lacks the handle"; }
-[ -n "$post" ] && { c=$(code "/post/$post"); [ "$c" = 200 ] && ok "GET /post/<id> → 200" || bad "post → $c"; curl -s "http://localhost:$PORT/post/$post" | grep -q 'application/ld+json' && ok "post page has JSON-LD (SSR)" || bad "post page lacks JSON-LD"; }
+[ -n "$handle" ] && { c=$(code "/profile/$handle"); [ "$c" = 200 ] && ok "GET /profile/<demo> → 200" || bad "profile → $c"; grep -q "@$handle" <<<"$(body "/profile/$handle")" && ok "profile is server-rendered (handle in HTML without JS)" || bad "profile HTML lacks the handle"; }
+[ -n "$post" ] && { c=$(code "/post/$post"); [ "$c" = 200 ] && ok "GET /post/<id> → 200" || bad "post → $c"; grep -q 'application/ld+json' <<<"$(body "/post/$post")" && ok "post page has JSON-LD (SSR)" || bad "post page lacks JSON-LD"; }
 for r in /admin /admin/users /this-route-does-not-exist; do c=$(code "$r"); [ "$c" = 404 ] && ok "GET $r → 404" || bad "GET $r → $c"; done
 c=$(curl -s -o /dev/null -w '%{http_code}' -b "ab_staff=aaaaaaaaaaaa.bbbbbbbbbbbb.cccccccccccc" "http://localhost:$PORT/admin"); [ "$c" = 404 ] && ok "forged staff pass → 404" || bad "forged pass → $c"
 h=$(H /feed)
@@ -69,8 +71,8 @@ echo "$h" | grep -i '^content-security-policy' | grep -q "connect-src 'self' $NE
 echo "$h" | grep -i '^content-security-policy' | grep -q "unsafe-eval" && bad "CSP allows unsafe-eval in production" || ok "CSP has no unsafe-eval in production"
 echo "$h" | grep -qi '^x-powered-by' && bad "x-powered-by exposed" || ok "no x-powered-by"
 for r in /messages /settings /notifications /bookmarks /admin; do hh=$(H $r); echo "$hh" | grep -qi '^cache-control: private, no-store' && echo "$hh" | grep -qi '^x-robots-tag: noindex' && ok "$r is private, no-store, noindex" || bad "$r lacks private/no-store/noindex"; done
-curl -s "http://localhost:$PORT/robots.txt" | grep -q "Disallow: /admin" && ok "robots.txt disallows /admin" || bad "robots.txt does not disallow /admin"
-curl -s "http://localhost:$PORT/sitemap.xml" | grep -q "<loc>$NEXT_PUBLIC_SITE_URL" && ok "sitemap uses NEXT_PUBLIC_SITE_URL" || bad "sitemap does not use the site URL"
+grep -q "Disallow: /admin" <<<"$(body "/robots.txt")" && ok "robots.txt disallows /admin" || bad "robots.txt does not disallow /admin"
+grep -q "<loc>$NEXT_PUBLIC_SITE_URL" <<<"$(body "/sitemap.xml")" && ok "sitemap uses NEXT_PUBLIC_SITE_URL" || bad "sitemap does not use the site URL"
 grep -qiE "error|unhandled" "$WORK/start.log" && { bad "server log has errors"; grep -iE "error|unhandled" "$WORK/start.log" | head -5; } || ok "server log clean"
-pkill -f "next start -p $PORT" >/dev/null 2>&1 || true
+[ "${KEEP:-0}" = 1 ] && echo "server left running on :$PORT (KEEP=1)" || fuser -k "$PORT/tcp" >/dev/null 2>&1 || true
 echo; echo "amplify-sim: $FAILS failure(s)"; exit $(( FAILS > 0 ))
