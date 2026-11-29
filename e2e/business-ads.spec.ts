@@ -246,7 +246,12 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   // ── 6. advertiser: results, ledger charge, statement ──────────────
   await A.page.goto(`/business/${biz}/campaigns/${campaign}`);
   await expect(A.page.getByText("Approved", { exact: true })).toBeVisible({ timeout: 120_000 });
-  await expect(A.page.getByText("1 impressions · 1 clicks · CTR 100.00% · $0.50")).toBeVisible({ timeout: 60_000 });
+  // the phone visit above may legitimately add a 2nd impression (outside the 30 s duplicate window, under the cap of 3/day)
+  const imps = Number(sql(`select impressions from ad_campaigns where id = ${lit(campaign)}`));
+  expect(imps).toBeGreaterThanOrEqual(1);
+  expect(imps).toBeLessThanOrEqual(2);
+  expect(Number(sql(`select count(*) from ad_impressions where campaign_id = ${lit(campaign)}`))).toBe(imps);
+  await expect(A.page.getByText(`${imps} impression${imps === 1 ? "" : "s"} · 1 click · CTR ${(100 / imps).toFixed(2)}% · $0.50`)).toBeVisible({ timeout: 60_000 });
   await expect(A.page.getByRole("heading", { name: "Impressions", exact: true })).toBeVisible();
   await shot(A.page, "16-campaign-results-1440");
   await A.page.goto(`/business/${biz}/billing`);

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { money } from "@/features/business/ui";
+import { count, money } from "@/features/business/ui";
 import { ColumnChart } from "../charts";
 import { revenue, type AdsAdminError } from "./api";
 import { Card, Empty, ErrorBlock, Field, fmtDate, fmtDateTime, inputCls, isoDay, Loading, nf, NoAccess, pct, Pill, Section, Stat, TestBadge, useAsync } from "../ui";
@@ -27,7 +27,7 @@ export function RevenueView() {
           <>
             {!r.payment_provider_connected ? <Card className="mb-3 px-4 py-3 text-[13px] leading-[18px] text-ab-muted"><span className="font-bold text-ab-text">No payment provider is connected.</span> Balances are funded only by staff credits, so the figures below are delivery charged against granted credit — not cash collected.</Card> : null}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat label="Spend in period" value={money(spend)} sub={`${nf(impressions)} impressions · ${nf(clicks)} clicks · CTR ${pct(clicks, impressions)}`} />
+              <Stat label="Spend in period" value={money(spend)} sub={`${count(impressions, "impression")} · ${count(clicks, "click")} · CTR ${pct(clicks, impressions)}`} />
               <Stat label="Posted to ledger" value={money(r.ledger.charges_cents)} sub={`Refunds ${money(r.ledger.refunds_cents)} · adjustments ${money(r.ledger.adjustments_cents)}`} />
               <Stat label="Credits granted" value={money(r.ledger.credits_cents)} sub="Promotional / manual" />
               <Stat label="Outstanding balances" value={money(r.outstanding.balance_cents)} sub={`${nf(r.outstanding.accounts_with_balance)} accounts · ${money(r.outstanding.unbilled_cents)} delivery not posted yet`} />

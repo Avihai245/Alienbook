@@ -8,7 +8,7 @@ import path from "node:path";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { cleanupUsers, lit, newUser, noHorizontalScroll, post, restCall, rpc, sql, stamp, type QaUser } from "./qa-helpers";
 
-test.describe.configure({ timeout: 420_000 });
+test.describe.configure({ timeout: 900_000 });     // the machine is shared: dev-server compiles under load can take minutes
 
 const SHOTS = process.env.E2E_SHOTS || "";
 const MEDIA = process.env.E2E_MEDIA || "";

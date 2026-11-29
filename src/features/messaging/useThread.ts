@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
 import { encryptMessage, fingerprintOfText, isUsableKey, ownFingerprints, type DeviceIdentity } from "./crypto";
 import { decryptRows, rememberSent } from "./decrypt";
-import { notePeerKey } from "./keystore";
+import { ackPeerKeyChange, notePeerKey } from "./keystore";
 import { onMessageInsert } from "./useInbox";
 import { imageSize, kindOf } from "./media";
 import { DM_MEMBERS_CHANGED, dmMembersChanged } from "./members";
@@ -246,8 +246,15 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
     }
   }, [reactions, conv.id, uid]);
 
+  /** The viewer dismissed the "safety number changed" notice: it is not shown again for these keys. */
+  const dismissKeyChange = useCallback(() => {
+    const ids = keyChanged;
+    setKeyChanged([]);
+    for (const id of ids) void ackPeerKeyChange(uid, id).catch(() => undefined);
+  }, [keyChanged, uid]);
+
   return {
-    messages, status, error, hasMore, loadingOlder, loadOlder, reactions, readAt, typing, keyChanged,
+    messages, status, error, hasMore, loadingOlder, loadOlder, reactions, readAt, typing, keyChanged, dismissKeyChange,
     send, retry, discard, toggleReaction, notifyTyping, missingKeys, markRead, membersChanged,
   };
 }

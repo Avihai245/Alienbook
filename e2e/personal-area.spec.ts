@@ -13,7 +13,7 @@ import { newUser, cleanupUsers, sql, lit, rpc, post, uiSignIn, noHorizontalScrol
 const SHOTS = process.env.PA_SHOTS || "test-results/personal-area";
 mkdirSync(SHOTS, { recursive: true });
 test.describe.configure({ mode: "serial" });
-test.setTimeout(600_000);   // `next dev` on a shared machine compiles every route on first visit
+test.setTimeout(1_200_000);   // `next dev` on a shared machine compiles every route on first visit
 
 let A: QaUser, B: QaUser, C: QaUser;
 let p1 = "", p2 = "";
@@ -103,7 +103,9 @@ test("hub: every personal destination is reachable from the account menu (deskto
   // no dead links: each destination renders its own screen, signed in
   const more = ["/settings/account", "/settings/security", "/settings/privacy", "/settings/notifications", "/settings/blocked", "/settings/data", "/safety/appeal", `/profile/${A.handle}/followers`, `/profile/${A.handle}/following`];
   for (const href of [...(hrefs as string[]), ...more]) {
+    const t0 = Date.now();
     const res = await a.goto(href);
+    console.log(`  hub ${href} ${Date.now() - t0} ms`);
     expect(res?.status(), href).toBe(200);
     await expect(a.locator("main").first()).toBeVisible();
     await expect(a.getByText("This page doesn't exist")).toHaveCount(0);
@@ -126,6 +128,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   // mobile drawer
   await a.setViewportSize({ width: 390, height: 844 });
   await a.goto("/feed");
+  await expect(a.getByRole("button", { name: `Open menu for @${A.handle}` })).toBeVisible({ timeout: 90_000 });
   await a.getByRole("button", { name: `Open menu for @${A.handle}` }).click();
   const drawer = a.getByRole("complementary", { name: "Menu" });
   for (const name of ["Profile", "Notifications", "Chat", "Support", "Business", "Edit profile", "Saved (Codex)", "Your bursts", "Insights", "Settings and privacy", "Safety and appeals"]) {

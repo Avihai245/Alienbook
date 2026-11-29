@@ -13,6 +13,8 @@ export function money(cents: number | null | undefined, currency = "usd") {
   return `${n < 0 ? "-" : ""}${sym}${(Math.abs(n) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 export const nf = (n: number | null | undefined) => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+/** "1 click", "2 clicks". */
+export const count = (n: number | null | undefined, word: string) => `${nf(n)} ${word}${Number(n) === 1 ? "" : "s"}`;
 export const pct = (num: number, den: number) => (den > 0 ? `${(Math.round((num / den) * 10000) / 100).toFixed(2)}%` : "—");
 export function fmtDay(iso: string | null | undefined, withYear = true) {
   if (!iso) return "—";

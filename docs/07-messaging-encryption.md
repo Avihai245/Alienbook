@@ -114,7 +114,7 @@ the key under the new version without the being re-entering anything (that migra
 | New recovery code (rotate) | On a device that has the key: new code shown and confirmed, slot replaced; the old code stops working | unchanged | nothing |
 | Add / change / remove passphrase | Second slot, same key | unchanged | nothing |
 | Remove backup | Rows deleted; set-up devices keep working; new devices cannot restore until a new code exists | unchanged | nothing |
-| "I lost my code" (and no device left) | Explicit screen listing the consequences + checkbox → new key published, old backups deleted by the trigger, then the save-code step for the new key | **replaced** | **"safety number changed"** banner, new number |
+| "I lost my code" (and no device left) | Explicit screen listing the consequences + checkbox → new key published, old backups deleted by the trigger, then the save-code step for the new key | **replaced** | **"safety number changed"** banner, new number. The notice is kept in the viewer's local trust store until dismissed (or the new number is verified), so it survives reloads |
 | Key exists elsewhere, no backup yet | Instructions to create a code on the working device, "check again", or reset | — | — |
 | Pre-existing device (key made before this change, not exportable) | "Turn on multi-device": creates a new exportable key, keeps the old one on that device | replaced once | one safety-number change |
 
@@ -182,4 +182,7 @@ the two-device Playwright script described there.
 - A being who skips the backup stays single-device (banner in the chat list until a code is created).
 - Devices whose key predates this change must do the one-time upgrade (one safety-number change).
 - Group conversations are not offered in the product; the design carries over unchanged (one identity key per member).
+- Trust state (keys seen per contact, "verified" marks, unacknowledged safety-number changes) is kept per
+  device in IndexedDB, not in the backup: a freshly restored device starts with the contact's current key as
+  its baseline and does not show a change that happened before it was set up.
 - Read state syncs between a being's devices while Chat is open; the navigation badge on other screens catches up on focus or on the next message.
