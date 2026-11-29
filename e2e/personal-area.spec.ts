@@ -218,10 +218,10 @@ test("rail: fits 1440×900 and 1280×720 without a scroll area (also for staff);
 test("insights: real numbers for the owner only, top posts, per-post insights", async () => {
   // B visits A's profile: counted once, anonymously
   await open(b, `/profile/${A.handle}`);
-  await expect(b.getByRole("heading", { name: A.name })).toBeVisible();
+  await expect(b.getByRole("heading", { name: A.name, level: 2 })).toBeVisible();
   await expect.poll(() => sql(`select coalesce(sum(profile_visits),0) from insights_daily where user_id = ${lit(A.id)}`), { timeout: 20_000 }).toBe("1");
   await b.reload();
-  await expect(b.getByRole("heading", { name: A.name })).toBeVisible();
+  await expect(b.getByRole("heading", { name: A.name, level: 2 })).toBeVisible();
 
   await open(a, "/insights");
   const tiles = a.getByTestId("insight-tiles");
@@ -457,7 +457,7 @@ test("robustness: network error on a profile is not 'doesn't exist'; a flaky sta
   await b.screenshot({ path: `${SHOTS}/profile-network-error-1440.png` });
   await b.unroute(`${API}/rest/v1/rpc/get_profile*`);
   await b.getByRole("button", { name: "Try again" }).click();
-  await expect(b.getByRole("heading", { name: C.name })).toBeVisible({ timeout: 30_000 });
+  await expect(b.getByRole("heading", { name: C.name, level: 2 })).toBeVisible({ timeout: 30_000 });
   // a handle that really does not exist still says so
   await b.goto("/profile/no_such_being_zz9");
   await expect(b.getByText("This account doesn't exist")).toBeVisible({ timeout: 30_000 });

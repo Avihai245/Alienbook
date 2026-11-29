@@ -131,8 +131,9 @@ reason and its billing.
   staff permissions, and **section 0: real concurrency** — 15 dblink sessions queue on the same account row (asserted via
   `pg_stat_activity`), then race: 5 parallel replays by one viewer count once, 10 viewers against a $2.00 balance get
   exactly 2 paid impressions, the ledger ends at 0. Section 0 uses committed fixtures (prefix `bac_`) and deletes them.
-- `e2e/business-ads.spec.ts`: the full lifecycle in a browser (see the file header) plus 10 parallel impressions through
-  PostgREST against a balance that covers 3.
+- `e2e/business-ads.spec.ts` (3 tests): the full lifecycle in a browser with three beings + staff (see the file header);
+  the advertiser area at 390 px, light theme and the staff console views; 10 parallel impressions through PostgREST
+  against a balance that covers 3.
 
 ## 5. Left out, and why
 - **Card payments / top-ups**: no payment provider exists. The flow stops at the provider boundary with an honest
