@@ -253,6 +253,8 @@ async function main() {
             return any ? (e.url ? "nav" : "ok") : "dead";
           };
           const restore = async () => {
+            // let a client-side navigation started by the click (router.push) finish before deciding where we are
+            await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => undefined);
             await page.keyboard.press("Escape").catch(() => undefined);
             await page.waitForTimeout(150);
             const path = new URL(page.url()).pathname;
