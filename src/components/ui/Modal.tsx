@@ -22,9 +22,8 @@ export function Modal({ open, onClose, title, children, width = 600, footer, lab
     // document order, so a plain "textarea,input,button" query would always land on Close).
     const t = setTimeout(() => {
       const root = ref.current; if (!root) return;
-      const pick = root.querySelector<HTMLElement>("[autofocus]")
-        ?? root.querySelector<HTMLElement>("textarea:not([disabled]),input:not([type=hidden]):not([disabled]),select:not([disabled])")
-        ?? root.querySelector<HTMLElement>("button:not([disabled])");
+      const first = (sel: string) => [...root.querySelectorAll<HTMLElement>(sel)].find((el) => el.getClientRects().length > 0) ?? null;   // visible only (hidden file inputs can't take focus)
+      const pick = first("[autofocus]") ?? first("textarea:not([disabled]),input:not([type=hidden]):not([disabled]),select:not([disabled])") ?? first("button:not([disabled])");
       pick?.focus();
     }, 30);
     document.body.style.overflow = "hidden";
