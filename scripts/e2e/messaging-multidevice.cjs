@@ -25,7 +25,7 @@ if (!fs.existsSync(PHOTO)) {
 const envRaw = Object.fromEntries(fs.readFileSync(process.env.E2E_ENV_FILE || path.join(ROOT, ".env.local"), "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]));
 const env = { ANON_KEY: process.env.E2E_SUPABASE_ANON_KEY || envRaw.NEXT_PUBLIC_SUPABASE_ANON_KEY || envRaw.ANON_KEY };
 const API = "http://127.0.0.1:54321";
-const BASE = "http://localhost:3000";
+const BASE = process.env.E2E_BASE || "http://localhost:3000";
 const ANON = env.ANON_KEY;
 const stamp = Date.now().toString(36).slice(-6);
 const T = { timeout: 150_000 }; // the dev server is shared with other agents and can be very slow
