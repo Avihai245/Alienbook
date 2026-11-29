@@ -9,7 +9,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { followUser, getFollowList, unfollowUser } from "@/lib/api";
 import { emitFollowChanged } from "@/features/posts/events";
 import { toast } from "@/components/ui/toast";
-import type { AppError } from "@/lib/errors";
+import { toAppError, type AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
 
 type Row = Profile & { viewer_following: boolean };
@@ -18,7 +18,10 @@ export function FollowList({ handle, kind }: { handle: string; kind: "followers"
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
-  useEffect(() => { setRows(null); getFollowList(handle, kind).then((r) => { setRows(r.items); setNext((r.next?.before as string) ?? null); }).catch(() => setRows([])); }, [handle, kind]);
+  const [hidden, setHidden] = useState<"blocked" | "unavailable" | "protected" | null>(null);
+  const [error, setError] = useState<AppError | null>(null);
+  const load = () => { setRows(null); setError(null); getFollowList(handle, kind).then((r) => { setRows(r.items); setHidden(r.private ? r.reason ?? "protected" : null); setNext((r.next?.before as string) ?? null); }).catch((e) => setError(toAppError(e))); };
+  useEffect(load, [handle, kind, user?.id]);
   const more = async () => { if (!next) return; const r = await getFollowList(handle, kind, next); setRows((x) => [...(x ?? []), ...r.items]); setNext((r.next?.before as string) ?? null); };
   const toggle = async (r: Row) => {
     try {
@@ -37,7 +40,12 @@ export function FollowList({ handle, kind }: { handle: string; kind: "followers"
           </Link>
         ))}
       </div>
-      {rows === null ? <CenterSpinner /> : rows.length === 0 ? <EmptyState title={kind === "followers" ? "No followers yet" : "Not following anyone yet"} body="This list is empty — or hidden because the account is protected." /> : (
+      {error ? <EmptyState tone="error" title="The signal dropped" body={error.message} action="Try again" onAction={load} />
+        : rows === null ? <CenterSpinner />
+        : hidden === "protected" ? <EmptyState title="This list is protected" body={`Only approved followers can see who @${handle} follows and who follows them.`} action="Back to profile" href={`/profile/${handle}`} />
+        : hidden === "blocked" ? <EmptyState title="This list isn't available" body={`You can't see @${handle}'s followers or following.`} />
+        : hidden === "unavailable" ? <EmptyState title="This list isn't available" body="This account is not active." />
+        : rows.length === 0 ? <EmptyState title={kind === "followers" ? "No followers yet" : "Not following anyone yet"} body={kind === "followers" ? "When someone follows this being, they'll show up here." : "Beings this account follows will show up here."} /> : (
         <ul>
           {rows.map((r) => (
             <li key={r.id} className="flex items-start gap-3 border-b border-ab-line px-4 py-3">

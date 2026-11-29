@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/Spinner";
 import { useAdmin } from "./AdminShell";
-import { listAudit } from "./api";
+import { toast } from "@/components/ui/toast";
+import { exportAudit, listAudit } from "./api";
 import { Card, Empty, ErrorBlock, Field, Loading, NoAccess, Pill, RoleBadge, btnGhost, fmtDateTime, inputCls, selectCls } from "./ui";
 import type { AuditList, AuditRow } from "./types";
 
@@ -41,6 +42,24 @@ export function AuditView() {
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, allowed, nonce]);
+  const [exporting, setExporting] = useState(false);
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const o = opts();
+      const r = await exportAudit({ action: o.action, actor: o.actor, targetId: o.targetId, from: o.from, to: o.to });
+      // Quote everything and neutralise cells a spreadsheet would run as a formula.
+      const cell = (v: unknown) => { let t = v == null ? "" : typeof v === "string" ? v : JSON.stringify(v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
+      const head = ["id", "created_at", "action", "result", "actor", "actor_roles", "target_type", "target_id", "details"];
+      const csv = [head.join(","), ...r.rows.map((x) => [x.id, x.created_at, x.action, x.result, x.actor, x.actor_roles, x.target_type, x.target_id, x.details].map(cell).join(","))].join("\r\n");
+      const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a"); a.href = url; a.download = `alienbook-audit-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("Audit export ready", `${r.count} rows${r.truncated ? " (newest 5,000 — narrow the filters for the rest)" : ""}. The export itself was logged.`);
+      setNonce((n) => n + 1);
+    } catch (e) { toast.error("Couldn't export", (e as { message?: string })?.message); }
+    finally { setExporting(false); }
+  };
   if (!allowed) return <NoAccess what="the audit log" />;
   const loadMore = async () => {
     if (!data?.next) return; setMore(true);
@@ -48,7 +67,10 @@ export function AuditView() {
   };
   return (
     <div>
-      <p className="text-[13px] text-ab-muted">Append-only record of every staff mutation and sensitive read. Rows cannot be edited or deleted — not even by the database owner.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="min-w-0 flex-1 text-[13px] text-ab-muted">Append-only record of every staff mutation and sensitive read. Rows cannot be edited or deleted — not even by the database owner.</p>
+        {can("audit_export") ? <button onClick={() => void exportCsv()} disabled={exporting} className={btnGhost}>{exporting ? "Exporting…" : "Export CSV"}</button> : null}
+      </div>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Action"><select value={action} onChange={(e) => setAction(e.target.value)} className={`${selectCls} w-full`}><option value="">All actions</option>{actions.map((a) => <option key={a} value={a}>{a}</option>)}</select></Field>
         <Field label="Actor"><input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="@handle" className={inputCls} /></Field>
@@ -75,7 +97,7 @@ function AuditItem({ r }: { r: AuditRow }) {
   return (
     <Card as="li" className="p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Pill tone={/delete|ban|role/.test(r.action) ? "danger" : /view_email|search_email/.test(r.action) ? "warn" : "muted"}>{r.action}</Pill>
+        <Pill tone={/delete|ban|role|factor/.test(r.action) ? "danger" : /view_email|search_email|export|reach|ranking/.test(r.action) ? "warn" : "muted"}>{r.action}</Pill>
         <span className="text-[14px] font-bold text-ab-text">@{r.actor.handle ?? "unknown"}</span>
         {"deleted" in r.actor && r.actor.deleted ? <Pill>account deleted</Pill> : null}
         {r.actor_roles.map((x) => <RoleBadge key={x} role={x} />)}

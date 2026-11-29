@@ -10,7 +10,10 @@ type AuthState = {
   session: Session | null;
   user: User | null;
   profile: MyProfile | null;
+  /** True until we know who is here: also while a signed-in being's profile is still loading or being retried. */
   loading: boolean;
+  /** The browser is offline, or the last attempt to reach the server failed (cleared on the next success). */
+  offline: boolean;
   unread: UnreadCounts;
   isStaff: boolean;
   aal: "aal1" | "aal2" | null;
@@ -38,10 +41,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [unread, setUnread] = useState<UnreadCounts>(EMPTY);
+  const [offline, setOffline] = useState(false);
+  // A signed-in session whose profile row is really gone (deleted account) — the only case where a session has no profile.
+  const [profileMissing, setProfileMissing] = useState(false);
   const touched = useRef<string | null>(null);
+  const sessionRef = useRef<Session | null>(null);
+  const retry = useRef<{ timer: ReturnType<typeof setTimeout> | null; n: number }>({ timer: null, n: 0 });
 
+  // A failed fetch never means "signed out": keep what we have, say we're offline and try again (QA-10).
   const refreshProfile = useCallback(async () => {
-    try { setProfile(await getMyProfile()); } catch { setProfile(null); }
+    if (retry.current.timer) { clearTimeout(retry.current.timer); retry.current.timer = null; }
+    try {
+      const p = await getMyProfile();
+      retry.current.n = 0;
+      setOffline(false);
+      setProfile(p);
+      setProfileMissing(p === null);
+    } catch {
+      if (!sessionRef.current) return;
+      setOffline(true);
+      const wait = Math.min(30000, 1500 * 2 ** Math.min(retry.current.n++, 5));
+      retry.current.timer = setTimeout(() => { retry.current.timer = null; if (sessionRef.current) void refreshProfile(); }, wait);
+    }
   }, []);
   const refreshUnread = useCallback(async () => {
     try { setUnread(await getUnreadCounts()); } catch { /* signed out or offline */ }
@@ -50,17 +71,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const sb = supabase();
     let alive = true;
+    const apply = (s: Session | null) => { sessionRef.current = s; setSession(s); };
     sb.auth.getSession().then(async ({ data }) => {
       if (!alive) return;
-      setSession(data.session);
+      apply(data.session);
       if (data.session) await refreshProfile();
       setLoading(false);
-    });
+    }).catch(() => { if (alive) { setOffline(true); setLoading(false); } });
     const { data: sub } = sb.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-      if (s) { void refreshProfile(); } else { setProfile(null); setUnread(EMPTY); closeUserTopic(); }
+      apply(s);
+      if (s) { void refreshProfile(); }
+      else {
+        if (retry.current.timer) { clearTimeout(retry.current.timer); retry.current.timer = null; }
+        setProfile(null); setProfileMissing(false); setUnread(EMPTY); closeUserTopic();
+      }
     });
-    return () => { alive = false; sub.subscription.unsubscribe(); };
+    // Connection is back, or the tab is looked at again: pick up where the failed start left off. If the
+    // stored session could not be refreshed while offline, getSession() restores it now.
+    const recover = () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) { setOffline(true); return; }
+      if (!sessionRef.current) {
+        sb.auth.getSession().then(({ data }) => { if (alive && data.session && !sessionRef.current) { apply(data.session); void refreshProfile(); } }).catch(() => undefined);
+        setOffline(false);
+      } else if (retry.current.timer || retry.current.n > 0) {
+        retry.current.n = 0;
+        void refreshProfile();
+      } else setOffline(false);
+    };
+    const onOffline = () => setOffline(true);
+    const onVisible = () => { if (document.visibilityState === "visible") recover(); };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) setOffline(true);
+    window.addEventListener("online", recover);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("focus", recover);
+    document.addEventListener("visibilitychange", onVisible);
+    const timers = retry.current;
+    return () => {
+      alive = false; sub.subscription.unsubscribe();
+      if (timers.timer) { clearTimeout(timers.timer); timers.timer = null; }
+      window.removeEventListener("online", recover);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("focus", recover);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [refreshProfile]);
 
   const uid = session?.user.id ?? null;
@@ -93,18 +146,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await supabase().auth.signOut();
-    setProfile(null);
+    setProfile(null); setProfileMissing(false);
     setUnread(EMPTY);
     // Drop any per-user cached views so the next being never sees them.
     try { sessionStorage.clear(); } catch { /* ignore */ }
   }, []);
 
   const value = useMemo<AuthState>(() => ({
-    session, user: session?.user ?? null, profile, loading, unread,
+    session, user: session?.user ?? null, profile, unread, offline,
+    loading: loading || (!!session && !profile && !profileMissing),
     isStaff: !!profile?.roles?.some((r) => STAFF.includes(r)),
     aal: aalOf(session),
     refreshProfile, refreshUnread, signOut,
-  }), [session, profile, loading, unread, refreshProfile, refreshUnread, signOut]);
+  }), [session, profile, loading, unread, offline, profileMissing, refreshProfile, refreshUnread, signOut]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

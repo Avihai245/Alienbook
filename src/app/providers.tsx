@@ -4,6 +4,7 @@ import { AuthProvider } from "@/features/auth/AuthProvider";
 import { Toaster } from "@/components/ui/toast";
 import { PresenceTracker } from "@/features/presence/presence";
 import { ErrorReporter } from "@/features/monitoring/ErrorReporter";
+import { StaffPass } from "@/features/admin/StaffPass";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
@@ -11,6 +12,7 @@ export function Providers({ children }: { children: ReactNode }) {
       {children}
       <PresenceTracker />
       <ErrorReporter />
+      <StaffPass />
       <Toaster />
     </AuthProvider>
   );

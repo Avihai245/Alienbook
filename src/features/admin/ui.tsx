@@ -50,14 +50,17 @@ export function Card({ children, className = "", as: As = "div" }: { children: R
   return <As className={`rounded-2xl border border-ab-line bg-ab-surf ${className}`}>{children}</As>;
 }
 
-export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "danger" | "accent" }) {
-  return (
-    <Card className="p-4">
+/** A number with its label. With `href` the whole tile links to where staff act on it. */
+export function Stat({ label, value, sub, tone, href }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "danger" | "accent"; href?: string | null }) {
+  const body = (
+    <>
       <p className="text-[13px] font-semibold leading-4 text-ab-muted">{label}</p>
       <p className={`mt-1.5 text-[26px] font-extrabold leading-8 tracking-[-0.02em] ${tone === "danger" ? "text-ab-danger" : tone === "accent" ? "text-ab-ink" : "text-ab-text"}`}>{value}</p>
       {sub ? <p className="mt-1 text-[12px] leading-4 text-ab-muted">{sub}</p> : null}
-    </Card>
+    </>
   );
+  if (href) return <Link href={href} prefetch={false} className="block rounded-2xl border border-ab-line bg-ab-surf p-4 transition-colors hover:border-ab-line2 hover:bg-ab-text/[0.04]">{body}</Link>;
+  return <Card className="p-4">{body}</Card>;
 }
 
 export function Chips<T extends string>({ options, value, onChange, label, counts }: {

@@ -14,6 +14,8 @@ const GROUPS: { prefix: string; title: string; sub: string }[] = [
   { prefix: "content.", title: "Content", sub: "" },
   { prefix: "media.", title: "Media", sub: "" },
   { prefix: "moderation.", title: "Moderation thresholds", sub: "" },
+  { prefix: "anomaly.", title: "Attention thresholds", sub: "When the rules on System → Health fire. Each description says what the number means." },
+  { prefix: "support.", title: "Support desk", sub: "" },
   { prefix: "security.", title: "Security", sub: "Super admins only." },
 ];
 const label = (key: string) => key.split(".").slice(1).join(".").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -26,7 +28,8 @@ export function SettingsView() {
     if (!data) return [];
     const used = new Set<string>();
     const out = GROUPS.map((g) => { const items = data.filter((s) => s.key.startsWith(g.prefix)); items.forEach((s) => used.add(s.key)); return { ...g, items }; });
-    const rest = data.filter((s) => !used.has(s.key));
+    // ranking.* overrides are edited on Growth → Exposure model, where min/max/step are validated.
+    const rest = data.filter((s) => !used.has(s.key) && !s.key.startsWith("ranking."));
     if (rest.length) out.push({ prefix: "", title: "Other", sub: "", items: rest });
     return out.filter((g) => g.items.length);
   }, [data]);

@@ -1,7 +1,8 @@
 "use client";
 // Turns ciphertext rows into chat messages on this device. Plaintext is cached in memory only for the
 // lifetime of the tab (never in localStorage / IndexedDB).
-import { DecryptError, decryptMessage, fingerprintOfText, type DeviceIdentity } from "./crypto";
+import { DecryptError, decryptMessage, fingerprintOfText, type DeviceIdentity, type KeyCopy } from "./crypto";
+import { fetchKeyCopies } from "./api";
 import type { ChatMessage, MessageRow } from "./types";
 
 type Entry = { msg: Omit<ChatMessage, "keyWarning">; senderFp: string | null; mediaKey: CryptoKey | null };
@@ -10,7 +11,7 @@ const mediaKeys = new Map<string, CryptoKey>();
 
 export function mediaKeyFor(messageId: string): CryptoKey | null { return mediaKeys.get(messageId) ?? null; }
 
-async function decryptEntry(row: MessageRow, me: DeviceIdentity): Promise<Entry> {
+async function decryptEntry(row: MessageRow, me: DeviceIdentity, copy?: KeyCopy | null): Promise<Entry> {
   const cacheKey = `${me.fingerprint}:${row.id}`;
   const hit = cache.get(cacheKey);
   if (hit) return hit;
@@ -20,15 +21,30 @@ async function decryptEntry(row: MessageRow, me: DeviceIdentity): Promise<Entry>
   };
   let entry: Entry;
   try {
-    const d = await decryptMessage({ conversationId: row.conversation_id, messageId: row.id, senderId: row.sender_id, ciphertext: row.ciphertext, nonce: row.nonce, me });
+    const d = await decryptMessage({ conversationId: row.conversation_id, messageId: row.id, senderId: row.sender_id, ciphertext: row.ciphertext, nonce: row.nonce, me, copy });
     entry = { msg: { ...base, locked: null, text: d.payload.t ?? "", media: d.payload.m ?? null }, senderFp: await fingerprintOfText(d.senderKey), mediaKey: d.mediaKey };
     mediaKeys.set(row.id, d.mediaKey);
   } catch (e) {
     const reason = e instanceof DecryptError ? e.reason : "corrupt";
     entry = { msg: { ...base, locked: reason, text: "", media: null }, senderFp: null, mediaKey: null };
+    // Not cached: a key copy for this message may be uploaded later by a device that holds the older key.
+    if (reason === "not-for-device") return entry;
   }
   cache.set(cacheKey, entry);
   return entry;
+}
+
+/**
+ * Decrypts rows; the ones not wrapped for this identity's current key are retried with my key copies
+ * (message_key_copies), fetched in one batch.
+ */
+async function decryptEntries(rows: MessageRow[], me: DeviceIdentity): Promise<Entry[]> {
+  const out = await Promise.all(rows.map((r) => decryptEntry(r, me)));
+  const missing = out.map((e, i) => (e.msg.locked === "not-for-device" ? i : -1)).filter((i) => i >= 0);
+  if (!missing.length) return out;
+  const copies = await fetchKeyCopies(missing.map((i) => rows[i].id)).catch(() => ({} as Record<string, KeyCopy>));
+  await Promise.all(missing.map(async (i) => { const c = copies[rows[i].id]; if (c) out[i] = await decryptEntry(rows[i], me, c); }));
+  return out;
 }
 
 /**
@@ -36,7 +52,7 @@ async function decryptEntry(row: MessageRow, me: DeviceIdentity): Promise<Entry>
  * (and its own); a decrypted message whose envelope carries any other sender key is flagged.
  */
 export async function decryptRows(rows: MessageRow[], me: DeviceIdentity, trustedFps: Set<string>): Promise<ChatMessage[]> {
-  const out = await Promise.all(rows.map((r) => decryptEntry(r, me)));
+  const out = await decryptEntries(rows, me);
   // The list preview may have cached a row without its attachment columns; the row is authoritative.
   return out.map((e, i) => ({
     ...e.msg, createdAt: rows[i].created_at, mediaPath: rows[i].media_path, mediaNonce: rows[i].media_nonce,
@@ -46,7 +62,7 @@ export async function decryptRows(rows: MessageRow[], me: DeviceIdentity, truste
 
 /** Short text for the chat list. */
 export async function previewOf(row: Pick<MessageRow, "id" | "sender_id" | "ciphertext" | "nonce" | "media_type" | "created_at">, conversationId: string, me: DeviceIdentity): Promise<string> {
-  const e = await decryptEntry({ ...row, conversation_id: conversationId, media_path: null, media_nonce: null }, me);
+  const [e] = await decryptEntries([{ ...row, conversation_id: conversationId, media_path: null, media_nonce: null }], me);
   if (e.msg.locked) return "Encrypted message";
   return describe(e.msg.text, e.msg.media?.kind ?? null);
 }

@@ -16,7 +16,11 @@ const FILTERS: { key: UserFilter; label: string }[] = [
 export function UsersView() {
   const { can } = useAdmin();
   const allowed = can("users");
-  const [filter, setFilter] = useState<UserFilter>("all");
+  // Mounted client-side only (inside the staff shell), so the address bar is safe to read here.
+  const [filter, setFilter] = useState<UserFilter>(() => {
+    const f = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("filter");
+    return FILTERS.some((x) => x.key === f) ? (f as UserFilter) : "all";
+  });
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [byEmail, setByEmail] = useState(false);

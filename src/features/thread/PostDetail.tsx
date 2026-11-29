@@ -29,21 +29,29 @@ function Replies({ parent, depth }: { parent: Post; depth: number }) {
   const [items, setItems] = useState<Post[] | null>(null);
   const [next, setNext] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async (after?: Record<string, string> | null) => {
-    setBusy(true);
+    setBusy(true); setFailed(false);
     try { const r = await getReplies(parent.id, after?.after as string | undefined, after?.after_id as string | undefined); setItems((xs) => [...(after ? xs ?? [] : []), ...r.items]); setNext(r.next as Record<string, string> | null); }
+    catch { setFailed(true); }       // QA-12: a failed load ends in an error row with Retry, never an endless spinner
     finally { setBusy(false); }
   }, [parent.id]);
   useEffect(() => { void load(null); }, [load]);
   useEffect(() => onPostCreated(async ({ id, parentId }) => {
     if (parentId !== parent.id) return;
-    const t = await getThread(id); if (t.post) setItems((xs) => [...(xs ?? []).filter((p) => p.id !== id), t.post as Post]);
+    const t = await getThread(id).catch(() => null); if (t?.post) setItems((xs) => [...(xs ?? []).filter((p) => p.id !== id), t.post as Post]);
   }), [parent.id]);
-  if (items === null) return <div className="flex justify-center py-6"><Spinner size={5} /></div>;
+  const retry = (
+    <div role="alert" className="flex items-center justify-between gap-3 border-b border-ab-line px-4 py-3 text-[15px] text-ab-muted">
+      <span>Couldn&apos;t load {items === null ? "replies" : "more replies"}. Check your connection.</span>
+      <button disabled={busy} onClick={() => load(items === null ? null : next)} className="shrink-0 font-bold text-ab-ink underline underline-offset-2">{busy ? "Retrying…" : "Retry"}</button>
+    </div>
+  );
+  if (items === null) return failed ? retry : <div className="flex justify-center py-6"><Spinner size={5} label="Loading replies" /></div>;
   return (
     <div className={depth > 0 ? "border-l-2 border-ab-line ml-9" : undefined}>
       {items.map((r) => <ReplyNode key={r.id} post={r} depth={depth} />)}
-      {next ? <button disabled={busy} onClick={() => load(next)} className="w-full px-4 py-3 text-left text-[15px] font-semibold text-ab-ink hover:bg-ab-text/[0.03]">{busy ? "Loading…" : "Show more replies"}</button> : null}
+      {failed ? retry : next ? <button disabled={busy} onClick={() => load(next)} className="w-full px-4 py-3 text-left text-[15px] font-semibold text-ab-ink hover:bg-ab-text/[0.03]">{busy ? "Loading…" : "Show more replies"}</button> : null}
     </div>
   );
 }

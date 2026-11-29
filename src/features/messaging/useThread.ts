@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
-import { encryptMessage, fingerprintOfText, isUsableKey, type DeviceIdentity } from "./crypto";
+import { encryptMessage, fingerprintOfText, isUsableKey, ownFingerprints, type DeviceIdentity } from "./crypto";
 import { decryptRows, rememberSent } from "./decrypt";
 import { notePeerKey } from "./keystore";
 import { onMessageInsert } from "./useInbox";
@@ -28,7 +28,8 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
   const [typing, setTyping] = useState<string | null>(null);
   const [keyChanged, setKeyChanged] = useState<string[]>([]);
   const oldest = useRef<{ created_at: string; id: string } | null>(null);
-  const trusted = useRef<Set<string>>(new Set([identity.fingerprint]));
+  const trusted = useRef<Set<string>>(new Set(ownFingerprints(identity)));
+  ownFingerprints(identity).forEach((f) => trusted.current.add(f));
   const trustReady = useRef<Promise<void>>(Promise.resolve());
   const typingCh = useRef<ReturnType<ReturnType<typeof supabase>["channel"]> | null>(null);
   const lastTypingSent = useRef(0);

@@ -37,10 +37,10 @@ export function NotificationSettings() {
   return (
     <SettingsPage title="Notifications" sub="Preferences">
       <SectionTitle first>Notify me about</SectionTitle>
-      <Help>These control the notifications you see in Alienbook. Turning one off stops new notifications of that kind; existing ones stay. Beings you muted or blocked never notify you.</Help>
+      <Help>These control the notifications you see in Alienbook. Turning one off stops new notifications of that kind; existing ones stay. Beings you muted or blocked never notify you. Notices from Alienbook about your account, your reports and your support requests are always delivered.</Help>
       {ROWS.map((r) => <ToggleRow key={r.key} label={r.label} sub={r.sub} checked={prefs[r.key]} disabled={saving === r.key} onChange={(v) => toggle(r.key, v)} />)}
       <SectionTitle>Push and email</SectionTitle>
-      <Help>Alienbook doesn&apos;t send push or email notifications yet. We only email you about your account and security (for example sign-in confirmations and password resets).</Help>
+      <Help>Alienbook doesn&apos;t send push or email notifications yet — notifications appear in the app, live, while it&apos;s open. We only email you about your account and security (for example sign-in confirmations and password resets). You can install Alienbook on your phone or computer from your browser&apos;s menu (“Install app” / “Add to Home Screen”).</Help>
     </SettingsPage>
   );
 }

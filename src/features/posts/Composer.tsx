@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Sparkles, Timer, WandSparkles, Clapperboard } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { createPoll, createTransmission, getThread, isVideoUrl, uploadMedia } from "@/lib/api";
+import { getThread, isVideoUrl, uploadMedia } from "@/lib/api";
 import { supabase } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -13,6 +13,9 @@ import type { AppError } from "@/lib/errors";
 import type { FrequencyTag, Post, Visibility } from "@/lib/types";
 import { emitPostCreated, emitPostPatched } from "./events";
 import { QuotedPost } from "./QuotedPost";
+import { createPost } from "./api";
+import { clearDraft, draftKey, loadDraft, onDraftCleared, saveDraft } from "./drafts";
+import { useMentionSuggest } from "./useMentionSuggest";
 
 const MAX = 2200;
 const EMOJI = ["🛸", "👽", "🌌", "🪐", "☄️", "🚀", "🌠", "🔭", "✨", "🌟", "💫", "☀️", "🌈", "🔮", "🧿", "🕉️", "🙏", "💚", "🔥", "🌊", "🌱", "🦋", "🐉", "🦄", "🎉", "💯", "🫶", "😂", "😍", "🥹", "😎", "🤯", "❤️", "👏", "🤝", "🌙"];
@@ -28,7 +31,10 @@ const AUDIENCES: { key: Visibility; label: string; sub: string; icon: typeof Glo
   { key: "followers", label: "Followers only", sub: "Only beings who follow you", icon: Users },
 ];
 
-type Media = { file: File; url: string; kind: "image" | "video" };
+type Media = { file: File; url: string; kind: "image" | "video"; alt: string; uploaded?: string };
+const ALT_MAX = 1000;
+const VIDEO_MAX_MB = 50, IMAGE_MAX_MB = 10;      // same limits as the post-media bucket
+const newId = () => crypto.randomUUID();
 
 export function Composer({ variant, replyTo, quote, communityId, startPoll, startMedia, startBurst, initialText = "", onDone, autoFocus }: {
   variant: "inline" | "modal" | "reply";
@@ -57,9 +63,40 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  // One id per composed post: a retry after a dropped connection can never publish it twice (QA-07).
+  const postId = useRef(newId());
+  const [altOpen, setAltOpen] = useState<number | null>(null);
+  const [restored, setRestored] = useState(false);
+  const dKey = user ? draftKey(user.id, { replyTo: replyTo?.id, quote: quote?.id, communityId }) : null;
+  const mention = useMentionSuggest({ taRef, text, setText, listId: `mention-${variant}`, excludeId: user?.id });
+
+  // Drafts: text survives closing the composer, navigation and reloads (this browser, this being).
+  useEffect(() => {
+    if (!dKey || initialText) return;
+    const d = loadDraft(dKey);
+    if (d) { setText(d); setRestored(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dKey]);
+  useEffect(() => {
+    if (!dKey) return;
+    const t = setTimeout(() => saveDraft(dKey, text), 400);
+    return () => clearTimeout(t);
+  }, [dKey, text]);
+  // Flush on unmount/tab close so the last keystrokes are not lost to the debounce.
+  const latest = useRef({ dKey, text });
+  latest.current = { dKey, text };
+  useEffect(() => {
+    const flush = () => { const l = latest.current; if (l.dKey) saveDraft(l.dKey, l.text); };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, []);
+  // Another composer for the same context (inline + modal) published or discarded this draft.
+  useEffect(() => onDraftCleared((k) => { if (k === latest.current.dKey && latest.current.text) { latest.current = { dKey: k, text: "" }; setText(""); setRestored(false); } }), []);
 
   useEffect(() => { if (startMedia) setTimeout(() => fileRef.current?.click(), 80); }, [startMedia]);
-  useEffect(() => () => media.forEach((m) => URL.revokeObjectURL(m.url)), [media]);
+  const mediaRef = useRef<Media[]>([]);
+  mediaRef.current = media;
+  useEffect(() => () => mediaRef.current.forEach((m) => URL.revokeObjectURL(m.url)), []);
 
   const remaining = MAX - text.length;
   const pollValid = !poll || (poll.filter((o) => o.trim()).length >= 2 && poll.every((o) => o.trim().length <= 80));
@@ -77,8 +114,10 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
       if (kind === "video" && (next.length > 0)) { toast.error("One video per transmission", "Remove other media to attach a video."); continue; }
       if (next.some((m) => m.kind === "video")) { toast.error("One video per transmission"); continue; }
       if (next.length >= 4) { toast.error("Up to 4 photos"); break; }
-      if (f.size > (kind === "video" ? 50 : 10) * 1024 * 1024) { toast.error("File too large", kind === "video" ? "Videos up to 50 MB." : "Photos up to 10 MB."); continue; }
-      next.push({ file: f, url: URL.createObjectURL(f), kind });
+      if (kind === "video" && !["video/mp4", "video/webm", "video/quicktime"].includes(f.type)) { toast.error("Unsupported video", "Use MP4, WebM or MOV."); continue; }
+      if (kind === "image" && !["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(f.type)) { toast.error("Unsupported photo", "Use JPG, PNG, WebP or GIF."); continue; }
+      if (f.size > (kind === "video" ? VIDEO_MAX_MB : IMAGE_MAX_MB) * 1024 * 1024) { toast.error("File too large", kind === "video" ? `Videos up to ${VIDEO_MAX_MB} MB.` : `Photos up to ${IMAGE_MAX_MB} MB.`); continue; }
+      next.push({ file: f, url: URL.createObjectURL(f), kind, alt: "" });
     }
     setMedia(next);
     setPoll(null);
@@ -88,9 +127,12 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
     if (!user || !canPost) return;
     setBusy(true);
     try {
+      // Uploads are remembered per attachment, so a retry after a failed publish does not upload them again.
       const urls: string[] = [];
-      for (const m of media) urls.push(await uploadMedia(user.id, m.file));
-      const { id } = await createTransmission(user.id, {
+      for (const m of media) { m.uploaded ??= await uploadMedia(user.id, m.file); urls.push(m.uploaded); }
+      const alts = media.map((m) => (m.kind === "image" ? m.alt.trim() : ""));
+      const { id } = await createPost({
+        id: postId.current,
         content: text.trim(),
         frequency_tag: freq,
         visibility: replyTo ? undefined : audience,
@@ -98,19 +140,22 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
         quote_of: quote?.id ?? null,
         community_id: communityId ?? null,
         media_urls: urls,
+        media_alt: alts.some(Boolean) ? alts : [],
         link_url: urls.length === 0 ? linkUrl : null,
         is_burst: burst && !replyTo,
+        // The poll is created in the same transaction as the post: both exist or neither does.
+        poll: poll && !replyTo ? { options: poll.map((o) => o.trim()).filter(Boolean), closes_at: new Date(Date.now() + pollDays * 86400_000).toISOString() } : null,
       });
-      if (poll && !replyTo) {
-        await createPoll(id, poll.map((o) => o.trim()).filter(Boolean), new Date(Date.now() + pollDays * 86400_000).toISOString());
-      }
+      postId.current = newId();
       if (urls.length === 0 && linkUrl) {
         // Fetch the Open Graph preview server-side (SSRF-guarded Edge Function), then refresh the card.
         void supabase().functions.invoke("link-preview", { body: { url: linkUrl } })
           .then(() => getThread(id)).then((t) => { if (t.post?.link_preview) emitPostPatched({ id, patch: { link_preview: t.post.link_preview } }); })
           .catch(() => undefined);
       }
-      setText(""); setMedia([]); setPoll(null); setBurst(false); setFocused(variant !== "inline");
+      media.forEach((m) => URL.revokeObjectURL(m.url));
+      setText(""); setMedia([]); setPoll(null); setBurst(false); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
+      if (dKey) { latest.current = { dKey, text: "" }; clearDraft(dKey); }
       emitPostCreated({ id, parentId: replyTo?.id ?? null });
       toast(replyTo ? "Your reply was sent" : burst ? "Burst shared for 24 hours" : "Your transmission was sent");
       onDone?.(id);
@@ -152,19 +197,48 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
         <div className="min-w-0 flex-1">
           <label className="sr-only" htmlFor={`composer-${variant}`}>{placeholder}</label>
           <textarea id={`composer-${variant}`} ref={taRef} autoFocus={autoFocus} value={text} onFocus={() => setFocused(true)}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submit(); }}
+            onChange={(e) => { setText(e.target.value); mention.sync(e.target.value); }}
+            onClick={() => mention.sync()} onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) mention.sync(); }}
+            onBlur={() => setTimeout(mention.close, 150)}
+            onKeyDown={(e) => { if (mention.onKeyDown(e)) return; if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submit(); }}
+            {...mention.aria}
             placeholder={placeholder} rows={variant === "modal" ? 4 : expanded ? 3 : 1} maxLength={MAX + 200}
             className="w-full resize-none bg-transparent py-2 text-[20px] leading-7 text-ab-text placeholder:text-ab-muted focus:outline-none" />
+          {mention.list}
+          {restored && text ? (
+            <p className="flex items-center gap-2 text-[13px] text-ab-muted">Draft restored.
+              <button onClick={() => { setText(""); setRestored(false); if (dKey) { latest.current = { dKey, text: "" }; clearDraft(dKey); } taRef.current?.focus(); }} className="font-bold text-ab-ink underline underline-offset-2">Discard</button>
+            </p>
+          ) : null}
 
           {media.length > 0 ? (
             <div className={`mt-2 grid gap-2 ${media.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
               {media.map((m, i) => (
                 <div key={m.url} className={`relative overflow-hidden rounded-2xl border border-ab-line bg-black ${media.length === 1 ? "h-72" : "h-40"}`}>
-                  {m.kind === "video" ? <video src={m.url} className="h-full w-full object-cover" muted playsInline controls /> : <img src={m.url} alt="" className="h-full w-full object-cover" />}
-                  <button onClick={() => setMedia(media.filter((_, j) => j !== i))} aria-label="Remove media" className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur"><X className="h-4 w-4" /></button>
+                  {m.kind === "video" ? <video src={m.url} className="h-full w-full object-cover" muted playsInline controls /> : <img src={m.url} alt={m.alt} className="h-full w-full object-cover" />}
+                  <button onClick={() => { URL.revokeObjectURL(m.url); setMedia(media.filter((_, j) => j !== i)); setAltOpen(null); }} aria-label={`Remove ${m.kind === "video" ? "video" : "photo"} ${i + 1}`} className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur"><X className="h-4 w-4" /></button>
+                  {m.kind === "image" ? (
+                    <button onClick={() => setAltOpen(altOpen === i ? null : i)} aria-expanded={altOpen === i} aria-controls={`alt-${variant}-${i}`}
+                      aria-label={m.alt.trim() ? `Edit description of photo ${i + 1}` : `Add description to photo ${i + 1}`}
+                      className="absolute bottom-2 left-2 flex h-8 items-center gap-1 rounded-full bg-black/70 px-3 text-[13px] font-bold text-white backdrop-blur">
+                      {m.alt.trim() ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Plus className="h-3.5 w-3.5" strokeWidth={3} />}ALT
+                    </button>
+                  ) : null}
                 </div>
               ))}
+            </div>
+          ) : null}
+          {altOpen !== null && media[altOpen]?.kind === "image" ? (
+            <div id={`alt-${variant}-${altOpen}`} className="mt-2 rounded-2xl border border-ab-line p-3">
+              <label htmlFor={`alt-input-${variant}`} className="block text-[13px] font-bold text-ab-text">Description of photo {altOpen + 1} (alt text)</label>
+              <textarea id={`alt-input-${variant}`} autoFocus rows={2} maxLength={ALT_MAX} value={media[altOpen].alt}
+                onChange={(e) => setMedia(media.map((x, j) => (j === altOpen ? { ...x, alt: e.target.value } : x)))}
+                placeholder="Describe this photo for beings who can't see it"
+                className="mt-1 w-full resize-none rounded-md border border-ab-line2 bg-transparent px-3 py-2 text-[15px] leading-5 text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none" />
+              <div className="mt-1 flex items-center justify-between text-[13px] text-ab-muted">
+                <span>Read aloud by screen readers and shown if the photo can&apos;t load.</span>
+                <span className="flex shrink-0 items-center gap-3"><span aria-live="polite">{media[altOpen].alt.length}/{ALT_MAX}</span><button onClick={() => setAltOpen(null)} className="font-bold text-ab-ink">Done</button></span>
+              </div>
             </div>
           ) : null}
 

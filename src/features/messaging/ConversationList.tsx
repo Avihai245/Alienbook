@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
-import { BellOff, Lock, Pin, Search, ShieldAlert, SquarePen } from "lucide-react";
+import { BellOff, KeyRound, Lock, Pin, Search, ShieldAlert, SquarePen } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useNow } from "@/lib/useNow";
@@ -73,9 +73,9 @@ export function ListSkeleton() {
   );
 }
 
-export function ConversationList({ convs, error, onRetry, openId, identity, uid, muted, pinned, onNew, filter, onFilter, banner }: {
+export function ConversationList({ convs, error, onRetry, openId, identity, uid, muted, pinned, onNew, filter, onFilter, banner, onEncryption }: {
   convs: InboxConversation[] | null; error: AppError | null; onRetry: () => void; openId: string | null; identity: DeviceIdentity | null; uid: string;
-  muted: string[]; pinned: string[]; onNew: () => void; filter: Filter; onFilter: (f: Filter) => void; banner?: ReactNode;
+  muted: string[]; pinned: string[]; onNew: () => void; filter: Filter; onFilter: (f: Filter) => void; banner?: ReactNode; onEncryption?: () => void;
 }) {
   const [q, setQ] = useState("");
   const setFilter = onFilter;
@@ -98,7 +98,10 @@ export function ConversationList({ convs, error, onRetry, openId, identity, uid,
     <>
       <div className="flex h-[53px] shrink-0 items-center justify-between px-4">
         <h1 className="text-[20px] font-bold text-ab-text">Chat</h1>
-        <button type="button" onClick={onNew} aria-label="New chat" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><SquarePen className="h-5 w-5" strokeWidth={1.75} /></button>
+        <span className="flex items-center gap-1">
+          {onEncryption ? <button type="button" onClick={onEncryption} aria-label="Encryption and devices" title="Encryption and devices" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><KeyRound className="h-5 w-5" strokeWidth={1.75} /></button> : null}
+          <button type="button" onClick={onNew} aria-label="New chat" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><SquarePen className="h-5 w-5" strokeWidth={1.75} /></button>
+        </span>
       </div>
       <div className="shrink-0 px-3 pb-2">
         <div className="flex h-10 items-center gap-2 rounded-full bg-ab-line px-4 focus-within:bg-ab-bg focus-within:ring-1 focus-within:ring-ab-accent">

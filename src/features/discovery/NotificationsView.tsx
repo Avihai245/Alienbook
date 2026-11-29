@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCheck, UserPlus, Heart, MessageCircle, Repeat2, AtSign, Mail, Users, Sparkles, Zap, ChevronRight, Check, X } from "lucide-react";
+import { CheckCheck, UserPlus, Heart, MessageCircle, Repeat2, AtSign, Mail, Users, Sparkles, Zap, ChevronRight, Check, X, LifeBuoy, Settings } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { describeNotification } from "@/features/notifications/describe";
 import { useSentinel } from "@/features/feed/useFeed";
@@ -27,6 +27,7 @@ const ICONS = {
   community: { I: Users, cls: "text-ab-ink" },
   activate: { I: Zap, cls: "text-[#FFD700]" },
   system: { I: Sparkles, cls: "text-ab-ink" },
+  support: { I: LifeBuoy, cls: "text-ab-ink" },
 } as const;
 
 export function NotificationsView() {
@@ -45,8 +46,10 @@ export function NotificationsView() {
     lastUnread.current = unread.notifications;
     if (!user || unread.notifications <= prev) return;
     getNotifications(filter).then((p) => setItems((xs) => {
-      const have = new Set(xs.map((x) => x.id));
-      return [...p.items.filter((n) => !have.has(n.id)), ...xs];
+      // A grouped item is replaced by its newer version (new head, higher count) instead of being listed twice.
+      const fresh = new Set(p.items.map((n) => n.id));
+      const groups = new Set(p.items.map((n) => n.group_key).filter(Boolean));
+      return [...p.items, ...xs.filter((x) => !fresh.has(x.id) && !(x.group_key && groups.has(x.group_key)))];
     })).catch(() => undefined);
   }, [unread.notifications, user, filter, setItems]);
 
@@ -62,7 +65,12 @@ export function NotificationsView() {
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <ScreenHeader title="Notifications" border={false}
-        action={user ? <button onClick={markAll} aria-label="Mark all as read" title="Mark all as read" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><CheckCheck className="h-5 w-5" strokeWidth={1.75} /></button> : null} />
+        action={user ? (
+          <span className="flex items-center">
+            <button onClick={markAll} aria-label="Mark all as read" title="Mark all as read" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><CheckCheck className="h-5 w-5" strokeWidth={1.75} /></button>
+            <Link href="/settings/notifications" aria-label="Notification preferences" title="Notification preferences" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><Settings className="h-5 w-5" strokeWidth={1.75} /></Link>
+          </span>
+        ) : null} />
       {authLoading ? <RowsSkeleton /> : !user ? (
         <div className="border-t border-ab-line">
           <EmptyState title="Sign in to see notifications" body="Likes, follows and replies will show up here." action="Sign in" href="/auth?next=/notifications" />
@@ -93,20 +101,27 @@ export function NotificationsView() {
 
 function NotificationRow({ n, onRead }: { n: Notification; onRead: () => void }) {
   useNow();
-  const d = describeNotification(n);
+  const { profile } = useAuth();
+  const d = describeNotification(n, profile?.handle);
   const { I, cls } = ICONS[d.icon] ?? ICONS.system;
-  const handle = n.actor?.handle ?? String(n.payload.handle ?? "alienbook");
   const excerpt = typeof n.payload.excerpt === "string" ? n.payload.excerpt : typeof n.payload.snippet === "string" ? n.payload.snippet : "";
+  const faces = n.group && n.group.count > 1 ? n.group.actors : n.actor ? [n.actor] : [];
+  const single = faces.length === 1 && !d.system ? faces[0] : null;
   return (
-    <Link href={d.href} onClick={() => { if (!n.read) onRead(); }}
+    <Link href={d.href} onClick={() => { if (!n.read) onRead(); }} data-type={n.type} data-group-count={n.group?.count ?? 1}
       className={`flex gap-3 border-b border-ab-line px-4 py-3 transition-colors hover:bg-ab-text/[0.03] ${n.read ? "" : "bg-ab-accent/[0.03]"}`}>
       <I className={`mt-0.5 h-7 w-7 shrink-0 ${cls}`} strokeWidth={2} fill={d.icon === "like" ? "currentColor" : "none"} aria-hidden />
       <div className="min-w-0 flex-1">
-        {n.actor ? <span aria-hidden className="mb-1.5 block h-8 w-8 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={n.actor} /></span> : null}
-        <p className="text-[15px] leading-5 text-ab-text">
-          <span className="font-bold">{n.actor?.display_name ?? `@${handle}`}</span>
-          {n.actor?.is_demo ? <DemoTag /> : null}
-          {n.actor ? <span className="text-ab-muted"> @{handle}</span> : null}
+        {faces.length && !d.system ? (
+          <span aria-hidden className="mb-1.5 flex items-center">
+            {faces.map((a, i) => <span key={a.id} className={`block h-8 w-8 overflow-hidden rounded-full border-2 border-ab-bg bg-ab-surf2 ${i ? "-ml-2" : "-ml-0.5"}`}><BeingAvatar being={a} /></span>)}
+            {n.group && n.group.count > faces.length ? <span className="ml-1.5 text-[13px] font-semibold text-ab-muted">+{(n.group.count - faces.length).toLocaleString("en-US")}</span> : null}
+          </span>
+        ) : null}
+        <p className="break-words text-[15px] leading-5 text-ab-text">
+          <span className="font-bold">{d.subject}</span>
+          {single?.is_demo ? <DemoTag /> : null}
+          {single ? <span className="text-ab-muted"> @{single.handle}</span> : null}
           {d.text}
         </p>
         {excerpt ? <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-[15px] leading-5 text-ab-muted">{excerpt}</p> : null}

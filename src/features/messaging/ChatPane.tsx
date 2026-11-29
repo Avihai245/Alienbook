@@ -224,7 +224,7 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
       {keyChangedFor.length > 0 && !keyNoticeHidden ? (
         <div className="flex shrink-0 items-start gap-2 border-b border-ab-line bg-ab-surf px-4 py-2.5 text-[13px] text-ab-text">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-ab-ink" strokeWidth={2} />
-          <p className="min-w-0 flex-1">{keyChangedFor.length === 1 ? `@${keyChangedFor[0].handle}'s safety number changed.` : `Safety numbers changed for ${memberHandles(keyChangedFor)}.`} This happens when they set up encryption on a new device. <button type="button" onClick={() => setShowSafety(true)} className="font-bold underline">View it</button></p>
+          <p className="min-w-0 flex-1">{keyChangedFor.length === 1 ? `@${keyChangedFor[0].handle}'s safety number changed.` : `Safety numbers changed for ${memberHandles(keyChangedFor)}.`} This happens when they reset their encryption key, for example after losing their recovery code. Restoring on a new device does not change it. <button type="button" onClick={() => setShowSafety(true)} className="font-bold underline">View it</button></p>
           <button type="button" onClick={() => setKeyNoticeHidden(true)} aria-label="Dismiss" className="text-ab-muted"><X className="h-4 w-4" strokeWidth={2} /></button>
         </div>
       ) : null}

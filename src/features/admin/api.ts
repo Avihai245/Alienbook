@@ -4,8 +4,9 @@
 import { supabase } from "@/lib/supabase/client";
 import { toAppError, type AppError } from "@/lib/errors";
 import type {
-  AdminSession, AppealList, AuditList, AutomationHealth, CommunityDetail, CommunityList, ContentAction, ContentDetail, ContentFilter,
-  ContentList, Dashboard, DemoProfile, Note, ReportDetail, ReportList, Resolution, Setting, StaffRole, UserDetail, UserFilter, UserList, UserType,
+  AdminSession, AdsStats, AppealList, Attention, AuditExport, AuditList, AutomationHealth, CommunityDetail, CommunityList, ContentAction, ContentDetail, ContentFilter,
+  ContentList, DemoProfile, Growth, GrowthUserType, Health, Lookup, Note, Overview, RankingHealth, RankingParam, RankingPreviewItem, ReportDetail, ReportList,
+  Resolution, RestrictionKind, RestrictionList, Setting, StaffList, StaffRole, SupportStats, UserDetail, UserFilter, UserList,
 } from "./types";
 
 export type AdminError = AppError & { mfa?: boolean; denied?: boolean };
@@ -25,9 +26,21 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 // ── session ──────────────────────────────────────────────────────────
 export const adminSession = () => rpc<AdminSession>("admin_session");
 
-// ── dashboard ────────────────────────────────────────────────────────
-export const adminDashboard = (from: string, to: string, userType: UserType) =>
-  rpc<Dashboard>("admin_dashboard", { _from: from, _to: to, _user_type: userType });
+/** For aggregates another workstream owns: null while the RPC is not deployed or not allowed for this role. */
+async function rpcOptional<T>(fn: string, args: Record<string, unknown> = {}): Promise<T | null> {
+  const { data, error } = await supabase().rpc(fn, args);
+  if (error) return null;
+  return (data ?? null) as T | null;
+}
+
+// ── overview, growth, health ─────────────────────────────────────────
+export const adminOverview = () => rpc<Overview>("admin_overview");
+export const adminGrowth = (days: number, userType: GrowthUserType) => rpc<Growth>("admin_growth", { _days: days, _user_type: userType });
+export const adminHealth = (days: number) => rpc<Health>("admin_health", { _days: days });
+export const adminAttention = () => rpc<Attention>("admin_attention");
+export const supportStats = () => rpcOptional<SupportStats>("admin_support_stats", { _days: 7 });
+export const adsStats = () => rpcOptional<AdsStats>("admin_ads_stats");
+export const adminLookup = (q: string) => rpc<Lookup>("admin_lookup", { _q: q });
 
 // ── users ────────────────────────────────────────────────────────────
 export const listUsers = (opts: { q?: string; filter?: UserFilter; byEmail?: boolean; before?: string; beforeId?: string; limit?: number }) =>
@@ -97,3 +110,23 @@ export const listAudit = (opts: { action?: string; actor?: string; targetType?: 
     _action: opts.action || null, _actor: opts.actor || null, _target_type: opts.targetType || null, _target_id: opts.targetId || null,
     _from: opts.from ?? null, _to: opts.to ?? null, _before_id: opts.beforeId ?? null, _limit: 50,
   });
+export const exportAudit = (opts: { action?: string; actor?: string; targetId?: string; from?: string | null; to?: string | null }) =>
+  rpc<AuditExport>("admin_export_audit", { _action: opts.action || null, _actor: opts.actor || null, _target_id: opts.targetId || null, _from: opts.from ?? null, _to: opts.to ?? null, _limit: 5000 });
+
+// ── restrictions ─────────────────────────────────────────────────────
+export const listRestrictions = (kind: RestrictionKind, id: string | null = null, offset = 0) =>
+  rpc<RestrictionList>("admin_list_restrictions", { _kind: kind, _id: id, _offset: offset, _limit: 50 });
+/** Reduced reach (ranking migration). multiplier null lifts the limit; days null = until lifted. */
+export const setReachLimit = (id: string, multiplier: number | null, days: number | null, reason: string | null) =>
+  rpc<{ ok: boolean; multiplier: number; expires_at?: string | null }>("admin_set_reach_limit", { _id: id, _multiplier: multiplier, _days: days, _reason: reason });
+
+// ── staff ────────────────────────────────────────────────────────────
+export const listStaff = () => rpc<StaffList>("admin_list_staff");
+export const approveStaffFactors = (id: string) => rpc<{ ok: boolean; approved: number }>("admin_approve_staff_factors", { _id: id });
+
+// ── exposure model (RPCs owned by the ranking migration) ─────────────
+export const rankingConfig = () => rpc<RankingParam[]>("admin_ranking_config");
+export const setRanking = (key: string, value: number | null) => rpc<{ ok: boolean; key: string; value: number }>("admin_set_ranking", { _key: key, _value: value });
+export const rankingPreview = (handle: string, limit = 20) => rpc<RankingPreviewItem[]>("admin_ranking_preview", { _handle: handle, _kind: "best", _limit: limit });
+export const rankingHealth = (days: number) => rpc<RankingHealth>("admin_ranking_health", { _days: days });
+export const rankingRecompute = () => rpc<{ authors: number; ms: number }>("admin_ranking_recompute");

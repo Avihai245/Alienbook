@@ -7,7 +7,8 @@ import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/toast";
 import { useAdmin } from "./AdminShell";
-import { addNote, deleteUser, getUser, revealEmail, setAccountStatus, setRank, setRole, setTestAccount, updateProfile } from "./api";
+import { addNote, deleteUser, getUser, listRestrictions, revealEmail, setAccountStatus, setRank, setRole, setTestAccount, updateProfile } from "./api";
+import { ReachDialog, ReachLiftDialog, reachLabel } from "./reach";
 import {
   ActionList, Card, DemoBadge, ErrorBlock, Field, KV, Loading, NoAccess, NotesPanel, Pill, ReasonDialog, RoleBadge, Section, Stat, StatusBadge, TestBadge,
   ago, btnDanger, btnGhost, btnPrimary, fmtDate, fmtDateTime, inputCls, nf, roleLabel, selectCls, useAsync,
@@ -15,7 +16,7 @@ import {
 import type { StaffRole, UserDetail } from "./types";
 
 const ROLES: StaffRole[] = ["super_admin", "admin", "moderator", "support", "analyst"];
-type Dialog = null | "suspend" | "ban" | "restore" | "test" | "edit" | "rank" | "delete" | { role: StaffRole; grant: boolean };
+type Dialog = null | "suspend" | "ban" | "restore" | "test" | "edit" | "rank" | "delete" | "reach" | "reachLift" | { role: StaffRole; grant: boolean };
 
 export function UserDetailView({ id }: { id: string }) {
   const { can, session } = useAdmin();
@@ -43,7 +44,10 @@ function Detail({ d, reload, me }: { d: UserDetail; reload: () => Promise<void>;
   const isStaff = d.roles.length > 0;
   const status = p.effective_status;
   const staffGuard = isStaff && !can("roles");      // only super admins act on staff accounts (DB-enforced)
-  const done = async (msg: string) => { toast(msg); await reload(); };
+  // Reduced reach lives with the exposure model; shown to every role that can see restrictions.
+  const reachQ = useAsync(() => (can("restrictions") ? listRestrictions("reach", p.id) : Promise.resolve(null)), [p.id]);
+  const reach = reachQ.data?.items[0] ?? null;
+  const done = async (msg: string) => { toast(msg); await Promise.all([reload(), reachQ.reload()]); };
 
   return (
     <>
@@ -60,6 +64,7 @@ function Detail({ d, reload, me }: { d: UserDetail; reload: () => Promise<void>;
             {d.roles.length ? <div className="mt-2 flex flex-wrap gap-1.5">{d.roles.map((r) => <RoleBadge key={r} role={r} />)}{p.is_admin_legacy ? <Pill title="profiles.is_admin (legacy flag) counts as admin">legacy admin flag</Pill> : null}</div> : null}
             {status === "suspended" ? <p className="mt-2 text-[13px] text-ab-text">Suspended until {fmtDateTime(p.suspended_until)}{p.status_reason ? ` — ${p.status_reason}` : ""}</p> : null}
             {status === "banned" ? <p className="mt-2 text-[13px] text-ab-text">Banned{p.status_reason ? ` — ${p.status_reason}` : ""}</p> : null}
+            {reach ? <p className="mt-2 text-[13px] text-ab-text"><Pill tone="warn">Reduced reach · {reachLabel(reach.multiplier)}</Pill> {reach.expires_at ? `until ${fmtDateTime(reach.expires_at)}` : "until lifted"}{reach.reason ? ` — ${reach.reason}` : ""}{reach.set_by ? ` (by @${reach.set_by})` : ""}</p> : null}
             {p.is_demo ? <p className="mt-2 text-[13px] text-ab-muted">Automated demo profile written by the daily content automation. Not a real person; never counted as a real user.</p> : null}
           </div>
           <Link href={`/profile/${p.handle}`} className={`${btnGhost} shrink-0`}><ExternalLink className="h-4 w-4" />Public profile</Link>
@@ -69,6 +74,8 @@ function Detail({ d, reload, me }: { d: UserDetail; reload: () => Promise<void>;
           {!isSelf && can("suspend") && status !== "banned" && !staffGuard ? <button className={btnGhost} onClick={() => setDialog("suspend")}>{status === "suspended" ? "Change suspension" : "Suspend"}</button> : null}
           {!isSelf && can("ban") && status !== "banned" && !staffGuard ? <button className={btnDanger} onClick={() => setDialog("ban")}>Ban</button> : null}
           {!isSelf && status !== "active" && (status === "banned" ? can("ban") : can("suspend")) && !staffGuard ? <button className={btnPrimary} onClick={() => setDialog("restore")}>Restore account</button> : null}
+          {can("reach") && !isSelf && !isStaff && status === "active" ? <button className={btnGhost} onClick={() => setDialog("reach")}>{reach ? "Change reach limit" : "Reduce reach"}</button> : null}
+          {can("reach") && reach ? <button className={btnGhost} onClick={() => setDialog("reachLift")}>Restore full reach</button> : null}
           {can("moderate") && !staffGuard ? <button className={btnGhost} onClick={() => setDialog("edit")}>Edit name / bio</button> : null}
           {can("mark_test") ? <button className={btnGhost} onClick={() => setDialog("test")}>{p.is_test ? "Unmark test account" : "Mark as test account"}</button> : null}
           {can("set_rank") ? <button className={btnGhost} onClick={() => setDialog("rank")}>Set rank / tier</button> : null}
@@ -204,6 +211,8 @@ function Detail({ d, reload, me }: { d: UserDetail; reload: () => Promise<void>;
         confirmLabel="Delete forever"
         body={<>This removes the login, profile, follows, reactions and messages. Posts other beings replied under become “deleted” tombstones; owned communities pass to their longest-standing moderator. <b className="text-ab-text">This cannot be undone.</b></>}
         onConfirm={async () => { await deleteUser(p.id, p.handle); toast("Account deleted"); router.push("/admin/users"); }} />
+      <ReachDialog open={dialog === "reach"} onClose={() => setDialog(null)} id={p.id} handle={p.handle} onDone={() => done("Reach reduced")} />
+      <ReachLiftDialog open={dialog === "reachLift"} onClose={() => setDialog(null)} id={p.id} handle={p.handle} onDone={() => done("Full reach restored")} />
       {dialog === "edit" ? <EditProfileDialog open onClose={() => setDialog(null)} d={d} onSaved={() => done("Profile updated")} /> : null}
       {dialog === "rank" ? <RankDialog open onClose={() => setDialog(null)} d={d} onSaved={() => done("Rank updated")} /> : null}
     </>
@@ -213,9 +222,9 @@ function Detail({ d, reload, me }: { d: UserDetail; reload: () => Promise<void>;
 const ROLE_HELP: Record<StaffRole, string> = {
   super_admin: "Everything, including roles, security settings and permanent deletion.",
   admin: "Everything except roles, security settings and deletion. Can ban.",
-  moderator: "Reports, appeals, content and community moderation; can suspend.",
+  moderator: "Reports, appeals, content and community moderation; can suspend and reduce reach.",
   support: "Reads users (email on request, audited), reports and content; adds notes.",
-  analyst: "Dashboard and automation statistics only. No personal data.",
+  analyst: "Overview, growth, exposure health, revenue and automation statistics. Read-only, no personal data.",
 };
 
 function EditProfileDialog({ open, onClose, d, onSaved }: { open: boolean; onClose: () => void; d: UserDetail; onSaved: () => Promise<void> }) {

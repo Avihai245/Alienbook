@@ -1,6 +1,6 @@
 import {
   Home, Search, Bell, MessageCircle, GraduationCap, Users, Clapperboard, ScanFace, Headphones, Rocket,
-  BadgeCheck, User, CircleEllipsis, RadioTower, ShieldCheck, type LucideIcon,
+  BadgeCheck, User, CircleEllipsis, RadioTower, ShieldCheck, LifeBuoy, BriefcaseBusiness, type LucideIcon,
 } from "lucide-react";
 
 export type NavItem = { to: string; label: string; icon: LucideIcon | "ali"; exact?: boolean; badge?: "notifications" | "messages"; staff?: boolean };
@@ -20,6 +20,8 @@ export const NAV_V2: NavItem[] = [
   { to: "/creator", label: "Creator Studio", icon: Rocket },
   { to: "/membership", label: "Premium", icon: BadgeCheck },
   { to: "/profile", label: "Profile", icon: User },
+  { to: "/support", label: "Support", icon: LifeBuoy },
+  { to: "/business", label: "Business", icon: BriefcaseBusiness },
   { to: "/more", label: "More", icon: CircleEllipsis },
   // Production addition: only rendered for staff roles.
   { to: "/admin", label: "Admin", icon: ShieldCheck, staff: true },

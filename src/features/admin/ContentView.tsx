@@ -25,8 +25,8 @@ export function ContentView() {
   const router = useRouter(); const pathname = usePathname(); const sp = useSearchParams();
   const openId = sp.get("id");
   const [filter, setFilter] = useState<ContentFilter>((sp.get("filter") as ContentFilter) || "all");
-  const [q, setQ] = useState(""); const [author, setAuthor] = useState(sp.get("author") ?? ""); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
-  const [applied, setApplied] = useState({ q: "", author: sp.get("author") ?? "", from: "", to: "" });
+  const [q, setQ] = useState(sp.get("q") ?? ""); const [author, setAuthor] = useState(sp.get("author") ?? ""); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const [applied, setApplied] = useState({ q: sp.get("q") ?? "", author: sp.get("author") ?? "", from: "", to: "" });
   const [data, setData] = useState<ContentList | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [more, setMore] = useState(false);

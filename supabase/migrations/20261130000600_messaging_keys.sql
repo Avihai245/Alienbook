@@ -33,7 +33,7 @@ create table if not exists public.key_backups (
   version         smallint    not null,
   kdf             jsonb       not null,
   key_fingerprint text        not null,
-  verifier        bytea       not null,
+  auth_hash       bytea       not null,
   ciphertext      text        not null,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
@@ -41,16 +41,24 @@ create table if not exists public.key_backups (
   constraint key_backups_method_check      check (method in ('code', 'passphrase')),
   constraint key_backups_version_check     check (version = 1),
   constraint key_backups_fingerprint_check check (key_fingerprint ~ '^[0-9a-f]{32}$'),
-  constraint key_backups_verifier_check    check (octet_length(verifier) = 32),
+  constraint key_backups_auth_hash_check   check (octet_length(auth_hash) = 32),
   constraint key_backups_ciphertext_check  check (char_length(ciphertext) between 32 and 4096 and ciphertext ~ '^abk1:'),
   constraint key_backups_kdf_check         check (pg_column_size(kdf) <= 512)
 );
+-- Databases that ran an earlier draft of this file named the column "verifier".
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'key_backups' and column_name = 'verifier') then
+    alter table public.key_backups rename column verifier to auth_hash;
+    alter table public.key_backups rename constraint key_backups_verifier_check to key_backups_auth_hash_check;
+  end if;
+end $$;
 comment on table public.key_backups is
-  'E2EE identity key backups, encrypted client-side (abk1). ciphertext and verifier are never selectable through the API; the blob is released only by key_backup_fetch() to its owner, with attempt throttling.';
+  'E2EE identity key backups, encrypted client-side (abk1). ciphertext and auth_hash are never selectable through the API; the blob is released only by key_backup_fetch() to its owner, with attempt throttling.';
 
 alter table public.key_backups enable row level security;
 revoke all on public.key_backups from public, anon, authenticated, service_role;
--- Metadata only: the blob and the verifier have no column grant, so even the owner reads them through the RPC.
+-- Metadata only: the blob and auth_hash have no column grant, so even the owner reads them through the RPC.
 grant select (user_id, method, version, kdf, key_fingerprint, created_at, updated_at) on public.key_backups to authenticated;
 drop policy if exists "key_backups: owner read" on public.key_backups;
 create policy "key_backups: owner read" on public.key_backups for select to authenticated
@@ -96,11 +104,11 @@ begin
     (select count(*) from private.rate_events e where e.user_id = v and e.kind = 'key_backup_put' and e.at > now() - interval '1 day'),
     private.setting_int('limits.key_backup_changes_per_day', 30));
   insert into private.rate_events (user_id, kind) values (v, 'key_backup_put');
-  insert into public.key_backups (user_id, method, version, kdf, key_fingerprint, verifier, ciphertext)
+  insert into public.key_backups (user_id, method, version, kdf, key_fingerprint, auth_hash, ciphertext)
   values (v, _method, _version, _kdf, fp, sha256(decode(_auth, 'base64')), _ciphertext)
   on conflict (user_id, method) do update
      set version = excluded.version, kdf = excluded.kdf, key_fingerprint = excluded.key_fingerprint,
-         verifier = excluded.verifier, ciphertext = excluded.ciphertext, updated_at = now()
+         auth_hash = excluded.auth_hash, ciphertext = excluded.ciphertext, updated_at = now()
   returning updated_at into at;
   return jsonb_build_object('ok', true, 'method', _method, 'updated_at', at);
 end $$;
@@ -124,7 +132,7 @@ begin
     private.setting_int('limits.key_backup_attempts_per_day', 30));
   given := case when _auth ~ '^[A-Za-z0-9+/]{43}=$' then sha256(decode(_auth, 'base64')) end;
   select * into r from public.key_backups b where b.user_id = v and b.method = _method;
-  if given is null or r.user_id is null or r.verifier <> given then
+  if given is null or r.user_id is null or r.auth_hash <> given then
     insert into private.rate_events (user_id, kind) values (v, 'key_backup_fail');
     return jsonb_build_object('ok', false);
   end if;

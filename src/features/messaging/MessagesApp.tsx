@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, KeyRound, ShieldCheck, WifiOff } from "lucide-react";
+import { ShieldCheck, WifiOff } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { supabase } from "@/lib/supabase/client";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/toast";
-import type { AppError } from "@/lib/errors";
 import { DeviceKeyProvider, useDeviceKey } from "./useDeviceKey";
 import { onMessageInsert, useInbox } from "./useInbox";
 import { useChatPrefs } from "./prefs";
@@ -14,6 +14,8 @@ import { createPortal } from "react-dom";
 import { ConversationList, ListSkeleton, type Filter } from "./ConversationList";
 import { ChatPane } from "./ChatPane";
 import { NewChatDialog } from "./NewChatDialog";
+import { BackupGate, KeyGate } from "./KeySetup";
+import { EncryptionPanel } from "./EncryptionPanel";
 
 const MAIN = "flex h-[calc(100dvh-117px)] border-ab-line md:h-screen md:border-x";
 
@@ -48,41 +50,6 @@ export function MessagesApp() {
   return <DeviceKeyProvider userId={user.id}><Messages uid={user.id} /></DeviceKeyProvider>;
 }
 
-function KeyGate({ onBack }: { onBack: () => void }) {
-  const { state, setupThisDevice, retry } = useDeviceKey();
-  const [busy, setBusy] = useState(false);
-  if (state.status === "loading") return <div className="flex flex-1 items-center justify-center"><ListSkeleton /></div>;
-  if (state.status === "unsupported" || state.status === "error") {
-    return <EmptyState tone="error" title="Encryption isn't available here" body={state.message} action="Try again" onAction={retry} />;
-  }
-  if (state.status !== "needs-setup") return null;
-  const setup = async () => {
-    setBusy(true);
-    try { await setupThisDevice(); toast("Encryption is set up on this device"); }
-    catch (e) { toast.error("Couldn't set up encryption", (e as AppError).message); }
-    finally { setBusy(false); }
-  };
-  return (
-    <div className="mx-auto flex max-w-[440px] flex-1 flex-col justify-center overflow-y-auto px-6 py-10">
-      <button type="button" onClick={onBack} aria-label="Back to chats" className="-ml-2 mb-4 flex h-9 w-9 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08] md:hidden"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></button>
-      <KeyRound className="h-12 w-12 text-ab-ink" strokeWidth={1.25} />
-      <p className="mt-4 text-[26px] font-extrabold leading-8 text-ab-text">Set up encryption on this device</p>
-      <p className="mt-2 text-[15px] leading-5 text-ab-muted">
-        {state.reason === "other-device"
-          ? "Your account's encryption key was replaced on another device since you last used this one, so this browser can no longer read new messages."
-          : "Your encryption key stays on the device where you set it up and is never uploaded, so this browser doesn't have it."}
-      </p>
-      <ul className="mt-4 space-y-2 text-[14px] leading-5 text-ab-text2">
-        <li>• Setting up here creates a new key on this device and publishes its public half.</li>
-        <li>• Messages sent before now were encrypted for your old key and <b>can&apos;t be decrypted on this device</b>.</li>
-        <li>• Your other device stops receiving new messages until you set it up again there.</li>
-        <li>• The beings you talk to will see that your safety number changed.</li>
-      </ul>
-      <button type="button" disabled={busy} onClick={setup} className="mt-6 h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent disabled:opacity-50">{busy ? "Setting up…" : "Set up encryption on this device"}</button>
-    </div>
-  );
-}
-
 function Messages({ uid }: { uid: string }) {
   const params = useParams<{ id?: string }>();
   const openId = typeof params?.id === "string" ? params.id : null;
@@ -95,6 +62,13 @@ function Messages({ uid }: { uid: string }) {
   const { prefs, toggle, hideMessage } = useChatPrefs(uid);
   const [newOpen, setNewOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
+  const [encryptionOpen, setEncryptionOpen] = useState(false);
+  // First setup: Chat opens once the recovery code is saved (or the being chose to go without a backup).
+  const mustBackUp = keyState.status === "ready" && keyState.needsBackupStep;
+  const needsKey = keyState.status === "needs-restore" || keyState.status === "needs-setup";
+  const gated = mustBackUp || needsKey;
+  // On phones the gate covers the list; it opens by itself once and "back" returns to the list.
+  useEffect(() => { if (gated) setGateOpen(true); }, [gated]);
   const isMobile = useIsMobile();
   // List tab: /messages?tab=requests (linked from notifications) opens the requests tab.
   const tabParam = search.get("tab");
@@ -138,6 +112,21 @@ function Messages({ uid }: { uid: string }) {
     toast("New encrypted message", c?.members[0] ? `From @${c.members[0].handle}` : "Open Chat to read it.");
   }), [uid, openId, inbox.convs]);
 
+  // Another device of mine read a chat (or accepted a request): my own membership row changed. Refresh the
+  // list and the unread badges here too. Filtered by user_id, so Realtime only checks my own rows.
+  const loadInbox = inbox.load;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const ch = supabase()
+      .channel(`chat-own-reads:${uid}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `user_id=eq.${uid}` }, () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => { timer = null; void loadInbox(); void refreshUnread(); }, 400);
+      })
+      .subscribe();
+    return () => { if (timer) clearTimeout(timer); void supabase().removeChannel(ch); };
+  }, [uid, loadInbox, refreshUnread]);
+
   const onRead = useCallback(() => {
     if (openId) inbox.patch(openId, { unread: 0, last_read_at: new Date().toISOString() });
     void refreshUnread();
@@ -154,7 +143,7 @@ function Messages({ uid }: { uid: string }) {
     router.push("/messages");
   }, [openId, inbox, refreshUnread, router]);
 
-  const showPane = !!openId || (gateOpen && !identity);
+  const showPane = !!openId || (gateOpen && (!identity || mustBackUp));
   const listCls = `${showPane ? "hidden md:flex" : "flex"} w-full min-w-0 flex-col border-r border-ab-line md:w-[380px] md:shrink-0`;
   // On phones the open chat is portalled to <body> so it covers the shell's top bar and tab bar
   // (the shell's animated content wrapper would otherwise be the containing block of a fixed pane).
@@ -169,8 +158,10 @@ function Messages({ uid }: { uid: string }) {
 
   let pane: ReactNode;
   const back = () => { setGateOpen(false); router.push("/messages"); };
-  if (!identity && keyState.status !== "loading" && (openId || keyState.status === "needs-setup" || keyState.status === "unsupported" || keyState.status === "error")) {
+  if (!identity && keyState.status !== "loading" && (openId || needsKey || keyState.status === "unsupported" || keyState.status === "error")) {
     pane = <KeyGate onBack={back} />;
+  } else if (mustBackUp) {
+    pane = <BackupGate onBack={back} />;
   } else if (!openId) {
     pane = (
       <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
@@ -203,16 +194,30 @@ function Messages({ uid }: { uid: string }) {
         {!online ? <p className="flex shrink-0 items-center gap-2 bg-ab-surf2 px-4 py-2 text-[13px] font-semibold text-ab-text" role="status"><WifiOff className="h-4 w-4" strokeWidth={2} />You&apos;re offline. New messages will appear when you reconnect.</p> : null}
         <ConversationList convs={inbox.convs} error={inbox.error} onRetry={() => void inbox.load()} openId={openId} identity={identity} uid={uid}
           muted={prefs.muted} pinned={prefs.pinned} onNew={() => setNewOpen(true)} filter={filter} onFilter={setFilter}
-          banner={keyState.status === "needs-setup" || keyState.status === "unsupported" || keyState.status === "error" ? (
+          onEncryption={() => setEncryptionOpen(true)}
+          banner={mustBackUp ? (
+          <div className="mx-3 mb-2 shrink-0 rounded-xl border border-ab-line bg-ab-surf p-3">
+            <p className="text-[14px] font-bold text-ab-text">Save your recovery code</p>
+            <p className="mt-0.5 text-[13px] text-ab-muted">One step left before you can chat: it lets you read your messages on your other devices.</p>
+            <button type="button" onClick={() => setGateOpen(true)} className="mt-2 h-9 rounded-full bg-ab-accent px-4 text-[13px] font-bold text-ab-onaccent md:hidden">Continue</button>
+          </div>
+          ) : needsKey || keyState.status === "unsupported" || keyState.status === "error" ? (
           <div className="mx-3 mb-2 shrink-0 rounded-xl border border-ab-line bg-ab-surf p-3">
             <p className="text-[14px] font-bold text-ab-text">This device can&apos;t read your messages yet</p>
-            <p className="mt-0.5 text-[13px] text-ab-muted">{keyState.status === "needs-setup" ? "Your encryption key isn't on this device." : "End-to-end encryption isn't available in this browser."}</p>
-            <button type="button" onClick={() => setGateOpen(true)} className="mt-2 h-9 rounded-full bg-ab-accent px-4 text-[13px] font-bold text-ab-onaccent md:hidden">Details</button>
+            <p className="mt-0.5 text-[13px] text-ab-muted">{keyState.status === "needs-restore" ? "Restore your encrypted messages with your recovery code." : keyState.status === "needs-setup" ? "Your encryption key isn't on this device." : "End-to-end encryption isn't available in this browser."}</p>
+            <button type="button" onClick={() => setGateOpen(true)} className="mt-2 h-9 rounded-full bg-ab-accent px-4 text-[13px] font-bold text-ab-onaccent md:hidden">{keyState.status === "needs-restore" ? "Restore" : "Details"}</button>
+          </div>
+          ) : keyState.status === "ready" && !keyState.backup.code && !keyState.backup.passphrase ? (
+          <div className="mx-3 mb-2 shrink-0 rounded-xl border border-ab-line bg-ab-surf p-3">
+            <p className="text-[14px] font-bold text-ab-text">Messages are readable on this device only</p>
+            <p className="mt-0.5 text-[13px] text-ab-muted">Create a recovery code to use Chat on your other devices and to keep your history safe.</p>
+            <button type="button" onClick={() => setEncryptionOpen(true)} className="mt-2 h-9 rounded-full border border-ab-line2 px-4 text-[13px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Set up</button>
           </div>
           ) : null} />
       </aside>
       {portal ? createPortal(<section className={paneCls} aria-label="Conversation">{pane}</section>, document.body)
         : <section className={paneCls} aria-label="Conversation">{pane}</section>}
+      <EncryptionPanel open={encryptionOpen} onClose={() => setEncryptionOpen(false)} />
       {newOpen ? (
         <NewChatDialog myId={uid} myHandle={profile?.handle ?? null} onClose={() => setNewOpen(false)}
           onStarted={(id) => { setNewOpen(false); void inbox.refreshOne(id).catch(() => undefined); router.push(`/messages/${id}`); }} />

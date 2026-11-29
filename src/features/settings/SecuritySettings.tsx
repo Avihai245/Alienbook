@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, ShieldOff, Copy, Smartphone } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -7,6 +8,7 @@ import { toast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase/client";
 import { formatRelative } from "@/lib/format";
 import { Help, SectionTitle, SettingsPage, input, outlineBtn, primaryBtn, dangerBtn } from "./ui";
+import { verifyCurrentPassword } from "./reauth";
 
 type Factor = { id: string; friendly_name?: string; factor_type: string; status: "verified" | "unverified"; created_at: string; updated_at: string };
 type Enrolment = { id: string; qr: string; secret: string; uri: string };
@@ -35,6 +37,7 @@ export function SecuritySettings() {
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<Factor | null>(null);
   const [removeCode, setRemoveCode] = useState("");
+  const [removePw, setRemovePw] = useState("");
   const sb = supabase();
 
   const load = useCallback(async () => {
@@ -80,7 +83,10 @@ export function SecuritySettings() {
     if (!removing) return;
     setBusy(true);
     try {
-      // Removing a verified factor requires an aal2 session: verify a current code first if needed.
+      // Re-authentication: the account password is always required to weaken sign-in security…
+      const check = await verifyCurrentPassword(user?.email ?? "", removePw);
+      if (!check.ok) { toast.error("Couldn't turn off two-factor", check.message); return; }
+      // …and removing a verified factor requires an aal2 session: verify a current code first if needed.
       if (aal !== "aal2") {
         const v = await sb.auth.mfa.challengeAndVerify({ factorId: removing.id, code: removeCode.replace(/\s/g, "") });
         if (v.error) { toast.error("Couldn't verify", mfaMessage(v.error)); return; }
@@ -88,7 +94,7 @@ export function SecuritySettings() {
       const { error } = await sb.auth.mfa.unenroll({ factorId: removing.id });
       if (error) { toast.error("Couldn't turn off two-factor", mfaMessage(error)); return; }
       await sb.auth.refreshSession();
-      setRemoving(null); setRemoveCode("");
+      setRemoving(null); setRemoveCode(""); setRemovePw("");
       toast("Two-factor authentication is off");
       await load();
     } finally { setBusy(false); }
@@ -125,8 +131,8 @@ export function SecuritySettings() {
             {verified.map((f) => (
               <li key={f.id} className="flex items-center gap-3 border-b border-ab-line py-3 last:border-0">
                 <ShieldCheck className="h-6 w-6 shrink-0 text-ab-ink" />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold text-ab-text">{f.friendly_name || "Authenticator app"}</span><span className="block text-[13px] text-ab-muted">On · added {formatRelative(f.created_at)}</span></span>
-                <button onClick={() => { setRemoving(f); setRemoveCode(""); }} className={outlineBtn}>Turn off</button>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold text-ab-text">{f.friendly_name || "Authenticator app"}</span><span className="block text-[13px] text-ab-muted">Authenticator app (TOTP) · on · added {formatRelative(f.created_at)}</span></span>
+                <button onClick={() => { setRemoving(f); setRemoveCode(""); setRemovePw(""); }} aria-label={`Remove ${f.friendly_name || "authenticator app"}`} className={outlineBtn}>Remove</button>
               </li>
             ))}
           </ul>
@@ -134,10 +140,12 @@ export function SecuritySettings() {
           {removing ? (
             <form onSubmit={remove} className="mx-4 mt-2 rounded-2xl border border-ab-danger/40 p-4">
               <p className="flex items-center gap-2 text-[17px] font-extrabold text-ab-text"><ShieldOff className="h-5 w-5 text-ab-danger" />Turn off two-factor?</p>
-              <p className="mt-1 text-[14px] text-ab-muted">Your account will be protected by your password only.{aal !== "aal2" ? " Enter a current code from your authenticator to confirm." : ""}</p>
+              <p className="mt-1 text-[14px] text-ab-muted">Removing <b className="font-semibold text-ab-text">{removing.friendly_name || "your authenticator app"}</b> leaves your account protected by your password only. Confirm with your password{aal !== "aal2" ? " and a current code from your authenticator" : ""}.</p>
+              <label className="mt-3 block"><span className="mb-1 block text-[13px] text-ab-muted">Current password</span>
+                <input type="password" autoComplete="current-password" value={removePw} onChange={(e) => setRemovePw(e.target.value)} className={`${input} sm:max-w-[320px]`} /></label>
               {aal !== "aal2" ? <input aria-label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={removeCode} onChange={(e) => setRemoveCode(e.target.value)} placeholder="123456" className={`${input} mt-3 font-mono tracking-[0.3em] sm:max-w-[200px]`} /> : null}
               <div className="mt-3 flex gap-2">
-                <button disabled={busy || (aal !== "aal2" && removeCode.replace(/\s/g, "").length !== 6)} className={dangerBtn}>{busy ? "Working…" : "Turn off"}</button>
+                <button disabled={busy || !removePw || (aal !== "aal2" && removeCode.replace(/\s/g, "").length !== 6)} className={dangerBtn}>{busy ? "Working…" : "Remove and turn off"}</button>
                 <button type="button" onClick={() => setRemoving(null)} className={outlineBtn}>Keep it on</button>
               </div>
             </form>
@@ -151,7 +159,7 @@ export function SecuritySettings() {
         </div>
       )}
       <SectionTitle>Lost your authenticator?</SectionTitle>
-      <Help>If you lose the device with your authenticator app, contact support from the email address on your account. For your security, we verify ownership before removing two-factor authentication.</Help>
+      <Help>If you lose the device with your authenticator app, <Link href="/support" className="text-ab-ink hover:underline">contact Support</Link> from the email address on your account. For your security, we verify ownership before removing two-factor authentication.</Help>
     </SettingsPage>
   );
 }

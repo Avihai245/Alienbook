@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, TrendingUp, Star, Timer, EyeOff,
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, TrendingUp, Star, Timer, EyeOff, Eye, Share2, Archive,
 } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
@@ -26,6 +26,9 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EditPostDialog } from "./EditPostDialog";
 import { ShareToFriendDialog } from "./ShareToFriendDialog";
 import { siteUrl, timeUntil } from "@/lib/site";
+import { canNativeShare, copyLink, nativeShare } from "./share";
+import { markStorySeen } from "@/features/stories/api";
+import { StoryViewersSheet } from "@/features/stories/StoryViewersSheet";
 
 export const COSMIC_REACTIONS: { key: ResonateVariant; glyph: string; label: string }[] = [
   { key: "resonate", glyph: "✦", label: "Resonate" },
@@ -37,6 +40,17 @@ const SHADOW = "shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,
 const item = "flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]";
 const red = "flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-bold text-ab-danger transition-colors hover:bg-ab-text/[0.04]";
 const viewed = new Set<string>();
+const LONG_PRESS_MS = 450;
+// Why the "For you" ranking picked a post (get_feed('best') → rank_reason). Shown as a quiet label, never as a claim about numbers.
+const RANK_REASONS: Record<NonNullable<Post["rank_reason"]>, string> = {
+  following: "From a being you follow",
+  affinity: "Based on what you engage with",
+  trending: "Popular right now",
+  new_voice: "New voice",
+  lineage: "From your lineage",
+};
+// `underline!`: globals.css resets `a { text-decoration: none }` outside the Tailwind layers.
+const textLink = "font-medium text-ab-ink underline! decoration-ab-ink/60 decoration-1 underline-offset-2 hover:decoration-2";
 
 type Menu = null | "more" | "repost" | "share";
 
@@ -48,9 +62,18 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const { user } = useAuth();
   const [post, setPost] = useState(initial);
   const [menu, setMenu] = useState<Menu>(null);
-  const [pop, setPop] = useState(false);
+  // Glyph picker: "hover" follows the mouse; "sticky" (long-press, keyboard, context menu) stays until dismissed.
+  const [pop, setPop] = useState<false | "hover" | "sticky">(false);
+  const [altOpen, setAltOpen] = useState<number | null>(null);
+  const [viewersOpen, setViewersOpen] = useState(false);
+  const [shareSheet, setShareSheet] = useState(false);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressed = useRef(false);
+  const heartRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState<boolean | null>(null);
   const [dialog, setDialog] = useState<null | "report" | "block" | "delete" | "edit" | "share">(null);
+  useEffect(() => { setShareSheet(canNativeShare()); }, []);
   const [hidden, setHidden] = useState(false);
   const [muted, setMuted] = useState(false);
   const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,11 +88,16 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     if (!user || !ref.current || viewed.has(post.id)) return;
     let t: ReturnType<typeof setTimeout> | null = null;
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) t = setTimeout(() => { viewed.add(post.id); queueView(post.id); io.disconnect(); }, 1000);
+      if (e.isIntersecting) t = setTimeout(() => {
+        viewed.add(post.id); queueView(post.id); io.disconnect();
+        // A burst read in a feed or on its own page counts as seen, exactly like in the burst viewer.
+        if (post.is_burst && !post.parent_id && post.author_id !== user.id && !post.story?.seen) void markStorySeen(post.id);
+      }, 1000);
       else if (t) clearTimeout(t);
     }, { threshold: 0.6 });
     io.observe(ref.current);
     return () => { io.disconnect(); if (t) clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post.id, user]);
 
   const a = post.author;
@@ -88,8 +116,9 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
 
   const requireAuth = () => { if (!user) { router.push("/auth?next=" + encodeURIComponent(location.pathname)); return false; } return true; };
 
-  async function react(type: ReactionType, variant?: ResonateVariant, on?: boolean) {
-    if (!requireAuth()) return;
+  /** Applies a reaction optimistically. Resolves true only when the server saved it (QA-04). */
+  async function react(type: ReactionType, variant?: ResonateVariant, on?: boolean): Promise<boolean> {
+    if (!requireAuth()) return false;
     const before = post;
     const has = !!post.viewer?.[type];
     const turningOn = on ?? (type === "resonate" && variant && has && post.viewer.resonate !== variant ? true : !has);
@@ -106,11 +135,41 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       const patch = { viewer: r.viewer, counts: { ...optimistic.counts, ...r.counts } };
       setPost((p) => ({ ...p, ...patch }));
       emitPostPatched({ id: post.id, patch });
+      return true;
     } catch (e) {
       setPost(before);
       toast.error("Couldn't update", (e as AppError).message);
+      return false;
     }
   }
+
+  // ── glyph picker (QA-09): hover, long-press on touch, context menu, ArrowUp/ArrowDown on the keyboard ──
+  const openPicker = (focus: boolean) => {
+    if (popTimer.current) clearTimeout(popTimer.current);
+    setPop("sticky");
+    if (focus) requestAnimationFrame(() => (popRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? popRef.current?.querySelector<HTMLElement>("button"))?.focus());
+  };
+  const closePicker = (refocus: boolean) => { setPop(false); if (refocus) heartRef.current?.focus(); };
+  const heartPointerDown = (e: PointerEvent) => {
+    longPressed.current = false;
+    if (e.pointerType === "mouse") return;
+    pressTimer.current = setTimeout(() => { longPressed.current = true; openPicker(false); }, LONG_PRESS_MS);
+  };
+  const cancelPress = () => { if (pressTimer.current) { clearTimeout(pressTimer.current); pressTimer.current = null; } };
+  const heartKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); openPicker(true); }
+    else if (e.key === "Escape" && pop) { e.preventDefault(); closePicker(true); }
+  };
+  const pickerKeyDown = (e: KeyboardEvent) => {
+    const btns = [...(popRef.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+    const i = btns.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); btns[(i + 1) % btns.length]?.focus(); }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); btns[(i - 1 + btns.length) % btns.length]?.focus(); }
+    else if (e.key === "Home") { e.preventDefault(); btns[0]?.focus(); }
+    else if (e.key === "End") { e.preventDefault(); btns[btns.length - 1]?.focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePicker(true); }
+    else if (e.key === "Tab") setPop(false);
+  };
 
   async function toggleFollowAuthor() {
     if (!requireAuth() || !a) return;
@@ -126,8 +185,9 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     } catch (e) { setFollowing(was); toast.error("Couldn't update follow", (e as AppError).message); }
   }
 
-  const close = (fn: () => void | Promise<void>) => () => { setMenu(null); void fn(); };
-  const copy = async () => { try { await navigator.clipboard.writeText(url); toast("Copied to clipboard"); } catch { toast.error("Couldn't copy the link"); } };
+  const close = (fn: () => unknown) => () => { setMenu(null); void fn(); };
+  const copy = async () => { await copyLink(url); };
+  const shareVia = async () => { if (!(await nativeShare({ url, title: a ? `${a.display_name} on Alienbook` : "Alienbook", text: post.content.slice(0, 120) || undefined }))) await copyLink(url); };
   const openPost = () => router.push(`/post/${post.id}`);
 
   const menuItems: { icon: typeof User; label: string; cls: string; click: () => void; divider?: boolean }[] = mine ? [
@@ -136,12 +196,16 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       try { await editTransmission(post.id, { pinned: !post.pinned }); setPost((p) => ({ ...p, pinned: !p.pinned })); toast(post.pinned ? "Unpinned from your profile" : "Pinned to your profile"); }
       catch (e) { toast.error("Couldn't pin", (e as AppError).message); }
     }) }] : []),
+    ...(post.is_burst && !post.parent_id ? [
+      { icon: Eye, label: "See who viewed", cls: item, click: close(() => setViewersOpen(true)) },
+      { icon: Archive, label: "Burst archive", cls: item, click: close(() => router.push("/stories/archive")) },
+    ] : []),
     { icon: Trash2, label: "Delete", cls: red, click: close(() => setDialog("delete")) },
     { icon: LinkIcon, label: "Copy link", cls: item, divider: true, click: close(copy) },
   ] : [
     ...(a ? [{ icon: User, label: `View @${a.handle}`, cls: item, click: close(() => router.push(`/profile/${a.handle}`)) }] : []),
     { icon: Zap, label: activated ? "Remove activation" : "Activate this transmission", cls: item, click: close(() => react("activate")) },
-    { icon: Frown, label: "Not interested in this post", cls: item, click: close(async () => { await react("dissonance", undefined, true); setHidden(true); toast("Thanks — you'll see fewer posts like this"); }) },
+    { icon: Frown, label: "Not interested in this post", cls: item, click: close(async () => { if (await react("dissonance", undefined, true)) { setHidden(true); toast("Thanks — you'll see fewer posts like this"); } }) },
     ...(tags[0] ? [{ icon: Hash, label: `Mute #${tags[0]}`, cls: item, click: close(async () => { if (!requireAuth()) return; try { await setMute("keyword", "#" + tags[0], true); toast(`#${tags[0]} muted`); } catch (e) { toast.error("Couldn't mute", (e as AppError).message); } }) }] : []),
     ...(a ? [{ icon: muted ? Volume2 : VolumeX, label: muted ? `Unmute @${a.handle}` : `Mute @${a.handle}`, cls: item, click: close(async () => {
       if (!requireAuth()) return;
@@ -156,7 +220,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     return (
       <div className="flex items-center justify-between border-b border-ab-line px-4 py-3 text-[15px] text-ab-muted">
         <span>This transmission is hidden for you.</span>
-        <button onClick={async () => { await react("dissonance", undefined, false); setHidden(false); }} className="font-bold text-ab-ink hover:underline">Undo</button>
+        <button onClick={async () => { if (post.viewer?.dissonance && !(await react("dissonance", undefined, false))) return; setHidden(false); }} className="font-bold text-ab-ink hover:underline">Undo</button>
       </div>
     );
   }
@@ -169,6 +233,10 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const visLabel = post.visibility === "followers" ? "Followers" : null;
   const heartGlyph = resonated ? COSMIC_REACTIONS.find((r) => r.key === resonated)?.glyph : null;
   const timeLabel = formatRelative(post.created_at, now);
+  const why = post.rank_reason ? RANK_REASONS[post.rank_reason] : null;
+  const expired = post.is_burst && !!post.expires_at && new Date(post.expires_at).getTime() <= now;
+  const alts = post.media_alt ?? [];
+  const altOf = (src: string) => (alts[(post.media_urls ?? []).indexOf(src)] ?? "").trim();
 
   return (
     <article ref={ref} aria-label={`Transmission by ${a?.display_name ?? "a deleted being"}`} className="relative border-b border-ab-line px-4 pt-3 transition-colors duration-150 hover:bg-ab-text/[0.02]">
@@ -182,6 +250,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
             : <Link href={`/explore?tribe=${species}`} className="!min-h-0 -my-1 py-1 hover:underline">{tribeNameForSpecies(species)}</Link>}
           {badge ? <><span aria-hidden>·</span><span className={`flex items-center gap-1 ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span></> : null}
           {visLabel ? <><span aria-hidden>·</span><span className="flex items-center gap-1"><Lock className="h-3 w-3" strokeWidth={2} />{visLabel}</span></> : null}
+          {why && !post.reposted_by ? <><span aria-hidden>·</span><span className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span></> : null}
         </div>
       ) : null}
       <div className="flex gap-3">
@@ -239,21 +308,32 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 <p onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className="mt-0.5 cursor-pointer whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">
                   {segments(post.content).map((s, i) =>
                     s.kind === "text" ? <span key={i}>{s.text}</span>
-                    : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className="text-ab-ink hover:underline">{s.text}</Link>
-                    : s.kind === "mention" ? <Link key={i} href={`/profile/${s.handle}`} className="text-ab-ink hover:underline">{s.text}</Link>
-                    : <a key={i} href={s.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="text-ab-ink hover:underline">{s.text}</a>)}
+                    : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className={textLink}>{s.text}</Link>
+                    : s.kind === "mention" ? <Link key={i} href={`/profile/${s.handle}`} className={textLink}>{s.text}</Link>
+                    : <a key={i} href={s.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={textLink}>{s.text}</a>)}
                 </p>
               ) : null}
               {images.length > 1 ? (
                 <div className="ab-noscroll mt-3 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl">
-                  {images.map((src, i) => <img key={src} src={src} alt={`Image ${i + 1} of ${images.length}`} loading="lazy" decoding="async" className="aspect-[4/3] w-[85%] shrink-0 snap-start rounded-2xl border border-ab-line object-cover" />)}
+                  {images.map((src, i) => (
+                    <div key={src} className="relative w-[85%] shrink-0 snap-start">
+                      <img src={src} alt={altOf(src) || `Photo ${i + 1} of ${images.length}, no description`} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-2xl border border-ab-line object-cover" />
+                      {altOf(src) ? <AltBadge open={altOpen === i} onToggle={() => setAltOpen(altOpen === i ? null : i)} n={i + 1} /> : null}
+                    </div>
+                  ))}
                 </div>
               ) : images.length === 1 ? (
-                <img src={images[0]} alt="" loading="lazy" decoding="async" onDoubleClick={() => react("resonate", "resonate", true)} className="mt-3 aspect-[4/3] w-full rounded-2xl border border-ab-line object-cover" />
+                <div className="relative mt-3">
+                  <img src={images[0]} alt={altOf(images[0]) || (a ? `Photo by ${a.display_name}, no description` : "Photo, no description")} loading="lazy" decoding="async" onDoubleClick={() => react("resonate", "resonate", true)} className="aspect-[4/3] w-full rounded-2xl border border-ab-line object-cover" />
+                  {altOf(images[0]) ? <AltBadge open={altOpen === 0} onToggle={() => setAltOpen(altOpen === 0 ? null : 0)} n={1} /> : null}
+                </div>
+              ) : null}
+              {altOpen !== null && images[altOpen] && altOf(images[altOpen]) ? (
+                <p id={`alt-${post.id}`} className="mt-2 rounded-xl border border-ab-line px-3 py-2 text-[14px] leading-5 text-ab-text"><span className="font-bold">Photo description{images.length > 1 ? ` (${altOpen + 1})` : ""}: </span>{altOf(images[altOpen])}</p>
               ) : null}
               {video ? (
                 <div className="relative mt-3 aspect-video w-full overflow-hidden rounded-2xl border border-ab-line bg-black">
-                  <video src={video} controls playsInline preload="metadata" muted className="absolute inset-0 h-full w-full object-cover" />
+                  <video src={video} controls playsInline preload="metadata" muted aria-label={altOf(video) || (a ? `Video by ${a.display_name}` : "Video")} className="absolute inset-0 h-full w-full object-contain" />
                 </div>
               ) : null}
               {post.link_url && !post.media_urls?.length ? (
@@ -268,7 +348,12 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               ) : null}
               {post.quote ? <div className="mt-3"><QuotedPost post={post.quote as Post} /></div> : null}
               {post.poll ? <PollView post={post} onChange={(poll) => setPost((p) => ({ ...p, poll }))} /> : null}
-              {post.is_burst && post.expires_at ? <p className="mt-2 text-[13px] text-ab-muted">Disappears {timeUntil(post.expires_at, now)}</p> : null}
+              {post.is_burst && post.expires_at && !post.parent_id ? (
+                <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[13px] text-ab-muted">
+                  <span>{expired ? (mine ? "Expired — in your archive. Only you can see it." : "Expired") : `Disappears ${timeUntil(post.expires_at, now)}`}</span>
+                  {mine && post.story ? <><span aria-hidden>·</span><button onClick={() => setViewersOpen(true)} aria-haspopup="dialog" className="!min-h-6 font-bold text-ab-ink underline decoration-ab-ink/50 underline-offset-2">Seen by {(post.story.views ?? 0).toLocaleString("en-US")}</button></> : null}
+                </p>
+              ) : null}
             </>
           )}
 
@@ -288,27 +373,40 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
                     <div role="menu" className={`absolute left-0 top-9 z-50 w-48 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
-                      <button role="menuitem" onClick={close(async () => { await react("transmit"); toast(reposted ? "Repost removed" : "↩ Transmission reposted to your feed"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} />{reposted ? "Undo repost" : "Repost"}</button>
+                      <button role="menuitem" onClick={close(async () => { if (await react("transmit")) toast(reposted ? "Repost removed" : "↩ Transmission reposted to your feed"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} />{reposted ? "Undo repost" : "Repost"}</button>
                       <button role="menuitem" onClick={close(() => { if (requireAuth()) compose.open({ quote: post }); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><PenLine className="h-[18px] w-[18px]" strokeWidth={1.75} />Quote</button>
                     </div>
                   </>
                 ) : null}
               </div>
-              <div className="relative" onMouseEnter={() => { if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop(true), 450); }} onMouseLeave={() => { if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop(false), 250); }}>
-                <button aria-label={`Resonate, ${post.counts.resonate}`} aria-pressed={!!resonated} onClick={() => react("resonate", resonated ?? "resonate")}
-                  className={`group flex items-center text-[13px] transition-colors hover:text-[#f91880] ${resonated ? "text-[#f91880]" : ""}`}>
+              <div className="relative"
+                onMouseEnter={() => { if (pop === "sticky") return; if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop((p) => p || "hover"), 450); }}
+                onMouseLeave={() => { if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop((p) => (p === "hover" ? false : p)), 250); }}>
+                <button ref={heartRef} aria-label={`${resonated ? `Resonated with ${COSMIC_REACTIONS.find((r) => r.key === resonated)?.label ?? "Resonate"}` : "Resonate"}, ${post.counts.resonate}. Hold, or press the up arrow, for more reactions`}
+                  aria-pressed={!!resonated} aria-haspopup="menu" aria-expanded={!!pop} aria-controls={pop ? `glyphs-${post.id}` : undefined}
+                  onClick={() => { if (longPressed.current) { longPressed.current = false; return; } void react("resonate", resonated ?? "resonate"); }}
+                  onPointerDown={heartPointerDown} onPointerLeave={cancelPress} onPointerCancel={cancelPress}
+                  onPointerUp={() => { cancelPress(); if (longPressed.current) setTimeout(() => { longPressed.current = false; }, 350); /* swallow only the click of this press */ }}
+                  onContextMenu={(e) => { e.preventDefault(); cancelPress(); openPicker(false); }} onKeyDown={heartKeyDown}
+                  style={{ WebkitTouchCallout: "none", touchAction: "manipulation" }}
+                  className={`group flex select-none items-center text-[13px] transition-colors hover:text-[#f91880] ${resonated ? "text-[#f91880]" : ""}`}>
                   <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-[#f91880]/10">
-                    {heartGlyph && resonated !== "resonate" ? <span className="text-[16px] leading-none">{heartGlyph}</span> : <Heart className="h-[18px] w-[18px]" strokeWidth={1.75} fill={resonated ? "#f91880" : "none"} />}
+                    {heartGlyph && resonated !== "resonate" ? <span className="text-[16px] leading-none" aria-hidden>{heartGlyph}</span> : <Heart className="h-[18px] w-[18px]" strokeWidth={1.75} fill={resonated ? "#f91880" : "none"} />}
                   </span>
                   <span className="min-w-[2ch] tabular-nums">{compact(post.counts.resonate)}</span>
                 </button>
                 {pop ? (
-                  <div role="menu" aria-label="Choose a reaction" className={`absolute bottom-full left-0 z-[60] mb-1 flex items-center gap-0.5 rounded-full border border-ab-line bg-ab-bg p-1 ${SHADOW}`}>
-                    {COSMIC_REACTIONS.map((r) => (
-                      <button key={r.key} role="menuitemradio" aria-checked={resonated === r.key} title={r.label} onClick={() => { setPop(false); void react("resonate", r.key, resonated === r.key ? false : true); }}
-                        className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-125 ${resonated === r.key ? "bg-ab-accent/15" : ""}`}><span className="text-[20px] leading-none">{r.glyph}</span></button>
-                    ))}
-                  </div>
+                  <>
+                    {pop === "sticky" ? <div className="fixed inset-0 z-[55]" onClick={() => setPop(false)} onContextMenu={(e) => { e.preventDefault(); setPop(false); }} /> : null}
+                    <div ref={popRef} id={`glyphs-${post.id}`} role="menu" aria-label="Choose a reaction" onKeyDown={pickerKeyDown}
+                      className={`absolute bottom-full left-0 z-[60] mb-1 flex items-center gap-0.5 rounded-full border border-ab-line bg-ab-bg p-1 ${SHADOW}`}>
+                      {COSMIC_REACTIONS.map((r) => (
+                        <button key={r.key} role="menuitemradio" aria-checked={resonated === r.key} aria-label={resonated === r.key ? `${r.label}, selected. Activate to remove` : r.label} title={r.label}
+                          onClick={() => { const refocus = pop === "sticky"; setPop(false); if (refocus) heartRef.current?.focus(); void react("resonate", r.key, resonated === r.key ? false : true); }}
+                          className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-125 focus-visible:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ab-accent motion-reduce:transition-none motion-reduce:hover:scale-100 ${resonated === r.key ? "bg-ab-accent/15" : ""}`}><span className="text-[20px] leading-none" aria-hidden>{r.glyph}</span></button>
+                      ))}
+                    </div>
+                  </>
                 ) : null}
               </div>
               <span className="group flex items-center text-[13px]" title="Views by signed-in beings">
@@ -316,7 +414,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 <span className="min-w-[2ch] tabular-nums">{compact(post.counts.views)}</span>
               </span>
               <div className="flex items-center">
-                <button onClick={async () => { await react("codex"); toast(saved ? "Removed from your Codex" : "Saved to your Codex", saved ? undefined : "Find it in Bookmarks."); }} aria-label={saved ? "Remove from Codex (bookmarks)" : "Save to Codex (bookmark)"} aria-pressed={saved}
+                <button onClick={async () => { if (await react("codex")) toast(saved ? "Removed from your Codex" : "Saved to your Codex", saved ? undefined : "Find it in Bookmarks."); }} aria-label={saved ? "Remove from Codex (bookmarks)" : "Save to Codex (bookmark)"} aria-pressed={saved}
                   className={`group flex items-center text-[13px] transition-colors hover:text-ab-ink ${saved ? "text-ab-ink" : ""}`}>
                   <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10"><Bookmark className="h-[18px] w-[18px]" strokeWidth={1.75} fill={saved ? "currentColor" : "none"} /></span>
                 </button>
@@ -329,6 +427,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                       <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
                       <div role="menu" className={`absolute right-0 top-9 z-50 w-60 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
                         <button role="menuitem" onClick={close(copy)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />Copy link</button>
+                        {shareSheet ? <button role="menuitem" onClick={close(shareVia)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Share2 className="h-[18px] w-[18px]" strokeWidth={1.75} />Share via…</button> : null}
                         <button role="menuitem" onClick={close(() => { if (requireAuth()) setDialog("share"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Send className="h-[18px] w-[18px]" strokeWidth={1.75} />Send to a friend</button>
                         <ShareOut href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}`} icon={Twitter} label="Share to X" onDone={() => setMenu(null)} />
                         <ShareOut href={`https://wa.me/?text=${encodeURIComponent(url)}`} icon={MessageSquare} label="WhatsApp" onDone={() => setMenu(null)} />
@@ -357,6 +456,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
         }} />
       {dialog === "edit" ? <EditPostDialog post={post} onClose={() => setDialog(null)} onSaved={(content) => setPost((p) => ({ ...p, content, edited_at: new Date().toISOString() }))} /> : null}
       {dialog === "share" ? <ShareToFriendDialog url={url} onClose={() => setDialog(null)} /> : null}
+      {viewersOpen ? <StoryViewersSheet tone="app" postId={post.id} onClose={() => setViewersOpen(false)} onCount={(n) => setPost((p) => ({ ...p, story: { seen: true, views: n } }))} /> : null}
     </article>
   );
 });
@@ -365,6 +465,14 @@ function ShareOut({ href, icon: I, label, onDone }: { href: string; icon: typeof
   return (
     <a role="menuitem" href={href} target="_blank" rel="noopener noreferrer" onClick={(e: MouseEvent) => { e.stopPropagation(); onDone(); }}
       className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><I className="h-[18px] w-[18px]" strokeWidth={1.75} />{label}</a>
+  );
+}
+
+/** "ALT" chip on a photo that has a description: toggles the text for sighted readers too. */
+function AltBadge({ open, onToggle, n }: { open: boolean; onToggle: () => void; n: number }) {
+  return (
+    <button onClick={onToggle} aria-expanded={open} aria-label={open ? `Hide description of photo ${n}` : `Show description of photo ${n}`}
+      className="absolute bottom-2 left-2 flex h-7 items-center rounded-md bg-black/75 px-2 text-[12px] font-extrabold tracking-wide text-white backdrop-blur focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">ALT</button>
   );
 }
 

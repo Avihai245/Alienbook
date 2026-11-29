@@ -10,7 +10,7 @@ import type { ChatMessage, LockReason, MessageReaction } from "./types";
 
 const LOCK_COPY: Record<LockReason, string> = {
   legacy: "It was sent with an earlier version of Alienbook encryption.",
-  "not-for-device": "It was encrypted for a key this device doesn't have, for example before you set up encryption here.",
+  "not-for-device": "It was encrypted for an earlier key that this device doesn't have, from before your encryption key was reset.",
   corrupt: "The encrypted data didn't check out, so it isn't shown.",
   "no-key": "This device has no encryption key yet.",
 };

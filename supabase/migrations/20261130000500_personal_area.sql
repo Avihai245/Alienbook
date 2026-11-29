@@ -101,6 +101,8 @@ begin
     profile_visits = greatest(0, d.profile_visits + case when _what = 'profile_visits' then _delta else 0 end);
 end $$;
 
+revoke all on function private.insights_bump(uuid, date, text, integer) from public, anon, authenticated;
+
 -- Reactions received (by others) on the day they were given; removing a reaction takes it back off that day.
 create or replace function private.insights_reactions() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -288,19 +290,21 @@ begin
     into prev from public.insights_daily i where i.user_id = v and i.day >= prev_since and i.day < since;
 
   select jsonb_agg(jsonb_build_object(
-           'day', x.day, 'views', x.views, 'viewers', x.viewers, 'reactions', x.reactions, 'replies', x.replies,
-           'new_followers', x.gained, 'lost_followers', x.lost, 'profile_visits', x.visits,
-           'followers', greatest(0, me.followers_count - coalesce(sum(x.gained - x.lost) over (order by x.day desc rows between unbounded preceding and 1 preceding), 0)))
-           order by x.day)
+           'day', z.day, 'views', z.views, 'viewers', z.viewers, 'reactions', z.reactions, 'replies', z.replies,
+           'new_followers', z.gained, 'lost_followers', z.lost, 'profile_visits', z.visits, 'followers', z.followers)
+           order by z.day)
     into series
-    from (select g.day::date as day,
-                 case when g.day::date = today then today_views else coalesce(i.views, 0) end as views,
-                 case when g.day::date = today then today_viewers else coalesce(i.viewers, 0) end as viewers,
-                 coalesce(i.resonate + i.activate + i.transmit + i.codex, 0) as reactions,
-                 coalesce(i.replies, 0) as replies, coalesce(i.followers_gained, 0) as gained, coalesce(i.followers_lost, 0) as lost,
-                 coalesce(i.profile_visits, 0) as visits
-            from generate_series(since::timestamp, today::timestamp, interval '1 day') g(day)
-            left join public.insights_daily i on i.user_id = v and i.day = g.day::date) x;
+    from (select x.*,
+                 -- followers at the end of that day = followers now − net change of all later days
+                 greatest(0, me.followers_count - coalesce(sum(x.gained - x.lost) over (order by x.day desc rows between unbounded preceding and 1 preceding), 0)) as followers
+            from (select g.day::date as day,
+                         case when g.day::date = today then today_views else coalesce(i.views, 0) end as views,
+                         case when g.day::date = today then today_viewers else coalesce(i.viewers, 0) end as viewers,
+                         coalesce(i.resonate + i.activate + i.transmit + i.codex, 0) as reactions,
+                         coalesce(i.replies, 0) as replies, coalesce(i.followers_gained, 0) as gained, coalesce(i.followers_lost, 0) as lost,
+                         coalesce(i.profile_visits, 0) as visits
+                    from generate_series(since::timestamp, today::timestamp, interval '1 day') g(day)
+                    left join public.insights_daily i on i.user_id = v and i.day = g.day::date) x) z;
 
   if exact then
     -- most viewed in the period, whenever they were published
@@ -482,32 +486,38 @@ end $$;
 revoke all on function public.get_profile(text) from public;
 grant execute on function public.get_profile(text) to anon, authenticated;
 
+-- Whether a being's account is currently restricted (suspended / banned / deactivated). Callable by any
+-- role: get_follow_list runs with the caller's rights and may not read profiles.suspended_until itself.
+create or replace function private.profile_is_restricted(_uid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select private.effective_status(p.account_status, p.suspended_until) <> 'active' from public.profiles p where p.id = _uid), false);
+$$;
+revoke all on function private.profile_is_restricted(uuid) from public;
+grant execute on function private.profile_is_restricted(uuid) to anon, authenticated, service_role;
+
 -- Follower / following lists follow the profile's visibility: hidden across a block, for restricted
--- accounts, and for protected accounts unless the viewer is an approved follower. ('private' tells the
--- screen why the list is empty.) Beings in a block relation with the viewer are left out of any list.
+-- accounts, and for protected accounts unless the viewer is an approved follower. ('private' + 'reason'
+-- tell the screen why the list is empty.) Beings in a block relation with the viewer are left out of any
+-- list. Still SECURITY INVOKER: the follows RLS policy keeps deciding which edges a viewer may see.
 create or replace function public.get_follow_list(_handle text, _kind text default 'followers', _before timestamptz default null, _limit integer default 40)
 returns jsonb language plpgsql stable set search_path = '' as $$
-declare v uuid := (select auth.uid()); p public.profiles; items jsonb; n integer; lim integer := least(greatest(_limit, 1), 100); last_at timestamptz;
+declare v uuid := (select auth.uid()); pid uuid; prot boolean; items jsonb; n integer; lim integer := least(greatest(_limit, 1), 100); last_at timestamptz;
 begin
-  select * into p from public.profiles where lower(handle) = lower(btrim(_handle, '@ '));
-  if p.id is null then return jsonb_build_object('items', '[]'::jsonb); end if;
-  if p.id is distinct from v then
-    if private.is_blocked_pair(v, p.id) then return jsonb_build_object('items', '[]'::jsonb, 'private', true, 'reason', 'blocked'); end if;
-    if private.effective_status(p.account_status, p.suspended_until) <> 'active' then
-      return jsonb_build_object('items', '[]'::jsonb, 'private', true, 'reason', 'unavailable');
-    end if;
-    if p.is_protected and not private.follows(v, p.id) then
-      return jsonb_build_object('items', '[]'::jsonb, 'private', true, 'reason', 'protected');
-    end if;
+  select p.id, p.is_protected into pid, prot from public.profiles p where lower(p.handle) = lower(btrim(_handle, '@ '));
+  if pid is null then return jsonb_build_object('items', '[]'::jsonb); end if;
+  if pid is distinct from v then
+    if v is not null and private.is_blocked_pair(v, pid) then return jsonb_build_object('items', '[]'::jsonb, 'private', true, 'reason', 'blocked'); end if;
+    if private.profile_is_restricted(pid) then return jsonb_build_object('items', '[]'::jsonb, 'private', true, 'reason', 'unavailable'); end if;
+    if prot and not private.follows(v, pid) then return jsonb_build_object('items', '[]'::jsonb, 'private', true, 'reason', 'protected'); end if;
   end if;
   with page as (
     select f.created_at, case when _kind = 'following' then f.following_id else f.follower_id end as uid from public.follows f
-     where (case when _kind = 'following' then f.follower_id else f.following_id end) = p.id
+     where (case when _kind = 'following' then f.follower_id else f.following_id end) = pid
        and (_before is null or f.created_at < _before)
      order by f.created_at desc limit lim
   )
   select jsonb_agg(private.pj(x.uid) || jsonb_build_object('viewer_following', private.follows(v, x.uid), 'followed_at', x.created_at) order by x.created_at desc)
-           filter (where not private.is_blocked_pair(v, x.uid)),
+           filter (where v is null or not private.is_blocked_pair(v, x.uid)),
          count(*), min(x.created_at) into items, n, last_at from page x;
   return jsonb_build_object('items', coalesce(items, '[]'::jsonb), 'next', case when n = lim then jsonb_build_object('before', last_at) end);
 end $$;
@@ -516,98 +526,168 @@ end $$;
 -- 3. NOTIFICATIONS: grouping
 -- ═════════════════════════════════════════════════════════════════════════════════════════════════
 
--- Rows that belong together share a group_key, set when the row is written (so reading never has to
--- cluster): reactions / activations / reposts per transmission, new followers per UTC day. Everything
--- else stays single (replies, mentions, quotes and system notices each carry their own text and link).
+-- Rows that belong together share a group_key, set when the row is written: reactions / activations /
+-- reposts per transmission, new followers per UTC day. Everything else stays single (replies, mentions,
+-- quotes and system notices each carry their own text and link).
+-- Exactly one row of a group — its newest — is the group's head (is_head). Ungrouped rows are their own
+-- head. The list and the unread badge read heads only, through partial indexes, so a transmission with
+-- 100 000 reactions costs the same to list and to count as one with a single reaction.
+-- Invariant kept by the triggers and by mark_notifications_read: a group has unread rows ⇔ its head is
+-- unread (new rows arrive unread and become the head; reading marks the whole group).
 alter table public.notifications add column if not exists group_key text;
+alter table public.notifications add column if not exists is_head boolean not null default true;
+comment on column public.notifications.group_key is 'Rows with the same (user_id, group_key) are shown as one grouped notification. Set by trigger.';
+comment on column public.notifications.is_head is 'True for ungrouped rows and for the newest row of a group. Maintained by triggers.';
 
 create or replace function private.notifications_group_key() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 begin
   new.group_key := case
     when new.type in ('reaction', 'resonate') and new.entity_id is not null then 'reaction:' || new.entity_id
     when new.type in ('activate', 'repost') and new.entity_id is not null then new.type || ':' || new.entity_id
     when new.type in ('new_follower', 'follow') then 'new_follower:' || to_char(coalesce(new.created_at, now()) at time zone 'utc', 'YYYY-MM-DD')
     else null end;
+  if new.group_key is null then
+    new.is_head := true;
+  else
+    -- one writer per group at a time, so two concurrent arrivals cannot both stay head
+    perform pg_advisory_xact_lock(hashtextextended(new.user_id::text || '|' || new.group_key, 42));
+    -- the newest row leads; on an exact tie the row being written wins
+    new.is_head := not exists (
+      select 1 from public.notifications y
+       where y.user_id = new.user_id and y.group_key = new.group_key and y.id <> new.id
+         and y.created_at > coalesce(new.created_at, now()));
+  end if;
   return new;
 end $$;
 drop trigger if exists notifications_group_key on public.notifications;
 create trigger notifications_group_key before insert or update of created_at, type, entity_id on public.notifications
   for each row execute function private.notifications_group_key();
 
+create or replace function private.notifications_head_sync() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.group_key is not null and old.is_head and private.not_deleting(old.user_id) then
+      update public.notifications n set is_head = true
+       where n.id = (select y.id from public.notifications y
+                      where y.user_id = old.user_id and y.group_key = old.group_key
+                      order by y.created_at desc, y.id desc limit 1)
+         and not n.is_head;
+    end if;
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and old.group_key is not null and old.is_head and old.group_key is distinct from new.group_key then
+    -- the row moved to another group (a re-sent "followed you" on a later day): its old group needs a head
+    update public.notifications n set is_head = true
+     where n.id = (select y.id from public.notifications y
+                    where y.user_id = old.user_id and y.group_key = old.group_key and y.id <> new.id
+                    order by y.created_at desc, y.id desc limit 1)
+       and not n.is_head;
+  end if;
+  if new.group_key is not null then
+    if new.is_head then
+      update public.notifications n set is_head = false
+       where n.user_id = new.user_id and n.group_key = new.group_key and n.is_head and n.id <> new.id;
+    elsif tg_op = 'UPDATE' and old.is_head then
+      -- the head was moved back in time: the newest remaining row leads
+      update public.notifications n set is_head = true
+       where n.id = (select y.id from public.notifications y
+                      where y.user_id = new.user_id and y.group_key = new.group_key
+                      order by y.created_at desc, y.id desc limit 1)
+         and not n.is_head;
+    end if;
+  end if;
+  return null;
+end $$;
+drop trigger if exists notifications_head_sync on public.notifications;
+create trigger notifications_head_sync after insert or update of created_at, type, entity_id on public.notifications
+  for each row execute function private.notifications_head_sync();
+drop trigger if exists notifications_head_sync_del on public.notifications;
+create trigger notifications_head_sync_del after delete on public.notifications
+  for each row execute function private.notifications_head_sync();
+
+-- existing rows (the BEFORE trigger does not fire: none of its columns is assigned)
 update public.notifications n set group_key = case
-    when n.type in ('reaction', 'resonate') and n.entity_id is not null then 'reaction:' || n.entity_id
-    when n.type in ('activate', 'repost') and n.entity_id is not null then n.type || ':' || n.entity_id
+    when n.type in ('reaction', 'resonate') then 'reaction:' || n.entity_id
+    when n.type in ('activate', 'repost') then n.type || ':' || n.entity_id
     else 'new_follower:' || to_char(coalesce(n.created_at, now()) at time zone 'utc', 'YYYY-MM-DD') end
  where n.group_key is null
    and ((n.type in ('reaction', 'resonate', 'activate', 'repost') and n.entity_id is not null) or n.type in ('new_follower', 'follow'));
+update public.notifications n
+   set is_head = h.head, read = case when h.head and h.any_unread then false else n.read end,
+       read_at = case when h.head and h.any_unread then null else n.read_at end
+  from (select x.id,
+               row_number() over (partition by x.user_id, x.group_key order by x.created_at desc nulls last, x.id desc) = 1 as head,
+               bool_or(not coalesce(x.read, false)) over (partition by x.user_id, x.group_key) as any_unread
+          from public.notifications x where x.group_key is not null) h
+ where h.id = n.id and (n.is_head is distinct from h.head or (h.head and h.any_unread and coalesce(n.read, false)));
 
--- members of one group, newest first (head detection, counts, actor previews)
+-- members of one group, newest first (actor previews, counts)
 create index if not exists idx_notifications_group on public.notifications (user_id, group_key, created_at desc, id desc)
-  where group_key is not null;
+  include (actor_id) where group_key is not null;
+-- the current head of a group (demotion when a newer row arrives)
+create index if not exists idx_notifications_group_head on public.notifications (user_id, group_key) where group_key is not null and is_head;
+-- the list: heads, newest first
+create index if not exists idx_notifications_heads on public.notifications (user_id, created_at desc, id desc) where is_head;
+-- the badge: unread heads
+create index if not exists idx_notifications_unread_heads on public.notifications (user_id) where is_head and read = false;
 
--- One item per group (its newest row) or per ungrouped notification, newest first. A grouped item carries
--- group = { count (distinct beings), unread, actors (3 newest) } and is unread while any member is.
+-- One item per group (its head) or per ungrouped notification, newest first. A grouped item with more
+-- than one being carries group = { count (distinct beings), actors (3 newest) }.
 create or replace function public.get_notifications(_filter text default 'all', _before timestamptz default null, _limit integer default 40)
 returns jsonb language plpgsql stable set search_path = '' as $$
 declare v uuid := (select auth.uid()); items jsonb; n integer; lim integer := least(greatest(_limit, 1), 100); last_at timestamptz;
 begin
   if v is null then return jsonb_build_object('items', '[]'::jsonb); end if;
-  with heads as (
+  with page as (
     select x.* from public.notifications x
-     where x.user_id = v and (_before is null or x.created_at < _before)
-       and (_filter in ('all', 'unread') or (_filter = 'mentions' and x.type in ('mention', 'reply', 'comment', 'quote')))
-       and (x.group_key is null or not exists (
-              select 1 from public.notifications y
-               where y.user_id = v and y.group_key = x.group_key and (y.created_at, y.id) > (x.created_at, x.id)))
-       and (_filter <> 'unread' or not x.read or (x.group_key is not null and exists (
-              select 1 from public.notifications y where y.user_id = v and y.group_key = x.group_key and not y.read)))
+     where x.user_id = v and x.is_head and (_before is null or x.created_at < _before)
+       and (_filter = 'all' or (_filter = 'mentions' and x.type in ('mention','reply','comment','quote')) or (_filter = 'unread' and x.read = false))
      order by x.created_at desc, x.id desc limit lim
-  ), page as (
-    select h.*, g.actors_n, g.unread_n, g.actors
-      from heads h
-      left join lateral (
-        select count(distinct y.actor_id) as actors_n, count(*) filter (where not y.read) as unread_n,
-               (select jsonb_agg(private.pj(z.actor_id) order by z.at desc)
-                  from (select w.actor_id, max(w.created_at) as at from public.notifications w
-                         where w.user_id = v and w.group_key = h.group_key and w.actor_id is not null
-                         group by w.actor_id order by max(w.created_at) desc limit 3) z) as actors
-          from public.notifications y where y.user_id = v and y.group_key = h.group_key
-      ) g on h.group_key is not null
   )
-  select jsonb_agg(jsonb_build_object('id', p.id, 'type', p.type,
-           'read', case when p.group_key is null then coalesce(p.read, false) else coalesce(p.unread_n, 0) = 0 end,
-           'created_at', p.created_at, 'entity_type', p.entity_type, 'entity_id', p.entity_id, 'payload', p.payload,
+  select jsonb_agg(jsonb_build_object('id', p.id, 'type', p.type, 'read', coalesce(p.read, false), 'created_at', p.created_at,
+           'entity_type', p.entity_type, 'entity_id', p.entity_id, 'payload', p.payload,
            'actor', private.pj(p.actor_id), 'group_key', p.group_key,
-           'group', case when p.group_key is not null and p.actors_n > 1
-                         then jsonb_build_object('count', p.actors_n, 'unread', p.unread_n, 'actors', coalesce(p.actors, '[]'::jsonb)) end)
+           'group', case when p.group_key is not null and g.actors_n > 1
+                         then jsonb_build_object('count', g.actors_n, 'actors', coalesce(g.actors, '[]'::jsonb)) end)
            order by p.created_at desc, p.id desc),
-         count(*), min(p.created_at) into items, n, last_at from page p;
+         count(*), min(p.created_at) into items, n, last_at
+    from page p
+    left join lateral (
+      select (select count(distinct y.actor_id) from public.notifications y where y.user_id = v and y.group_key = p.group_key) as actors_n,
+             (select jsonb_agg(private.pj(z.actor_id) order by z.created_at desc, z.id desc)
+                from (select w.actor_id, w.created_at, w.id from public.notifications w
+                       where w.user_id = v and w.group_key = p.group_key and w.actor_id is not null
+                       order by w.created_at desc, w.id desc limit 3) z) as actors
+    ) g on p.group_key is not null;
   return jsonb_build_object('items', coalesce(items, '[]'::jsonb), 'next', case when n = lim then jsonb_build_object('before', last_at) end);
 end $$;
 
 -- Marking a grouped item read marks every member of its group, so the badge and the list always agree.
+-- Returns the number of list items (heads) that became read.
 create or replace function public.mark_notifications_read(_ids uuid[] default null) returns integer
 language plpgsql set search_path = '' as $$
 declare n integer; uid uuid := (select auth.uid());
 begin
-  update public.notifications x set read = true, read_at = now()
-   where x.user_id = uid and not coalesce(x.read, false)
-     and (_ids is null or x.id = any(_ids)
-          or x.group_key in (select g.group_key from public.notifications g
-                              where g.user_id = uid and g.id = any(_ids) and g.group_key is not null));
-  get diagnostics n = row_count;
+  if uid is null then return 0; end if;
+  with done as (
+    update public.notifications x set read = true, read_at = now()
+     where x.user_id = uid and x.read is distinct from true
+       and (_ids is null or x.id = any(_ids)
+            or x.group_key in (select g.group_key from public.notifications g
+                                where g.user_id = uid and g.id = any(_ids) and g.group_key is not null))
+    returning x.is_head)
+  select count(*) filter (where is_head) into n from done;
   return n;
 end $$;
 
--- The notifications badge counts what the list shows as unread: one per group, one per single notification.
+-- The notifications badge counts exactly what the list shows as unread: unread heads.
 create or replace function public.get_unread_counts() returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object(
-    'notifications', (select count(*) from (
-                        select 1 from public.notifications n
-                         where n.user_id = (select auth.uid()) and not n.read and n.type not in ('message','message_request')
-                         group by coalesce(n.group_key, n.id::text)) g),
+    'notifications', (select count(*) from public.notifications n
+                       where n.user_id = (select auth.uid()) and n.is_head and n.read = false and n.type not in ('message','message_request')),
     'messages', (select count(*) from public.conversation_members cm
                    join public.messages m on m.conversation_id = cm.conversation_id
                   where cm.user_id = (select auth.uid()) and m.sender_id <> cm.user_id and m.created_at > cm.last_read_at
@@ -621,11 +701,11 @@ $$;
 -- ═════════════════════════════════════════════════════════════════════════════════════════════════
 
 -- Everything personal the platform holds about the caller, and nothing about anyone else. Sections for
--- tables that other Phase 2 migrations create are added only when the table exists (to_regclass), so this
--- function works whatever subset of those migrations is installed.
+-- tables that other Phase 2 migrations create are added only when the table exists (to_regclass) and are
+-- run with EXECUTE, so this function works whatever subset of those migrations is installed.
 create or replace function public.export_my_data() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare v uuid := (select auth.uid()); result jsonb; extra jsonb; col text;
+declare v uuid := (select auth.uid()); result jsonb; extra jsonb;
 begin
   if v is null then return null; end if;
   result := jsonb_build_object(
@@ -677,39 +757,41 @@ begin
   end if;
 
   if to_regclass('public.key_backups') is not null then
-    -- existence and metadata only: the wrapped key itself is useless without the being's passphrase and is not copied here
-    execute 'select coalesce(jsonb_agg(to_jsonb(k) - ''user_id'' - ''ciphertext'' - ''auth_hash'' - ''auth''), ''[]'') from public.key_backups k where k.user_id = $1'
+    -- that a backup exists and when it was made; never the wrapped key, its verifier or KDF parameters
+    -- (an allow-list over the row, so a column the messaging workstream adds later is never exported by accident)
+    execute $q$
+      select coalesce(jsonb_agg((select jsonb_object_agg(e.key, e.value) from jsonb_each(to_jsonb(k)) e
+                                  where e.key in ('method', 'version', 'key_fingerprint', 'created_at', 'updated_at'))), '[]'::jsonb)
+        from public.key_backups k where k.user_id = $1 $q$
       into extra using v;
     result := result || jsonb_build_object('message_key_backups', extra);
   end if;
 
-  if to_regclass('public.support_tickets') is not null then
-    select c.column_name into col from information_schema.columns c
-     where c.table_schema = 'public' and c.table_name = 'support_tickets' and c.column_name in ('user_id', 'requester_id', 'created_by', 'author_id')
-     order by array_position(array['user_id', 'requester_id', 'created_by', 'author_id'], c.column_name::text) limit 1;
-    if col is not null then
-      execute format('select coalesce(jsonb_agg(to_jsonb(t) - ''assigned_to'' - ''internal_notes'' - ''staff_notes''), ''[]'') from public.support_tickets t where t.%I = $1', col)
-        into extra using v;
-      result := result || jsonb_build_object('support_tickets', extra);
-    end if;
-    -- only what the being wrote themselves: staff replies stay readable in the app, internal notes never leave the desk
-    if to_regclass('public.support_messages') is not null then
-      select c.column_name into col from information_schema.columns c
-       where c.table_schema = 'public' and c.table_name = 'support_messages' and c.column_name in ('author_id', 'sender_id', 'user_id')
-       order by array_position(array['author_id', 'sender_id', 'user_id'], c.column_name::text) limit 1;
-      if col is not null then
-        execute format('select coalesce(jsonb_agg(to_jsonb(m)), ''[]'') from public.support_messages m where m.%I = $1', col)
-          into extra using v;
-        result := result || jsonb_build_object('support_messages_sent', extra);
-      end if;
-    end if;
+  if to_regclass('public.support_tickets') is not null and to_regclass('public.support_messages') is not null then
+    -- the caller's tickets with the public thread they can also read in the app (staff replies included,
+    -- as "Support"); internal notes, assignees and staff identities never leave the desk
+    execute $q$
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'number', t.number, 'category', t.category, 'subject', t.subject, 'status', t.status, 'context', t.context,
+               'created_at', t.created_at, 'resolved_at', t.resolved_at, 'closed_at', t.closed_at,
+               'satisfaction', t.satisfaction, 'satisfaction_comment', t.satisfaction_comment,
+               'messages', coalesce((select jsonb_agg(jsonb_build_object(
+                                        'from', case when m.author_id = $1 then 'you' else m.author_role end,
+                                        'kind', m.kind, 'body', m.body, 'created_at', m.created_at) order by m.created_at, m.id)
+                                       from public.support_messages m where m.ticket_id = t.id and not m.internal), '[]'::jsonb))
+               order by t.created_at), '[]'::jsonb)
+        from public.support_tickets t where t.requester_id = $1 $q$
+      into extra using v;
+    result := result || jsonb_build_object('support_tickets', extra);
   end if;
 
-  if to_regclass('public.business_members') is not null then
+  if to_regclass('public.business_members') is not null
+     and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'business_members' and c.column_name = 'user_id') then
     execute 'select coalesce(jsonb_agg(to_jsonb(b) - ''user_id''), ''[]'') from public.business_members b where b.user_id = $1' into extra using v;
     result := result || jsonb_build_object('business_memberships', extra);
   end if;
-  if to_regclass('public.ad_accounts') is not null then
+  if to_regclass('public.ad_accounts') is not null
+     and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'ad_accounts' and c.column_name = 'owner_id') then
     execute 'select coalesce(jsonb_agg(to_jsonb(a)), ''[]'') from public.ad_accounts a where a.owner_id = $1' into extra using v;
     result := result || jsonb_build_object('ad_accounts', extra);
   end if;

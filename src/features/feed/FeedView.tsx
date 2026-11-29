@@ -13,6 +13,12 @@ import { RightRail } from "./RightRail";
 import { TopicsRow } from "./TopicsRow";
 import { BeingsCarousel, useBeingSuggestions } from "./BeingsCarousel";
 import { onNewPublicPost } from "./publicFeed";
+import { SponsoredCard } from "@/features/business/SponsoredCard";
+import { getFeedAds, type FeedAd } from "@/features/business/api";
+
+// Sponsored cards sit between organic posts: before the 4th card, then every 12, at most 3 per feed session.
+// They come from their own RPC (never from get_feed) and are empty unless features.ads is on.
+const AD_FIRST = 3, AD_EVERY = 12, AD_MAX = 3;
 
 // SORTS_V2 from the design (S:2969).
 const SORTS: { key: FeedKind; label: string; icon: typeof Sparkles }[] = [
@@ -62,6 +68,15 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   // "Beings tuned to your frequency" sits before the 5th card on For you (design: sugBefore at i === 4).
   const beings = useBeingSuggestions();
   const sugAt = tab === "foryou" && beings.length > 0 ? (feed.items.length > 4 ? 4 : feed.done && !feed.loading && feed.items.length > 0 ? feed.items.length : -1) : -1;
+
+  const [ads, setAds] = useState<FeedAd[]>([]);
+  useEffect(() => {
+    if (!user) { setAds([]); return; }
+    let on = true;
+    getFeedAds(AD_MAX).then((a) => { if (on) setAds(Array.isArray(a) ? a.slice(0, AD_MAX) : []); }).catch(() => undefined);
+    return () => { on = false; };
+  }, [user?.id]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const adAt = (i: number) => (i >= AD_FIRST && (i - AD_FIRST) % AD_EVERY === 0 ? ads[(i - AD_FIRST) / AD_EVERY] ?? null : null);
 
   const sortMeta = useMemo(() => SORTS.find((s) => s.key === sort) ?? SORTS[0], [sort]);
   const tabCls = (on: boolean) => `relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${on ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`;
@@ -121,6 +136,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             {feed.items.map((p, i) => (
               <Fragment key={p.id + (p.reposted_by?.handle ?? "")}>
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
+                {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
                 <TransmissionCard post={p} />
               </Fragment>
             ))}

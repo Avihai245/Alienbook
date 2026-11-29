@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { toast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase/client";
 import { Help, SectionTitle, SettingsPage, input, outlineBtn, primaryBtn, dangerBtn } from "./ui";
+import { verifyCurrentPassword } from "./reauth";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -29,9 +30,10 @@ export function AccountSettings() {
   const { user, profile, refreshProfile, signOut } = useAuth();
   const [editing, setEditing] = useState(false);
   const [email, setEmail] = useState("");
+  const [emailPw, setEmailPw] = useState("");
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailSent, setEmailSent] = useState<string | null>(null);
-  const [pw, setPw] = useState({ next: "", confirm: "", nonce: "" });
+  const [pw, setPw] = useState({ current: "", next: "", confirm: "", nonce: "" });
   const [pwBusy, setPwBusy] = useState(false);
   const [needNonce, setNeedNonce] = useState(false);
   const [confirm, setConfirm] = useState<null | "others" | "global">(null);
@@ -43,17 +45,26 @@ export function AccountSettings() {
     if (!EMAIL.test(next)) { toast.error("Enter a valid email address"); return; }
     if (next === user?.email) { toast.error("That's already your email address"); return; }
     setEmailBusy(true);
+    // Re-authentication: an unlocked session alone must not be enough to move the account to another inbox.
+    const check = await verifyCurrentPassword(user?.email ?? "", emailPw);
+    if (!check.ok) { setEmailBusy(false); toast.error("Couldn't change email", check.message); return; }
     const { error } = await supabase().auth.updateUser({ email: next }, { emailRedirectTo: `${location.origin}/auth/callback?next=/settings/account` });
     setEmailBusy(false);
     if (error) { toast.error("Couldn't change email", authMessage(error)); return; }
-    setEmailSent(next); setEmail("");
+    setEmailSent(next); setEmail(""); setEmailPw("");
   };
 
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (pw.next.length < 8) { toast.error("Use at least 8 characters"); return; }
     if (pw.next !== pw.confirm) { toast.error("The passwords don't match"); return; }
+    if (pw.next === pw.current) { toast.error("Choose a password that's different from your current one"); return; }
     setPwBusy(true);
+    // Re-authentication (QA-08): the current password is required before a new one is accepted.
+    if (!needNonce) {
+      const check = await verifyCurrentPassword(user?.email ?? "", pw.current);
+      if (!check.ok) { setPwBusy(false); toast.error("Couldn't change password", check.message); return; }
+    }
     const { error } = await supabase().auth.updateUser(needNonce ? { password: pw.next, nonce: pw.nonce.trim() } : { password: pw.next });
     if (error && /reauthenticat/i.test(`${error.message} ${(error as { code?: string }).code ?? ""}`) && !needNonce) {
       // Secure password change is on: send a one-time code to the account email, then retry with it.
@@ -66,8 +77,10 @@ export function AccountSettings() {
     }
     setPwBusy(false);
     if (error) { toast.error("Couldn't change password", authMessage(error)); return; }
-    setPw({ next: "", confirm: "", nonce: "" }); setNeedNonce(false);
-    toast("Password changed", "Use your new password next time you sign in.");
+    setPw({ current: "", next: "", confirm: "", nonce: "" }); setNeedNonce(false);
+    // Anyone who was signed in with the old password elsewhere is signed out; this device stays.
+    const others = await supabase().auth.signOut({ scope: "others" });
+    toast("Password changed", others.error ? "Use your new password next time you sign in. We couldn't sign out your other sessions — do it below." : "Your other sessions were signed out. This device stays signed in.");
   };
 
   const signOutScope = async (scope: "others" | "global") => {
@@ -97,15 +110,19 @@ export function AccountSettings() {
               <span>We sent confirmation links to <b>{emailSent}</b>{user.email ? <> and to <b>{user.email}</b></> : null}. Your email changes only after you open the link(s). Until then, keep signing in with your current address.</span>
             </p>
           ) : null}
-          <form onSubmit={changeEmail} className="flex flex-col gap-2 px-4 pb-2 sm:flex-row">
-            <label className="sr-only" htmlFor="new-email">New email address</label>
-            <input id="new-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="New email address" className={input} />
-            <button disabled={emailBusy || !email.trim()} className={`${primaryBtn} shrink-0`}>{emailBusy ? "Sending…" : "Change email"}</button>
+          <form onSubmit={changeEmail} className="space-y-2 px-4 pb-2">
+            <label className="block"><span className="mb-1 block text-[13px] text-ab-muted">New email address</span>
+              <input id="new-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} /></label>
+            <label className="block"><span className="mb-1 block text-[13px] text-ab-muted">Current password (to confirm it&apos;s you)</span>
+              <input id="email-current-password" type="password" autoComplete="current-password" value={emailPw} onChange={(e) => setEmailPw(e.target.value)} className={input} /></label>
+            <button disabled={emailBusy || !email.trim() || !emailPw} className={primaryBtn}>{emailBusy ? "Checking…" : "Change email"}</button>
           </form>
 
           <SectionTitle>Password</SectionTitle>
           <form onSubmit={changePassword} className="space-y-2 px-4 pb-2">
             <input type="text" autoComplete="username" value={user.email ?? ""} readOnly hidden />
+            <label className="block"><span className="mb-1 block text-[13px] text-ab-muted">Current password</span>
+              <input id="current-password" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} disabled={needNonce} className={input} /></label>
             <label className="block"><span className="mb-1 block text-[13px] text-ab-muted">New password</span>
               <input type="password" autoComplete="new-password" minLength={8} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={input} /></label>
             <label className="block"><span className="mb-1 block text-[13px] text-ab-muted">Confirm new password</span>
@@ -114,8 +131,8 @@ export function AccountSettings() {
               <label className="block"><span className="mb-1 block text-[13px] text-ab-muted">Code from the email we just sent</span>
                 <input inputMode="numeric" autoComplete="one-time-code" value={pw.nonce} onChange={(e) => setPw({ ...pw, nonce: e.target.value })} className={input} /></label>
             ) : null}
-            <p className="text-[13px] text-ab-muted">At least 8 characters. Avoid passwords you use on other sites.</p>
-            <button disabled={pwBusy || !pw.next || !pw.confirm || (needNonce && !pw.nonce.trim())} className={primaryBtn}>{pwBusy ? "Saving…" : "Change password"}</button>
+            <p className="text-[13px] text-ab-muted">At least 8 characters. Avoid passwords you use on other sites. Changing it signs out your other sessions. Forgot your current password? Sign out and use “Forgot password” on the sign-in screen.</p>
+            <button disabled={pwBusy || !pw.current || !pw.next || !pw.confirm || (needNonce && !pw.nonce.trim())} className={primaryBtn}>{pwBusy ? "Saving…" : "Change password"}</button>
           </form>
 
           <SectionTitle>Sessions</SectionTitle>

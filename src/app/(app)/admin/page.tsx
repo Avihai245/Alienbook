@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
-import { DashboardView } from "@/features/admin/DashboardView";
-export const metadata: Metadata = { title: "Dashboard" };
-export default function AdminDashboardPage() { return <DashboardView />; }
+import { OverviewView } from "@/features/admin/OverviewView";
+
+export default function Page() { return <OverviewView />; }

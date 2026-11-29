@@ -84,6 +84,12 @@ export async function publishKey(userId: string, publicKey: string): Promise<voi
   const { error } = await supabase().from("user_keys").upsert({ user_id: userId, public_key: publicKey }, { onConflict: "user_id" });
   if (error) throw toAppError(error);
 }
+/** First key of a being: never overwrites a key another device published a moment earlier. Returns the key now published. */
+export async function publishKeyIfAbsent(userId: string, publicKey: string): Promise<string | null> {
+  const { error } = await supabase().from("user_keys").upsert({ user_id: userId, public_key: publicKey }, { onConflict: "user_id", ignoreDuplicates: true });
+  if (error) throw toAppError(error);
+  return fetchPublishedKey(userId);
+}
 export async function fetchKeys(userIds: string[]): Promise<Record<string, string>> {
   if (!userIds.length) return {};
   const { data, error } = await supabase().from("user_keys").select("user_id, public_key").in("user_id", userIds);

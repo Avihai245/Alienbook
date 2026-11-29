@@ -95,9 +95,9 @@ export function EditProfileDialog({ profile, onClose, onSaved }: { profile: Prof
             <p className="mb-2 text-[13px] font-semibold text-ab-muted">Links (up to 5)</p>
             {links.map((l, i) => (
               <div key={i} className="mb-2 flex gap-2">
-                <input value={l.label} maxLength={40} placeholder="Label" onChange={(e) => setLinks(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} className="h-11 w-1/3 rounded-md border border-ab-line2 bg-transparent px-3 text-[15px] text-ab-text focus:border-ab-accent focus:outline-none" />
-                <input value={l.url} placeholder="https://" onChange={(e) => setLinks(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} className="h-11 flex-1 rounded-md border border-ab-line2 bg-transparent px-3 text-[15px] text-ab-text focus:border-ab-accent focus:outline-none" />
-                <button onClick={() => setLinks(links.filter((_, j) => j !== i))} aria-label="Remove link" className="flex h-11 w-11 items-center justify-center rounded-full text-ab-muted hover:bg-ab-text/[0.08]"><X className="h-4 w-4" /></button>
+                <input value={l.label} maxLength={40} placeholder="Label" aria-label={`Link ${i + 1} label`} onChange={(e) => setLinks(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} className="h-11 w-1/3 rounded-md border border-ab-line2 bg-transparent px-3 text-[15px] text-ab-text focus:border-ab-accent focus:outline-none" />
+                <input value={l.url} placeholder="https://" aria-label={`Link ${i + 1} URL`} inputMode="url" onChange={(e) => setLinks(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} className="h-11 flex-1 rounded-md border border-ab-line2 bg-transparent px-3 text-[15px] text-ab-text focus:border-ab-accent focus:outline-none" />
+                <button onClick={() => setLinks(links.filter((_, j) => j !== i))} aria-label={`Remove link ${i + 1}`} className="flex h-11 w-11 items-center justify-center rounded-full text-ab-muted hover:bg-ab-text/[0.08]"><X className="h-4 w-4" /></button>
               </div>
             ))}
             {links.length < 5 ? <button onClick={() => setLinks([...links, { label: "", url: "" }])} className="flex items-center gap-1 text-[14px] font-semibold text-ab-ink"><Plus className="h-4 w-4" />Add link</button> : null}

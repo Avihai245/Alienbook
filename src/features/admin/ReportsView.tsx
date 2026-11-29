@@ -234,6 +234,7 @@ function AppealsQueue() {
             <Card as="li" key={a.id} className="p-4">
               <div className="flex flex-wrap items-center gap-2"><Who p={a.user} size={28} /><Pill>{a.target_type}</Pill><Pill tone={a.status === "open" ? "warn" : "muted"}>{a.status}</Pill><span className="ml-auto text-[12px] text-ab-muted">{ago(a.created_at)}</span></div>
               {a.action ? <p className="mt-2 text-[13px] text-ab-muted">Appealing: <b className="text-ab-text">{a.action.action.replace(/_/g, " ")}</b> by @{a.action.actor ?? "system"} · {fmtDateTime(a.action.created_at)}{a.action.reason ? ` — ${a.action.reason}` : ""}</p> : null}
+              {a.reach ? <p className="mt-2 text-[13px] text-ab-muted">In force: <b className="text-ab-text">reduced reach ×{a.reach.multiplier}</b> by @{a.reach.set_by ?? "system"}{a.reach.expires_at ? ` until ${fmtDateTime(a.reach.expires_at)}` : ", until lifted"}{a.reach.reason ? ` — ${a.reach.reason}` : ""}</p> : null}
               <div className="mt-2"><TargetSummary t={a.target} compact /></div>
               <p className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-ab-line px-3 py-2 text-[14px] text-ab-text">{a.message}</p>
               {a.decision_note || a.decided_at ? <p className="mt-2 text-[12px] text-ab-muted">Decided by @{a.decided_by ?? "—"} · {fmtDateTime(a.decided_at)}{a.decision_note ? ` — ${a.decision_note}` : ""}</p> : null}
@@ -250,7 +251,7 @@ function AppealsQueue() {
       {dlg ? (
         <ReasonDialog open onClose={() => setDlg(null)} title={dlg.decision === "overturned" ? "Overturn the decision" : "Uphold the decision"} confirmLabel={dlg.decision === "overturned" ? "Overturn" : "Uphold"}
           danger={false} reasonLabel="Note to the being (also kept in the audit log)"
-          body={dlg.decision === "overturned" ? (dlg.kind === "transmission" ? "Restores the transmission and tells the author." : "Restores the account (lifting a ban needs an admin) and tells the being.") : "Keeps the decision in place and tells the being."}
+          body={dlg.decision === "overturned" ? (dlg.kind === "transmission" ? "Restores the transmission and tells the author." : "Restores the account and lifts any reduced reach (lifting a ban needs an admin), and tells the being.") : "Keeps the decision in place and tells the being."}
           onConfirm={async (note) => { await decideAppeal(dlg.id, dlg.decision, note || null); toast(dlg.decision === "overturned" ? "Appeal overturned" : "Appeal upheld"); setNonce((n) => n + 1); }} />
       ) : null}
     </div>

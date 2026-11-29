@@ -12,6 +12,8 @@ export type StoredIdentity = DeviceIdentity & {
   codeSavedAt?: string | null;
   /** Fingerprint for which this device finished copying older message keys (see archive.ts). */
   archivedFor?: string | null;
+  /** When the being chose, on this device, to go on without a backup (the setup step is not shown again). */
+  backupSkippedAt?: string | null;
 };
 
 const DB = "alienbook-e2ee";
@@ -62,8 +64,11 @@ export async function loadDeviceKey(userId: string): Promise<StoredIdentity | nu
 export async function saveDeviceKey(id: StoredIdentity): Promise<void> {
   await tx(DEVICE, "readwrite", (s) => { s.put(id); });
 }
+export async function deleteDeviceKey(userId: string): Promise<void> {
+  await tx(DEVICE, "readwrite", (s) => { s.delete(userId); });
+}
 /** Merges local bookkeeping into the stored record, if it is still the same key. */
-export async function patchDeviceKey(userId: string, fingerprint: string, patch: Partial<Pick<StoredIdentity, "codeSavedAt" | "archivedFor">>): Promise<void> {
+export async function patchDeviceKey(userId: string, fingerprint: string, patch: Partial<Pick<StoredIdentity, "codeSavedAt" | "archivedFor" | "backupSkippedAt">>): Promise<void> {
   const cur = await loadDeviceKey(userId);
   if (cur && cur.fingerprint === fingerprint) await saveDeviceKey({ ...cur, ...patch });
 }

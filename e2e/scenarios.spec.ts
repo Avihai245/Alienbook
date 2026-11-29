@@ -237,7 +237,7 @@ test("S07 resonate on/off and pick a glyph variant", async ({ browser }) => {
   await like.click(); await expect(like).toHaveAttribute("aria-pressed", "false");
   expect(sql(`select count(*) from reactions where transmission_id = ${lit(pid)} and type = 'resonate'`)).toBe("0");
   await like.hover();
-  await c.getByRole("menuitemradio", { name: "🔥" }).click();
+  await c.getByRole("menuitemradio", { name: "Ignite" }).click();
   await expect(like).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => sql(`select variant from reactions where transmission_id = ${lit(pid)} and type = 'resonate'`)).toBe("ignite");
   expect(sql(`select resonate_count from transmissions where id = ${lit(pid)}`)).toBe("1");
@@ -247,14 +247,14 @@ test("S07 resonate on/off and pick a glyph variant", async ({ browser }) => {
 // BUG QA-02 (P2): toggle_reaction(_on => true, _variant => X) is a no-op when a resonate row already exists,
 // so choosing a different glyph from the picker after resonating silently reverts to the old glyph.
 test("S07b change an existing glyph variant (🔥 → 🌌)", async ({ browser }) => {
-  test.fail(true, "QA-02: toggle_reaction ignores the new variant when _on = true and a resonate row exists");
+  // QA-02 fixed in 20261130000400_content_stories.sql (toggle_reaction changes the glyph of an existing Resonate).
   const pid = await post(author, `QA glyph switch ${stamp}`);
   await rpc(follower.jwt, "toggle_reaction", { _tid: pid, _type: "resonate", _variant: "ignite", _on: true });
   const f = await ctxFor(browser, follower);
   await f.page.goto(`/post/${pid}`);
   const c = card(f.page, `QA glyph switch ${stamp}`);
   await c.getByRole("button", { name: /^Resonate/ }).hover();
-  await c.getByRole("menuitemradio", { name: "🌌" }).click();
+  await c.getByRole("menuitemradio", { name: "Awe" }).click();
   await expect.poll(() => sql(`select variant from reactions where transmission_id = ${lit(pid)} and type = 'resonate'`), { timeout: 5000 }).toBe("awe");
   await f.ctx.close();
 });
@@ -748,7 +748,7 @@ test("S30 network failure while reacting: optimistic state rolls back with an er
 // internally): offline "Save to Codex" shows "Couldn't update" AND "Saved to your Codex"; same for Repost
 // ("Transmission reposted") and "Not interested" (the card is hidden although nothing was saved).
 test("S30b offline bookmark/repost/not-interested must not claim success", async ({ browser }) => {
-  test.fail(true, "QA-04: success toast shown after a failed reaction (TransmissionCard codex/transmit/dissonance handlers)");
+  // QA-04 fixed: TransmissionCard.react() reports failure and the success toasts / hide are gated on it.
   test.setTimeout(120_000);
   const pid = await post(author, `QA offline codex ${stamp}`);
   const f = await ctxFor(browser, follower);

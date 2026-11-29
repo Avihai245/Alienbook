@@ -6,6 +6,9 @@ export type AdminPermissions = {
   dashboard: boolean; users: boolean; emails: boolean; notes: boolean; content: boolean; reports: boolean; communities: boolean;
   moderate: boolean; suspend: boolean; ban: boolean; mark_test: boolean; set_rank: boolean; transfer_community: boolean;
   automation: boolean; settings: boolean; security_settings: boolean; audit: boolean; roles: boolean; delete_users: boolean;
+  // admin v2 (20261130000700)
+  health: boolean; growth: boolean; restrictions: boolean; reach: boolean; staff: boolean; audit_export: boolean;
+  ranking: boolean; ranking_edit: boolean; support: boolean; ads: boolean; revenue: boolean;
 };
 
 export type AdminSession = {
@@ -23,19 +26,6 @@ export type MiniProfile = {
 export type Series = { day: string; n: number | null }[];
 export type Split = { real: number; test: number; demo: number };
 
-export type Dashboard = {
-  range: { from: string; to: string; days: number; user_type: UserType; generated_at: string };
-  totals: { real_users: number; demo_profiles: number; test_accounts: number; in_filter: number; suspended: number; banned: number; deactivated: number; staff: number };
-  signups: { total: number; series: Series };
-  activity: { tracking_started: string | null; tracked_for_type: boolean; active_in_range: number | null; dau_series: Series; wau: number | null; mau: number | null; mau_partial: boolean };
-  content: { posts: Split; replies: Split; reactions: Split; follows: Split; series: ({ day: string } & Split)[] };
-  engagement: { reactions: number; active_users: number | null; reactions_per_active_user: number | null };
-  retention: { d1: { cohort: number; retained: number }; d7: { cohort: number; retained: number } };
-  reports: { open: number; reviewing: number; p1: number; p2: number; p3: number; created_in_range: number; resolved_in_range: number; appeals_open: number };
-  client_events: { tracking_started: string | null; errors: number; web_vitals: number; realtime: number; upload_failed: number };
-  errors: { name: string; count: number; users: number; last_seen: string; paths: string[] | null }[];
-  vitals: { name: string; p75: number; n: number }[];
-};
 export type UserType = "all" | "real" | "demo" | "test";
 
 export type UserFilter = "all" | "real" | "demo" | "test" | "staff" | "suspended" | "banned" | "deactivated";
@@ -122,6 +112,7 @@ export type Appeal = {
   id: string; user: MiniProfile | null; target_type: string; target_id: string; message: string; status: "open" | "upheld" | "overturned";
   created_at: string; decided_at: string | null; decision_note: string | null; decided_by: string | null; target: ReportTarget;
   action: { action: string; reason: string | null; created_at: string; actor: string | null } | null;
+  reach?: { multiplier: number; reason: string | null; set_by: string | null; set_at: string | null; expires_at: string | null } | null;
 };
 export type AppealList = { items: Appeal[]; counts: { open: number; upheld: number; overturned: number }; next: { offset: number } | null };
 
@@ -162,3 +153,84 @@ export type AuditRow = {
   result: string; actor_roles: string[]; actor: (MiniProfile & { deleted?: undefined }) | { handle: string | null; deleted: true };
 };
 export type AuditList = { items: AuditRow[]; actions: string[]; next: { before_id: number } | null; actor_missing?: boolean };
+
+// ── admin v2 ─────────────────────────────────────────────────────────
+export type AttentionSubject = { label: string; n: number; note: string | null; href: string | null };
+export type AttentionRule = {
+  key: string; label: string; severity: "high" | "medium"; firing: boolean; value: number | null; baseline: number | null; threshold: number | null;
+  unit: string; explain: string; href: string; subjects: AttentionSubject[]; subjects_hidden?: boolean;
+};
+export type Attention = { generated_at: string; rules: AttentionRule[] };
+
+export type Overview = {
+  generated_at: string; today: string; activity_tracking_started: string | null;
+  population: { real_users: number; demo_profiles: number; test_accounts: number };
+  week: {
+    dau_today: number | null; dau_yesterday: number | null; wau: number | null; mau: number | null; mau_partial: boolean;
+    signups_today: number; signups_7d: number; signups_prev_7d: number; posts_7d: number; posts_prev_7d: number; replies_7d: number; replies_prev_7d: number;
+    active_days_7d: number; interactor_days_7d: number; tracked_days_7d: number;
+  };
+  safety: { open: number; reviewing: number; p1: number; oldest_open_at: string | null; appeals_open: number; suspended: number; banned: number; reduced_reach: number };
+  automation: { demo_profiles: number; last_event_at: string | null; gap_hours: number | null; max_gap_hours: number; ok: boolean };
+  errors: { tracking_started: string | null; errors_24h: number; users_24h: number; prev_daily_avg: number };
+  series: { day: string; dau: number | null; signups: number; posts: number; replies: number; errors: number }[];
+  attention: AttentionRule[];
+};
+
+export type GrowthUserType = "real" | "test" | "demo";
+export type GrowthDay = {
+  day: string; signups: number; activated: number | null; dau: number | null; wau: number | null; mau: number | null;
+  posts: number; replies: number; reactions: number; follows: number; creators: number; interactors: number;
+};
+export type GrowthCohort = {
+  week: string; signups: number; activated: number; activation_base: number; d1: number; d1_base: number; d7: number; d7_base: number; d30: number; d30_base: number;
+};
+export type Growth = {
+  range: { from: string; to: string; days: number; user_type: GrowthUserType; list_window_days: number };
+  activity_tracking_started: string | null; tracked: boolean; refreshed_at: string | null;
+  series: GrowthDay[]; cohorts: GrowthCohort[];
+  top_communities: { id: string; slug: string; name: string; posts: number; authors: number }[];
+  top_hashtags: { tag: string; uses: number; authors: number }[];
+  concentration: { creators: number; posts: number; reactions_received: number; top_n: number; top_post_share: number | null; top_reaction_share: number | null;
+    top: { handle: string | null; posts: number; reactions: number }[] } | null;
+};
+
+export type Health = {
+  days: number; generated_at: string;
+  totals: { tracking_started: string | null; errors: number; error_users: number; upload_failed: number; realtime: number; web_vitals: number };
+  errors: { name: string; count: number; users: number; last_seen: string; paths: string[] | null }[];
+  vitals: { name: string; p75: number; n: number }[];
+  error_series: Series;
+};
+
+export type RestrictionKind = "all" | "suspended" | "banned" | "reach";
+export type Restriction = {
+  kind: "suspended" | "banned" | "reach"; being: MiniProfile | null; reason: string | null; expires_at: string | null;
+  multiplier: number | null; set_by: string | null; set_at: string | null;
+};
+export type RestrictionList = { items: Restriction[]; counts: Record<RestrictionKind, number>; next: { offset: number } | null };
+
+export type StaffMember = {
+  being: MiniProfile; roles: StaffRole[]; legacy_admin: boolean; last_sign_in_at: string | null;
+  factors_verified: number; factors_pending: number; factors_ok: boolean; pending_since: string | null; is_self: boolean;
+};
+export type StaffList = { mfa_required: boolean; items: StaffMember[] };
+
+export type AuditExport = {
+  rows: { id: number; created_at: string; action: string; result: string; actor: string | null; actor_roles: string; target_type: string | null; target_id: string | null; details: Record<string, unknown> }[];
+  count: number; truncated: boolean;
+};
+export type Lookup = { kind: "user"; id: string; handle: string } | { kind: "post"; id: string } | { kind: "none" };
+
+// Exposure model (RPCs owned by the ranking migration 20261130000100)
+export type RankingParam = { key: string; group: string; label: string; description: string | null; value: number; default: number; min: number; max: number; step: number; overridden: boolean };
+export type RankingPreviewItem = {
+  id: string; excerpt: string; author_handle: string; author_display: string; created_at: string; score: number; position: number;
+  reason: string | null; source: string | null; parts: Record<string, number | null>;
+};
+export type RankingHealth = Record<string, number | null>;
+export type ReachLimit = { id: string; handle: string; display_name: string; multiplier: number; reason: string | null; set_by: string | null; set_at: string | null; expires_at: string | null };
+
+// Aggregates owned by other workstreams. Every key is optional: cards render what is present.
+export type SupportStats = { open?: number; unassigned?: number; overdue?: number; pending?: number; awaiting_first_response?: number; oldest_waiting_since?: string | null };
+export type AdsStats = { spend_today_cents?: number; spend_7d_cents?: number; pending_review?: number; active_campaigns?: number; active_businesses?: number; currency?: string };
