@@ -44,6 +44,7 @@ export function BeamStudio() {
   const [step, setStep] = useState<"source" | "edit">("source");
   const [tab, setTab] = useState<Tab>("filters");
   const [cam, setCam] = useState(false);
+  const [camStarting, setCamStarting] = useState(false);   // the camera can take seconds to start: show it at once
   const [recording, setRecording] = useState(false);
   const [recSecs, setRecSecs] = useState(0);
   const [scene, setScene] = useState<string | null>(null);
@@ -116,12 +117,15 @@ export function BeamStudio() {
   }
 
   async function startCam() {
+    if (camStarting) return;
+    setCamStarting(true); setErr("");
     try {
       const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } }, audio: true });
       stream.current = st;
       const e = eng.current!; e.useScene = false; e.v.src = ""; e.v.srcObject = st; e.v.muted = true; await e.v.play();
       setCam(true); setErr("");
     } catch { setErr("Camera or microphone access was blocked. Allow it in your browser settings, or upload a video instead."); }
+    finally { setCamStarting(false); }
   }
   function stopCamStream() { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; const e = eng.current; if (e) { e.v.srcObject = null; e.v.muted = false; } }
   function cancelCam() { if (rec.current?.state === "recording") { rec.current.onstop = null; rec.current.stop(); } stopCamStream(); setCam(false); setRecording(false); if (recTimer.current) clearInterval(recTimer.current); }
@@ -286,7 +290,7 @@ export function BeamStudio() {
                     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent/15 text-ab-ink"><Clapperboard className="h-7 w-7" strokeWidth={1.75} /></span>
                     <p className="text-[20px] font-extrabold text-white">Start a new beam</p>
                     <button onClick={() => fileRef.current?.click()} className={`w-full ${primaryBtn}`}><Upload className="h-4 w-4" strokeWidth={2} />Upload video</button>
-                    <button onClick={startCam} className={`w-full ${ghostBtn} !border-white/40 !text-white`}><Video className="h-4 w-4" strokeWidth={2} />Record with camera</button>
+                    <button onClick={startCam} disabled={camStarting} aria-busy={camStarting} className={`w-full ${ghostBtn} !border-white/40 !text-white disabled:opacity-70`}><Video className="h-4 w-4" strokeWidth={2} />{camStarting ? "Starting camera…" : "Record with camera"}</button>
                     <p className="text-[12px] text-white/60">Or pick a template on the right</p>
                   </>
                 ) : (
@@ -315,7 +319,7 @@ export function BeamStudio() {
             <>
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => fileRef.current?.click()} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ab-accent px-4 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Upload className="h-4 w-4" strokeWidth={2} />Upload video</button>
-                <button onClick={startCam} className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Video className="h-4 w-4" strokeWidth={2} />Record</button>
+                <button onClick={startCam} disabled={camStarting} aria-busy={camStarting} className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06] disabled:opacity-70"><Video className="h-4 w-4" strokeWidth={2} />{camStarting ? "Starting camera…" : "Record"}</button>
               </div>
               <p className="mt-2 text-[12px] text-ab-muted">MP4, WebM or MOV · up to 50 MB · beams are up to {MAX_SECONDS} seconds.</p>
               {!cam ? errBox : null}
