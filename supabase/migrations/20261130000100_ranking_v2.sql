@@ -34,7 +34,7 @@ insert into private.ranking_params (key, grp, label, description, def, min, max,
   ('ranking.w_transmit',   'Engagement weights', 'Transmit', 'Weight of one Transmit (repost or quote).', 2, 0, 20, 0.1, 12),
   ('ranking.w_codex',      'Engagement weights', 'Codex', 'Weight of one save to Codex (bookmark).', 1.5, 0, 20, 0.1, 13),
   ('ranking.w_reply',      'Engagement weights', 'Reply', 'Weight of one reply. Conversations are the strongest positive signal.', 3, 0, 40, 0.1, 14),
-  ('ranking.w_dissonance', 'Engagement weights', 'Dissonance (negative)', 'Penalty for each "Not interested".', 4, 0, 100, 0.5, 15),
+  ('ranking.w_dissonance', 'Engagement weights', 'Dissonance (negative)', 'Penalty for each "Not interested". Negative feedback outweighs any single positive signal.', 10, 0, 100, 0.5, 15),
   ('ranking.w_report',     'Engagement weights', 'Report (negative)', 'Penalty for each open report by an established being.', 20, 0, 500, 1, 16),
   ('ranking.young_discount', 'Trust', 'Young-account reaction discount', 'How much of a reaction made by a brand-new account is ignored (1 = fully ignored). Stops sock-puppet boosting.', 1, 0, 1, 0.05, 20),
   ('ranking.trust_min_age_hours', 'Trust', 'Account age to count (hours)', 'Reactions made before the reacting account is this old do not lift ranking.', 48, 0, 720, 1, 21),
@@ -408,7 +408,11 @@ begin
            'views', fin.views, 'reputation', round(fin.rep::numeric, 3), 'age_hours', round(fin.age_h::numeric, 1),
            'explore_score', case when fin.rn_e is not null then round(fin.explore_s::numeric, 3) end,
            'main_rank', fin.rn_main, 'explore_rank', fin.rn_e) end
-    from fin order by fin.p, fin.ca desc;
+    from fin
+   -- graduated reach: followers always keep access; strangers are not recommended authors with very low
+   -- reputation or with reach reduced to zero
+   where fin.in_net or (fin.rep >= 0.1 and fin.reach > 0)
+   order by fin.p, fin.ca desc;
 end $$;
 revoke execute on function private.for_you(uuid, boolean, boolean) from public;
 grant execute on function private.for_you(uuid, boolean, boolean) to anon, authenticated, service_role;
