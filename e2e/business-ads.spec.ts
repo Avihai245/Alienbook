@@ -2,7 +2,7 @@
 //   advertiser opens a business and builds a campaign → staff (carol, MFA) grants credit and approves the ad →
 //   another being sees the Sponsored card → impression and click are recorded → advertiser sees results and the
 //   ledger charge → pause stops delivery → the statement shows the spend.
-// Second test: real parallel serving cannot overspend the balance.
+// Second test: the advertiser area at 390 px and the staff console views. Third: real parallel serving cannot overspend.
 // Self-cleaning: beings are deleted afterwards; the test businesses (ledger included) are removed as the
 // database owner with triggers off — possible only on a local stack, never through the API.
 import { createHmac } from "node:crypto";
@@ -10,7 +10,7 @@ import { mkdirSync } from "node:fs";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { cleanupUsers, lit, newUser, noHorizontalScroll, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
 
-test.describe.configure({ timeout: 900_000, mode: "serial" });
+test.describe.configure({ timeout: 1_500_000, mode: "serial" });
 test.use({ actionTimeout: 90_000, navigationTimeout: 120_000 });
 
 const SHOTS = process.env.E2E_SHOTS_DIR || "/tmp/claude-0/-home-user-Alienbook/15fb86f3-03f3-547f-a13d-3a054c13686e/scratchpad/business-ads/shots";
@@ -24,6 +24,7 @@ let adv: QaUser, viewer: QaUser, mate: QaUser;
 let adsWasOn = "false";
 let carolJwt = "";
 const businesses: string[] = [];
+let done: { biz: string; campaign: string } | null = null;
 
 function totp(secret: string) {
   const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = "";
@@ -39,6 +40,15 @@ async function open(browser: Browser, u: { email: string; password: string }, wi
   await uiSignIn(page, u);
   return { ctx, page };
 }
+/** page.goto that survives the dev server dropping a connection while it recompiles (shared, busy machine). */
+async function go(page: Page, url: string) {
+  for (let i = 0; ; i++) {
+    try { return await page.goto(url); } catch (e) {
+      if (i >= 2 || !/ERR_CONNECTION_(RESET|REFUSED)|ERR_EMPTY_RESPONSE|ECONNRESET/.test(String(e))) throw e;
+      await page.waitForTimeout(5_000);
+    }
+  }
+}
 const shot = (page: Page, name: string) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
 async function eventually<T>(fn: () => T | Promise<T>, ok: (v: T) => boolean, ms = 30_000): Promise<T> {
   const end = Date.now() + ms; let v = await fn();
@@ -50,7 +60,7 @@ const jwtIn = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIte
 /** Staff console needs aal2: answer the console's MFA step with carol's authenticator (secret read from the local DB). */
 async function carolConsole(browser: Browser) {
   const { ctx, page } = await open(browser, CAROL);
-  await page.goto("/admin/ads");
+  await go(page, "/admin/ads");
   const code = page.locator("#mfa-code");
   const queue = page.getByRole("heading", { name: "Ad review" });
   await expect(code.or(queue).or(page.getByRole("button", { name: /Set up authenticator/ })).first()).toBeVisible({ timeout: 120_000 });
@@ -95,7 +105,7 @@ test.afterAll(() => {
 test("business lifecycle: create → fund → review → sponsored in feed → results → ledger → pause → statement", async ({ browser }) => {
   // ── 1. advertiser: onboarding ──────────────────────────────────────
   const A = await open(browser, adv);
-  await A.page.goto("/ads");                                                   // the old entry point redirects into the Business area
+  await go(A.page, "/ads");                                                   // the old entry point redirects into the Business area
   await A.page.waitForURL(/\/business$/, { timeout: 120_000 });
   await expect(A.page.getByRole("heading", { name: "Open a business account" })).toBeVisible({ timeout: 120_000 });
   await shot(A.page, "01-onboarding-1440");
@@ -156,20 +166,20 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   expect((await rpc<boolean>(viewer.jwt, "record_ad_impression", { _ad: adId })).body).toBe(false);
 
   // ── 3. team: invite by handle, accept, role limits ────────────────
-  await A.page.goto(`/business/${biz}/team`);
+  await go(A.page, `/business/${biz}/team`);
   await A.page.getByLabel("Handle").fill(`@${mate.handle}`);
   await A.page.getByLabel("Role", { exact: true }).selectOption("analyst");
   await A.page.getByRole("button", { name: "Send invitation" }).click();
   await expect(A.page.getByText("Invited as Analyst")).toBeVisible({ timeout: 60_000 });
   await shot(A.page, "09-team-1440");
   const M = await open(browser, mate);
-  await M.page.goto("/business");
+  await go(M.page, "/business");
   await expect(M.page.getByText(BIZ)).toBeVisible({ timeout: 120_000 });
   await M.page.getByRole("button", { name: "Accept" }).click();
   await M.page.waitForURL(new RegExp(`/business/${biz}$`), { timeout: 120_000 });
   await expect(M.page.getByRole("link", { name: "Campaigns" })).toBeVisible({ timeout: 120_000 });
   await expect(M.page.getByRole("link", { name: "Billing" })).toHaveCount(0);  // analysts have no billing tab…
-  await M.page.goto(`/business/${biz}/billing`);
+  await go(M.page, `/business/${biz}/billing`);
   await expect(M.page.getByText("Billing is limited to owners, admins and finance")).toBeVisible({ timeout: 120_000 });
   expect((await rpc(mate.jwt, "business_billing", { _business: biz })).status).toBe(403);   // …and the database agrees
   expect((await rpc(mate.jwt, "ad_set_paused", { _campaign: campaign, _paused: true })).status).toBe(403);
@@ -196,7 +206,7 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   await expect(C.page.locator("li", { hasText: HEADLINE })).toHaveCount(0, { timeout: 60_000 });
   expect(sql(`select review_status from ad_creatives where id = ${lit(adId)}`)).toBe("approved");
   expect(Number(sql(`select count(*) from admin_audit_log where action in ('ad_review_approved', 'ad_balance_credit') and (target_id = ${lit(adId)} or target_id = ${lit(biz)})`))).toBe(2);
-  await C.page.goto("/admin/revenue");
+  await go(C.page, "/admin/revenue");
   await expect(C.page.getByRole("heading", { name: "Ad revenue" })).toBeVisible({ timeout: 120_000 });
   await expect(C.page.getByText("No payment provider is connected.")).toBeVisible();
 
@@ -244,7 +254,7 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   await V2.ctx.close();
 
   // ── 6. advertiser: results, ledger charge, statement ──────────────
-  await A.page.goto(`/business/${biz}/campaigns/${campaign}`);
+  await go(A.page, `/business/${biz}/campaigns/${campaign}`);
   await expect(A.page.getByText("Approved", { exact: true })).toBeVisible({ timeout: 120_000 });
   // the phone visit above may legitimately add a 2nd impression (outside the 30 s duplicate window, under the cap of 3/day)
   const imps = Number(sql(`select impressions from ad_campaigns where id = ${lit(campaign)}`));
@@ -254,7 +264,7 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   await expect(A.page.getByText(`${imps} impression${imps === 1 ? "" : "s"} · 1 click · CTR ${(100 / imps).toFixed(2)}% · $0.50`)).toBeVisible({ timeout: 60_000 });
   await expect(A.page.getByRole("heading", { name: "Impressions", exact: true })).toBeVisible();
   await shot(A.page, "16-campaign-results-1440");
-  await A.page.goto(`/business/${biz}/billing`);
+  await go(A.page, `/business/${biz}/billing`);
   await expect(A.page.getByTestId("balance")).toHaveText("$24.50", { timeout: 120_000 });
   const ledger = A.page.getByTestId("ledger");
   await expect(ledger.getByText(`Ad delivery · ${CAMPAIGN}`)).toBeVisible({ timeout: 60_000 });
@@ -267,7 +277,7 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   await A.page.getByRole("dialog", { name: "Add funds" }).getByRole("button", { name: "Close" }).last().click();
 
   // ── 7. pause stops delivery, resume restores it ────────────────────
-  await A.page.goto(`/business/${biz}/campaigns`);
+  await go(A.page, `/business/${biz}/campaigns`);
   await expect(A.page.getByRole("link", { name: CAMPAIGN })).toBeVisible({ timeout: 120_000 });
   await shot(A.page, "19-campaigns-table-1440");
   await A.page.getByRole("button", { name: `Pause ${CAMPAIGN}` }).click();
@@ -283,7 +293,7 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   expect((await rpc<{ ad_id: string }[]>(viewer.jwt, "get_feed_ads", { _limit: 3 })).body.map((a) => a.ad_id)).toContain(adId);
 
   // ── 8. statement (printable) shows the spend ───────────────────────
-  await A.page.goto(`/business/${biz}/billing`);
+  await go(A.page, `/business/${biz}/billing`);
   await A.page.getByRole("link", { name: "View statement" }).click();
   const inv = A.page.getByTestId("invoice");
   await expect(inv.getByText(`Ad delivery · ${CAMPAIGN}`)).toBeVisible({ timeout: 120_000 });
@@ -296,37 +306,46 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   await expect(inv.getByText(/No\. AB-\d{6}-\d{6}/)).toBeVisible({ timeout: 120_000 });
   await expect(A.page.getByTestId("invoice-total")).toHaveText("$0.50");
   await shot(A.page, "21-invoice-issued-1440");
+  done = { biz, campaign };
+  await Promise.all([A.ctx.close(), V.ctx.close(), C.ctx.close()]);
+});
 
+// Split from the lifecycle so each part has its own time budget on a busy shared machine.
+test("advertiser area at 390 px, light theme, staff console views", async ({ browser }) => {
+  test.skip(!done, "needs the business from the lifecycle test");
+  const { biz, campaign } = done!;
   // ── 9. phone: the advertiser area at 390 px ────────────────────────
   const P = await open(browser, adv, 390);
   for (const [path, name, ready] of [[``, "overview", "Overview"], [`/campaigns`, "campaigns", "Campaigns"], [`/campaigns/${campaign}`, "campaign", "Results by day"], [`/billing`, "billing", "Ledger"], [`/team`, "team", "Team"], [`/audiences`, "audiences", "Saved audiences"]] as const) {
-    await P.page.goto(`/business/${biz}${path}`);
+    await go(P.page, `/business/${biz}${path}`);
     await expect(P.page.getByRole("heading", { name: ready, exact: true }).first()).toBeVisible({ timeout: 120_000 });
     await P.page.waitForTimeout(600);
     await noHorizontalScroll(P.page);
     await shot(P.page, `22-${name}-390`);
   }
-  await P.page.goto(`/business/${biz}/campaigns/new`);
+  await go(P.page, `/business/${biz}/campaigns/new`);
   await expect(P.page.getByLabel("Campaign name")).toBeVisible({ timeout: 120_000 });
   await noHorizontalScroll(P.page);
   await shot(P.page, "22-flow-390");
   await P.ctx.close();
-  await A.page.goto(`/business/${biz}`);
+  const A = await open(browser, adv);
+  await go(A.page, `/business/${biz}`);
   await expect(A.page.getByRole("heading", { name: "Impressions by day" })).toBeVisible({ timeout: 120_000 });
   await shot(A.page, "23-overview-1440");
   await A.page.evaluate(() => { localStorage.setItem("alienbook_theme", "light"); document.documentElement.setAttribute("data-theme", "light"); });
   await shot(A.page, "24-overview-light-1440");
+  const C = await carolConsole(browser);
   await C.page.setViewportSize({ width: 390, height: 844 });
-  await C.page.goto("/admin/ads");
+  await go(C.page, "/admin/ads");
   await expect(C.page.getByRole("heading", { name: "Ad review" })).toBeVisible({ timeout: 120_000 });
   await noHorizontalScroll(C.page);
   await shot(C.page, "25-admin-ads-390");
   await C.page.setViewportSize({ width: 1440, height: 900 });
-  await C.page.goto("/admin/revenue");
+  await go(C.page, "/admin/revenue");
   await C.page.getByLabel("Include test businesses").check();
   await expect(C.page.getByRole("cell", { name: BIZ })).toBeVisible({ timeout: 120_000 });
   await shot(C.page, "26-admin-revenue-1440");
-  await Promise.all([A.ctx.close(), V.ctx.close(), C.ctx.close()]);
+  await Promise.all([A.ctx.close(), C.ctx.close()]);
 });
 
 test("parallel serving cannot overspend: 10 simultaneous impressions against a balance that covers 3", async ({ browser }) => {

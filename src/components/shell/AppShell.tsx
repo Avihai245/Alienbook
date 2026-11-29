@@ -104,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mx-auto flex w-full max-w-none justify-center">
         {/* NavRail v2 */}
         <aside className="hidden shrink-0 md:block md:w-[88px] xl:w-[275px]">
-          <nav aria-label="Primary" className="sticky top-0 flex h-screen flex-col px-2 py-1 xl:pr-6">
+          <nav aria-label="Primary" className="sticky top-0 z-40 flex h-screen flex-col px-2 py-1 xl:pr-6">
             <Link href="/feed" aria-label="Alienbook home feed" className="my-1 flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ab-text/[0.08] xl:w-fit xl:gap-2.5 xl:px-3">
               <AlienbookLogo size={30} className="shrink-0" />
               <span className="hidden text-[22px] font-extrabold tracking-[-0.03em] text-ab-text xl:inline"><span className="text-ab-ink">A</span>lienbook</span>
@@ -117,11 +117,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 const href = n.to === "/profile" && profile ? `/profile/${profile.handle}` : n.to;
                 return (
                   <li key={n.to} className={railClass(n, nav)}>
-                    <Link href={href} title={n.label} aria-current={active ? "page" : undefined}
+                    <Link href={href} title={n.label} aria-label={b > 0 ? `${n.label}, ${b} unread` : n.label} aria-current={active ? "page" : undefined}
                       className="group flex w-fit items-center gap-5 rounded-full p-3 text-[19px] [@media(max-height:789px)]:py-2 leading-6 tracking-[-0.01em] text-ab-text transition-colors hover:bg-ab-text/[0.08] xl:pr-6">
                       <span className="relative flex shrink-0">
                         <NavIcon item={n} active={active} />
-                        {b > 0 ? <span className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold leading-none text-ab-onaccent">{b > 99 ? "99+" : b}</span> : null}
+                        {b > 0 ? <span aria-hidden className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold leading-none text-ab-onaccent">{b > 99 ? "99+" : b}</span> : null}
                       </span>
                       <span className={`hidden xl:inline ${active ? "font-bold" : ""}`}>{n.label}</span>
                     </Link>
@@ -206,10 +206,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                     const b = user ? badgeFor(n, unread) : 0;
                     const href = n.to === "/profile" && profile ? `/profile/${profile.handle}` : n.to;
                     return (
-                      <Link key={n.to} href={href} className="flex min-h-[50px] items-center gap-4 px-5 text-[17px] font-semibold tracking-[-0.005em] text-ab-text transition-colors active:bg-ab-text/[0.08]">
+                      <Link key={n.to} href={href} aria-label={b > 0 ? `${n.label}, ${b} unread` : undefined} className="flex min-h-[50px] items-center gap-4 px-5 text-[17px] font-semibold tracking-[-0.005em] text-ab-text transition-colors active:bg-ab-text/[0.08]">
                         <span className="relative flex shrink-0">
                           <NavIcon item={n} active={false} size={22} />
-                          {b > 0 ? <span className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold leading-none text-ab-onaccent">{b}</span> : null}
+                          {b > 0 ? <span aria-hidden className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold leading-none text-ab-onaccent">{b}</span> : null}
                         </span>
                         <span>{n.label}</span>
                       </Link>
@@ -255,9 +255,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             const active = isActive(pathname, t);
             const b = user ? badgeFor(t, unread) : 0;
             return (
-              <Link key={t.to} href={t.to} aria-label={t.label} aria-current={active ? "page" : undefined} className="relative flex flex-1 items-center justify-center text-ab-text">
+              <Link key={t.to} href={t.to} aria-label={b > 0 ? `${t.label}, ${b} unread` : t.label} aria-current={active ? "page" : undefined} className="relative flex flex-1 items-center justify-center text-ab-text">
                 <NavIcon item={t} active={active} />
-                {b > 0 ? <span className="absolute left-1/2 top-2 ml-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold text-ab-onaccent">{b}</span> : null}
+                {b > 0 ? <span aria-hidden className="absolute left-1/2 top-2 ml-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold text-ab-onaccent">{b}</span> : null}
               </Link>
             );
           })}

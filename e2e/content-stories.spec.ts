@@ -503,7 +503,7 @@ test("comments: reply, reply to a reply, tag in a comment, deep-reply notificati
   await expect(card(b.page, `CS reply one ${stamp}`)).toBeVisible();
   const r1 = sql(`select id from transmissions where content like ${lit(`CS reply one ${stamp}%`)}`);
   expect(notif(A, B, "comment")).toBeGreaterThanOrEqual(1);
-  expect(notif(C, B, "mention")).toBe(1);                                                  // tag in a comment
+  expect(count(`select count(*) from notifications where user_id = ${lit(C.id)} and actor_id = ${lit(B.id)} and type = 'mention' and entity_id = ${lit(r1)}`)).toBe(1);   // tag in a comment
 
   // C replies to B's reply twice (deeper in A's thread), then once more a level below.
   const c = await ctxFor(browser, C);
@@ -514,10 +514,11 @@ test("comments: reply, reply to a reply, tag in a comment, deep-reply notificati
     await c.page.getByRole("button", { name: "Reply", exact: true }).click();
     await expect(card(c.page, t)).toBeVisible({ timeout: 60_000 });
   }
-  const before = count(`select count(*) from notifications where user_id = ${lit(A.id)} and actor_id = ${lit(C.id)}`);
-  expect(before).toBe(1);                                                                  // root author: once per replier, not per reply
-  expect(sql(`select type || '|' || (payload ->> 'thread') || '|' || (payload ->> 'root_id') from notifications where user_id = ${lit(A.id)} and actor_id = ${lit(C.id)}`)).toBe(`comment|true|${pid}`);
-  expect(notif(B, C, "reply")).toBe(2);                                                    // direct parent: every reply
+  // (A, B and C are shared by every test in this file: count only this thread's notifications)
+  const inThread = `user_id = ${lit(A.id)} and actor_id = ${lit(C.id)} and payload ->> 'root_id' = ${lit(pid)}`;
+  expect(count(`select count(*) from notifications where ${inThread}`)).toBe(1);           // root author: once per replier, not per reply
+  expect(sql(`select type || '|' || (payload ->> 'thread') from notifications where ${inThread}`)).toBe("comment|true");
+  expect(count(`select count(*) from notifications where user_id = ${lit(B.id)} and actor_id = ${lit(C.id)} and type = 'reply' and payload ->> 'parent_id' = ${lit(r1)}`)).toBe(2);   // direct parent: every reply
   expect(sql(`select reply_count from transmissions where id = ${lit(r1)}`)).toBe("2");
 
   // The whole thread renders nested for A; counts are exact.
@@ -673,7 +674,7 @@ test("visibility: followers-only and protected posts/bursts, and block effects, 
   const b = await ctxFor(browser, B);
   const c = await ctxFor(browser, C);
   await b.page.goto(`/post/${fo}`);
-  await expect(card(b.page, `CS followers only ${stamp}`).getByText("Followers")).toBeVisible({ timeout: 60_000 });
+  await expect(card(b.page, `CS followers only ${stamp}`).getByText("Followers", { exact: true })).toBeVisible({ timeout: 60_000 });
   await shot(b.page, "17-followers-only-follower-1440");
   await c.page.goto(`/post/${fo}`);
   await expect(c.page.getByText("This post is unavailable")).toBeVisible({ timeout: 60_000 });

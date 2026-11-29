@@ -6,10 +6,12 @@
 // Screenshots go to PA_SHOTS (default test-results/personal-area).
 import { mkdirSync } from "node:fs";
 import { createHmac } from "node:crypto";
-import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test, expect as baseExpect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { API, ANON } from "./helpers";
-import { newUser, cleanupUsers, sql, lit, rpc, post, uiSignIn, noHorizontalScroll, type QaUser } from "./qa-helpers";
+import { newUser, cleanupUsers, sql, lit, rpc, post, noHorizontalScroll, type QaUser } from "./qa-helpers";
 
+// The machine is shared by several agents running `next dev` + browsers: give every wait generous room.
+const expect = baseExpect.configure({ timeout: 45_000 });
 const SHOTS = process.env.PA_SHOTS || "test-results/personal-area";
 mkdirSync(SHOTS, { recursive: true });
 test.describe.configure({ mode: "serial" });
@@ -32,7 +34,12 @@ async function session(browser: Browser, u: QaUser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await quietDevOverlay(ctx);
   const page = await ctx.newPage();
-  await uiSignIn(page, u);
+  // Same steps as uiSignIn, with waits sized for `next dev` on a busy shared machine.
+  await page.goto("/auth", { timeout: 180_000 });
+  await page.getByLabel("Email").fill(u.email, { timeout: 120_000 });
+  await page.getByLabel("Password", { exact: true }).fill(u.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL(/\/(feed|onboarding)/, { timeout: 240_000 });
   return { ctx, page };
 }
 async function shot(page: Page, name: string, opts: { themes?: boolean } = {}) {
@@ -63,7 +70,7 @@ function totp(secret: string, at = Date.now()): string {
 const react = (u: QaUser, id: string, type: string, variant: string | null = null) => rpc(u.jwt, "toggle_reaction", { _tid: id, _type: type, _variant: variant, _on: true });
 
 test.beforeAll(async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(900_000);
   A = await newUser("paa"); B = await newUser("pab"); C = await newUser("pac");
   p1 = await post(A, `Insights post one ${A.handle}`);
   p2 = await post(A, `Insights post two ${A.handle}`);
@@ -132,7 +139,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await a.getByRole("button", { name: `Open menu for @${A.handle}` }).click();
   const drawer = a.getByRole("complementary", { name: "Menu" });
   for (const name of ["Profile", "Notifications", "Chat", "Support", "Business", "Edit profile", "Saved (Codex)", "Your bursts", "Insights", "Settings and privacy", "Safety and appeals"]) {
-    await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}(, \\d+ unread)?$`) })).toBeVisible();
   }
   await drawer.getByRole("navigation", { name: "Your account" }).scrollIntoViewIfNeeded();
   await a.screenshot({ path: `${SHOTS}/hub-drawer-390.png` });
@@ -176,6 +183,12 @@ test("rail: fits 1440×900 and 1280×720 without a scroll area (also for staff);
   const box = await menu.boundingBox();
   expect(box!.width).toBeGreaterThan(200);
   await expect(menu.getByRole("menuitem", { name: "Settings and privacy" })).toBeVisible();
+  // …and paints above the feed: the topmost element in the middle of each item belongs to the menu
+  const onTop = await menu.getByRole("menuitem").evaluateAll((els) => els.every((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width * 0.75, r.top + r.height / 2));
+  }));
+  expect(onTop).toBe(true);
   await a.screenshot({ path: `${SHOTS}/hub-menu-1024.png` });
   await a.keyboard.press("Escape");
   // More lists every rail destination, including the ones a short screen leaves out of the rail
