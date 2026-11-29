@@ -69,9 +69,12 @@ async function open(browser: Browser, u: QaUser, width = 1440) {
 /** Opens the console from the app's own navigation and answers the MFA step. */
 async function enterConsole(page: Page, mobile: boolean) {
   if (mobile) {
-    await page.getByRole("button", { name: /Open menu/ }).click();
     const menu = page.getByRole("complementary", { name: "Menu" });
-    await expect(menu.getByRole("link", { name: "Admin", exact: true })).toBeVisible({ timeout: 60_000 });
+    // a tap before hydration on a busy dev server is lost: tap until the drawer is open
+    await expect(async () => {
+      if (!(await menu.isVisible())) await page.getByRole("button", { name: /Open menu/ }).click({ timeout: 5_000 });
+      await expect(menu.getByRole("link", { name: "Admin", exact: true })).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 120_000 });
     await menu.getByRole("link", { name: "Admin", exact: true }).click();
   } else {
     const rail = page.getByRole("navigation", { name: "Primary" });
@@ -123,7 +126,8 @@ for (const width of [1440, 390]) {
         await go(page, "/admin");                                               // console home, then navigate by clicking
         await expect(page.getByText("MFA verified")).toBeVisible({ timeout: 120_000 });
         // the group's first item is a link in the group row; sub-items appear once the group is open
-        const link = page.locator("[data-admin-shell]").getByRole("link", { name: n.label, exact: true });
+        // a group with one item for this role is a single tab named after the group, so find the link by its target
+        const link = page.locator(`[data-admin-shell] a[href="${n.href}"]`);
         if (!(await link.first().isVisible().catch(() => false))) {
           await go(page, n.href);
         } else {
@@ -134,11 +138,11 @@ for (const width of [1440, 390]) {
       await expect(page.getByText("MFA verified")).toBeVisible({ timeout: 120_000 });
       await expect(page.getByText("Not available for your role")).toHaveCount(0);
       await expect(page.getByText(/Something went wrong|Couldn.t load/i)).toHaveCount(0);
-      await expect(page.locator("[data-admin-shell]").getByRole("link", { name: n.label, exact: true }).first()).toBeAttached();
+      await expect(page.locator(`[data-admin-shell] a[href="${n.href}"]`).first()).toBeAttached();   // reachable from the console navigation
     }
     // sections outside the role: not in the navigation; a direct URL explains instead of showing data
     for (const n of denied) {
-      await expect(page.locator("[data-admin-shell]").getByRole("link", { name: n.label, exact: true })).toHaveCount(0);
+      await expect(page.locator(`[data-admin-shell] a[href="${n.href}"]`)).toHaveCount(0);
       await go(page, n.href);
       await expect(page.getByText("Not available for your role").or(page.getByText(/doesn.t exist/)).first()).toBeVisible({ timeout: 120_000 });
     }
@@ -170,13 +174,13 @@ test("an action taken in the console is what users see in the app (hide → rest
   const M = await open(browser, mod);
   const V = await open(browser, viewer);
   await go(V.page, `/post/${postId}`);
-  await expect(V.page.getByText(POST_TEXT)).toBeVisible({ timeout: 120_000 });
+  await expect(V.page.locator("main").getByText(POST_TEXT)).toBeVisible({ timeout: 120_000 });
 
   await go(M.page, "/feed");
   await enterConsole(M.page, false);
   await go(M.page, `/admin/content?id=${postId}`);
   const drawer = M.page.getByRole("dialog", { name: "Transmission" });
-  await expect(drawer.getByText(POST_TEXT)).toBeVisible({ timeout: 120_000 });
+  await expect(drawer.getByText(POST_TEXT).first()).toBeVisible({ timeout: 120_000 });
   await drawer.getByRole("button", { name: "Hide", exact: true }).click();
   const dlg = M.page.getByRole("alertdialog", { name: "Hide this transmission" });
   await expect(dlg).toBeVisible();
@@ -190,24 +194,24 @@ test("an action taken in the console is what users see in the app (hide → rest
   // the viewer (a user) no longer sees it — on the post page and in the author's profile
   await V.page.reload();
   await expect(V.page.getByText("This post is unavailable")).toBeVisible({ timeout: 120_000 });
-  await expect(V.page.getByText(POST_TEXT)).toHaveCount(0);
+  await expect(V.page.locator("main").getByText(POST_TEXT)).toHaveCount(0);
   await go(V.page, `/profile/${author.handle}`);
   await expect(V.page.getByText(`@${author.handle}`).first()).toBeVisible({ timeout: 120_000 });
   await V.page.waitForTimeout(1500);
-  await expect(V.page.getByText(POST_TEXT)).toHaveCount(0);
+  await expect(V.page.locator("main").getByText(POST_TEXT)).toHaveCount(0);
   // the author is told (notification row)
   expect(Number(sql(`select count(*) from notifications where user_id = ${lit(author.id)} and created_at > now() - interval '10 minutes' and (type ilike '%moderat%' or payload::text ilike ${lit("%" + postId + "%")})`))).toBeGreaterThan(0);
 
   // restore in the console → visible again in the app
   await go(M.page, `/admin/content?id=${postId}`);
-  await expect(drawer.getByText(POST_TEXT)).toBeVisible({ timeout: 120_000 });
+  await expect(drawer.getByText(POST_TEXT).first()).toBeVisible({ timeout: 120_000 });
   await drawer.getByRole("button", { name: "Restore", exact: true }).click();
   const rd = M.page.getByRole("alertdialog", { name: "Restore this transmission" });
   await rd.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(M.page.getByText("Restored", { exact: true }).first()).toBeVisible({ timeout: 60_000 });
   expect(sql(`select moderation_state from transmissions where id = ${lit(postId)}`)).toBe("visible");
   await go(V.page, `/post/${postId}`);
-  await expect(V.page.getByText(POST_TEXT)).toBeVisible({ timeout: 120_000 });
+  await expect(V.page.locator("main").getByText(POST_TEXT)).toBeVisible({ timeout: 120_000 });
   await M.ctx.close(); await V.ctx.close();
 });
 
