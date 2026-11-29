@@ -122,7 +122,15 @@ async function step(name, fn) {
     await root.getByLabel(/type the last 4 characters/).fill("ZZZZ" === code.slice(-4) ? "0000" : "ZZZZ");
     await expect(root.getByRole("button", { name: button })).toBeDisabled(); // wrong confirmation keeps it locked
     await root.getByLabel(/type the last 4 characters/).fill(code.slice(-4).toLowerCase());
-    return { code, finish: () => root.getByRole("button", { name: button }).click() };
+    // finishing generates/wraps the key in the browser and stores it (key_backup_put): wait for the server to confirm, a page
+    // load right after the click would cut it off
+    return { code, finish: async () => {
+      const saved = d.page.waitForResponse((r) => r.url().includes("/rest/v1/rpc/key_backup_put") && r.request().method() === "POST", T);
+      await root.getByRole("button", { name: button }).click();
+      const r = await saved;
+      if (r.status() >= 300) throw new Error("key_backup_put answered " + r.status());
+      await d.page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
+    } };
   }
   async function send(d, text) {
     await d.page.getByLabel("Encrypted message").fill(text);
