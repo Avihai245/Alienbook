@@ -37,7 +37,9 @@ function totp(secret: string) {
 async function open(browser: Browser, u: { email: string; password: string }, width = 1440) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 } });
   const page = await ctx.newPage();
-  await uiSignIn(page, u);
+  try { await uiSignIn(page, u); } catch {                                      // a click before hydration on a busy dev server is lost: try once more
+    await uiSignIn(page, u);
+  }
   return { ctx, page };
 }
 /** page.goto that survives the dev server dropping a connection while it recompiles (shared, busy machine). */
@@ -327,8 +329,8 @@ test("advertiser area at 390 px, light theme, staff console views", async ({ bro
   await expect(P.page.getByLabel("Campaign name")).toBeVisible({ timeout: 120_000 });
   await noHorizontalScroll(P.page);
   await shot(P.page, "22-flow-390");
-  await P.ctx.close();
-  const A = await open(browser, adv);
+  const A = P;                                                                  // same session, desktop width
+  await A.page.setViewportSize({ width: 1440, height: 900 });
   await go(A.page, `/business/${biz}`);
   await expect(A.page.getByRole("heading", { name: "Impressions by day" })).toBeVisible({ timeout: 120_000 });
   await shot(A.page, "23-overview-1440");

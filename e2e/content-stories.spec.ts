@@ -750,8 +750,11 @@ test("composer drafts survive a reload (per being) and can be discarded; rank re
   await a.page.getByRole("button", { name: "Discard" }).click();
 
   // rank_reason: whatever get_feed('best') returns is what the card shows (no label when the field is absent)
-  const feed = (await rpc<{ items: { id: string; rank_reason?: string | null }[] }>(A.jwt, "get_feed", { _kind: "best", _limit: 30 })).body.items ?? [];
-  const reasons = feed.filter((i) => i.rank_reason);
+  type FeedItem = { id: string; rank_reason?: string | null; is_burst: boolean; created_at: string; counts: { resonate: number } };
+  const feed = (await rpc<{ items: FeedItem[] }>(A.jwt, "get_feed", { _kind: "best", _limit: 30 })).body.items ?? [];
+  // a "trending" reason is not repeated next to the card's own "Trending" badge
+  const hasTrendingBadge = (i: FeedItem) => !i.is_burst && i.counts.resonate > 500 && Date.now() - new Date(i.created_at).getTime() < 3 * 86400_000;
+  const reasons = feed.filter((i) => i.rank_reason && !(i.rank_reason === "trending" && hasTrendingBadge(i)));
   await a.page.goto("/feed");
   await expect(a.page.locator("article").first()).toBeVisible({ timeout: 60_000 });
   if (reasons.length > 0) {

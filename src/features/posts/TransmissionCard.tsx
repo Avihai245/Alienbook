@@ -233,7 +233,8 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const visLabel = post.visibility === "followers" ? "Followers" : null;
   const heartGlyph = resonated ? COSMIC_REACTIONS.find((r) => r.key === resonated)?.glyph : null;
   const timeLabel = formatRelative(post.created_at, now);
-  const why = post.rank_reason ? RANK_REASONS[post.rank_reason] : null;
+  // (no "Popular right now" next to a "Trending" badge: one signal is enough)
+  const why = post.rank_reason && !(post.rank_reason === "trending" && badge?.label === "Trending") ? RANK_REASONS[post.rank_reason] : null;
   const expired = post.is_burst && !!post.expires_at && new Date(post.expires_at).getTime() <= now;
   const alts = post.media_alt ?? [];
   const altOf = (src: string) => (alts[(post.media_urls ?? []).indexOf(src)] ?? "").trim();

@@ -67,6 +67,21 @@ function totp(secret: string, at = Date.now()): string {
   const o = h[h.length - 1] & 0xf;
   return (((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000) + "").padStart(6, "0");
 }
+/**
+ * Navigate as a signed-in being and wait until the app has hydrated (the account chip is there). While other
+ * agents edit files, `next dev` sometimes serves a page whose client bundle never loads — server HTML only,
+ * which looks signed out. That is the dev server, not the app: reload (at most twice) instead of failing.
+ * Needs a viewport ≥ 768 px (the chip lives in the rail).
+ */
+async function open(page: Page, url: string) {
+  const u = page === a ? A : page === b ? B : C;
+  for (let i = 0; i < 3; i++) {
+    if (i === 0) await page.goto(url); else await page.reload();
+    try { await page.getByRole("button", { name: `Account menu for @${u.handle}` }).waitFor({ timeout: 60_000 }); return; }
+    catch { console.log(`  open ${url}: not hydrated, reloading`); }
+  }
+  throw new Error(`${url} never hydrated for @${u.handle}`);
+}
 const react = (u: QaUser, id: string, type: string, variant: string | null = null) => rpc(u.jwt, "toggle_reaction", { _tid: id, _type: type, _variant: variant, _on: true });
 
 test.beforeAll(async ({ browser }) => {
@@ -166,7 +181,7 @@ test("rail: fits 1440×900 and 1280×720 without a scroll area (also for staff);
       await a.screenshot({ path: `${SHOTS}/rail-${w}x${h}${staff ? "-staff" : ""}.png` });
     }
   };
-  await a.goto("/feed");
+  await open(a, "/feed");
   await expect(a.getByRole("button", { name: `Account menu for @${A.handle}` })).toBeVisible({ timeout: 60_000 });
   await check(false);
   // staff see one more entry (Admin) and the rail still fits
@@ -193,7 +208,7 @@ test("rail: fits 1440×900 and 1280×720 without a scroll area (also for staff);
   await a.keyboard.press("Escape");
   // More lists every rail destination, including the ones a short screen leaves out of the rail
   await a.setViewportSize({ width: 1440, height: 900 });
-  await a.goto("/more");
+  await open(a, "/more");
   const more = a.getByRole("navigation", { name: "More" });
   for (const href of ["/beams", "/avatar", "/sound", "/creator", "/membership", "/support", "/business", "/insights", "/settings"]) {
     await expect(more.locator(`a[href="${href}"]`).first()).toBeVisible({ timeout: 60_000 });
@@ -202,13 +217,13 @@ test("rail: fits 1440×900 and 1280×720 without a scroll area (also for staff);
 
 test("insights: real numbers for the owner only, top posts, per-post insights", async () => {
   // B visits A's profile: counted once, anonymously
-  await b.goto(`/profile/${A.handle}`);
+  await open(b, `/profile/${A.handle}`);
   await expect(b.getByRole("heading", { name: A.name })).toBeVisible();
   await expect.poll(() => sql(`select coalesce(sum(profile_visits),0) from insights_daily where user_id = ${lit(A.id)}`), { timeout: 20_000 }).toBe("1");
   await b.reload();
   await expect(b.getByRole("heading", { name: A.name })).toBeVisible();
 
-  await a.goto("/insights");
+  await open(a, "/insights");
   const tiles = a.getByTestId("insight-tiles");
   await expect(tiles).toBeVisible({ timeout: 30_000 });
   const tile = (label: string) => tiles.locator("div", { has: a.getByText(label, { exact: true }) }).first();
@@ -243,7 +258,7 @@ test("insights: real numbers for the owner only, top posts, per-post insights", 
   await shot(a, "post-insights", { themes: true });
 
   // another being cannot open A's post insights, in the UI or through the API
-  await b.goto(`/insights/post/${p1}`);
+  await open(b, `/insights/post/${p1}`);
   await expect(b.getByText("Insights aren't available")).toBeVisible({ timeout: 30_000 });
   const denied = await rpc(B.jwt, "post_insights", { _id: p1 });
   expect(denied.status).toBe(403);
@@ -252,12 +267,12 @@ test("insights: real numbers for the owner only, top posts, per-post insights", 
   expect(JSON.stringify(own.body)).not.toContain(A.handle);
   expect((await rpc(null, "creator_analytics", { _days: 7 })).status).toBeGreaterThanOrEqual(400);
   // empty state is honest
-  await b.goto("/insights");
+  await open(b, "/insights");
   await expect(b.getByTestId("insight-tiles")).toBeVisible({ timeout: 30_000 });
   await expect(b.getByText(/No transmission of yours was viewed/)).toBeVisible();
   await b.screenshot({ path: `${SHOTS}/insights-empty-1440.png` });
   // own profile links to Insights
-  await a.goto(`/profile/${A.handle}`);
+  await open(a, `/profile/${A.handle}`);
   await expect(a.getByRole("link", { name: "Insights" }).first()).toBeVisible();
   await shot(a, "profile-own", { themes: true });
 });
@@ -270,7 +285,7 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
   expect(counts.body.notifications).toBe(list.body.items.filter((i) => !i.read).length);
   expect(sql(`select count(*) from notifications where user_id = ${lit(A.id)}`)).toBe("6");
 
-  await a.goto("/notifications");
+  await open(a, "/notifications");
   const rows = a.locator("main a[data-type]");
   await expect(rows).toHaveCount(4, { timeout: 30_000 });
   const reaction = a.locator('main a[data-type="reaction"]');
@@ -293,7 +308,7 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
 
   // a system notice with { text, href } (what Support and reach notices send) renders and links in-app
   sql(`select private.notify(${lit(A.id)}, null, 'system', 'support_ticket', gen_random_uuid(), jsonb_build_object('text', 'Support replied to your request.', 'href', '/support'), 'pa-e2e-' || ${lit(A.id)})`);
-  await a.goto("/notifications");
+  await open(a, "/notifications");
   const sys = a.locator('main a[data-type="system"]');
   await expect(sys).toContainText("Alienbook Support: Support replied to your request.", { timeout: 30_000 });
   await expect(sys).toHaveAttribute("href", "/support");
@@ -305,7 +320,7 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
   await expect(a.getByRole("link", { name: /Notifications/ }).first().locator("span.bg-ab-accent")).toHaveCount(0);
 
   // preferences (two beings): A turns reactions off in the UI → C's reaction does not notify; replies still do
-  await a.goto("/settings/notifications");
+  await open(a, "/settings/notifications");
   const sw = a.getByRole("switch", { name: /Resonance and activations/ });
   await expect(sw).toBeVisible({ timeout: 30_000 });
   await sw.click();
@@ -320,7 +335,7 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
 
 test("privacy matrix: public, protected, approved follower, blocked both ways, muted, suspended, demo", async ({ browser }) => {
   // public + following
-  await b.goto(`/profile/${A.handle}`);
+  await open(b, `/profile/${A.handle}`);
   await expect(b.getByRole("button", { name: /Following/ })).toBeVisible();
   await expect(b.getByText(`Insights post one ${A.handle}`)).toBeVisible();
   await expect(b.getByRole("button", { name: `Message @${A.handle}` })).toBeVisible();
@@ -336,7 +351,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
 
   // muted: only the muter sees a marker
   expect((await rpc(C.jwt, "set_mute", { _type: "being", _target: A.id, _muted: true })).status).toBe(200);
-  await c.goto(`/profile/${A.handle}`);
+  await open(c, `/profile/${A.handle}`);
   await expect(c.getByText("Muted by you")).toBeVisible();
   await expect(c.getByText(`Insights post one ${A.handle}`)).toBeVisible();
   await c.screenshot({ path: `${SHOTS}/profile-muted-1440.png` });
@@ -344,17 +359,17 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
 
   // protected: C unfollows, A protects the account in the UI
   expect((await rpc(C.jwt, "unfollow_user", { _target: A.id })).status).toBe(200);
-  await a.goto("/settings/privacy");
+  await open(a, "/settings/privacy");
   const prot = a.getByRole("switch", { name: /Protect/i }).first();
   await expect(prot).toBeVisible({ timeout: 30_000 });
   await prot.click();
   await expect.poll(() => sql(`select is_protected from profiles where id = ${lit(A.id)}`)).toBe("t");
   // not following → no posts, lists hidden, can request
-  await c.goto(`/profile/${A.handle}`);
+  await open(c, `/profile/${A.handle}`);
   await expect(c.getByText("These transmissions are protected")).toBeVisible();
   await expect(c.getByText(`Insights post one ${A.handle}`)).toHaveCount(0);
   await shot(c, "profile-protected");
-  await c.goto(`/profile/${A.handle}/followers`);
+  await open(c, `/profile/${A.handle}/followers`);
   await expect(c.getByText("This list is protected")).toBeVisible();
   await g.goto(`/profile/${A.handle}`);
   await expect(g.getByText("These transmissions are protected")).toBeVisible({ timeout: 30_000 });
@@ -363,21 +378,21 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   const feedDenied = await rpc<{ items: unknown[] }>(C.jwt, "get_feed", { _kind: "profile_posts", _target: A.handle });
   expect(feedDenied.body.items.length).toBe(0);
   // request → approve → approved follower sees posts
-  await c.goto(`/profile/${A.handle}`);
+  await open(c, `/profile/${A.handle}`);
   await c.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(c.getByRole("button", { name: /Requested/ })).toBeVisible();
   await expect(c.getByText(/waiting for .* approval/)).toBeVisible();
   expect((await rpc(A.jwt, "respond_follow_request", { _requester: C.id, _accept: true })).status).toBeLessThan(300);
   await c.reload();
   await expect(c.getByText(`Insights post one ${A.handle}`)).toBeVisible({ timeout: 30_000 });
-  await c.goto(`/profile/${A.handle}/followers`);
+  await open(c, `/profile/${A.handle}/followers`);
   await expect(c.getByRole("link", { name: `@${B.handle}` })).toBeVisible();
   // approved follower B (followed before protection) still sees posts
   await b.reload();
   await expect(b.getByText(`Insights post one ${A.handle}`)).toBeVisible({ timeout: 30_000 });
 
   // blocked: A blocks B from B's profile menu
-  await a.goto(`/profile/${B.handle}`);
+  await open(a, `/profile/${B.handle}`);
   await a.getByRole("button", { name: "More" }).click();
   await a.getByRole("menuitem", { name: `Block @${B.handle}` }).click();
   await a.getByRole("button", { name: "Block", exact: true }).click();
@@ -386,7 +401,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   await expect(a.getByRole("button", { name: `Message @${B.handle}` })).toHaveCount(0);
   await a.screenshot({ path: `${SHOTS}/profile-i-blocked-1440.png` });
   // B (blocked by A) — QA-13
-  await b.goto(`/profile/${A.handle}`);
+  await open(b, `/profile/${A.handle}`);
   await expect(b.getByText("You're blocked")).toBeVisible({ timeout: 30_000 });
   await expect(b.getByText(`@${A.handle} has blocked you`)).toBeVisible();
   await expect(b.getByRole("button", { name: "Follow", exact: true })).toHaveCount(0);
@@ -397,21 +412,21 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   await shot(b, "profile-blocked-by", { themes: true });
   expect((await rpc(B.jwt, "follow_user", { _target: A.id })).status).toBe(403);
   expect((await rpc(B.jwt, "start_conversation", { _other: A.id })).status).toBeGreaterThanOrEqual(400);
-  await b.goto(`/profile/${A.handle}/followers`);
+  await open(b, `/profile/${A.handle}/followers`);
   await expect(b.getByText("This list isn't available")).toBeVisible();
   // blocked list in settings with Unblock
-  await a.goto("/settings/blocked");
+  await open(a, "/settings/blocked");
   await expect(a.getByRole("link", { name: new RegExp(`@${B.handle}`) }).first()).toBeVisible({ timeout: 30_000 });
   await shot(a, "settings-blocked");
   await a.getByRole("button", { name: "Unblock" }).click();
   await expect(a.getByText("You haven't blocked anyone")).toBeVisible();
-  await b.goto(`/profile/${A.handle}`);
+  await open(b, `/profile/${A.handle}`);
   await expect(b.getByText("You're blocked")).toHaveCount(0);
   await expect(b.getByText("These transmissions are protected")).toBeVisible();   // the block removed the follow; A is protected
 
   // suspended
   sql(`update profiles set account_status = 'suspended', suspended_until = now() + interval '3 days' where id = ${lit(C.id)}`);
-  await b.goto(`/profile/${C.handle}`);
+  await open(b, `/profile/${C.handle}`);
   await expect(b.getByText("Account suspended")).toBeVisible({ timeout: 30_000 });
   await expect(b.getByRole("button", { name: "Follow", exact: true })).toHaveCount(0);
   await expect(b.getByRole("button", { name: `Message @${C.handle}` })).toHaveCount(0);
@@ -424,7 +439,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   // demo being: labelled, no message button
   const demo = sql("select handle from profiles where is_demo and account_status = 'active' order by followers_count desc limit 1");
   if (demo) {
-    await b.goto(`/profile/${demo}`);
+    await open(b, `/profile/${demo}`);
     await expect(b.getByText("Demo being · automated")).toBeVisible({ timeout: 30_000 });
     await expect(b.getByRole("button", { name: `Message @${demo}` })).toHaveCount(0);
     await expect(b.getByRole("button", { name: /^(Follow|Following)$/ })).toBeVisible();
@@ -472,7 +487,7 @@ test("security: password and email changes need the current password; other sess
   const other = await login(A.password);          // a second session, e.g. another device
   expect(other.status).toBe(200);
 
-  await a.goto("/settings/account");
+  await open(a, "/settings/account");
   await expect(a.getByLabel("Current password", { exact: true })).toBeVisible({ timeout: 30_000 });
   const next = A.password + "-new";
   // QA-08: wrong current password → refused, password unchanged
@@ -518,7 +533,7 @@ test("security: password and email changes need the current password; other sess
   const ch = await (await fetch(`${API}/auth/v1/factors/${enrol.id}/challenge`, { method: "POST", headers: auth, body: "{}" })).json() as { id: string };
   const ver = await fetch(`${API}/auth/v1/factors/${enrol.id}/verify`, { method: "POST", headers: auth, body: JSON.stringify({ challenge_id: ch.id, code: totp(enrol.totp.secret) }) });
   expect(ver.status).toBe(200);
-  await a.goto("/settings/security");
+  await open(a, "/settings/security");
   await expect(a.getByText("PA phone")).toBeVisible({ timeout: 30_000 });
   await expect(a.getByText(/Authenticator app \(TOTP\) · on/)).toBeVisible();
   await shot(a, "settings-security");
