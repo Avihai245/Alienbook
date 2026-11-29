@@ -120,7 +120,7 @@ clean clone with the exact `amplify.yml` commands (what Amplify runs), not the d
 | New: campaign builder on a phone (`e2e/ads-mobile.spec.ts`) | 1/1 — five steps at 390 px, image upload, live preview, no horizontal scroll, database matches | PASS |
 | New: Being Studio (`e2e/studio.spec.ts`) | 1/1 — download JPEG, use as profile picture, post to feed | PASS |
 | Route crawl (guest / being / advertiser × 1440 / 390, production build) | **248 page visits, 1,131 buttons, 0 problems** | PASS |
-| Dead-click sweep (static handler check + click-effect detection, 4 personas × 2 widths) | see below | see below |
+| Dead-click sweep (static handler check + click-effect detection, 4 personas × 2 widths) | guest 106 pages, being 108 (3,452 elements, 777 clicks), advertiser 20, staff 36 — **0 dead clicks, 0 broken links**. Open: the guest /studio sweep at 1440 does not finish inside the time limit in the headless browser; the page itself is verified responsive by hand (≤ 32% main-thread load with 20 layers and the heaviest filter) and passes for guest 390 and being 1440/390 | PASS (1 sweep limit open) |
 | RLS sweep (`scripts/qa/rls-sweep.cjs`: catalog + REST, 9 personas, 100 tables, 196 RPCs, 998 write probes) | **0 leaks, 0 unexpected writes, 0 catalog FAIL**, 14/14 positive controls | PASS |
 | Migration rehearsal (production schema snapshot + demo data, 29 migrations) | data checksums unchanged, 13 suites green twice, 29 rollbacks | PASS |
 | Production schema = rehearsed baseline (read-only fingerprint) | identical: 393 columns, 30 functions, 143 policies, 60 tables, 2 triggers | PASS |
@@ -142,6 +142,7 @@ clean clone with the exact `amplify.yml` commands (what Amplify runs), not the d
 | 11 | View counts of posts the caller cannot see (RLS-SWEEP-4) | answer 0 unless visible |
 | 12 | Dead clicks: support-desk Search with nothing to search; community "See all" while Members is open; Beams "Record" gave no feedback for seconds | disabled / hidden / "Starting camera…" |
 | 13 | Being Studio froze slow devices (filters + shadows redrawn 60×/s) | 30 fps and an adaptive frame budget (≤ ~25% of the main thread) |
+| 15 | Studio: unlimited stickers/text slowed the page | at most 20 layers, buttons disable with a note |
 | 14 | Advertiser copy: "Reach 1 beings", "1 ads", campaign charts saying "not tracked" for days without impressions | singular/plural; "no impressions" / "no clicks" |
 
 Test-only corrections (no app change): S09 waits for the server's confirmation before a full page load; ads-targeting waits for
