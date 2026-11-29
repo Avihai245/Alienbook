@@ -100,3 +100,62 @@ Everything below ran on the code that is on `main` (`git diff origin/main HEAD` 
 7. Keep `features.ads = false` until a payment provider is chosen.
 
 **Decision (unchanged): GO for the code on `main`; NO-GO for switching production on** until steps 1–6 are done by the owner.
+
+## 9. Full-system verification, round 3 (2026-11-29, evening) — every screen, every button, advertising, RLS, Amplify
+Method: `docs/qa/full-system-verification-prompt.md` (personas × areas × widths, dead-click definition, bug protocol, exit
+criteria). Everything ran against the isolated local stacks; the browser suites ran against a **production build** made from a
+clean clone with the exact `amplify.yml` commands (what Amplify runs), not the dev server.
+
+### Results
+| Check | Result | Status |
+|---|---|---|
+| SQL suites (`npm run test:rls`) | **13/13** green — business_ads 152, content_stories 87, messaging_keys 68, personal_area 66, ranking 40, rls_sweep 40, security_fixes 30, phase2_security 22, admin_v2 18, admin_rbac 17, support 16, moderation_privacy 12, core_security | PASS |
+| Unit tests | 168/168 | PASS |
+| TypeScript / ESLint | 0 errors / 0 errors, 0 warnings | PASS |
+| Amplify simulation (clean clone, `amplify.yml`, `next start`, headers, gate, SSR) | 65/65 checks; artifact 21 MB (limit 220 MB) | PASS |
+| Amplify build with **no console configuration** (`SIM_NO_CONSOLE=1`) | passes with the public defaults + branch domain; bundle has the production URL + publishable key, no local address, no secret | PASS |
+| Playwright, all specs, production build | **80/81**, then the 1 failure (S09, test timing) fixed and re-run → pass; includes ads-targeting 6/6 and business-ads 3/3 | PASS |
+| New: admin ↔ user transitions (`e2e/admin-user.spec.ts`) | 4/4 — MFA, every allowed section, no access to the rest, back/forward, console action seen in the app, demotion on the next request, non-staff never reach it | PASS |
+| New: ad model + targeting through the UI (`e2e/ads-targeting.spec.ts`) | 6/6 — lineage, community, hashtag (public posts only), location, saved audience, combined; CPM per impression, CPC per first click; budget and zero balance stop delivery; every Business Manager button per role | PASS |
+| New: campaign builder on a phone (`e2e/ads-mobile.spec.ts`) | 1/1 — five steps at 390 px, image upload, live preview, no horizontal scroll, database matches | PASS |
+| New: Being Studio (`e2e/studio.spec.ts`) | 1/1 — download JPEG, use as profile picture, post to feed | PASS |
+| Route crawl (guest / being / advertiser × 1440 / 390, production build) | **248 page visits, 1,131 buttons, 0 problems** | PASS |
+| Dead-click sweep (static handler check + click-effect detection, 4 personas × 2 widths) | see below | see below |
+| RLS sweep (`scripts/qa/rls-sweep.cjs`: catalog + REST, 9 personas, 100 tables, 196 RPCs, 998 write probes) | **0 leaks, 0 unexpected writes, 0 catalog FAIL**, 14/14 positive controls | PASS |
+| Migration rehearsal (production schema snapshot + demo data, 29 migrations) | data checksums unchanged, 13 suites green twice, 29 rollbacks | PASS |
+| Production schema = rehearsed baseline (read-only fingerprint) | identical: 393 columns, 30 functions, 143 policies, 60 tables, 2 triggers | PASS |
+| "Execute each file as one string" (the method for production) | schema fingerprint identical to applying the files directly: 771 columns, 414 functions, 150 policies, 100 tables, 107 triggers | PASS |
+
+### Bugs found in this round and fixed
+| # | Bug | Fix |
+|---|---|---|
+| 1 | **Amplify builds failed**: Settings › Security created the browser Supabase client while rendering on the server, so `next build` died in prerender when the public env vars were absent | client created where it is used (`SecuritySettings.tsx`) |
+| 2 | Amplify needed manual console setup; a pasted secret key would have shipped | `amplify.yml` + `scripts/amplify-check-env.sh`: values resolved like Next.js (console → `.env.production.local` → `.env.production`), site URL defaults to the branch domain, build refused on missing/non-https values or any secret |
+| 3 | **Dialogs kept only the first typed character** (focus jumped back on every keystroke) — 22 dialogs | `Modal.tsx`: effect runs once per opening |
+| 4 | Dialogs focused their Close button | first field gets focus (visible elements only) |
+| 5 | No way to turn off personalised ads | Settings › Privacy › Ads switch |
+| 6 | Small audiences showed "— of N" | "Fewer than 20 beings" + reason |
+| 7 | "Why am I seeing this" could cite a followers-only hashtag | `20261201000200_ads_fixes.sql` |
+| 8 | Staff identities readable on reports, appeals, settings, announcements (RLS-SWEEP-1) | column grants (`20261201000100`) |
+| 9 | `private.notify` / `touch_activity` executable by API roles (RLS-SWEEP-2) | revoked |
+| 10 | Who moderated a post, and a restore's staff note, readable by everyone (RLS-SWEEP-3) | moved to `private.transmission_moderation` (`20261201000300`) |
+| 11 | View counts of posts the caller cannot see (RLS-SWEEP-4) | answer 0 unless visible |
+| 12 | Dead clicks: support-desk Search with nothing to search; community "See all" while Members is open; Beams "Record" gave no feedback for seconds | disabled / hidden / "Starting camera…" |
+| 13 | Being Studio froze slow devices (filters + shadows redrawn 60×/s) | 30 fps and an adaptive frame budget (≤ ~25% of the main thread) |
+| 14 | Advertiser copy: "Reach 1 beings", "1 ads", campaign charts saying "not tracked" for days without impressions | singular/plural; "no impressions" / "no clicks" |
+
+Test-only corrections (no app change): S09 waits for the server's confirmation before a full page load; ads-targeting waits for
+focus inside the dialog; the dead-click sweep got unique per-document element ids (an id collision had made it click the
+neighbouring button), a reload after camera clicks, a late-effect check, and it no longer publishes (post to feed / use as
+profile — covered by `e2e/studio.spec.ts`).
+
+### Production
+- **Read-only checks**: schema fingerprint identical to the rehearsed snapshot; data snapshot before any change: 67 profiles
+  (62 demo), 1,048 posts, 1,165 replies, 848 follows, 9 reactions, 67 users.
+- **Backup taken** (the only production change so far, approved by the owner as part of "production + migrations"): schema
+  `backup_20261129` with a copy of every public table (59) and the storage metadata; not exposed to the API; content checksum
+  verified equal to the live table.
+- **Migrations: not applied yet.** The owner approved them; the method (a Supabase access token, or fetching the files from the
+  public GitHub repository inside the database with `pg_net`) is the owner's choice. Both apply the exact repository files.
+- **Amplify**: the public defaults (`.env.production`: Supabase URL + publishable key) are ready but **not committed yet** — they
+  are committed and merged right after the migrations, so the new site never talks to the old schema.
