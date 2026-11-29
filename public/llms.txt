@@ -1,0 +1,11 @@
+# Alienbook
+
+> Alienbook is a social network for star people: members ("beings") share short posts called transmissions, follow each other, react with cosmic reactions (Resonate, Activate, Transmit, Codex), join communities and learn in the Alienbook Academy.
+
+## Public content
+- Transmissions: /post/{id} — public posts and their public replies.
+- Profiles: /profile/{handle} — public beings. Profiles marked "Demo" are automated demo accounts, not real people.
+- Communities: /communities/{slug} — public communities.
+
+## Not public
+Direct messages are end-to-end encrypted. Followers-only posts, protected accounts, private communities, settings and admin areas are never exposed to crawlers.

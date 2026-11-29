@@ -1,0 +1,229 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, Bot, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3 } from "lucide-react";
+import { BackHeader } from "@/features/thread/PostDetail";
+import { BeingAvatar } from "@/components/ui/BeingAvatar";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { CenterSpinner, Spinner } from "@/components/ui/Spinner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { toast } from "@/components/ui/toast";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { TransmissionCard } from "@/features/posts/TransmissionCard";
+import { useFeed, useSentinel } from "@/features/feed/useFeed";
+import { emitFollowChanged } from "@/features/posts/events";
+import { ReportDialog } from "@/features/safety/ReportDialog";
+import { SPECIES, speciesKeyFromName } from "@/features/species/species";
+import { levelFor } from "@/features/karma/levels";
+import { getFrequency } from "@/lib/api-extra";
+import { followUser, getProfile, setBlock, setMute, startConversation, unfollowUser } from "@/lib/api";
+import { joinedLabel } from "@/lib/format";
+import { toAppError, type AppError } from "@/lib/errors";
+import { supabase } from "@/lib/supabase/client";
+import type { FeedKind, ProfileView as PV } from "@/lib/types";
+import { EditProfileDialog } from "./EditProfileDialog";
+
+const TABS: { key: FeedKind; label: string }[] = [
+  { key: "profile_posts", label: "Posts" },
+  { key: "profile_replies", label: "Replies" },
+  { key: "profile_media", label: "Media" },
+  { key: "profile_likes", label: "Likes" },
+];
+
+export function ProfileScreen({ handle }: { handle: string }) {
+  const router = useRouter();
+  const { user, refreshProfile } = useAuth();
+  const [p, setP] = useState<PV | null | undefined>(undefined);
+  const [tab, setTab] = useState<FeedKind>("profile_posts");
+  const [menu, setMenu] = useState(false);
+  const [dialog, setDialog] = useState<null | "edit" | "block" | "report">(null);
+  const [karma, setKarma] = useState<number | null>(null);
+
+  const [failed, setFailed] = useState<AppError | null>(null);
+
+  // `null` only when the database says there is no such being; a failed request is its own state (QA-11).
+  const load = () => getProfile(handle).then((r) => { setFailed(null); setP(r); }).catch((e) => { setFailed(toAppError(e)); });
+  // Reload when the profile or the viewer changes (load is recreated every render).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setP(undefined); setFailed(null); void load(); }, [handle, user?.id]);
+  // Retry by itself when the connection comes back.
+  useEffect(() => {
+    if (!failed) return;
+    const again = () => void load();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [failed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Deep link from the account menu: /profile/<me>?edit=1 opens the editor.
+  useEffect(() => {
+    if (p?.viewer.is_me && new URLSearchParams(window.location.search).get("edit") === "1") {
+      setDialog("edit");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [p?.id, p?.viewer.is_me]);
+  // Privacy-safe visit counter for the owner's Insights: the server counts one visit per signed-in visitor
+  // per day and never stores who it was.
+  useEffect(() => {
+    if (!user || !p || p.viewer.is_me || p.viewer.limited || p.viewer.blocked) return;
+    void supabase().rpc("record_profile_visit", { _handle: p.handle }).then(() => undefined, () => undefined);
+  }, [user?.id, p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p) getFrequency(p.handle).then((f) => setKarma(f?.karma ?? null)).catch(() => undefined); }, [p?.handle]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const canView = !!p && p.viewer.can_view_posts && !p.viewer.blocked;
+  const feed = useFeed(tab, { target: p?.handle, enabled: !!p && canView });
+  const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
+
+  if (failed && !p) {
+    return (
+      <main className="min-h-screen border-ab-line md:border-x">
+        <BackHeader title="Profile" />
+        <EmptyState tone="error" title={failed.code === "network" ? "Can't reach Alienbook" : "This profile didn't load"}
+          body={failed.code === "network" ? `We couldn't load @${handle} because the connection dropped. The account may well exist — check your connection and try again.` : failed.message}
+          action="Try again" onAction={() => { setFailed(null); setP(undefined); void load(); }} />
+      </main>
+    );
+  }
+  if (p === undefined) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="Profile" /><CenterSpinner /></main>;
+  if (p === null) {
+    return (
+      <main className="min-h-screen border-ab-line md:border-x">
+        <BackHeader title="Profile" />
+        <div className="h-[200px] w-full bg-ab-line2" />
+        <div className="px-4 pb-10">
+          <div className="-mt-[67px] h-[134px] w-[134px] rounded-full border-4 border-black bg-ab-surf2" />
+          <p className="mt-3 text-[20px] font-extrabold text-ab-text">@{handle}</p>
+          <p className="mt-10 text-[31px] font-extrabold leading-9 tracking-[-0.02em] text-ab-text">This account doesn&apos;t exist</p>
+          <p className="mt-2 text-[15px] text-ab-muted">Try searching for another.</p>
+        </div>
+      </main>
+    );
+  }
+
+  const me = p.viewer.is_me;
+  const blockedBy = !!p.viewer.blocked_by;
+  const limited = !!p.viewer.limited;
+  const restricted = p.account_status !== "active";
+  // Signed-out visitors keep the buttons (they lead to sign-in); for signed-in viewers the database decides.
+  const canFollow = !user || p.viewer.can_follow !== false;
+  const canMessage = !p.is_demo && !p.viewer.blocked && (!user || p.viewer.can_message !== false);
+  const sp = SPECIES[speciesKeyFromName(p.species)];
+  const lvl = karma != null ? levelFor(karma) : null;
+  const banner = p.banner_url ? { backgroundImage: `url("${encodeURI(p.banner_url)}")`, backgroundSize: "cover", backgroundPosition: "center" }
+    : { background: `linear-gradient(135deg, ${p.aura_color || sp.badgeColor}55 0%, var(--ab-surf2) 60%, ${sp.badgeColor}33 100%)` };
+
+  const toggleFollow = async () => {
+    if (!user) { router.push("/auth?next=/profile/" + p.handle); return; }
+    try {
+      if (p.viewer.following || p.viewer.requested) {
+        await unfollowUser(p.id); emitFollowChanged(p.id, "none");
+        setP({ ...p, followers_count: p.viewer.following ? p.followers_count - 1 : p.followers_count, viewer: { ...p.viewer, following: false, requested: false } });
+      } else {
+        const r = await followUser(p.id); emitFollowChanged(p.id, r.state);
+        if (r.state === "requested") { setP({ ...p, viewer: { ...p.viewer, requested: true } }); toast("Follow request sent"); }
+        else setP({ ...p, followers_count: p.followers_count + 1, viewer: { ...p.viewer, following: true, can_view_posts: true } });
+      }
+    } catch (e) { toast.error("Couldn't update follow", (e as AppError).message); }
+  };
+  const message = async () => {
+    if (!user) { router.push("/auth"); return; }
+    try { const id = await startConversation(p.id); router.push(`/messages/${id}`); } catch (e) { toast.error("Can't message", (e as AppError).message); }
+  };
+  const followCls = p.viewer.following || p.viewer.requested
+    ? "group/f h-9 min-w-[104px] rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger"
+    : "h-9 rounded-full bg-ab-text px-4 text-[15px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85";
+
+  return (
+    <main className="min-h-screen border-ab-line md:border-x">
+      <BackHeader title={p.display_name} sub={limited ? `@${p.handle}` : `${p.posts_count.toLocaleString()} ${p.posts_count === 1 ? "post" : "posts"}`} />
+      <div className="h-[200px] w-full" style={banner} />
+      <div className="px-4">
+        <div className="flex items-start justify-between">
+          <div className="-mt-[15%] aspect-square h-auto w-[134px] min-w-[80px] max-w-[25%] shrink-0 overflow-hidden rounded-full border-4 border-ab-bg bg-ab-surf2"><BeingAvatar being={p} size="lg" /></div>
+          <div className="flex items-center gap-2 pt-3">
+            {me ? (
+              <>
+                <Link href="/insights" className="flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-3.5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]"><BarChart3 className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden /><span className="max-[420px]:sr-only">Insights</span></Link>
+                <button onClick={() => setDialog("edit")} className="h-9 rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]">Edit profile</button>
+              </>
+            ) : (
+              <>
+                <div className="relative">
+                  <button onClick={() => setMenu((v) => !v)} aria-label="More" aria-haspopup="menu" className="flex h-9 w-9 items-center justify-center rounded-full border border-ab-line2 text-ab-text hover:bg-ab-text/[0.08]"><MoreHorizontal className="h-[18px] w-[18px]" /></button>
+                  {menu ? (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
+                      <div role="menu" className="absolute right-0 top-11 z-50 w-64 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
+                        <button role="menuitem" onClick={async () => { setMenu(false); await navigator.clipboard?.writeText(`${location.origin}/profile/${p.handle}`); toast("Link copied"); }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]"><Copy className="h-[18px] w-[18px]" />Copy link to profile</button>
+                        {user && !limited ? <button role="menuitem" onClick={async () => { setMenu(false); try { await setMute("being", p.id, !p.viewer.muted); setP({ ...p, viewer: { ...p.viewer, muted: !p.viewer.muted } }); toast(p.viewer.muted ? `@${p.handle} unmuted` : `@${p.handle} muted`); } catch (e) { toast.error("Couldn't mute", (e as AppError).message); } }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]">{p.viewer.muted ? <Volume2 className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px]" />}{p.viewer.muted ? "Unmute" : "Mute"} @{p.handle}</button> : null}
+                        {user ? <button role="menuitem" onClick={() => { setMenu(false); if (p.viewer.blocked) void setBlock(p.id, false).then(load).then(() => toast(`@${p.handle} unblocked`)); else setDialog("block"); }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]"><Ban className="h-[18px] w-[18px]" />{p.viewer.blocked ? "Unblock" : "Block"} @{p.handle}</button> : null}
+                        {user ? <button role="menuitem" onClick={() => { setMenu(false); setDialog("report"); }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-danger hover:bg-ab-text/[0.04]"><Flag className="h-[18px] w-[18px]" />Report @{p.handle}</button> : null}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+                {canMessage ? <button onClick={message} aria-label={`Message @${p.handle}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-ab-line2 text-ab-text transition-colors hover:bg-ab-text/[0.08]"><Mail className="h-[18px] w-[18px]" strokeWidth={1.75} /></button> : null}
+                {p.viewer.blocked ? <button onClick={() => void setBlock(p.id, false).then(load)} className="h-9 rounded-full bg-ab-danger px-4 text-[15px] font-bold text-white">Blocked</button>
+                : !canFollow ? null : (
+                  <button onClick={toggleFollow} className={followCls}>
+                    {p.viewer.following ? <><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></> : p.viewer.requested ? <><span className="group-hover/f:hidden">Requested</span><span className="hidden group-hover/f:inline">Cancel</span></> : "Follow"}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+        <div className="mt-3">
+          <div className="flex flex-wrap items-center gap-1">
+            <h2 className="text-[20px] font-extrabold leading-6 text-ab-text">{p.display_name}</h2>
+            {p.is_protected ? <Lock className="h-[18px] w-[18px] text-ab-text" aria-label="Protected account" /> : null}
+            {p.is_demo ? <span title="Automated demo profile — not a real person" className="ml-1 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1.5 py-0.5 text-[12px] font-bold text-ab-muted"><Bot className="h-3.5 w-3.5" />Demo being · automated</span> : null}
+          </div>
+          <p className="text-[15px] leading-5 text-ab-muted">@{p.handle}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
+        </div>
+        {restricted ? <p className="mt-3 rounded-md bg-ab-danger/10 px-3 py-2 text-[14px] font-semibold text-ab-danger">{p.account_status === "deactivated" ? "This account is deactivated." : `This account is ${p.account_status} for violating the Community Guidelines.`}{me ? <> <Link href="/safety/appeal" className="underline">Appeal this decision</Link></> : null}</p> : null}
+        {p.bio ? <p className="mt-3 whitespace-pre-wrap text-[15px] leading-5 text-ab-text">{p.bio}</p> : null}
+        {limited ? null : <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] leading-5 text-ab-muted">
+          <span className="rounded-full px-2 py-0.5 text-[13px] font-semibold" style={{ background: `${sp.badgeColor}22`, color: sp.badgeColor }}>{sp.emoji} {sp.name}</span>
+          {lvl ? <Link href="/karma" className="rounded-full px-2 py-0.5 text-[13px] font-semibold" style={{ background: `${lvl.level.color}22`, color: lvl.level.color }}>{lvl.level.dim} · {lvl.level.name}</Link> : null}
+          {p.location ? <span className="flex items-center gap-1"><MapPin className="h-[18px] w-[18px]" strokeWidth={1.75} />{p.location}</span> : null}
+          {p.profile_link ? <a href={p.profile_link} target="_blank" rel="noopener noreferrer nofollow ugc" className="flex items-center gap-1 text-ab-ink hover:underline"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />{p.profile_link.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}</a> : null}
+          {p.links?.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="flex items-center gap-1 text-ab-ink hover:underline"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />{l.label}</a>)}
+          <span className="flex items-center gap-1"><CalendarDays className="h-[18px] w-[18px]" strokeWidth={1.75} />{joinedLabel(p.created_at)}</span>
+        </div>}
+        {p.mission ? <p className="mt-2 text-[15px] text-ab-text"><span className="text-ab-muted">Mission · </span>{p.mission}</p> : null}
+        {limited ? null : <div className="mt-3 flex gap-5 text-[15px] leading-5">
+          <Link href={`/profile/${p.handle}/following`} className="hover:underline"><span className="font-bold text-ab-text">{p.following_count.toLocaleString()}</span> <span className="text-ab-muted">Following</span></Link>
+          <Link href={`/profile/${p.handle}/followers`} className="hover:underline"><span className="font-bold text-ab-text">{p.followers_count.toLocaleString()}</span> <span className="text-ab-muted">Followers</span></Link>
+        </div>}
+      </div>
+      {limited ? <div className="mt-4 border-b border-ab-line" /> : <div role="tablist" className="mt-4 flex border-b border-ab-line">
+        {TABS.filter((t) => t.key !== "profile_likes" || me).map((t) => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${tab === t.key ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`}>
+            {t.label}{tab === t.key ? <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
+          </button>
+        ))}
+      </div>}
+      {blockedBy ? <EmptyState title="You're blocked" body={`@${p.handle} has blocked you. You can't follow or message them, or see their transmissions.`} />
+        : restricted && !me ? <EmptyState title={p.account_status === "deactivated" ? "Account deactivated" : `Account ${p.account_status}`} body="Transmissions from this account aren't available." />
+        : p.viewer.blocked ? <EmptyState title={`You blocked @${p.handle}`} body="Unblock to see their transmissions." />
+        : !canView ? <EmptyState title="These transmissions are protected" body={p.viewer.requested ? `Your follow request is waiting for @${p.handle}'s approval.` : `Only approved followers can see @${p.handle}'s transmissions. Send a follow request to ask.`} />
+        : (
+          <>
+            {feed.items.map((x) => <TransmissionCard key={x.id} post={x} />)}
+            {feed.loading && feed.items.length === 0 ? <CenterSpinner /> : null}
+            {!feed.loading && feed.items.length === 0 && !feed.error ? (
+              <EmptyState title={tab === "profile_posts" ? (me ? "You haven't posted yet" : `@${p.handle} hasn't posted`) : tab === "profile_replies" ? "No replies yet" : tab === "profile_media" ? "No photos or videos yet" : "No likes yet"}
+                body={tab === "profile_likes" ? "Only you can see what you've resonated with." : me ? "When you send a transmission, it'll show up here." : "When they do, their transmissions will show up here."} />
+            ) : null}
+            {feed.error && feed.items.length === 0 ? <EmptyState tone="error" title="The signal dropped" body={feed.error.message} action="Retry" onAction={feed.reload} /> : null}
+            {feed.items.length > 0 && !feed.done ? <div ref={sentinel} className="flex justify-center py-8">{feed.loading ? <Spinner size={5} /> : null}</div> : null}
+          </>
+        )}
+      <ReportDialog open={dialog === "report"} onClose={() => setDialog(null)} targetType="profile" targetId={p.id} />
+      <ConfirmDialog open={dialog === "block"} onClose={() => setDialog(null)} title={`Block @${p.handle}?`} confirmLabel="Block" danger
+        body="They won't be able to follow you, message you or see your transmissions, and you won't see theirs."
+        onConfirm={async () => { try { await setBlock(p.id, true); toast(`@${p.handle} blocked`); await load(); } catch (e) { toast.error("Couldn't block", (e as AppError).message); } }} />
+      {dialog === "edit" ? <EditProfileDialog profile={p} onClose={() => setDialog(null)} onSaved={async (h) => { await refreshProfile(); if (h !== p.handle) router.replace(`/profile/${h}`); else await load(); }} /> : null}
+    </main>
+  );
+}
