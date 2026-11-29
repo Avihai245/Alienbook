@@ -332,11 +332,11 @@ async function main() {
         };
         for (const route of p.routes.filter((r) => !ROUTE_RE || ROUTE_RE.test(r))) {
           let timer; lastEl = "";
-          const watchdog = new Promise((res) => { timer = setTimeout(() => res("timeout"), 600_000); });
+          const watchdog = new Promise((res) => { timer = setTimeout(() => res("timeout"), Number(process.env.WATCHDOG_MS || 600_000)); });
           const r = await Promise.race([runRoute(route, page).then(() => "ok", (e) => "error: " + String(e).slice(0, 160)), watchdog]);
           clearTimeout(timer);
           if (r !== "ok") {
-            results.errors.push(`${p.name} ${width} ${route}: ${r === "timeout" ? `page did not finish within 10 minutes (last element: "${lastEl}")` : r}`);
+            results.errors.push(`${p.name} ${width} ${route}: ${r === "timeout" ? `page did not finish within ${Math.round(Number(process.env.WATCHDOG_MS || 600_000) / 60000)} minutes (last element: "${lastEl}")` : r}`);
             process.stdout.write(`${p.name} ${width} ${route} WATCHDOG ${r === "timeout" ? "timeout at " + lastEl : r}\n`);
             await page.close().catch(() => undefined);
             page = await ctx.newPage(); wire(page);
