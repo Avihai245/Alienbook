@@ -397,7 +397,7 @@ select pg_temp.check('mute: the muted being''s activity does not notify the mute
 -- 4. DATA EXPORT
 -- ════════════════════════════════════════════════════════════════════════
 select pg_temp.as_owner();
-select to_regclass('public.support_tickets') is not null as has_support \gset
+select to_regprocedure('private.support_export(uuid)') is not null as has_support \gset
 select to_regclass('public.key_backups') is not null as has_backups \gset
 select to_regclass('public.story_views') is not null as has_stories \gset
 \if :has_support
@@ -448,11 +448,11 @@ select pg_temp.check('export: nothing that belongs to another being (their conte
   pg_temp.k('x')::text !~ 'pa owner post|pa stranger post|pa_owner@x.test|pa_fan2@x.test|pa fan2|pa reply to stranger'
   and pg_temp.k('x') -> 'blocks' = '[]'::jsonb);
 \if :has_support
-select pg_temp.check('export: own support tickets with the public thread; internal notes and staff identities excluded',
-  jsonb_array_length(pg_temp.k('x') -> 'support_tickets') = 1 and pg_temp.k('x') #>> '{support_tickets,0,subject}' = 'pa fan1 ticket'
-  and jsonb_array_length(pg_temp.k('x') #> '{support_tickets,0,messages}') = 2
-  and pg_temp.k('x') #> '{support_tickets,0,messages}' @> '[{"from":"you","body":"pa fan1 asks for help"},{"from":"staff","body":"pa staff public answer"}]'::jsonb
-  and pg_temp.k('x')::text !~ 'INTERNAL|assignee|5a000000-0000-4000-8000-000000000004', pg_temp.k('x') -> 'support_tickets' #>> '{}');
+select pg_temp.check('export: own support requests with the public thread; internal notes and staff identities excluded',
+  jsonb_array_length(pg_temp.k('x') -> 'support_requests') = 1 and pg_temp.k('x') #>> '{support_requests,0,subject}' = 'pa fan1 ticket'
+  and jsonb_array_length(pg_temp.k('x') #> '{support_requests,0,messages}') = 2
+  and pg_temp.k('x') #> '{support_requests,0,messages}' @> '[{"from":"you","body":"pa fan1 asks for help"},{"from":"support","body":"pa staff public answer"}]'::jsonb
+  and pg_temp.k('x')::text !~ 'INTERNAL|assignee|5a000000-0000-4000-8000-000000000004', pg_temp.k('x') -> 'support_requests' #>> '{}');
 \endif
 \if :has_backups
 select pg_temp.check('export: key backup metadata only — never the wrapped key, verifier or KDF parameters',

@@ -767,22 +767,11 @@ begin
     result := result || jsonb_build_object('message_key_backups', extra);
   end if;
 
-  if to_regclass('public.support_tickets') is not null and to_regclass('public.support_messages') is not null then
-    -- the caller's tickets with the public thread they can also read in the app (staff replies included,
-    -- as "Support"); internal notes, assignees and staff identities never leave the desk
-    execute $q$
-      select coalesce(jsonb_agg(jsonb_build_object(
-               'number', t.number, 'category', t.category, 'subject', t.subject, 'status', t.status, 'context', t.context,
-               'created_at', t.created_at, 'resolved_at', t.resolved_at, 'closed_at', t.closed_at,
-               'satisfaction', t.satisfaction, 'satisfaction_comment', t.satisfaction_comment,
-               'messages', coalesce((select jsonb_agg(jsonb_build_object(
-                                        'from', case when m.author_id = $1 then 'you' else m.author_role end,
-                                        'kind', m.kind, 'body', m.body, 'created_at', m.created_at) order by m.created_at, m.id)
-                                       from public.support_messages m where m.ticket_id = t.id and not m.internal), '[]'::jsonb))
-               order by t.created_at), '[]'::jsonb)
-        from public.support_tickets t where t.requester_id = $1 $q$
-      into extra using v;
-    result := result || jsonb_build_object('support_tickets', extra);
+  -- Support desk (20261130000300): that workstream owns the shape — the caller's requests with the public
+  -- thread; internal notes, assignees and staff identities never leave the desk.
+  if to_regprocedure('private.support_export(uuid)') is not null then
+    execute 'select private.support_export($1)' into extra using v;
+    result := result || jsonb_build_object('support_requests', coalesce(extra, '[]'::jsonb));
   end if;
 
   if to_regclass('public.business_members') is not null
