@@ -43,12 +43,14 @@ drop function if exists private.support_notify_requester(public.support_tickets,
 drop function if exists private.support_context(jsonb, uuid);
 drop function if exists private.support_related(jsonb);
 drop function if exists private.support_requester_card(uuid);
+drop function if exists private.support_message_json(public.support_messages, boolean);
 drop function if exists private.support_message_json(public.support_messages, boolean, uuid);
 drop function if exists private.support_ticket_json(public.support_tickets, boolean);
 drop function if exists private.support_reopen_until(public.support_tickets);
 drop function if exists private.support_post(uuid, uuid, text, text, boolean, text, jsonb);
 drop function if exists private.support_staff_ticket(uuid);
 drop function if exists private.support_scope(uuid);
+drop function if exists private.support_is_agent(uuid);
 drop function if exists private.support_access(public.support_tickets);
 drop function if exists private.support_is_member(uuid);
 drop function if exists private.support_clean(text, boolean);

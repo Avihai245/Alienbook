@@ -408,6 +408,43 @@ select pg_temp.as_user('4c000000-0000-4000-8000-000000000005');
 select pg_temp.must_fail('thread: a blocked being cannot reply into the thread at all',
   $$select public.create_transmission('4c500000-0000-4000-8000-000000000014', 'cs eve replies', _parent_id => '4c500000-0000-4000-8000-000000000003')$$, '.');
 
+-- ═══ 7. replies to a burst expire with it; archive ═══════════════════════
+select pg_temp.as_user('4c000000-0000-4000-8000-000000000001');
+select public.create_transmission('4c600000-0000-4000-8000-000000000009', 'cs second burst', _is_burst => true);
+select pg_temp.as_user('4c000000-0000-4000-8000-000000000002');
+select public.record_story_view('4c600000-0000-4000-8000-000000000009');
+select public.create_transmission('4c600000-0000-4000-8000-000000000001', 'cs ben replies to the burst', _parent_id => '4c600000-0000-4000-8000-000000000009');
+select pg_temp.as_owner();
+select pg_temp.check('burst reply: inherits the burst''s expiry and is not a burst itself',
+  (select r.expires_at = b.expires_at and not r.is_burst from public.transmissions r, public.transmissions b
+    where r.id = '4c600000-0000-4000-8000-000000000001' and b.id = '4c600000-0000-4000-8000-000000000009'));
+update public.transmissions set expires_at = now() - interval '1 minute'
+ where id in ('4c600000-0000-4000-8000-000000000009', '4c600000-0000-4000-8000-000000000001');
+select pg_temp.as_user('4c000000-0000-4000-8000-000000000003');
+select pg_temp.keep('cy_expired', coalesce(public.get_thread('4c600000-0000-4000-8000-000000000009') -> 'post', 'null'::jsonb));
+select pg_temp.keep('cy_expired_reply', coalesce(public.get_thread('4c600000-0000-4000-8000-000000000001') -> 'post', 'null'::jsonb));
+select pg_temp.keep('cy_expired_view', public.record_story_view('4c600000-0000-4000-8000-000000000009'));
+select pg_temp.keep('cy_expired_rail', (select coalesce(jsonb_agg(x -> 'id'), '[]') from jsonb_array_elements(public.get_bursts()) x where x ->> 'id' = '4c600000-0000-4000-8000-000000000009'));
+select pg_temp.must_fail('expired burst: nobody else can reply to it',
+  $$select public.create_transmission('4c600000-0000-4000-8000-000000000002', 'cs late reply', _parent_id => '4c600000-0000-4000-8000-000000000009')$$, 'not found');
+select pg_temp.must_fail('expired burst: the archive is the author''s only',
+  $$select public.get_story_viewers('4c600000-0000-4000-8000-000000000009')$$, 'only the author');
+select pg_temp.as_user('4c000000-0000-4000-8000-000000000001');
+select pg_temp.keep('ann_expired', public.get_thread('4c600000-0000-4000-8000-000000000009') -> 'post');
+select pg_temp.keep('ann_archive', public.get_my_bursts());
+select pg_temp.keep('ann_expired_viewers', public.get_story_viewers('4c600000-0000-4000-8000-000000000009'));
+select pg_temp.keep('ann_expired_rail', (select coalesce(jsonb_agg(x -> 'id'), '[]') from jsonb_array_elements(public.get_bursts()) x where x ->> 'id' = '4c600000-0000-4000-8000-000000000009'));
+select pg_temp.as_owner();
+select pg_temp.check('expired burst: gone for others (thread, its replies, rail) and no late views',
+  (select (select v from t_out where k = 'cy_expired') = 'null'::jsonb and (select v from t_out where k = 'cy_expired_reply') = 'null'::jsonb
+      and (select v ->> 'recorded' from t_out where k = 'cy_expired_view') = 'false' and (select v from t_out where k = 'cy_expired_rail') = '[]'::jsonb),
+  (select string_agg(k || '=' || left(v::text, 60), ' ') from t_out where k like 'cy_expired%'));
+select pg_temp.check('expired burst: the author keeps it (direct link + archive + viewer list), but not in the rail',
+  (select (select v ->> 'id' from t_out where k = 'ann_expired') = '4c600000-0000-4000-8000-000000000009'
+      and exists (select 1 from jsonb_array_elements((select v -> 'items' from t_out where k = 'ann_archive')) x where x ->> 'id' = '4c600000-0000-4000-8000-000000000009')
+      and (select (v ->> 'count')::int >= 1 from t_out where k = 'ann_expired_viewers')
+      and (select v from t_out where k = 'ann_expired_rail') = '[]'::jsonb));
+
 -- ── summary ─────────────────────────────────────────────────────────────
 select pg_temp.as_owner();
 \pset tuples_only on

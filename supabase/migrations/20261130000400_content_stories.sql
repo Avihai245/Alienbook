@@ -268,14 +268,15 @@ begin
 end $$;
 
 -- ── transmissions triggers ───────────────────────────────────────────────────────────────────────
--- before insert: + replies are never bursts, + image descriptions are normalised and bounded.
+-- before insert: + replies are never bursts and inherit a burst's expiry, + a block with the thread's author
+-- closes the whole thread, + image descriptions are normalised and bounded.
 create or replace function private.transmissions_before_insert() returns trigger
 language plpgsql set search_path = '' as $$
 declare par record; lim integer; u text;
 begin
   -- Thread structure is derived for every writer, including the automation.
   if new.parent_id is not null then
-    select id, root_id, root_author_id, author_id, visibility, community_id, deleted_at, moderation_state
+    select id, root_id, root_author_id, author_id, visibility, community_id, deleted_at, moderation_state, expires_at
       into par from public.transmissions where id = new.parent_id;
     if not found then raise exception 'parent transmission not found or not visible' using errcode = '23503'; end if;
     new.root_id := coalesce(par.root_id, par.id);
@@ -283,6 +284,7 @@ begin
     new.visibility := par.visibility;
     new.community_id := par.community_id;
     new.is_burst := false;              -- only top-level transmissions can be bursts
+    new.expires_at := par.expires_at;   -- replies to a burst disappear with it (expiry is respected in every thread view)
   else
     new.root_id := null;
     new.root_author_id := new.author_id;
@@ -332,7 +334,9 @@ begin
   if new.quote_of is not null and not private.can_view_transmission(new.quote_of, new.author_id) then
     raise exception 'quoted transmission not found' using errcode = '23503';
   end if;
-  if new.is_burst then
+  if new.parent_id is not null then
+    null;                               -- inherited from the parent above
+  elsif new.is_burst then
     new.expires_at := least(coalesce(new.expires_at, now() + interval '24 hours'), now() + interval '7 days');
   else
     new.expires_at := null;
@@ -346,6 +350,12 @@ begin
     perform private.rate_limit('replies', private.recent_count('replies', new.author_id, interval '1 hour'), lim);
     if par.deleted_at is not null or par.moderation_state <> 'visible' then
       raise exception 'this transmission no longer accepts replies' using errcode = '42501';
+    end if;
+    -- A block between the replier and the thread's author closes the whole thread, not only direct replies
+    -- (the parent may be a third being's reply that the blocked being can still see).
+    if new.root_author_id is not null and new.root_author_id <> new.author_id
+       and private.is_blocked_pair(new.author_id, new.root_author_id) then
+      raise exception 'you cannot reply in this thread' using errcode = '42501';
     end if;
     -- Respect the root author's reply setting (privacy_settings.who_can_reply).
     u := private.who_can(new.root_author_id, 'reply');

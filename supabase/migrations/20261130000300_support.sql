@@ -22,14 +22,12 @@
 --   * Advertiser tickets: when the context carries a business_id the requester must be a member of that
 --     business (public.is_business_member(uuid), owned by the Business workstream; looked up with
 --     to_regprocedure so this file works whether or not that migration is applied — without it,
---     business context is refused). Current members of that business may read the ticket and reply to
---     it ("member"); closing, reopening and rating stay with the requester, and only the requester is
---     notified. Membership is checked on every call, so leaving the business ends the access. The
---     requester keeps access to their own ticket.
---   * Staff: super_admin, admin and support work every category. Moderators work the categories
---     'safety' and 'content' only (they decide on reports and content). Analysts get the aggregate
---     admin_support_stats() and nothing else. Staff MFA (aal2 + approved factors) applies through
---     private.admin_require like every other console function.
+--     business context is refused). A ticket stays private to the being who opened it: other members
+--     of the business cannot read it (is_business_member has no notion of who may see billing talk).
+--   * Staff: super_admin, admin and support work the desk. Analysts get the aggregate
+--     admin_support_stats() and nothing else; moderators have no access (reports stay their queue).
+--     Staff MFA (aal2 + approved factors) applies through private.admin_require like every other
+--     console function.
 --   * Privacy: the staff ticket view returns a minimal requester card (no email, no sign-in data, no
 --     direct messages). The email stays behind the existing audited admin_reveal_email.
 --   * Audit: ticket views (once per agent/ticket per 30 minutes), assignment, replies, notes, updates
@@ -37,7 +35,7 @@
 --   * Text is plain text. Subjects are single-line with tag-like sequences removed; message bodies are
 --     stored as typed (control and bidi-override characters removed) and are never rendered as HTML.
 --   * Notifications: staff replies and status changes notify the requester through private.notify
---     (type 'system', payload.ticket_id). Email delivery does not exist (no provider connected).
+--     (type 'system', payload {text, href: '/support/tickets/<id>', ticket_id}). Email delivery does not exist (no provider connected).
 --
 -- Status machine
 --   open     waiting on staff (new request, requester replied, reopened)
@@ -98,7 +96,7 @@ create table if not exists public.support_messages (
   id uuid primary key default gen_random_uuid(),
   ticket_id uuid not null references public.support_tickets(id) on delete cascade,
   author_id uuid references public.profiles(id) on delete set null,
-  author_role text not null check (author_role in ('requester','member','staff','system')),
+  author_role text not null check (author_role in ('requester','staff','system')),
   kind text not null default 'message' check (kind in ('message','note','event')),
   internal boolean not null default false,
   body text check (body is null or char_length(body) between 1 and 5000),
@@ -165,32 +163,19 @@ begin
   return coalesce(ok, false);
 end $$;
 
--- 'requester' | 'member' | null for the caller on this ticket.
-create or replace function private.support_access(t public.support_tickets) returns text
+-- May this being work support tickets (be assigned, reply)?
+create or replace function private.support_is_agent(_uid uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select case when (select auth.uid()) is null then null
-              when t.requester_id = (select auth.uid()) then 'requester'
-              when t.business_id is not null and private.support_is_member(t.business_id) then 'member' end;
+  select _uid is not null and private.has_role(_uid, array['super_admin','admin','support']);
 $$;
 
--- Categories a staff member may work: null = all, '{}' = none.
-create or replace function private.support_scope(_uid uuid) returns text[]
-language sql stable security definer set search_path = '' as $$
-  select case when private.has_role(_uid, array['super_admin','admin','support']) then null::text[]
-              when private.has_role(_uid, array['moderator']) then array['safety','content']
-              else '{}'::text[] end;
-$$;
-
--- Loads (and locks) a ticket for the calling staff member; refuses categories outside their scope.
+-- Loads and locks a ticket for a staff function (the caller's role was checked by admin_require).
 create or replace function private.support_staff_ticket(_id uuid) returns public.support_tickets
 language plpgsql security definer set search_path = '' as $$
-declare t public.support_tickets; scope text[] := private.support_scope((select auth.uid()));
+declare t public.support_tickets;
 begin
   select * into t from public.support_tickets where id = _id for update;
   if t.id is null then raise exception 'support request not found' using errcode = 'P0002'; end if;
-  if scope is not null and not (t.category = any(scope)) then
-    raise exception 'permission denied: moderators handle safety and content requests only' using errcode = '42501';
-  end if;
   return t;
 end $$;
 
@@ -222,24 +207,20 @@ language sql stable security definer set search_path = '' as $$
           'overdue', t.status = 'open' and t.waiting_since is not null
                      and t.waiting_since < now() - make_interval(hours => private.setting_int('support.first_response_target_hours', 24)))
         else jsonb_build_object(
-          'viewer', case when t.requester_id = (select auth.uid()) then 'requester' else 'member' end,
           'answered', t.first_response_at is not null,
-          'unread', t.requester_id = (select auth.uid()) and t.last_staff_reply_at is not null and t.last_staff_reply_at > t.requester_seen_at)
+          'unread', t.last_staff_reply_at is not null and t.last_staff_reply_at > t.requester_seen_at)
         end;
 $$;
 
 -- One thread row. Requester view: no staff identity, public event fields only. Staff view: everything.
-create or replace function private.support_message_json(m public.support_messages, _staff boolean, _requester uuid) returns jsonb
+create or replace function private.support_message_json(m public.support_messages, _staff boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select case when _staff then jsonb_build_object(
       'id', m.id, 'kind', m.kind, 'internal', m.internal, 'author_role', m.author_role, 'body', m.body, 'meta', m.meta,
       'created_at', m.created_at, 'author', case when m.author_id is not null then private.admin_profile_mini(m.author_id) end)
     else jsonb_build_object(
       'id', m.id, 'kind', m.kind, 'body', m.body, 'created_at', m.created_at,
-      'from', case when m.author_role = 'staff' then 'support' when m.author_role = 'system' then 'system'
-                   when m.author_id = (select auth.uid()) then 'you' when m.author_id = _requester then 'requester' else 'member' end,
-      'author_name', case when m.author_role in ('requester','member') and m.author_id is distinct from (select auth.uid())
-                          then (select p.display_name from public.profiles p where p.id = m.author_id) end,
+      'from', case m.author_role when 'staff' then 'support' when 'system' then 'system' else 'you' end,
       'meta', case when m.kind = 'event' then jsonb_strip_nulls(jsonb_build_object('event', m.meta -> 'event', 'from', m.meta -> 'from', 'to', m.meta -> 'to', 'by', m.meta -> 'by'))
                    else '{}'::jsonb end)
     end;
@@ -377,7 +358,8 @@ end $$;
 create or replace function private.support_notify_requester(t public.support_tickets, _event text, _text text, _key text) returns void
 language sql security definer set search_path = '' as $$
   select private.notify(t.requester_id, null, 'system', 'support_ticket', t.id,
-           jsonb_build_object('event', _event, 'ticket_id', t.id, 'ticket_number', t.number, 'text', _text),
+           jsonb_build_object('event', _event, 'ticket_id', t.id, 'ticket_number', t.number, 'text', _text,
+                              'href', '/support/tickets/' || t.id::text),
            'support:' || t.id::text || ':' || _key);
 $$;
 
@@ -385,10 +367,11 @@ $$;
 create or replace function private.support_notify_staff(_staff uuid, t public.support_tickets, _event text, _text text) returns void
 language sql security definer set search_path = '' as $$
   select private.notify(_staff, null, 'system', 'support_ticket', t.id,
-           jsonb_build_object('event', _event, 'staff_ticket_id', t.id, 'ticket_number', t.number, 'text', _text),
+           jsonb_build_object('event', _event, 'staff_ticket_id', t.id, 'ticket_number', t.number, 'text', _text,
+                              'href', '/admin/support/' || t.id::text),
            'support-staff:' || t.id::text || ':' || _event)
    where _staff is not null and _staff is distinct from (select auth.uid())
-     and private.has_role(_staff, array['super_admin','admin','support','moderator']);
+     and private.support_is_agent(_staff);
 $$;
 
 -- The caller's own tickets and the public part of their threads, for the personal data export.
@@ -399,7 +382,7 @@ language sql stable security definer set search_path = '' as $$
            'created_at', t.created_at, 'resolved_at', t.resolved_at, 'closed_at', t.closed_at,
            'satisfaction', t.satisfaction, 'satisfaction_comment', t.satisfaction_comment,
            'messages', (select coalesce(jsonb_agg(jsonb_build_object(
-                           'from', case when m.author_role = 'staff' then 'support' when m.author_id = _uid then 'you' else m.author_role end,
+                           'from', case when m.author_role = 'staff' then 'support' else 'you' end,
                            'kind', m.kind, 'body', m.body, 'created_at', m.created_at) order by m.created_at, m.id), '[]'::jsonb)
                           from public.support_messages m where m.ticket_id = t.id and not m.internal and m.kind = 'message'))
          order by t.created_at), '[]'::jsonb)
@@ -423,7 +406,7 @@ create trigger support_tickets_before_insert before insert on public.support_tic
 create or replace function private.support_messages_before_insert() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if (select auth.uid()) is not null and new.kind = 'message' and new.author_role in ('requester','member') then
+  if (select auth.uid()) is not null and new.kind = 'message' and new.author_role = 'requester' then
     perform private.rate_limit('support replies', private.recent_count('support_messages', new.author_id, interval '1 hour'),
                                private.setting_int('limits.support_messages_per_hour', 30));
   end if;
@@ -434,10 +417,9 @@ create trigger support_messages_before_insert before insert on public.support_me
   for each row execute function private.support_messages_before_insert();
 
 revoke all on function
-  private.support_clean(text, boolean), private.support_is_member(uuid), private.support_access(public.support_tickets),
-  private.support_scope(uuid), private.support_staff_ticket(uuid), private.support_post(uuid, uuid, text, text, boolean, text, jsonb),
+  private.support_clean(text, boolean), private.support_is_member(uuid), private.support_is_agent(uuid), private.support_staff_ticket(uuid), private.support_post(uuid, uuid, text, text, boolean, text, jsonb),
   private.support_reopen_until(public.support_tickets), private.support_ticket_json(public.support_tickets, boolean),
-  private.support_message_json(public.support_messages, boolean, uuid), private.support_requester_card(uuid),
+  private.support_message_json(public.support_messages, boolean), private.support_requester_card(uuid),
   private.support_related(jsonb), private.support_context(jsonb, uuid),
   private.support_notify_requester(public.support_tickets, text, text, text),
   private.support_notify_staff(uuid, public.support_tickets, text, text), private.support_export(uuid),
@@ -478,18 +460,15 @@ declare
 begin
   if v is null then raise exception 'sign in to see your support requests' using errcode = '28000'; end if;
   if f not in ('all','active','done') then raise exception 'unknown filter' using errcode = '22023'; end if;
-  if _business is not null and not private.support_is_member(_business) then
-    raise exception 'you are not a member of this business' using errcode = '42501';
-  end if;
   with page as (
     select t from public.support_tickets t
-     where case when _business is null then t.requester_id = v else t.business_id = _business end
+     where t.requester_id = v and (_business is null or t.business_id = _business)
        and (f = 'all' or (f = 'active' and t.status in ('open','pending')) or (f = 'done' and t.status in ('resolved','closed')))
        and (_before is null or (t.last_message_at, t.id) < (_before, coalesce(_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
      order by t.last_message_at desc, t.id desc limit lim
   )
   select jsonb_agg(private.support_ticket_json(p.t, false) || jsonb_build_object('preview', (
-             select jsonb_build_object('from', case when m.author_role = 'staff' then 'support' when m.author_id = v then 'you' else 'member' end,
+             select jsonb_build_object('from', case when m.author_role = 'staff' then 'support' else 'you' end,
                                        'text', left(regexp_replace(m.body, '\s+', ' ', 'g'), 160))
                from public.support_messages m
               where m.ticket_id = (p.t).id and not m.internal and m.kind = 'message'
@@ -506,43 +485,41 @@ end $$;
 
 create or replace function public.support_get_ticket(_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v uuid := (select auth.uid()); t public.support_tickets; acc text; tj jsonb; until timestamptz;
+declare v uuid := (select auth.uid()); t public.support_tickets; tj jsonb; until timestamptz;
 begin
   if v is null then raise exception 'sign in to see your support requests' using errcode = '28000'; end if;
-  select * into t from public.support_tickets where id = _id;
-  acc := case when t.id is not null then private.support_access(t) end;
-  if acc is null then raise exception 'support request not found' using errcode = 'P0002'; end if;   -- same answer for "not yours"
+  select * into t from public.support_tickets where id = _id and requester_id = v;
+  if t.id is null then raise exception 'support request not found' using errcode = 'P0002'; end if;   -- same answer for "not yours"
   tj := private.support_ticket_json(t, false);
   until := private.support_reopen_until(t);
-  if acc = 'requester' and t.last_staff_reply_at is not null and t.requester_seen_at < t.last_staff_reply_at then
+  if t.last_staff_reply_at is not null and t.requester_seen_at < t.last_staff_reply_at then
     update public.support_tickets set requester_seen_at = now() where id = t.id;
   end if;
   return jsonb_build_object(
     'ticket', tj,
-    'messages', (select coalesce(jsonb_agg(private.support_message_json(m, false, t.requester_id) order by m.created_at, m.id), '[]'::jsonb)
+    'messages', (select coalesce(jsonb_agg(private.support_message_json(m, false) order by m.created_at, m.id), '[]'::jsonb)
                    from public.support_messages m where m.ticket_id = t.id and not m.internal),
     'can', jsonb_build_object(
       'reply', t.status in ('open','pending'),
-      'close', acc = 'requester' and t.status in ('open','pending','resolved'),
-      'reopen', acc = 'requester' and t.status in ('resolved','closed') and until > now(),
-      'rate', acc = 'requester' and t.status in ('resolved','closed') and t.first_response_at is not null));
+      'close', t.status in ('open','pending','resolved'),
+      'reopen', t.status in ('resolved','closed') and until > now(),
+      'rate', t.status in ('resolved','closed') and t.first_response_at is not null));
 end $$;
 
 create or replace function public.support_reply(_id uuid, _body text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v uuid := (select auth.uid()); t public.support_tickets; acc text; b text := private.support_clean(_body, true); mid uuid;
+declare v uuid := (select auth.uid()); t public.support_tickets; b text := private.support_clean(_body, true); mid uuid;
 begin
   if v is null then raise exception 'sign in to reply' using errcode = '28000'; end if;
-  select * into t from public.support_tickets where id = _id for update;
-  acc := case when t.id is not null then private.support_access(t) end;
-  if acc is null then raise exception 'support request not found' using errcode = 'P0002'; end if;
+  select * into t from public.support_tickets where id = _id and requester_id = v for update;
+  if t.id is null then raise exception 'support request not found' using errcode = 'P0002'; end if;
   if t.status not in ('open','pending') then raise exception 'this request is closed — reopen it to add a message' using errcode = '22023'; end if;
   if char_length(b) < 1 then raise exception 'write a message first' using errcode = '22023'; end if;
   if char_length(b) > 5000 then raise exception 'messages are limited to 5000 characters' using errcode = '22001'; end if;
-  mid := private.support_post(t.id, v, acc, 'message', false, b, null);
+  mid := private.support_post(t.id, v, 'requester', 'message', false, b, null);
   update public.support_tickets
      set status = 'open', waiting_since = coalesce(waiting_since, now()), last_message_at = now(), updated_at = now(),
-         requester_seen_at = case when acc = 'requester' then now() else requester_seen_at end
+         requester_seen_at = now()
    where id = t.id returning * into t;
   perform private.support_notify_staff(t.assignee_id, t, 'support_requester_reply', format('New reply on support request #%s', t.number));
   return jsonb_build_object('ok', true, 'message_id', mid, 'status', t.status);
@@ -553,13 +530,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v uuid := (select auth.uid()); t public.support_tickets;
 begin
   if v is null then raise exception 'sign in to continue' using errcode = '28000'; end if;
-  select * into t from public.support_tickets where id = _id for update;
-  if t.id is null or t.requester_id <> v then
-    if t.id is not null and private.support_access(t) = 'member' then
-      raise exception 'only the being who opened this request can close it' using errcode = '42501';
-    end if;
-    raise exception 'support request not found' using errcode = 'P0002';
-  end if;
+  select * into t from public.support_tickets where id = _id and requester_id = v for update;
+  if t.id is null then raise exception 'support request not found' using errcode = 'P0002'; end if;
   if t.status = 'closed' then raise exception 'this request is already closed' using errcode = '22023'; end if;
   perform private.support_post(t.id, v, 'requester', 'event', false, null,
             jsonb_build_object('event', 'status', 'from', t.status, 'to', 'closed', 'by', 'requester'));
@@ -574,13 +546,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v uuid := (select auth.uid()); t public.support_tickets; b text := private.support_clean(_body, true); mid uuid;
 begin
   if v is null then raise exception 'sign in to continue' using errcode = '28000'; end if;
-  select * into t from public.support_tickets where id = _id for update;
-  if t.id is null or t.requester_id <> v then
-    if t.id is not null and private.support_access(t) = 'member' then
-      raise exception 'only the being who opened this request can reopen it' using errcode = '42501';
-    end if;
-    raise exception 'support request not found' using errcode = 'P0002';
-  end if;
+  select * into t from public.support_tickets where id = _id and requester_id = v for update;
+  if t.id is null then raise exception 'support request not found' using errcode = 'P0002'; end if;
   if t.status not in ('resolved','closed') then raise exception 'this request is still open' using errcode = '22023'; end if;
   if private.support_reopen_until(t) <= now() then
     raise exception 'this request can no longer be reopened — please open a new one' using errcode = '22023';
@@ -608,13 +575,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v uuid := (select auth.uid()); t public.support_tickets; c text := nullif(private.support_clean(_comment, true), '');
 begin
   if v is null then raise exception 'sign in to continue' using errcode = '28000'; end if;
-  select * into t from public.support_tickets where id = _id for update;
-  if t.id is null or t.requester_id <> v then
-    if t.id is not null and private.support_access(t) = 'member' then
-      raise exception 'only the being who opened this request can rate it' using errcode = '42501';
-    end if;
-    raise exception 'support request not found' using errcode = 'P0002';
-  end if;
+  select * into t from public.support_tickets where id = _id and requester_id = v for update;
+  if t.id is null then raise exception 'support request not found' using errcode = 'P0002'; end if;
   if t.status not in ('resolved','closed') or t.first_response_at is null then
     raise exception 'you can rate a request once support has answered and it is resolved or closed' using errcode = '22023';
   end if;
@@ -644,8 +606,7 @@ create or replace function public.admin_support_list(_status text default 'activ
                                                      _offset integer default 0, _limit integer default 30)
 returns jsonb language plpgsql stable security definer set search_path = '' set plan_cache_mode = 'force_custom_plan' as $$
 declare
-  v uuid := private.admin_require(array['super_admin','admin','support','moderator']);
-  scope text[] := private.support_scope(v);
+  v uuid := private.admin_require(array['super_admin','admin','support']);
   st text := coalesce(nullif(_status, ''), 'active'); cat text := nullif(_category, ''); asg text := nullif(_assignee, '');
   q text := nullif(btrim(coalesce(_q, '')), ''); qn bigint; qh text; pat text; asg_id uuid;
   lim integer := least(greatest(coalesce(_limit, 30), 1), 100); off integer := greatest(coalesce(_offset, 0), 0);
@@ -668,8 +629,7 @@ begin
   queue := st in ('active','open','pending');
   with page as (
     select t from public.support_tickets t
-     where (scope is null or t.category = any(scope))
-       and (st = 'all' or (st = 'active' and t.status in ('open','pending')) or t.status = st)
+     where (st = 'all' or (st = 'active' and t.status in ('open','pending')) or t.status = st)
        and (cat is null or t.category = cat)
        and (_priority is null or t.priority = _priority)
        and (asg is null or asg = 'any' or (asg = 'me' and t.assignee_id = v) or (asg = 'unassigned' and t.assignee_id is null)
@@ -696,24 +656,21 @@ begin
       'unassigned', count(*) filter (where t.assignee_id is null), 'mine', count(*) filter (where t.assignee_id = v),
       'overdue', count(*) filter (where t.status = 'open' and t.waiting_since < now() - target))
     into counts from public.support_tickets t
-   where t.status in ('open','pending') and (scope is null or t.category = any(scope));
+   where t.status in ('open','pending');
   return jsonb_build_object('items', coalesce(items, '[]'::jsonb), 'counts', counts,
-    'scope', to_jsonb(scope), 'target_hours', private.setting_int('support.first_response_target_hours', 24),
+    'target_hours', private.setting_int('support.first_response_target_hours', 24),
     'next', case when n = lim then jsonb_build_object('offset', off + lim) end);
 end $$;
-comment on function public.admin_support_list(text, text, text, integer, text, boolean, integer, integer) is 'admin-console: support queue (super_admin, admin, support; moderator: safety + content)';
+comment on function public.admin_support_list(text, text, text, integer, text, boolean, integer, integer) is 'admin-console: support queue (super_admin, admin, support)';
 
 create or replace function public.admin_support_get(_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v uuid := private.admin_require(array['super_admin','admin','support','moderator']);
-  scope text[] := private.support_scope(v); t public.support_tickets;
+  v uuid := private.admin_require(array['super_admin','admin','support']);
+  t public.support_tickets;
 begin
   select * into t from public.support_tickets where id = _id;
   if t.id is null then raise exception 'support request not found' using errcode = 'P0002'; end if;
-  if scope is not null and not (t.category = any(scope)) then
-    raise exception 'permission denied: moderators handle safety and content requests only' using errcode = '42501';
-  end if;
   -- Reading a ticket is a sensitive read: audited once per agent and ticket per 30 minutes.
   if not exists (select 1 from public.admin_audit_log a
                   where a.actor_id = v and a.created_at > now() - interval '30 minutes'
@@ -723,14 +680,14 @@ begin
   end if;
   return jsonb_build_object(
     'ticket', private.support_ticket_json(t, true),
-    'messages', (select coalesce(jsonb_agg(private.support_message_json(m, true, t.requester_id) order by m.created_at, m.id), '[]'::jsonb)
+    'messages', (select coalesce(jsonb_agg(private.support_message_json(m, true) order by m.created_at, m.id), '[]'::jsonb)
                    from public.support_messages m where m.ticket_id = t.id),
     'requester', private.support_requester_card(t.requester_id),
     'related', private.support_related(t.context),
     'other_tickets', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'number', o.number, 'subject', o.subject, 'status', o.status,
                                  'category', o.category, 'created_at', o.created_at) order by o.created_at desc)
                                 from (select * from public.support_tickets x
-                                       where x.requester_id = t.requester_id and x.id <> t.id and (scope is null or x.category = any(scope))
+                                       where x.requester_id = t.requester_id and x.id <> t.id
                                        order by x.created_at desc limit 10) o), '[]'::jsonb),
     'reopen_days', private.setting_int('support.reopen_days', 14));
 end $$;
@@ -738,12 +695,11 @@ comment on function public.admin_support_get(uuid) is 'admin-console: support ti
 
 create or replace function public.admin_support_staff()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v uuid := private.admin_require(array['super_admin','admin','support','moderator']);
+declare v uuid := private.admin_require(array['super_admin','admin','support']);
 begin
-  return coalesce((select jsonb_agg(private.admin_profile_mini(s.id) || jsonb_build_object('roles', to_jsonb(private.staff_roles(s.id)),
-                                      'all_categories', private.support_scope(s.id) is null) order by s.handle)
+  return coalesce((select jsonb_agg(private.admin_profile_mini(s.id) || jsonb_build_object('roles', to_jsonb(private.staff_roles(s.id))) order by s.handle)
                      from (select p.id, p.handle from public.profiles p
-                            where p.id in (select r.user_id from public.user_roles r where r.role::text in ('super_admin','admin','support','moderator')
+                            where p.id in (select r.user_id from public.user_roles r where r.role::text in ('super_admin','admin','support')
                                            union select a.id from public.profiles a where a.is_admin)) s), '[]'::jsonb);
 end $$;
 comment on function public.admin_support_staff() is 'admin-console: staff members a support ticket can be assigned to';
@@ -751,17 +707,14 @@ comment on function public.admin_support_staff() is 'admin-console: staff member
 create or replace function public.admin_support_assign(_id uuid, _assignee uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v uuid := private.admin_require(array['super_admin','admin','support','moderator']);
-  t public.support_tickets := private.support_staff_ticket(_id); ascope text[];
+  v uuid := private.admin_require(array['super_admin','admin','support']);
+  t public.support_tickets := private.support_staff_ticket(_id);
 begin
   if _assignee is not distinct from t.assignee_id then
     return jsonb_build_object('ok', true, 'changed', false, 'assignee', case when t.assignee_id is not null then private.admin_profile_mini(t.assignee_id) end);
   end if;
-  if _assignee is not null then
-    ascope := private.support_scope(_assignee);
-    if ascope is not null and not (t.category = any(ascope)) then
-      raise exception 'support requests can only be assigned to staff who handle this topic' using errcode = '22023';
-    end if;
+  if _assignee is not null and not private.support_is_agent(_assignee) then
+    raise exception 'support requests can only be assigned to support staff' using errcode = '22023';
   end if;
   perform private.support_post(t.id, v, 'staff', 'event', true, null,
             jsonb_build_object('event', 'assigned', 'from', private.handle_of(t.assignee_id), 'to', private.handle_of(_assignee)));
@@ -776,7 +729,7 @@ comment on function public.admin_support_assign(uuid, uuid) is 'admin-console: a
 create or replace function public.admin_support_reply(_id uuid, _body text, _status text default 'pending')
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v uuid := private.admin_require(array['super_admin','admin','support','moderator']);
+  v uuid := private.admin_require(array['super_admin','admin','support']);
   t public.support_tickets := private.support_staff_ticket(_id);
   b text := private.support_clean(_body, true); st text := coalesce(nullif(_status, ''), 'pending'); mid uuid; prev text;
 begin
@@ -812,7 +765,7 @@ comment on function public.admin_support_reply(uuid, text, text) is 'admin-conso
 create or replace function public.admin_support_note(_id uuid, _body text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v uuid := private.admin_require(array['super_admin','admin','support','moderator']);
+  v uuid := private.admin_require(array['super_admin','admin','support']);
   t public.support_tickets := private.support_staff_ticket(_id); b text := private.support_clean(_body, true); mid uuid;
 begin
   if char_length(b) < 1 then raise exception 'write a note first' using errcode = '22023'; end if;
@@ -827,7 +780,7 @@ comment on function public.admin_support_note(uuid, text) is 'admin-console: sta
 create or replace function public.admin_support_update(_id uuid, _status text default null, _priority integer default null, _category text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v uuid := private.admin_require(array['super_admin','admin','support','moderator']);
+  v uuid := private.admin_require(array['super_admin','admin','support']);
   t public.support_tickets := private.support_staff_ticket(_id);
   st text := nullif(_status, ''); cat text := nullif(_category, ''); changes jsonb := '{}'::jsonb; prev text := t.status;
 begin
@@ -877,7 +830,7 @@ comment on function public.admin_support_update(uuid, text, integer, text) is 'a
 create or replace function public.admin_support_stats(_days integer default 30)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
-  v uuid := private.admin_require(array['super_admin','admin','support','moderator','analyst']);
+  v uuid := private.admin_require(array['super_admin','admin','support','analyst']);
   d integer := least(greatest(coalesce(_days, 30), 1), 365); since timestamptz;
   target_h integer := private.setting_int('support.first_response_target_hours', 24);
   backlog jsonb; fr jsonb; res jsonb; sat jsonb; vol jsonb;
@@ -921,11 +874,11 @@ begin
     'resolved_in_window', res -> 'n',
     'first_response', fr, 'resolution', res, 'satisfaction', sat);
 end $$;
-comment on function public.admin_support_stats(integer) is 'admin-console: aggregate support metrics (all staff roles incl. analyst; no personal data)';
+comment on function public.admin_support_stats(integer) is 'admin-console: aggregate support metrics (super_admin, admin, support, analyst; no personal data)';
 
 create or replace function public.admin_support_macros()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v uuid := private.admin_require(array['super_admin','admin','support','moderator']);
+declare v uuid := private.admin_require(array['super_admin','admin','support']);
 begin
   return coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'title', m.title, 'body', m.body, 'category', m.category,
                              'updated_at', m.updated_at, 'updated_by', private.handle_of(coalesce(m.updated_by, m.created_by))) order by lower(m.title))
