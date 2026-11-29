@@ -97,9 +97,13 @@ select pg_temp.check('feed items carry rank_reason; the followed being''s post s
   (select x ->> 'rank_reason' from jsonb_array_elements(public.get_feed('best', 50) -> 'items') x where x ->> 'id' = '44000000-0000-4000-8000-000000000001') = 'following');
 
 -- ── 2. first impressions for new posts / new voices ─────────────────────
-select pg_temp.check('a brand-new being''s first post (0 engagement) gets an exploration slot near the top',
-  pg_temp.pos_of('40000000-0000-4000-8000-000000000001', '44000000-0000-4000-8000-000000000003') <= 16,
-  pg_temp.pos_of('40000000-0000-4000-8000-000000000001', '44000000-0000-4000-8000-000000000003')::text);
+-- (fixed positions depend on how many other fresh low-exposure posts exist, so check the mechanism itself)
+select pg_temp.check('a brand-new being''s first post (0 engagement) is promoted into an exploration slot, far above its organic rank',
+  (select (f.parts ->> 'explore_rank') is not null and f.pos < (f.parts ->> 'main_rank')::numeric / 2
+     from private.for_you('40000000-0000-4000-8000-000000000001', false, true) f where (f.post).id = '44000000-0000-4000-8000-000000000003'),
+  (select f.parts::text from private.for_you('40000000-0000-4000-8000-000000000001', false, true) f where (f.post).id = '44000000-0000-4000-8000-000000000003'));
+select pg_temp.check('exploration slots appear every N positions (slot 1 is at position ≤ N)',
+  (select min(x.rn) <= 8 from (select row_number() over (order by f.pos) rn, f.reason from private.for_you('40000000-0000-4000-8000-000000000001', false, false) f) x where x.reason = 'new_voice'));
 select pg_temp.check('…and is labelled new_voice',
   (select f.reason from private.for_you('40000000-0000-4000-8000-000000000001', false, false) f where (f.post).id = '44000000-0000-4000-8000-000000000003') = 'new_voice');
 

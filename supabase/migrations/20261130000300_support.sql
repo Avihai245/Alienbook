@@ -355,6 +355,7 @@ begin
 end $$;
 
 -- In-app notification to the requester. One row per event so a second reply is never swallowed.
+-- The text continues the subject the app renders for entity_type 'support_ticket' ("Alienbook Support replied to …").
 create or replace function private.support_notify_requester(t public.support_tickets, _event text, _text text, _key text) returns void
 language sql security definer set search_path = '' as $$
   select private.notify(t.requester_id, null, 'system', 'support_ticket', t.id,
@@ -536,7 +537,8 @@ begin
   perform private.support_post(t.id, v, 'requester', 'event', false, null,
             jsonb_build_object('event', 'status', 'from', t.status, 'to', 'closed', 'by', 'requester'));
   update public.support_tickets
-     set status = 'closed', closed_at = now(), closed_by = 'requester', waiting_since = null, updated_at = now(), requester_seen_at = now()
+     set status = 'closed', closed_at = now(), closed_by = 'requester', resolved_at = coalesce(resolved_at, now()),
+         waiting_since = null, updated_at = now(), requester_seen_at = now()
    where id = t.id returning * into t;
   return jsonb_build_object('ok', true, 'status', t.status);
 end $$;
@@ -756,8 +758,8 @@ begin
   perform private.admin_audit('support_reply', 'support_ticket', t.id::text,
             jsonb_build_object('number', t.number, 'message_id', mid, 'length', char_length(b), 'status', st, 'previous_status', prev));
   perform private.support_notify_requester(t, 'support_reply',
-            case when st = 'resolved' then format('Support answered your request “%s” and marked it resolved', t.subject)
-                 else format('Support replied to your request “%s”', t.subject) end, mid::text);
+            case when st = 'resolved' then format('answered your request “%s” and marked it resolved', t.subject)
+                 else format('replied to your request “%s”', t.subject) end, mid::text);
   return jsonb_build_object('ok', true, 'message_id', mid, 'status', t.status);
 end $$;
 comment on function public.admin_support_reply(uuid, text, text) is 'admin-console: reply to the requester on a support ticket (notifies them, audited)';
@@ -818,9 +820,9 @@ begin
   perform private.admin_audit('support_update', 'support_ticket', t.id::text, jsonb_build_object('number', t.number, 'changes', changes));
   if changes ? 'status' and (st in ('resolved','closed') or prev in ('resolved','closed')) then
     perform private.support_notify_requester(t, 'support_status',
-              case st when 'resolved' then format('Support marked your request “%s” as resolved', t.subject)
-                      when 'closed' then format('Support closed your request “%s”', t.subject)
-                      else format('Support reopened your request “%s”', t.subject) end,
+              case st when 'resolved' then format('marked your request “%s” as resolved', t.subject)
+                      when 'closed' then format('closed your request “%s”', t.subject)
+                      else format('reopened your request “%s”', t.subject) end,
               'status:' || st || ':' || extract(epoch from now())::bigint::text);
   end if;
   return jsonb_build_object('ok', true, 'changed', true, 'ticket', private.support_ticket_json(t, true));
