@@ -120,9 +120,9 @@ async function open(browser: Browser, who: { email: string; password: string }) 
 async function close(key: string) { const p = P[key]; delete P[key]; if (p) await p.context().close().catch(() => undefined); }
 const dbArr = (a: string[] | undefined, t: "text" | "uuid") => (a?.length ? `array[${a.map(lit).join(",")}]::${t}[]` : `'{}'::${t}[]`);
 const csv = (q: string) => sql(q).split("\n").filter(Boolean);
-/** A dialog moves focus to its first control (the header's Close button) 30 ms after opening; type only after that, as a
- *  person would — keys typed before it could land on Close (a space would close the dialog). */
-const settled = (dlg: Locator) => expect(dlg.getByRole("button", { name: "Close" }).first()).toBeFocused();
+/** A dialog moves focus inside itself (its first field, else its first button) 30 ms after opening; type only after that, as
+ *  a person would — keys typed before it could land elsewhere. */
+const settled = (dlg: Locator) => expect.poll(() => dlg.evaluate((d) => d.contains(document.activeElement) && document.activeElement !== d), { timeout: 15_000 }).toBe(true);
 
 function totp(secret: string) {
   const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = "";
