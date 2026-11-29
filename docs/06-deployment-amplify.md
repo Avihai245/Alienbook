@@ -20,6 +20,24 @@
 
 **Status:** this environment has no AWS access, so the Amplify app, existing branches, domain, IAM and build logs could not be inspected or changed (BLOCKED). The build itself is verified locally with `npm run build`.
 
+## Connecting the existing Amplify app (owner checklist)
+The repository is ready for the Amplify app that already exists. In the Amplify console:
+1. **App settings → General**: platform **Web Compute** (SSR; not "Web" static hosting). Build image: Amazon Linux 2023 (default).
+   The build spec is `amplify.yml` in the repository (Amplify picks it up automatically; do not override it in the console).
+2. **Branches**: connect `main` (production). Optionally `staging` with its own variables pointing at a staging Supabase project.
+3. **Environment variables** (per branch): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the publishable key),
+   `NEXT_PUBLIC_SITE_URL` (the https address of the site, e.g. the Amplify domain or your custom domain).
+   **Do not add any secret** (service_role / `sb_secret_…`): the build refuses to run if one is configured.
+4. **First build**: the `preBuild` step runs `scripts/amplify-check-env.sh`, which **stops the build** with a clear message if a
+   variable is missing, is not https, is a secret key, or a service-role variable is present. Fix the variable and redeploy.
+5. After the deploy: add the Amplify domain (and custom domain) to Supabase **Auth → URL configuration** (Site URL + redirect
+   URLs `/auth/callback`, `/auth/reset`), then run the smoke test in step 7 of the deployment plan below.
+
+What was verified without AWS (`scripts/qa/amplify-sim.sh`): a clean clone runs exactly the `amplify.yml` commands (Node 22,
+`npm ci`, env check, `.env.production`, typecheck, build); the compute artifact is ~21 MB (limit 220 MB); `next start` serves
+every route; security headers, CSP `connect-src` with the Supabase origin, `no-store`/`noindex` on private areas, the `/admin`
+404 gate (also with a forged pass), SSR HTML with JSON-LD on public posts/profiles, robots and sitemap with the site URL.
+
 ## Supabase settings to confirm (dashboard; not reachable from this environment)
 1. Auth → URL configuration: Site URL = production domain; Redirect URLs include `https://<domain>/auth/callback`, `https://<domain>/auth/reset` (and the staging domain).
 2. Auth → Password security: enable **Leaked password protection**, min length 8.
@@ -36,7 +54,7 @@
 3. **Production DB — phase A** (backward compatible; the old site keeps working): apply migrations in order `000001, 000100, 000200, 000300, 000400, 000500, 000600, 000700, 000710, 000720, 000730, 000740, 000750, 000800, 000810, 000820` (Supabase SQL editor / `supabase db push` / MCP `apply_migration`). Verify the daily automation's next run (around 14:30 UTC) still inserts rows (Admin → Automation).
 4. **Production web**: merge to `main` → Amplify builds and deploys the new site.
 5. **Production DB — phase B**: immediately after the new site is live, apply `000900` (profile column privileges, server-only notifications, signup hardening) and `000910` (direct conversation/poll inserts revoked, storage listing limited to the owner's folder, legacy karma/role RPCs revoked, votes/award gifts private).
-   Then the platform-completion migrations, in order: `20261130000100_ranking_v2`, `000200_business_ads`, `000300_support`, `000400_content_stories`, `000500_personal_area`, `000600_messaging_keys`, `000700_admin_v2`, `000800_phase2_security`. They change ads tables and RPCs, feed ranking, storage policies and column grants that only the new site uses, so they ship together with it. Keep `features.ads = false` until the owner has reviewed `docs/04-business-ads.md` (no payment provider is connected). Set `media.public_origin` (app_settings) to the project URL if a custom API domain is used.
+   Then the platform-completion migrations, in order: `20261130000100_ranking_v2`, `000200_business_ads`, `000300_support`, `000400_content_stories`, `000500_personal_area`, `000600_messaging_keys`, `000700_admin_v2`, `000800_phase2_security`, then `20261201000100_rls_sweep_fixes`, `20261201000200_ads_fixes`, `20261201000300_moderation_privacy`. They change ads tables and RPCs, feed ranking, storage policies and column grants that only the new site uses, so they ship together with it. Keep `features.ads = false` until the owner has reviewed `docs/04-business-ads.md` (no payment provider is connected). Set `media.public_origin` (app_settings) to the project URL if a custom API domain is used.
 6. **Deploy Edge Function** `link-preview` (`supabase functions deploy link-preview`) and set `ALLOWED_ORIGINS`.
 7. **Smoke test** (10 min): sign in with an existing account, post/reply/react/follow, DM, open a protected profile in a private window, check Admin → Dashboard counts vs. step-1 counts.
 
@@ -45,6 +63,6 @@
 |---|---|---|
 | Frontend bug | Amplify → redeploy previous build (one click) | none |
 | Phase B breaks the old site (if rolled back to it) | run `supabase/rollback/20261129000910_*.down.sql` then `…000900_*.down.sql` | none |
-| Serious DB regression | run rollbacks in reverse order: 20261130000800 → 700 → 600 → 500 → 400 → 300 → 200 → 100, then 910 → 900 → 820 → 810 → 800 → 750 → 740 → 730 → 720 → 710 → 700 → 600 → 500 → 400 → 300 → 200 → 100 → 000001 | none — rollbacks restore behaviour and keep new tables/columns |
+| Serious DB regression | run rollbacks in reverse order: 20261201000300 → 200 → 100, then 20261130000800 → 700 → 600 → 500 → 400 → 300 → 200 → 100, then 910 → 900 → 820 → 810 → 800 → 750 → 740 → 730 → 720 → 710 → 700 → 600 → 500 → 400 → 300 → 200 → 100 → 000001 | none — rollbacks restore behaviour and keep new tables/columns |
 | Data corruption | Supabase point-in-time restore to the step-1 backup | loses writes after the backup → last resort |
 Rollback rehearsal results: `docs/reports/migration-rehearsal.md`.
