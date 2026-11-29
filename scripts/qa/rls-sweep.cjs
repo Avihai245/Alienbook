@@ -171,10 +171,10 @@ function loadCatalog() {
   const buckets = sqlJson(`select id, public from storage.buckets order by id`);
   const byTable = {};
   for (const t of tables) byTable[`${t.s}.${t.t}`] = { ...t, cols: [], fks: {}, pk: [], policies: [] };
-  for (const c of cols) byTable[`${c.s}.${c.t}`] && byTable[`${c.s}.${c.t}`].cols.push(c);
+  for (const c of cols) byTable[`${c.s}.${c.t}`]?.cols.push(c);
   for (const f of fks) if (byTable[`public.${f.t}`]) byTable[`public.${f.t}`].fks[f.c] = `${f.rs}.${f.rt}`;
   for (const k of pks) if (byTable[`public.${k.t}`]) byTable[`public.${k.t}`].pk = k.cols;
-  for (const p of policies) byTable[`${p.s}.${p.t}`] && byTable[`${p.s}.${p.t}`].policies.push(p);
+  for (const p of policies) byTable[`${p.s}.${p.t}`]?.policies.push(p);
   for (const f of funcs) {
     const modes = f.argmodes.length ? f.argmodes : Array(f.argtypes.length).fill("i");
     f.inArgs = [];
@@ -184,7 +184,6 @@ function loadCatalog() {
   return CAT;
 }
 const userCol = (T, c) => ["auth.users", "public.profiles"].includes(T.fks[c]);
-const tableKey = (name) => (name.includes(".") ? name : `public.${name}`);
 
 // ── reviewed allow-lists (each entry must say why) ──
 // SELECT policies whose USING is literally true: public catalogs / public profile data.
@@ -855,7 +854,7 @@ function labelOf(x) { if (typeof x !== "string") return short(x, 30); for (const
 
 // Visibility paths of the followers-only post (and the other private objects) + positive controls.
 async function visibilityProbes() {
-  const { A, B, C } = P; const K = S.K;
+  const { A, C } = P; const K = S.K;
   const personas = [ANONP, ...Object.values(P)];
   const kinds = ["best", "foryou", "hot", "top", "rising", "latest", "following", "bookmarks", "media", "tag", "hashtag", "community",
     "profile_posts", "profile_replies", "profile_media", "profile_likes"];
@@ -1086,7 +1085,7 @@ async function attemptInsert(tbl, T, actor, row, label, expectAllowed) {
 }
 
 async function writeProbes() {
-  const { A, B, ADV, M, C } = P;
+  const { A, B, ADV, M } = P;
   const tables = CAT.tables.filter((t) => t.s === "public");
   for (const t of tables) {
     const T = CAT.byTable[`public.${t.t}`]; const rule = RULES[t.t] || {};
