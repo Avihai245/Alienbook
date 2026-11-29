@@ -4,7 +4,8 @@
 // LOCAL STACK ONLY — creates a throwaway being and business and removes them.
 import { test, expect, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { cleanupUsers, lit, newUser, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
+import { API, ANON } from "./helpers";
+import { cleanupUsers, jwtOf, lit, newUser, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
 
 test.describe.configure({ timeout: 900_000 });
 test.use({ actionTimeout: 90_000, navigationTimeout: 180_000 });
@@ -51,7 +52,16 @@ test.afterAll(async () => {
         delete from notifications where type = 'business' and entity_id = ${lit(biz)}; commit;`);
     } catch (e) { console.warn("business cleanup failed", String(e).slice(0, 300)); }
   }
-  try { sql(`delete from storage.objects where bucket_id = 'post-media' and owner_id::text = ${lit(adv?.id ?? "")}`); } catch { /* none */ }
+  // the uploaded ad image: through the Storage API as its owner (direct deletes from storage tables are refused)
+  if (adv) {
+    const names = sql(`select name from storage.objects where bucket_id = 'post-media' and owner_id::text = ${lit(adv.id)}`).split("\n").filter(Boolean);
+    if (names.length) {
+      try {
+        const jwt = await jwtOf(adv);
+        await fetch(`${API}/storage/v1/object/post-media`, { method: "DELETE", headers: { apikey: ANON, Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: names }) });
+      } catch (e) { console.warn("storage cleanup failed", String(e).slice(0, 200)); }
+    }
+  }
   cleanupUsers();
 });
 
