@@ -133,16 +133,17 @@ export function BeingStudio() {
     // on devices without GPU-accelerated canvas.
     // Frame budget: drawing may use at most ~25% of the main thread. A device without GPU-accelerated canvas, where one
     // filtered frame can take hundreds of milliseconds, gets fewer frames instead of a page that stops responding.
-    let last = -Infinity, cost = 0;
+    // The filter and shadows are rasterised when the frame is painted, after draw() returns, so the cost is measured as the
+    // time from a draw to the next animation frame, minus one normal frame (~17 ms).
+    let last = -Infinity, drewAt = 0, cost = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      if (drewAt) { const extra = Math.max(0, now - drewAt - 17); cost = cost ? cost * 0.7 + extra * 0.3 : extra; drewAt = 0; }
       const still = reduce && !burn.current;
       if (now - last < Math.max(still ? 250 : 1000 / 30, cost * 4) - 1) return;
       last = now;
-      const start = performance.now();
       draw(x, still ? 1.2 : (now - t0) / 1000, burn.current);
-      const took = performance.now() - start;
-      cost = cost ? cost * 0.8 + took * 0.2 : took;
+      drewAt = performance.now();
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
