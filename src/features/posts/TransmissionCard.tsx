@@ -4,8 +4,7 @@ import { useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, TrendingUp, Star, Timer, EyeOff, Eye, Share2, Archive,
-} from "lucide-react";
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, TrendingUp, Star, Timer, EyeOff, Eye, Share2, Archive, BarChart3 } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -200,6 +199,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       { icon: Eye, label: "See who viewed", cls: item, click: close(() => setViewersOpen(true)) },
       { icon: Archive, label: "Burst archive", cls: item, click: close(() => router.push("/stories/archive")) },
     ] : []),
+    ...(!post.deleted ? [{ icon: BarChart3, label: "View insights", cls: item, click: close(() => router.push(`/insights/post/${post.id}`)) }] : []),
     { icon: Trash2, label: "Delete", cls: red, click: close(() => setDialog("delete")) },
     { icon: LinkIcon, label: "Copy link", cls: item, divider: true, click: close(copy) },
   ] : [
