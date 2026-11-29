@@ -27,7 +27,8 @@ const ANON = process.env.E2E_SUPABASE_ANON_KEY || envRaw.NEXT_PUBLIC_SUPABASE_AN
 const OUT = process.env.E2E_OUT || path.join(os.tmpdir(), "alienbook-dead-clicks");
 const ONLY = (process.env.PERSONAS || "guest,being,advertiser,staff").split(",");
 const WIDTHS = (process.env.WIDTHS || "1440,390").split(",").map(Number);
-const ROUTE_RE = process.env.ROUTES ? new RegExp(process.env.ROUTES) : null;   // e.g. ROUTES="^/(feed|explore)$" for a partial run
+const ROUTE_RE = process.env.ROUTES ? new RegExp(process.env.ROUTES) : null;
+const dbg = (...a) => { if (process.env.DC_DEBUG) console.error(new Date().toISOString().slice(11, 23), ...a); };   // DC_DEBUG=1: step timing to stderr   // e.g. ROUTES="^/(feed|explore)$" for a partial run
 fs.mkdirSync(OUT, { recursive: true });
 if (!/127\.0\.0\.1|localhost/.test(API) || !/localhost|127\.0\.0\.1/.test(BASE)) throw new Error("refusing: local stack only");
 
@@ -208,7 +209,9 @@ async function main() {
           rec.status = await goto(route);
           const measure = async (el, reopen) => {
             const loc = page.locator(`[data-dc="${el.id}"]`).first();
+            dbg("measure", JSON.stringify(el.name), "visible?");
             if (!(await loc.isVisible().catch(() => false))) return "gone";
+            dbg("  base window");
             await page.evaluate(() => { window.__ab.mode = "base"; window.__ab.base = new WeakSet(); });
             await page.waitForTimeout(350);
             const before = await page.evaluate((id) => ({ url: location.href, clip: window.__ab.clip, open: window.__ab.open, share: window.__ab.share, focus: document.activeElement && document.activeElement.getAttribute("data-dc"),
@@ -216,7 +219,9 @@ async function main() {
             await page.evaluate(() => { window.__ab.mode = "measure"; window.__ab.hits = 0; });
             const r0 = reqs, d0 = dialogs, w0 = downloads;
             let clickErr = null;
+            dbg("  click");
             await loc.click({ timeout: 4000 }).catch((e) => { clickErr = String(e); });
+            dbg("  clicked", clickErr ? "(error)" : "");
             if (clickErr) {
               if (/intercepts pointer events/.test(clickErr)) return "blocked:" + (clickErr.match(/<[^>]+>/)?.[0] ?? "").slice(0, 120);
               return "gone";
@@ -226,7 +231,9 @@ async function main() {
               // the element's own state (selected / pressed / expanded / checked / class) changed — independent of the background-noise filter
               self: (() => { const e = document.querySelector(`[data-dc="${b.id}"]`); const now = e ? ["aria-selected", "aria-pressed", "aria-expanded", "aria-checked", "class"].map((a) => e.getAttribute(a)).join("|") : "gone"; return now !== b.own; })() }), { ...before, id: el.id }).catch(() => ({ url: true }));
             await page.waitForTimeout(600);
+            dbg("  effect?");
             let e = await effect();
+            dbg("  effect", JSON.stringify(e));
             let any = e.url || e.self || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0;
             if (!any) { await page.waitForTimeout(1400); e = await effect(); any = e.url || e.self || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0; }
             await page.evaluate(() => { window.__ab.mode = "off"; }).catch(() => undefined);
