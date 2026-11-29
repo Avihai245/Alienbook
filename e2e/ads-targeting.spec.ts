@@ -83,10 +83,20 @@ async function being(key: string): Promise<QaUser> {
  *  can switch delivery off in the middle of this run, so every feed visit re-asserts it (idempotent, restored in afterAll). */
 const adsOn = () => sql(`update app_settings set value = 'true' where key = 'features.ads' and value <> 'true'::jsonb`);
 
-/** page.goto that survives the dev server dropping a connection while it recompiles (shared, busy machine). */
+/** page.goto that survives the dev server dropping a connection while it recompiles (shared, busy machine), and waits until
+ *  the signed-in app has hydrated: until then the server-rendered shell shows the guest "Sign in to join" card and a spinner.
+ *  On this loaded machine hydration occasionally stalls past a minute while other agents make the dev server compile; one
+ *  reload gets it going again (test-only flakiness — a real lost session would keep the guest card and fail here). */
 async function go(page: Page, url: string) {
   for (let i = 0; ; i++) {
-    try { return await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180_000 }); } catch (e) {
+    try {
+      const r = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180_000 });
+      try { await expect(page.getByRole("link", { name: "Sign in to join" })).toHaveCount(0, { timeout: 90_000 }); } catch (e) {
+        if (i >= 2) throw e;
+        continue;
+      }
+      return r;
+    } catch (e) {
       if (i >= 2 || !/ERR_CONNECTION_(RESET|REFUSED)|ERR_EMPTY_RESPONSE|ECONNRESET|ERR_ABORTED|frame was detached/.test(String(e))) throw e;
       await page.waitForTimeout(5_000);
     }
@@ -534,7 +544,9 @@ test("targeting: six campaigns through the 5-step flow; estimated reach equals t
   await page.getByRole("button", { name: "New audience" }).click();
   const modal = page.getByRole("dialog", { name: "New audience" });
   await expect(modal.getByRole("button", { name: "Save audience" })).toBeDisabled();       // a name is required
-  await modal.getByLabel("Name").fill(SAVED);
+  // typed key by key like a person: the dialog must keep focus in the field (it used to jump to Close after one character)
+  await modal.getByLabel("Name").pressSequentially(SAVED, { delay: 20 });
+  await expect(modal.getByLabel("Name")).toHaveValue(SAVED);
   await lineage(page);
   await place(page);
   await expectReach(modal, bizA, { sp: ["lyran"], lo: [LOC] });
@@ -629,7 +641,8 @@ test("delivery: matched established viewers only — not other, opted-out, brand
       await P.vp.getByRole("menuitem", { name: "Report ad" }).click();
       const dlg = P.vp.getByRole("dialog", { name: "Report this ad" });
       await dlg.getByRole("radio", { name: "Scam or fraud" }).check();
-      await dlg.getByLabel("Details (optional)").fill(`adt report ${S}`);
+      await dlg.getByLabel("Details (optional)").pressSequentially(`adt report ${S}`, { delay: 20 });
+      await expect(dlg.getByLabel("Details (optional)")).toHaveValue(`adt report ${S}`);
       await dlg.getByRole("button", { name: "Send report" }).click();
       await expect(dlg).toHaveCount(0, { timeout: 60_000 });
       await expect(P.vp.getByText("Thanks — our team will review this ad")).toBeVisible();
@@ -992,7 +1005,9 @@ test("Business Manager: every button per role (owner, admin, advertiser, analyst
       await cap.getByLabel("Maximum total spend (USD)").fill("0.5");
       await cap.getByRole("button", { name: "Save" }).click();
       await expect(cap.getByText("Enter at least $1.00, or leave it empty for no cap.")).toBeVisible();
-      await cap.getByLabel("Maximum total spend (USD)").fill("250");
+      await cap.getByLabel("Maximum total spend (USD)").fill("");
+      await cap.getByLabel("Maximum total spend (USD)").pressSequentially("250", { delay: 30 });
+      await expect(cap.getByLabel("Maximum total spend (USD)")).toHaveValue("250");
       await cap.getByRole("button", { name: "Save" }).click();
       await expect(cap).toHaveCount(0, { timeout: 60_000 });
       await expect(page.getByText("$250.00", { exact: true })).toBeVisible({ timeout: 60_000 });

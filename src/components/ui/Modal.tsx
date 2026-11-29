@@ -7,15 +7,21 @@ export function Modal({ open, onClose, title, children, width = 600, footer, lab
   open: boolean; onClose: () => void; title?: string; children: ReactNode; width?: number; footer?: ReactNode; labelledBy?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Callers pass inline onClose functions. The open/close effect below must run once per opening, not on every parent
+  // render: re-running it restored focus to the element focused before the dialog opened and then moved it to the Close
+  // button 30 ms later — after every keystroke in a field whose state lives in the parent (only the first character
+  // was typed; Enter in a field could then "click" Close and discard the dialog).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
     document.addEventListener("keydown", onKey);
     const t = setTimeout(() => ref.current?.querySelector<HTMLElement>("[autofocus],textarea,input,button")?.focus(), 30);
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); clearTimeout(t); document.body.style.overflow = ""; prev?.focus?.(); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ab-muted/40 md:pt-[5vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

@@ -220,16 +220,31 @@ const REVIEWED_WRITES = {
 const LEGACY_SEARCH_PATH = new Set(["bump_ai_usage", "cosmic_community_standing", "cosmic_karma", "cosmic_karma_breakdown", "cosmic_karma_leaderboard", "cosmic_karma_rising",
   "has_role", "is_community_mod", "is_conversation_creator", "is_conversation_member", "post_view_count", "purchase_space_item", "rank_feed", "record_post_view", "transmission_score", "user_karma"]);
 // Columns that would be sensitive if readable; each grant must be justified (owner-only rows are verified by the read probes).
-const SENSITIVE_COL = /(^|_)(email|phone|ip|ip_address|user_agent|secret|token|password|hash|ciphertext|tax_id|legal_name|billing_|stripe|device_key|starseeds_balance|invite_code|referred_by|suspended_until|status_reason|last_active_at|is_admin|reach_|reputation)/;
+const SENSITIVE_COL = /^(?:.*_)?(?:email|phone|ip|ip_address|user_agent|ua|secret|token|password|hash|auth_hash|ciphertext|tax_id|legal_name|billing_[a-z]+|stripe(?:_[a-z]+)?|device_key|starseeds_balance|invite_code|referred_by|suspended_until|status_reason|last_active_at|is_admin|reach_[a-z]+|reputation)(?:_.*)?$/;
 const STAFF_COL = /^(moderated_by|reviewed_by|resolved_by|assigned_to|decided_by|assignee_id|reviewer_id|actor_id|reach_set_by|updated_by)$/;
+// staff workflow columns that are not meant for the being the row is about (decision_note of an appeal IS meant for the appellant)
+const STAFF_INTERNAL = new Set(["reports.priority", "reports.resolution_note"]);
+// private functions that stay executable by API roles on purpose
+const PRIVATE_EXEC_ALLOW = { recent_count: "read-only rate-limit counter used by SECURITY INVOKER BEFORE INSERT triggers (needs EXECUTE as the caller)" };
+// Real findings that are reported but deliberately not fixed by 20261201000100 (see the report). They still fail the run
+// unless RLS_ALLOW_KNOWN=1 — set it only while the finding is tracked.
+const KNOWN_OPEN = [
+  { id: "RLS-SWEEP-3 (phase-2 L-4 residual)", match: (x) => /transmissions\.moderated_by/.test(`${x.where || ""} ${x.what || ""}`),
+    why: "transmissions.moderated_by is readable through the table SELECT grant; a column grant would break SECURITY INVOKER RPCs that read whole rows (get_feed…), so the fix needs the value moved out of the table" },
+];
 const SENSITIVE_ALLOW = {
   "messages.ciphertext": "end-to-end encrypted payload; conversation members only (RLS, verified by read probes)",
   "neural_credentials.email": "the owner's own credential row only (RLS, verified)", "neural_credentials.device_key": "owner-only (RLS, verified)",
   "businesses.status_reason": "members see why their business was suspended", "ad_ledger.balance_after_cents": "billing roles only (RLS, verified)",
+  "privacy_settings.find_by_email": "a boolean preference on the owner's own row (RLS, verified)",
+  "purchases.stripe_payment_id": "the buyer's own payment reference, owner-only rows (RLS, verified)",
 };
 const STAFF_COL_ALLOW = {
   "community_bans.banned_by": "community moderator (not platform staff), visible to the banned being and the community's mods",
+  "notifications.actor_id": "the being who followed/replied/reacted; staff and system notifications are sent with actor null (admin_* call private.notify(…, null, 'system', …))",
 };
+// a role can read a table's rows only if RLS is off or some SELECT/ALL policy applies to it
+const readableBy = (T, role) => !T.rls || T.policies.some((p) => ["SELECT", "ALL"].includes(p.cmd) && (p.roles.includes(role) || p.roles.includes("public")));
 
 function catalogChecks() {
   const { tables, byTable, funcs, schemaCreate, buckets } = CAT;
@@ -280,9 +295,10 @@ function catalogChecks() {
     for (const c of T.cols) for (const role of ["anon", "authenticated"]) {
       if (!c.priv[role].sel) continue;
       const k = `${T.t}.${c.c}`;
-      if (STAFF_COL.test(c.c) || k === "announcements.created_by") {
-        if (STAFF_COL_ALLOW[k]) continue;
-        cfail("staff-identity-column", k, `${role} can read the staff member behind this row (${T.policies.filter((p) => p.cmd === "SELECT" || p.cmd === "ALL").map((p) => p.name).join("; ") || "no select policy"})`);
+      if (!readableBy(T, role)) { if (STAFF_COL.test(c.c) || SENSITIVE_COL.test(c.c)) R.catalog.info.push({ check: "column-grant-no-policy", what: `${k} (${role})`, detail: "granted but no SELECT policy for this role: unreadable" }); continue; }
+      if (STAFF_COL.test(c.c) || k === "announcements.created_by" || STAFF_INTERNAL.has(k)) {
+        if (STAFF_COL_ALLOW[k]) { R.catalog.info.push({ check: "staff-identity-column", what: `${k} (${role})`, detail: STAFF_COL_ALLOW[k] }); continue; }
+        cfail(STAFF_INTERNAL.has(k) ? "staff-internal-column" : "staff-identity-column", `${k} (${role})`, `${role} can read ${STAFF_INTERNAL.has(k) ? "a staff-internal field" : "the staff member behind this row"} (${T.policies.filter((p) => p.cmd === "SELECT" || p.cmd === "ALL").map((p) => p.name).join("; ")})`);
       } else if (SENSITIVE_COL.test(c.c)) {
         if (SENSITIVE_ALLOW[k]) R.catalog.info.push({ check: "sensitive-column", what: `${k} (${role})`, detail: SENSITIVE_ALLOW[k] });
         else cfail("sensitive-column", `${k} (${role})`, "sensitive-looking column readable by an API role; review or revoke");
@@ -299,7 +315,10 @@ function catalogChecks() {
       else if (!/^search_path=(""|)$/.test(sp)) (LEGACY_SEARCH_PATH.has(f.f) ? (w, x, d) => R.catalog.info.push({ check: w, what: x, detail: d }) : cwarn)("definer-search-path", sig, `${sp} (safe only while API roles cannot CREATE in it)`);
     }
     if (f.s === "public" && /^admin_/.test(f.f) && f.anon) cfail("admin-execute", sig, "EXECUTE granted to anon");
-    if (f.s === "private" && f.anon && f.sd && f.vol === "v" && f.ret !== "trigger") cwarn("private-execute", sig, "volatile SECURITY DEFINER callable by anon at SQL level (private is not exposed by PostgREST; revoke for defence in depth)");
+    if (f.s === "private" && (f.anon || f.auth) && f.sd && f.vol === "v" && f.ret !== "trigger") {
+      if (PRIVATE_EXEC_ALLOW[f.f]) R.catalog.info.push({ check: "private-execute", what: sig, detail: PRIVATE_EXEC_ALLOW[f.f] });
+      else cwarn("private-execute", sig, "volatile SECURITY DEFINER callable by API roles at SQL level (private is not exposed by PostgREST; revoke for defence in depth)");
+    }
   }
   R.catalog.info.push({ check: "functions", what: "public", detail: `${funcs.filter((f) => f.s === "public").length} functions; anon may execute ${funcs.filter((f) => f.s === "public" && f.anon).length}, authenticated ${funcs.filter((f) => f.s === "public" && f.auth).length}` });
   R.catalog.info.push({ check: "functions", what: "private", detail: `${funcs.filter((f) => f.s === "private").length} functions; anon may execute ${funcs.filter((f) => f.s === "private" && f.anon).length} (policy helpers and triggers; schema not exposed)` });
@@ -369,7 +388,7 @@ async function seed() {
     kb: tok("keybackup", ["A"]), list: tok("privlist", ["A"]), feed: tok("feed", ["A"]), oracle: tok("oracle", ["A"]), dating: tok("dating", ["A"]),
     report: tok("report", ["A"]), appeal: tok("appeal", ["A"]), muteKw: tok("mutekw", ["A"]), mutedWord: tok("mutedword", ["A"]), nc: tok("ncemail", ["A"]),
     emailX: tok("emailx", ["ADV"]), taxX: tok("taxx", ["ADV"]), legalX: tok("legalx", ["ADV"]), campX: tok("campx", ["ADV"]), adX: tok("adx", ["ADV"]),
-    audX: tok("audx", ["ADV"]), emailY: tok("emaily", ["B"]), taxY: tok("taxy", ["B"]), campY: tok("campy", ["B", "M"]), story: tok("story", everyoneBut("S")),
+    audX: tok("audx", ["ADV"]), staffNote: tok("staffnote", []), emailY: tok("emaily", ["B"]), taxY: tok("taxy", ["B"]), campY: tok("campy", ["B", "M"]), story: tok("story", everyoneBut("S")),
   };
   S.K = K;
 
@@ -422,6 +441,12 @@ async function seed() {
   await mustRpc(C, "record_story_view", { _tid: S.STORY });
   await mustRpc(C, "record_post_view", { _tid: S.FO });
   await mustRpc(C, "vote_poll", { _poll: S.POLL, _option: S.POLLOPT });
+  // A's own rows in more tables (targets for cross-persona PATCH/DELETE probes)
+  await mustRpc(A, "follow_user", { _target: B.id }); FOLLOWS.add("A>B"); INTERACTIONS.push({ giver: "A", recipient: "B", aud: new Set(ALL()) });
+  await mustRpc(A, "record_post_view", { _tid: S.PB });
+  await mustRpc(A, "vote_poll", { _poll: S.POLL, _option: S.POLLOPT });
+  await mustRest("POST", "user_space", A, { user_id: A.id, world: "rls", layout: {} }, "user space", { Prefer: "return=minimal,resolution=merge-duplicates" });
+  await mustRest("POST", "user_blocks", A, { user_id: A.id, target_id: P.T.id, kind: "mute" }, "user_blocks", { Prefer: "return=minimal" });
   // safety: A blocks S, mutes B and a keyword, muted words in privacy settings
   await mustRpc(A, "set_block", { _target: SUS.id, _blocked: true });
   await mustRpc(A, "set_mute", { _type: "being", _target: B.id, _muted: true });
@@ -463,7 +488,7 @@ async function seed() {
   for (const q of [
     `update public.transmissions set moderation_state = 'hidden', moderated_at = now(), moderated_by = ${lit(STAFF.id)}, moderation_reason = 'rls fixture', moderation_scope = 'platform' where id = ${lit(S.HID)}`,
     `update public.transmissions set moderation_state = 'visible', moderated_at = now(), moderated_by = ${lit(STAFF.id)}, moderation_reason = 'rls fixture restore', moderation_scope = 'platform' where id = ${lit(S.PUB)}`,
-    `update public.reports set status = 'resolved', assigned_to = ${lit(STAFF.id)}, resolved_by = ${lit(STAFF.id)}, resolved_at = now(), resolution = 'no_action' where reporter_id = ${lit(A.id)}`,
+    `update public.reports set status = 'resolved', assigned_to = ${lit(STAFF.id)}, resolved_by = ${lit(STAFF.id)}, resolved_at = now(), resolution = 'no_action', resolution_note = ${lit(K.staffNote)}, priority = 2 where reporter_id = ${lit(A.id)}`,
     `update public.moderation_appeals set status = 'upheld', decided_by = ${lit(STAFF.id)}, decided_at = now(), decision_note = 'rls fixture' where user_id = ${lit(A.id)}`,
   ]) { try { sql(q); } catch (e) { setupIssue("staff fixture", String(e.stderr || e).split("\n")[0]); } }
   // businesses: X (ADV owner) with campaign, ad, audience, ledger credit; Y (B owner, M analyst) with campaign + ledger
@@ -1069,6 +1094,7 @@ async function writeProbes() {
     // targets: rows of the victim (owner column) or under the victim's object (parent), or our catalogue fixture
     const targets = [];
     for (const c of rule.owner || []) if (T.cols.some((x) => x.c === c)) targets.push([c, victim.id]);
+    for (const c of T.cols) if (userCol(T, c.c) && !(rule.owner || []).includes(c.c)) targets.push([c.c, victim.id]);
     for (const [c, k] of Object.entries(rule.parent || {})) if (S[k] && T.cols.some((x) => x.c === c)) targets.push([c, S[k]]);
     if (rule.catalog && S[rule.catalog]) targets.push([T.pk[0], S[rule.catalog]]);
     if (t.t === "profiles") targets.push(["id", victim.id]);
@@ -1077,16 +1103,19 @@ async function writeProbes() {
     if (t.t === "transmissions") targets.push(["id", S.FO], ["id", S.PUB]);
     if (t.t === "communities") targets.push(["id", S.PC]);
     for (const [col, val] of targets) {
-      const where = sqlFilter(col, val);
-      const n = Number(sql(`select count(*) from public.${ident(t.t)} t where ${where}`));
-      if (!n) { R.notes.push(`write target empty: ${t.t}.${col}=${PID.get(val) || labelOf(val)}`); continue; }
       for (const actor of [B, ANONP, ...(bizTable ? [M] : [])]) {
         if (actor === M && val === S.Y) continue;
+        // only rows the actor is not a party to (own reaction under A's post, B removing its follower A… are legitimate)
+        const mine = actor.id ? T.cols.filter((c) => userCol(T, c.c) && c.c !== col).map((c) => c.c) : [];
+        const where = [sqlFilter(col, val), ...mine.map((c) => `${ident(c)} is distinct from ${lit(actor.id)}`)].join(" and ");
+        const filt = [restFilter(col, val), ...mine.map((c) => `${encodeURIComponent(c)}=neq.${actor.id}`)].join("&");
+        const n = Number(sql(`select count(*) from public.${ident(t.t)} t where ${where}`));
+        if (!n) { if (actor === B) R.notes.push(`write target empty: ${t.t}.${col}=${PID.get(val) || labelOf(val)}`); continue; }
         // (3) cross-persona PATCH: first column the actor's role may update (else any column → must be refused)
         const updCol = T.cols.find((c) => c.priv[actor.role].upd && !c.gen && c.c !== col && !(rule.owner || []).includes(c.c)) || T.cols.find((c) => !c.gen && c.c !== col);
         if (updCol) {
           const before = fingerprint(t.t, where);
-          const r = await rest("PATCH", `${t.t}?${restFilter(col, val)}`, actor, { [updCol.c]: typedValue(updCol, updCol.udt === "bool" ? true : undefined) }, { Prefer: "return=minimal" });
+          const r = await rest("PATCH", `${t.t}?${filt}`, actor, { [updCol.c]: typedValue(updCol, updCol.udt === "bool" ? true : undefined) }, { Prefer: "return=minimal" });
           R.counts.writeProbes++;
           const after = fingerprint(t.t, where);
           if (before !== after) unexpectedWrite({ persona: actor.name, where: `PATCH ${t.t}?${col}=eq.${PID.get(val) || labelOf(val)}`, what: `changed ${updCol.c} of another persona's row`, status: r.status });
@@ -1094,7 +1123,7 @@ async function writeProbes() {
         }
         // (4) cross-persona DELETE
         const before = fingerprint(t.t, where);
-        const r = await rest("DELETE", `${t.t}?${restFilter(col, val)}`, actor, undefined, { Prefer: "return=minimal" });
+        const r = await rest("DELETE", `${t.t}?${filt}`, actor, undefined, { Prefer: "return=minimal" });
         R.counts.writeProbes++;
         const after = fingerprint(t.t, where);
         if (before !== after) unexpectedWrite({ persona: actor.name, where: `DELETE ${t.t}?${col}=eq.${PID.get(val) || labelOf(val)}`, what: "deleted another persona's row(s)", status: r.status });
@@ -1266,6 +1295,9 @@ async function main() {
 }
 
 function report() {
+  const isKnown = (x) => KNOWN_OPEN.find((k) => k.match(x));
+  R.known = [];
+  for (const list of [R.leaks, R.catalog.fail]) for (let i = list.length - 1; i >= 0; i--) { const k = isKnown(list[i]); if (k) { R.known.push({ id: k.id, why: k.why, ...list[i] }); list.splice(i, 1); } }
   const out = path.join(OUT, `rls-sweep-${stamp}.json`);
   fs.writeFileSync(out, JSON.stringify(R, null, 2));
   fs.writeFileSync(path.join(OUT, "rls-sweep-latest.json"), JSON.stringify(R, null, 2));
@@ -1282,12 +1314,14 @@ function report() {
   L.push(`setup issues: ${R.setup.length}`); for (const s of R.setup) L.push(`  SETUP ${s.what}: ${s.detail}`);
   L.push(`LEAKS: ${R.leaks.length}`); for (const l of R.leaks) L.push(`  LEAK [${l.kind}] ${l.persona} · ${l.where} · ${l.what}${l.excerpt ? ` · ${short(l.excerpt, 200)}` : ""}`);
   L.push(`UNEXPECTED WRITES: ${R.writes.length}`); for (const w of R.writes) L.push(`  WRITE ${w.persona} · ${w.where} · ${w.what}${w.status ? ` (HTTP ${w.status})` : ""}`);
+  L.push(`KNOWN OPEN (reported, not fixed${process.env.RLS_ALLOW_KNOWN === "1" ? "; tolerated: RLS_ALLOW_KNOWN=1" : "; fail the run unless RLS_ALLOW_KNOWN=1"}): ${R.known.length}`);
+  for (const k of [...new Set(R.known.map((x) => x.id))]) L.push(`  KNOWN ${k}: ${R.known.filter((x) => x.id === k).length} hits — ${R.known.find((x) => x.id === k).why}`);
   if (R.cleanup) L.push(`cleanup: ${R.cleanup.users} beings removed; residue ${R.cleanup.residue.length ? R.cleanup.residue.join(" ") : "none"}; strays ${R.cleanup.strays}`);
   if (VERBOSE) for (const n of R.notes) L.push(`  note: ${n}`);
   L.push(`JSON: ${out}`);
   console.log(L.join("\n"));
   if (R.aborted) console.log(`ABORTED: ${R.aborted.split("\n")[0]}`);
-  const failed = R.leaks.length || R.writes.length || R.catalog.fail.length || R.setup.length;
+  const failed = R.leaks.length || R.writes.length || R.catalog.fail.length || R.setup.length || (R.known.length && process.env.RLS_ALLOW_KNOWN !== "1");
   process.exitCode = R.aborted ? 2 : failed ? 1 : 0;
 }
 
