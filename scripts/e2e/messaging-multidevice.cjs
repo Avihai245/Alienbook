@@ -140,7 +140,6 @@ async function step(name, fn) {
     await expect(dlg.getByTestId("backup-status")).toBeVisible(T);
     return dlg;
   }
-  const openChat = async (d, convId) => { await d.page.goto(`${BASE}/messages/${convId}`); await expect(d.page.getByLabel("Encrypted message").or(d.page.getByRole("heading", { level: 2 }).first())).toBeVisible(T); };
   const safetyNumber = async (d) => {
     const btn = d.page.getByRole("button", { name: "Encryption details" });
     if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();

@@ -442,6 +442,25 @@ insert into public.business_members (business_id, user_id, role) values
   ('5a300000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000002', 'owner'),
   ('5a300000-0000-4000-8000-000000000002', '5a000000-0000-4000-8000-000000000003', 'owner');
 \endif
+select to_regclass('public.ad_impressions') is not null and to_regclass('public.ad_clicks') is not null
+   and to_regclass('public.ad_hidden') is not null and to_regclass('public.ad_reports') is not null as has_ads \gset
+\if :has_ads
+-- an advertiser (fan2's business) and one creative; fan1 saw it twice, clicked once, hid it and reported it;
+-- fan2 saw it too (must not appear in fan1's export)
+insert into public.ad_accounts (id, owner_id, name, business_id) values
+  ('5a400000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000003', 'pa ad account', '5a300000-0000-4000-8000-000000000002');
+insert into public.ad_campaigns (id, account_id, name) values ('5a400000-0000-4000-8000-000000000002', '5a400000-0000-4000-8000-000000000001', 'pa campaign');
+insert into public.ad_creatives (id, campaign_id) values ('5a400000-0000-4000-8000-000000000003', '5a400000-0000-4000-8000-000000000002');
+insert into public.ad_impressions (campaign_id, creative_id, viewer_id, user_id, day, cost_mc) values
+  ('5a400000-0000-4000-8000-000000000002', '5a400000-0000-4000-8000-000000000003', 'pa-viewer-key-1', '5a000000-0000-4000-8000-000000000002', current_date, 777001),
+  ('5a400000-0000-4000-8000-000000000002', '5a400000-0000-4000-8000-000000000003', 'pa-viewer-key-1', '5a000000-0000-4000-8000-000000000002', current_date, 777001),
+  ('5a400000-0000-4000-8000-000000000002', '5a400000-0000-4000-8000-000000000003', 'pa-viewer-key-2', '5a000000-0000-4000-8000-000000000003', current_date, 777001);
+insert into public.ad_clicks (campaign_id, creative_id, viewer_id, user_id, billable, invalid_reason, cost_mc) values
+  ('5a400000-0000-4000-8000-000000000002', '5a400000-0000-4000-8000-000000000003', 'pa-viewer-key-1', '5a000000-0000-4000-8000-000000000002', false, 'pa_invalid_reason', 777002);
+insert into public.ad_hidden (user_id, campaign_id) values ('5a000000-0000-4000-8000-000000000002', '5a400000-0000-4000-8000-000000000002');
+insert into public.ad_reports (creative_id, reporter_id, reason, details, status, resolution_note) values
+  ('5a400000-0000-4000-8000-000000000003', '5a000000-0000-4000-8000-000000000002', 'misleading', 'pa report details', 'dismissed', 'pa STAFF resolution note');
+\endif
 \if :has_stories
 insert into public.story_views (transmission_id, viewer_id) values ('5a100000-0000-4000-8000-000000000003', '5a000000-0000-4000-8000-000000000002');
 \endif
@@ -476,6 +495,14 @@ select pg_temp.check('export: my business memberships (name and role), not other
   pg_temp.k('x') -> 'business_memberships' @> '[{"business":"pa fan1 shop","role":"owner"}]'::jsonb
   and jsonb_array_length(pg_temp.k('x') -> 'business_memberships') = 1 and pg_temp.k('x')::text !~ 'pa other shop',
   pg_temp.k('x') -> 'business_memberships' #>> '{}');
+\endif
+\if :has_ads
+select pg_temp.check('export: ads I saw, clicked, hid and reported — no cost, billing flags, viewer keys or staff notes',
+  jsonb_array_length(pg_temp.k('x') -> 'ad_impressions') = 2 and jsonb_array_length(pg_temp.k('x') -> 'ad_clicks') = 1
+  and jsonb_array_length(pg_temp.k('x') -> 'ads_hidden') = 1
+  and pg_temp.k('x') -> 'ads_reported' @> '[{"reason":"misleading","details":"pa report details","status":"dismissed"}]'::jsonb
+  and pg_temp.k('x')::text !~ '777001|777002|pa_invalid_reason|pa-viewer-key|STAFF resolution|billable|cost_mc|pa campaign|pa ad account',
+  jsonb_build_object('i', pg_temp.k('x') -> 'ad_impressions', 'c', pg_temp.k('x') -> 'ad_clicks', 'r', pg_temp.k('x') -> 'ads_reported')::text);
 \endif
 select pg_temp.as_anon();
 select pg_temp.must_fail('export: anonymous callers are refused', $$select public.export_my_data()$$, 'permission denied');

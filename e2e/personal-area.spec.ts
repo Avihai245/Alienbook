@@ -34,12 +34,19 @@ async function session(browser: Browser, u: QaUser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await quietDevOverlay(ctx);
   const page = await ctx.newPage();
-  // Same steps as uiSignIn, with waits sized for `next dev` on a busy shared machine.
-  await page.goto("/auth", { timeout: 180_000 });
-  await page.getByLabel("Email").fill(u.email, { timeout: 120_000 });
-  await page.getByLabel("Password", { exact: true }).fill(u.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.waitForURL(/\/(feed|onboarding)/, { timeout: 240_000 });
+  // Sign in through GoTrue and hand the session to the app the way supabase-js stores it. (The UI sign-in form
+  // is covered by other suites; here `next dev` full-reloads /auth whenever another agent edits a file, which
+  // swallows the submit.) Then wait until the app has hydrated with this being.
+  const r = await fetch(`${API}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email: u.email, password: u.password }) });
+  const sess = await r.json();
+  expect(r.status, JSON.stringify(sess)).toBe(200);
+  await page.goto("/legal/terms", { timeout: 180_000 });
+  await page.evaluate((v) => localStorage.setItem("alienbook-auth", v), JSON.stringify(sess));
+  for (let i = 0; ; i++) {
+    await page.goto("/feed", { timeout: 180_000 });
+    try { await page.getByRole("button", { name: `Account menu for @${u.handle}` }).waitFor({ timeout: 90_000 }); break; }
+    catch (e) { if (i === 2) throw e; }
+  }
   return { ctx, page };
 }
 async function shot(page: Page, name: string, opts: { themes?: boolean } = {}) {
@@ -386,7 +393,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   await c.reload();
   await expect(c.getByText(`Insights post one ${A.handle}`)).toBeVisible({ timeout: 30_000 });
   await open(c, `/profile/${A.handle}/followers`);
-  await expect(c.getByRole("link", { name: `@${B.handle}` })).toBeVisible();
+  await expect(c.getByRole("link", { name: `@${B.handle}`, exact: true })).toBeVisible();
   // approved follower B (followed before protection) still sees posts
   await b.reload();
   await expect(b.getByText(`Insights post one ${A.handle}`)).toBeVisible({ timeout: 30_000 });
@@ -526,7 +533,9 @@ test("security: password and email changes need the current password; other sess
 
   // MFA: a verified authenticator (enrolled through GoTrue, as the set-up screen does) is listed; removing it
   // needs the account password AND a current code from this aal1 session.
-  const tok = (await login(next)).body as { access_token?: string };
+  // Enrol with this browser's own session: GoTrue signs out every other password-only (aal1) session of the
+  // being once a factor is verified, which is what a real user enrolling on this device would experience.
+  const tok = await a.evaluate(() => JSON.parse(localStorage.getItem("alienbook-auth") || "{}") as { access_token?: string });
   const auth = { apikey: ANON, Authorization: `Bearer ${tok.access_token}`, "Content-Type": "application/json" };
   const enrol = await (await fetch(`${API}/auth/v1/factors`, { method: "POST", headers: auth, body: JSON.stringify({ factor_type: "totp", friendly_name: "PA phone" }) })).json() as { id: string; totp: { secret: string } };
   expect(enrol.id, JSON.stringify(enrol)).toBeTruthy();

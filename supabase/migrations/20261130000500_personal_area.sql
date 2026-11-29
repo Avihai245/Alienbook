@@ -794,6 +794,31 @@ begin
     -- open invitations (accepted ones are memberships above); index idx_business_invitations_invitee
     result := result || jsonb_build_object('business_invitations_pending', extra);
   end if;
+  -- Ads seen by me (Business/Ads, 20261130000200): only what describes my own activity. Never the advertiser's
+  -- cost, billing flags, invalid-click reasons or staff resolution notes. Each query uses a (user_id|reporter_id,
+  -- created_at) index.
+  if to_regclass('public.ad_hidden') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''campaign_id'', h.campaign_id, ''at'', h.created_at) order by h.created_at), ''[]'') from public.ad_hidden h where h.user_id = $1'
+      into extra using v;
+    result := result || jsonb_build_object('ads_hidden', extra);
+  end if;
+  if to_regclass('public.ad_reports') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''creative_id'', r.creative_id, ''reason'', r.reason, ''details'', r.details, ''status'', r.status,
+                                  ''at'', r.created_at, ''resolved_at'', r.resolved_at) order by r.created_at), ''[]'') from public.ad_reports r where r.reporter_id = $1'
+      into extra using v;
+    result := result || jsonb_build_object('ads_reported', extra);
+  end if;
+  if to_regclass('public.ad_impressions') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''campaign_id'', i.campaign_id, ''creative_id'', i.creative_id, ''at'', i.created_at) order by i.created_at), ''[]'') from public.ad_impressions i where i.user_id = $1'
+      into extra using v;
+    result := result || jsonb_build_object('ad_impressions', extra);
+  end if;
+  if to_regclass('public.ad_clicks') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''campaign_id'', c.campaign_id, ''creative_id'', c.creative_id, ''at'', c.created_at) order by c.created_at), ''[]'') from public.ad_clicks c where c.user_id = $1'
+      into extra using v;
+    result := result || jsonb_build_object('ad_clicks', extra);
+  end if;
+
   if to_regclass('public.ad_accounts') is not null
      and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = 'ad_accounts' and c.column_name = 'owner_id') then
     execute 'select coalesce(jsonb_agg(to_jsonb(a)), ''[]'') from public.ad_accounts a where a.owner_id = $1' into extra using v;

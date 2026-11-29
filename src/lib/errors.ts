@@ -10,7 +10,13 @@ export function toAppError(err: unknown): AppError {
   if (!err) return { code: "unknown", message: "Something went wrong. Please try again.", retryable: true };
   if (typeof err === "string") return { code: "unknown", message: err, retryable: true };
   const e = err as PgLike & Error;
+  // Already mapped (callers often re-map what an api.ts wrapper threw): keep it.
+  if (typeof (err as Partial<AppError>).retryable === "boolean" && typeof e.code === "string" && typeof e.message === "string") return err as AppError;
   const code = e.code ?? "";
+  // supabase-js / postgrest-js report a failed fetch as a plain object { code: "", message: "TypeError: Failed to fetch" }.
+  if (!code && !e.status && /failed to fetch|networkerror|load failed|fetch failed|network request failed/i.test(`${e.message ?? ""} ${e.details ?? ""}`)) {
+    return { code: "network", message: "You're offline or the network dropped. Check your connection and try again.", retryable: true };
+  }
   if (code === "PT429" || code === "P0429" || e.status === 429 || /rate_limited/.test(e.message ?? "")) {
     return { code: "rate_limited", message: (e.message ?? "").replace(/^rate_limited:\s*/, "") || "You're going a little fast — try again in a moment.", retryable: true };
   }

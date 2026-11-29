@@ -3,9 +3,10 @@
 // created here is deleted in afterAll; content uses a per-run stamp.
 // Tests marked test.fail() reproduce an open bug (see the "Bug list" in docs/reports/qa-e2e.md); when
 // the bug is fixed the test starts passing and Playwright reports it — flip it to a normal test.
-import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { test, expect, type Page } from "@playwright/test";
 import { collectErrors } from "./helpers";
-import { PNG_1PX, cleanupUsers, lit, newUser, noHorizontalScroll, post, restCall, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
+import { PNG_1PX, cleanupUsers, lit, newUser, post, restCall, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
 
 // The dev server compiles routes on first hit; give multi-context scenarios room.
 test.describe.configure({ timeout: 150_000 });
@@ -628,7 +629,7 @@ test("S25 data export downloads JSON with my content and no one else's private d
   const dl = p.page.waitForEvent("download");
   await p.page.getByRole("button", { name: "Download my data" }).click();
   const file = await (await dl).path();
-  const data = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+  const data = JSON.parse(readFileSync(file, "utf8"));
   const text = JSON.stringify(data);
   expect(text).toContain(follower.handle);
   expect(text).not.toContain(stranger.email);
