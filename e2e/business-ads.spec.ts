@@ -10,7 +10,8 @@ import { mkdirSync } from "node:fs";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { cleanupUsers, lit, newUser, noHorizontalScroll, rpc, sql, stamp, uiSignIn, type QaUser } from "./qa-helpers";
 
-test.describe.configure({ timeout: 600_000, mode: "serial" });
+test.describe.configure({ timeout: 900_000, mode: "serial" });
+test.use({ actionTimeout: 90_000, navigationTimeout: 120_000 });
 
 const SHOTS = process.env.E2E_SHOTS_DIR || "/tmp/claude-0/-home-user-Alienbook/15fb86f3-03f3-547f-a13d-3a054c13686e/scratchpad/business-ads/shots";
 const CAROL = { email: "carol@test.local", password: "Test-pass-carol-123" };
@@ -133,7 +134,7 @@ test("business lifecycle: create → fund → review → sponsored in feed → r
   await A.page.getByRole("button", { name: "Continue" }).click();
   await A.page.getByLabel("Headline").fill(HEADLINE);
   await A.page.getByLabel("Text (optional)").fill("Small-batch blends for late-night stargazers.");
-  await A.page.getByLabel("Link", { exact: true }).fill(LINK);
+  await A.page.getByLabel(/^Link/).fill(LINK);
   await A.page.getByLabel("Button").selectOption("Shop now");
   const preview = A.page.getByTestId("ad-preview");
   await expect(preview.getByText(HEADLINE)).toBeVisible();

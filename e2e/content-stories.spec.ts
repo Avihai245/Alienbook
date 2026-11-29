@@ -292,6 +292,7 @@ test("story viewer: text + video bursts, keyboard navigation, reduced motion, de
   // A deletes the live video burst from the viewer: it leaves the rail for everyone at once.
   await a.page.goto("/feed");
   await a.page.getByRole("button", { name: "Your bursts, 2 live" }).click();
+  await viewer(a.page).getByRole("button", { name: "Pause" }).click();                     // the clip is 3 s long: hold it while we look
   await a.page.keyboard.press("ArrowRight");
   await expect(storyText(a.page, `CS video burst ${stamp}`)).toBeVisible();
   await expect(viewer(a.page).getByTestId("story-seen-by")).toHaveText(/Seen by 2/);
