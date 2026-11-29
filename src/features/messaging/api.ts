@@ -3,6 +3,8 @@
 // the server; this module only ever sends public keys and ciphertext.
 import { supabase } from "@/lib/supabase/client";
 import { toAppError } from "@/lib/errors";
+import type { BackupMethod, KdfParams, SealedBackup } from "./backup";
+import type { KeyCopy } from "./crypto";
 import type { InboxConversation, MessageReaction, MessageRow } from "./types";
 
 export { startConversation, respondMessageRequest, markConversationRead, setBlock, reportContent, search, getFollowList } from "@/lib/api";
@@ -87,6 +89,52 @@ export async function fetchKeys(userIds: string[]): Promise<Record<string, strin
   const { data, error } = await supabase().from("user_keys").select("user_id, public_key").in("user_id", userIds);
   if (error) throw toAppError(error);
   return Object.fromEntries((data ?? []).map((r) => [r.user_id as string, r.public_key as string]));
+}
+
+// ── Key backup (scheme "abk1"). The server stores an opaque blob; see backup.ts and migration 20261130000600. ──
+export type BackupSlot = { method: BackupMethod; version: number; kdf: KdfParams; key_fingerprint: string; updated_at: string };
+
+/** My backup slots: metadata only (the blob itself is released by fetchBackup). */
+export async function fetchBackupSlots(userId: string): Promise<BackupSlot[]> {
+  const { data, error } = await supabase().from("key_backups").select("method, version, kdf, key_fingerprint, updated_at").eq("user_id", userId);
+  if (error) throw toAppError(error);
+  return (data ?? []) as BackupSlot[];
+}
+export async function putBackup(b: SealedBackup): Promise<void> {
+  const { error } = await supabase().rpc("key_backup_put", {
+    _method: b.method, _version: b.version, _kdf: b.kdf, _auth: b.auth, _ciphertext: b.ciphertext, _key_fingerprint: b.key_fingerprint,
+  });
+  if (error) throw toAppError(error);
+}
+export type FetchedBackup = { version: number; kdf: KdfParams; key_fingerprint: string; ciphertext: string };
+/** null when the proof token is wrong (the server counts the attempt). Throws a rate_limited AppError when attempts ran out. */
+export async function fetchBackup(method: BackupMethod, auth: string): Promise<FetchedBackup | null> {
+  const { data, error } = await supabase().rpc("key_backup_fetch", { _method: method, _auth: auth });
+  if (error) throw toAppError(error);
+  const r = data as ({ ok: boolean } & Partial<FetchedBackup>) | null;
+  if (!r?.ok || typeof r.ciphertext !== "string" || !r.kdf || typeof r.key_fingerprint !== "string") return null;
+  return { version: Number(r.version), kdf: r.kdf, key_fingerprint: r.key_fingerprint, ciphertext: r.ciphertext };
+}
+export async function removeBackup(method?: BackupMethod): Promise<void> {
+  const { error } = await supabase().rpc("key_backup_remove", { _method: method ?? null });
+  if (error) throw toAppError(error);
+}
+
+// ── Message key copies (older messages re-wrapped for my current identity key). ──
+export async function fetchKeyCopies(messageIds: string[]): Promise<Record<string, KeyCopy>> {
+  const out: Record<string, KeyCopy> = {};
+  for (let i = 0; i < messageIds.length; i += 100) {
+    const { data, error } = await supabase().from("message_key_copies").select("message_id, wrapped, key_fingerprint").in("message_id", messageIds.slice(i, i + 100));
+    if (error) throw toAppError(error);
+    for (const r of data ?? []) out[r.message_id as string] = { wrapped: r.wrapped as string, key_fingerprint: r.key_fingerprint as string };
+  }
+  return out;
+}
+export async function saveKeyCopies(userId: string, rows: { message_id: string; copy: KeyCopy }[]): Promise<void> {
+  if (!rows.length) return;
+  const { error } = await supabase().from("message_key_copies")
+    .upsert(rows.map((r) => ({ user_id: userId, message_id: r.message_id, wrapped: r.copy.wrapped, key_fingerprint: r.copy.key_fingerprint })), { onConflict: "user_id,message_id" });
+  if (error) throw toAppError(error);
 }
 
 /** Public feature flag (app_settings.is_public). Defaults to off when missing or unreadable. */

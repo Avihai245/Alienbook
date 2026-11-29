@@ -1,7 +1,11 @@
 // Alienbook end-to-end encryption, scheme "ab1". WebCrypto only; nothing here talks to the network.
 //
-// Identity: one ECDH P-256 key pair per device. The private key is generated non-extractable and kept
-// in IndexedDB (keystore.ts); the public key is published to user_keys as "ab1:p256:<base64 raw point>".
+// Identity: one ECDH P-256 key pair per being, shared by all of that being's devices. The public key is
+// published to user_keys as "ab1:p256:<base64 raw point>". The private key is used through a
+// non-extractable CryptoKey kept in IndexedDB (keystore.ts). At creation its JWK form (IdentitySecret)
+// exists once in memory so it can be sealed for this device and encrypted into a key backup
+// (backup.ts, scheme "abk1"); a new device restores the same identity from that backup, so the safety
+// number does not change. Design and threat model: docs/07-messaging-encryption.md.
 // P-256 is used rather than X25519 because every WebCrypto implementation supports it, and both
 // sides of a conversation must use the same curve.
 //
@@ -23,8 +27,15 @@
 // old client's storage, so v0 messages are shown as "can't be decrypted on this device" and a v0 public
 // key counts as "not set up yet" (the being publishes an ab1 key the next time they open Chat).
 //
+// Key copies (message_key_copies): a device that still holds a previous identity key (keys created before
+// backups existed could not be exported; or the key was rotated on that device) re-wraps the message key
+// of older messages for the current identity:
+//   AK   = HKDF-SHA256(ECDH(identity, identity's own public key), salt = SHA-256("ab1|archive"), info = "ab1 archive|uid|fp")
+//   copy = nonce96 || AES-GCM(AK, nonce96, MK, AAD = "ab1|copy|conv|msg|uid|sender|SHA-256(ciphertext|nonce)")
+// Only the holder of the identity private key can derive AK, and the AAD pins the copy to the exact row.
+//
 // Properties and limits: confidentiality and sender authentication against the server; no forward
-// secrecy (a stolen device key opens that device's history); one active device per account.
+// secrecy (a stolen identity key opens the history); every device of a being holds the same identity key.
 
 import type { MediaMeta, Payload } from "./types";
 
@@ -85,18 +96,67 @@ export async function fingerprintOfText(text: string): Promise<string | null> {
   return p?.kind === "ab1" ? fingerprintOf(p.raw) : null;
 }
 
-export type DeviceIdentity = { userId: string; privateKey: CryptoKey; publicText: string; fingerprint: string; createdAt: string };
+/** A former identity key this device still holds (kept after a key change so old messages stay readable here). */
+export type OldKey = { privateKey: CryptoKey; publicText: string; fingerprint: string };
 
-/** A new device key pair. The private half can derive bits but can never be exported. */
-export async function generateDeviceKey(userId: string): Promise<DeviceIdentity> {
-  const pair = (await subtle().generateKey(CURVE, false, ["deriveBits"])) as CryptoKeyPair;
-  const raw = new Uint8Array(await subtle().exportKey("raw", pair.publicKey));
-  return { userId, privateKey: pair.privateKey, publicText: KEY_PREFIX + b64(raw), fingerprint: await fingerprintOf(raw), createdAt: new Date().toISOString() };
-}
+export type DeviceIdentity = {
+  userId: string; privateKey: CryptoKey; publicText: string; fingerprint: string; createdAt: string;
+  /** Former identity keys held on this device, newest first. */
+  previous?: OldKey[];
+  /** Fingerprints of every former identity key of this being (travels inside the backup, so it is authenticated). */
+  previousFps?: string[];
+};
+
+/**
+ * The private key in a form that can be encrypted: JWK fields of the P-256 key. It exists in memory
+ * only while a key is created, sealed for this device, backed up or restored; never stored or sent in clear.
+ */
+export type IdentitySecret = { v: 1; d: string; x: string; y: string; createdAt: string; prev: string[] };
 
 const importPublic = (raw: Bytes) => subtle().importKey("raw", raw, CURVE, false, []);
 const dh = async (priv: CryptoKey, pub: CryptoKey): Promise<Bytes> =>
   new Uint8Array(await subtle().deriveBits({ name: "ECDH", public: pub }, priv, 256));
+const unb64url = (s: string): Bytes => unb64(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+const sameBytes = (a: Bytes, b: Bytes) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; };
+
+/** A new identity. The returned CryptoKey can derive bits but can never be exported; `secret` is the only exportable copy. */
+export async function generateIdentity(userId: string, prev: string[] = []): Promise<{ identity: DeviceIdentity; secret: IdentitySecret }> {
+  const pair = (await subtle().generateKey(CURVE, true, ["deriveBits"])) as CryptoKeyPair;
+  const jwk = await subtle().exportKey("jwk", pair.privateKey);
+  if (!jwk.d || !jwk.x || !jwk.y) throw new Error("key-generation-failed");
+  const secret: IdentitySecret = { v: 1, d: jwk.d, x: jwk.x, y: jwk.y, createdAt: new Date().toISOString(), prev: prev.slice(-20) };
+  return { identity: await identityFromSecret(userId, secret), secret };
+}
+
+/** Rebuilds an identity from its secret (restore). Throws "invalid-identity" unless the private and public halves belong together. */
+export async function identityFromSecret(userId: string, secret: IdentitySecret): Promise<DeviceIdentity> {
+  const ok = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{42,44}$/.test(v);
+  if (!secret || secret.v !== 1 || !ok(secret.d) || !ok(secret.x) || !ok(secret.y)) throw new Error("invalid-identity");
+  let privateKey: CryptoKey, raw: Bytes;
+  try {
+    raw = cat(new Uint8Array([4]), unb64url(secret.x), unb64url(secret.y));
+    if (raw.length !== 65) throw new Error("invalid-identity");
+    privateKey = await subtle().importKey("jwk", { kty: "EC", crv: "P-256", d: secret.d, x: secret.x, y: secret.y }, CURVE, false, ["deriveBits"]);
+    // The public half is what peers encrypt to: make sure this private key really answers for it.
+    const probe = (await subtle().generateKey(CURVE, false, ["deriveBits"])) as CryptoKeyPair;
+    if (!sameBytes(await dh(privateKey, probe.publicKey), await dh(probe.privateKey, await importPublic(raw)))) throw new Error("invalid-identity");
+  } catch { throw new Error("invalid-identity"); }
+  const prev = Array.isArray(secret.prev) ? secret.prev.filter((f) => typeof f === "string" && /^[0-9a-f]{32}$/.test(f)).slice(-20) : [];
+  return {
+    userId, privateKey, publicText: KEY_PREFIX + b64(raw), fingerprint: await fingerprintOf(raw),
+    createdAt: typeof secret.createdAt === "string" ? secret.createdAt.slice(0, 40) : new Date().toISOString(), previousFps: prev,
+  };
+}
+
+/** A new key pair without its secret (tests, and callers that never back the key up). */
+export async function generateDeviceKey(userId: string): Promise<DeviceIdentity> {
+  return (await generateIdentity(userId)).identity;
+}
+
+/** Fingerprints that count as "my own keys" when checking who sent a message. */
+export function ownFingerprints(me: DeviceIdentity): string[] {
+  return [me.fingerprint, ...(me.previous ?? []).map((k) => k.fingerprint), ...(me.previousFps ?? [])];
+}
 const sha256 = async (s: string): Promise<Bytes> => new Uint8Array(await subtle().digest("SHA-256", te.encode(s)));
 
 async function deriveKek(ikm: Bytes, conversationId: string, messageId: string, info: string): Promise<CryptoKey> {
@@ -159,30 +219,87 @@ export class DecryptError extends Error {
   constructor(reason: "legacy" | "not-for-device" | "corrupt") { super(reason); this.reason = reason; }
 }
 
-export type Decrypted = { payload: Payload; senderKey: string; mediaKey: CryptoKey };
+export type Decrypted = {
+  payload: Payload; senderKey: string; mediaKey: CryptoKey;
+  /** How the message key was reached: this identity's wrap, a former key held on this device, or a key copy. */
+  via: "current" | "previous" | "copy";
+};
+/** A row of message_key_copies. */
+export type KeyCopy = { wrapped: string; key_fingerprint: string };
+type RowRef = { conversationId: string; messageId: string; senderId: string; ciphertext: string | null; nonce: string | null };
 
-export async function decryptMessage(args: {
-  conversationId: string; messageId: string; senderId: string; ciphertext: string | null; nonce: string | null; me: DeviceIdentity;
-}): Promise<Decrypted> {
+const archiveKeys = new WeakMap<CryptoKey, Promise<CryptoKey>>();
+/** AES key only the holder of this identity's private key can derive (ECDH with its own public key). */
+function archiveKeyOf(userId: string, key: OldKey): Promise<CryptoKey> {
+  let p = archiveKeys.get(key.privateKey);
+  if (!p) {
+    p = (async () => {
+      const parsed = parsePublicKey(key.publicText);
+      if (parsed?.kind !== "ab1") throw new Error("no-key");
+      const base = await subtle().importKey("raw", await dh(key.privateKey, await importPublic(parsed.raw)), "HKDF", false, ["deriveKey"]);
+      return subtle().deriveKey(
+        { name: "HKDF", hash: "SHA-256", salt: await sha256(`${SCHEME}|archive`), info: te.encode(`${SCHEME} archive|${userId}|${key.fingerprint}`) },
+        base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    })();
+    archiveKeys.set(key.privateKey, p);
+  }
+  return p;
+}
+const copyAad = async (r: RowRef, userId: string) =>
+  te.encode(`${SCHEME}|copy|${r.conversationId}|${r.messageId}|${userId}|${r.senderId}|${hex(await sha256(`${r.ciphertext}|${r.nonce}`))}`);
+
+async function openMessage(args: RowRef & { me: DeviceIdentity; copy?: KeyCopy | null }, exportable: boolean): Promise<Decrypted> {
   const { conversationId: conv, messageId: msg, me } = args;
   if (!args.ciphertext || !args.ciphertext.startsWith(MSG_PREFIX) || !args.nonce) throw new DecryptError("legacy");
   let env: Envelope;
   try { env = JSON.parse(args.ciphertext.slice(MSG_PREFIX.length)) as Envelope; } catch { throw new DecryptError("corrupt"); }
   if (env?.v !== 1 || !Array.isArray(env.r)) throw new DecryptError("corrupt");
-  const mine = env.r.find((r) => r.u === me.userId && r.f === me.fingerprint);
-  if (!mine) throw new DecryptError("not-for-device");
+  const keys: OldKey[] = [me, ...(me.previous ?? [])];
+  const wrapKey = keys.find((k) => env.r.some((r) => r.u === me.userId && r.f === k.fingerprint));
+  const copyKey = wrapKey || !args.copy ? undefined : keys.find((k) => k.fingerprint === args.copy!.key_fingerprint);
+  if (!wrapKey && !copyKey) throw new DecryptError("not-for-device");
   try {
-    const sRaw = unb64(env.s);
-    const ikm = cat(await dh(me.privateKey, await importPublic(unb64(env.e))), await dh(me.privateKey, await importPublic(sRaw)));
-    const kek = await deriveKek(ikm, conv, msg, wrapInfo(args.senderId, await fingerprintOf(sRaw), me.userId, me.fingerprint, env.e));
-    const mk = await subtle().unwrapKey("raw", unb64(mine.k), kek, { name: "AES-GCM", iv: unb64(mine.n), additionalData: wrapAad(conv, msg, me.userId) },
-      { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    let mk: CryptoKey;
+    if (wrapKey) {
+      const mine = env.r.find((r) => r.u === me.userId && r.f === wrapKey.fingerprint)!;
+      const sRaw = unb64(env.s);
+      const ikm = cat(await dh(wrapKey.privateKey, await importPublic(unb64(env.e))), await dh(wrapKey.privateKey, await importPublic(sRaw)));
+      const kek = await deriveKek(ikm, conv, msg, wrapInfo(args.senderId, await fingerprintOf(sRaw), me.userId, wrapKey.fingerprint, env.e));
+      mk = await subtle().unwrapKey("raw", unb64(mine.k), kek, { name: "AES-GCM", iv: unb64(mine.n), additionalData: wrapAad(conv, msg, me.userId) },
+        { name: "AES-GCM", length: 256 }, exportable, ["decrypt"]);
+    } else {
+      const blob = unb64(args.copy!.wrapped);
+      const rawKey = await subtle().decrypt({ name: "AES-GCM", iv: blob.slice(0, 12), additionalData: await copyAad(args, me.userId) },
+        await archiveKeyOf(me.userId, copyKey!), blob.slice(12));
+      mk = await subtle().importKey("raw", rawKey, { name: "AES-GCM", length: 256 }, exportable, ["decrypt"]);
+    }
     const pt = await subtle().decrypt({ name: "AES-GCM", iv: unb64(args.nonce), additionalData: bodyAad(conv, msg, args.senderId, env.e, env.s) }, mk, unb64(env.c));
     const raw = JSON.parse(td.decode(pt)) as Payload & { v?: number };
-    return { payload: sanitizePayload(raw), senderKey: KEY_PREFIX + env.s, mediaKey: mk };
+    return { payload: sanitizePayload(raw), senderKey: KEY_PREFIX + env.s, mediaKey: mk, via: wrapKey ? (wrapKey === me ? "current" : "previous") : "copy" };
   } catch {
     throw new DecryptError("corrupt");
   }
+}
+
+/**
+ * Opens a message with this identity. Older messages open through a former key held on this device
+ * (`me.previous`) or through the caller-supplied key copy; anything else is "not-for-device".
+ */
+export function decryptMessage(args: RowRef & { me: DeviceIdentity; copy?: KeyCopy | null }): Promise<Decrypted> {
+  return openMessage(args, false);
+}
+
+/**
+ * Re-wraps the key of a message this device can only open through a former key (or through a copy made
+ * for a former key) so every device holding the current identity can open it. null when no copy is needed.
+ */
+export async function makeKeyCopy(args: RowRef & { me: DeviceIdentity; copy?: KeyCopy | null }): Promise<KeyCopy | null> {
+  const opened = await openMessage(args, true);
+  if (opened.via === "current" || (opened.via === "copy" && args.copy?.key_fingerprint === args.me.fingerprint)) return null;
+  const iv = rand(12);
+  const raw = await subtle().exportKey("raw", opened.mediaKey);
+  const ct = new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv, additionalData: await copyAad(args, args.me.userId) }, await archiveKeyOf(args.me.userId, args.me), raw));
+  return { wrapped: b64(cat(iv, ct)), key_fingerprint: args.me.fingerprint };
 }
 
 function sanitizePayload(p: Payload): Payload {

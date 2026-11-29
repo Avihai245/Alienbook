@@ -1,6 +1,18 @@
-// Device key storage in IndexedDB. CryptoKey objects are stored as structured clones, so the
-// non-extractable private key never exists as bytes in JavaScript. Nothing here holds plaintext.
+// Identity key storage in IndexedDB. CryptoKey objects are stored as structured clones: the private key
+// used for messaging is non-extractable, and the exportable form (needed to make a new backup) is kept
+// only encrypted under a second non-extractable key (`seal`, see backup.ts). Nothing here holds plaintext.
 import type { DeviceIdentity } from "./crypto";
+import type { DeviceSeal } from "./backup";
+
+/** What this device stores for a being: the identity plus local bookkeeping that never leaves the device. */
+export type StoredIdentity = DeviceIdentity & {
+  /** Encrypted exportable copy of the private key. Missing on keys created before backups existed (they cannot be backed up). */
+  seal?: DeviceSeal | null;
+  /** When the being confirmed, on this device, that the current recovery code was saved (or restored with it). */
+  codeSavedAt?: string | null;
+  /** Fingerprint for which this device finished copying older message keys (see archive.ts). */
+  archivedFor?: string | null;
+};
 
 const DB = "alienbook-e2ee";
 const VERSION = 1;
@@ -43,12 +55,17 @@ function tx<T>(store: string, mode: IDBTransactionMode, run: (s: IDBObjectStore)
   }));
 }
 
-export async function loadDeviceKey(userId: string): Promise<DeviceIdentity | null> {
-  const rec = await tx<DeviceIdentity>(DEVICE, "readonly", (s) => s.get(userId));
+export async function loadDeviceKey(userId: string): Promise<StoredIdentity | null> {
+  const rec = await tx<StoredIdentity>(DEVICE, "readonly", (s) => s.get(userId));
   return rec && rec.privateKey ? rec : null;
 }
-export async function saveDeviceKey(id: DeviceIdentity): Promise<void> {
+export async function saveDeviceKey(id: StoredIdentity): Promise<void> {
   await tx(DEVICE, "readwrite", (s) => { s.put(id); });
+}
+/** Merges local bookkeeping into the stored record, if it is still the same key. */
+export async function patchDeviceKey(userId: string, fingerprint: string, patch: Partial<Pick<StoredIdentity, "codeSavedAt" | "archivedFor">>): Promise<void> {
+  const cur = await loadDeviceKey(userId);
+  if (cur && cur.fingerprint === fingerprint) await saveDeviceKey({ ...cur, ...patch });
 }
 
 // Peer records are keyed per viewer so two accounts on one browser never share trust state.
