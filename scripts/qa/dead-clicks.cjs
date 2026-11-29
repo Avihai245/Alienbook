@@ -72,7 +72,8 @@ async function staffSession() {
 
 // ── in-page helpers (installed before any script of the app runs) ──────────────────────────────────────────────
 const INIT = () => {
-  const ab = (window.__ab = { clip: 0, open: 0, share: 0, mode: "off", hits: 0, base: new WeakSet() });
+  const ab = (window.__ab = { clip: 0, open: 0, share: 0, scroll: 0, mode: "off", hits: 0, base: new WeakSet() });
+  addEventListener("scroll", () => { if (ab.mode === "measure") ab.scroll++; }, true);
   try { Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { ab.clip++; }, write: async () => { ab.clip++; }, readText: async () => "" }, configurable: true }); } catch { /* ignore */ }
   try { navigator.share = async () => { ab.share++; }; navigator.canShare = () => true; } catch { /* ignore */ }
   window.open = () => { ab.open++; return null; };
@@ -119,7 +120,7 @@ const COLLECT = (scopeSel) => {
     out.push({ id: el.dataset.dc, tag, role, name: name(el), href, region: region(el), kind, verdict, why,
       expanded: el.getAttribute("aria-expanded"), type: tag === "input" ? el.type : null,
       // already-active tab / current page link / chosen radio: clicking it again is a no-op by design
-      active: el.getAttribute("aria-selected") === "true" || (el.hasAttribute("aria-current") && el.getAttribute("aria-current") !== "false") || (role === "radio" && el.getAttribute("aria-checked") === "true") });
+      active: el.getAttribute("aria-selected") === "true" || (el.getAttribute("aria-pressed") === "true" && [...(el.parentElement?.children ?? [])].filter((x) => x.hasAttribute("aria-pressed")).length > 1) || (el.hasAttribute("aria-current") && el.getAttribute("aria-current") !== "false") || (role === "radio" && el.getAttribute("aria-checked") === "true") });
   };
   for (const root of scope) {
     for (const el of root.querySelectorAll(SEL)) if (visible(el) && !el.closest("[inert],[aria-hidden=true]")) add(el, "interactive");
@@ -173,20 +174,24 @@ async function main() {
       { name: "staff", session: ONLY.includes("staff") ? await staffSession() : null, routes: adminRoutes },
     ].filter((p) => ONLY.includes(p.name));
 
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
     try {
       for (const p of personas) for (const width of WIDTHS) {
         const ctx = await browser.newContext({ viewport: { width, height: width > 500 ? 900 : 844 }, ...(width < 500 ? { isMobile: true, hasTouch: true } : {}), acceptDownloads: true });
         if (p.session) await ctx.addInitScript((s) => { localStorage.setItem("alienbook-auth", JSON.stringify(s)); }, p.session);
         await ctx.addInitScript(INIT);
-        const page = await ctx.newPage();
+        let page = await ctx.newPage();
         let reqs = 0; let dialogs = 0; let downloads = 0;   // a native file picker counts as a dialog
-        page.on("request", (r) => { if (!/webpack-hmr|__nextjs|\/_next\/static\/development|favicon/.test(r.url())) reqs++; });
-        page.on("dialog", (d) => { dialogs++; d.dismiss().catch(() => undefined); });
-        page.on("download", () => { downloads++; });
-        page.on("filechooser", () => { dialogs++; });
-        page.on("pageerror", (e) => results.errors.push(`${p.name} ${width} ${page.url().replace(BASE, "")}: pageerror ${String(e.message || e).slice(0, 160)}`));
-        const goto = async (route) => {
+        const wire = (pg) => {
+          pg.on("request", (r) => { if (!/webpack-hmr|__nextjs|\/_next\/static\/development|favicon/.test(r.url())) reqs++; });
+          pg.on("dialog", (d) => { dialogs++; d.dismiss().catch(() => undefined); });
+          pg.on("download", () => { downloads++; });
+          pg.on("filechooser", () => { dialogs++; });
+          pg.on("pageerror", (e) => results.errors.push(`${p.name} ${width} ${pg.url().replace(BASE, "")}: pageerror ${String(e.message || e).slice(0, 160)}`));
+        };
+        wire(page);
+        let lastEl = "";
+        const gotoOn = async (page, route) => {
           for (let i = 0; i < 3; i++) {
             const r = await page.goto(BASE + route, { waitUntil: "domcontentloaded", timeout: 90_000 }).catch(() => null);
             if (r) { await page.waitForLoadState("load", { timeout: 30_000 }).catch(() => undefined); await page.waitForFunction(() => !document.querySelector(".animate-spin, [aria-busy=true]"), null, { timeout: 8000 }).catch(() => undefined); await page.waitForTimeout(400); return r.status(); }
@@ -195,9 +200,10 @@ async function main() {
           return -1;
         };
         if (p.name === "staff") {          // pass the console's MFA gate once per context (the cookie pass is written by StaffPass)
-          await goto("/feed"); await page.waitForTimeout(1500);
+          await gotoOn(page, "/feed"); await page.waitForTimeout(1500);
         }
-        for (const route of p.routes.filter((r) => !ROUTE_RE || ROUTE_RE.test(r))) {
+        const runRoute = async (route, page) => {
+          const goto = (r) => gotoOn(page, r);
           const rec = { persona: p.name, width, route, status: 0, interactive: 0, clicked: 0, dead: 0 };
           rec.status = await goto(route);
           const measure = async (el, reopen) => {
@@ -214,7 +220,7 @@ async function main() {
               if (/intercepts pointer events/.test(clickErr)) return "blocked:" + (clickErr.match(/<[^>]+>/)?.[0] ?? "").slice(0, 120);
               return "gone";
             }
-            const effect = async () => page.evaluate((b) => ({ url: location.href !== b.url, mut: window.__ab.hits, clip: window.__ab.clip > b.clip, open: window.__ab.open > b.open, share: window.__ab.share > b.share,
+            const effect = async () => page.evaluate((b) => ({ url: location.href !== b.url, mut: window.__ab.hits + window.__ab.scroll, clip: window.__ab.clip > b.clip, open: window.__ab.open > b.open, share: window.__ab.share > b.share,
               focus: !!document.activeElement && document.activeElement !== document.body && document.activeElement.getAttribute("data-dc") !== b.focus && !document.activeElement.matches(`[data-dc="${b.id}"]`) }), { ...before, id: el.id }).catch(() => ({ url: true }));
             await page.waitForTimeout(600);
             let e = await effect();
@@ -249,7 +255,9 @@ async function main() {
           const queue = els.filter((el) => el.verdict === "ok" && !el.active && !el.href && el.kind === "interactive" && !(el.tag === "input" && !["checkbox", "radio"].includes(el.type)));
           for (const el0 of queue.slice(0, 60)) {
             const s = "click|" + sig(p.name, width, el0, route);
+            if (page.isClosed()) break;
             if (seenClick.has(s) || DESTRUCTIVE.test(el0.name) || !el0.name) continue; seenClick.add(s);
+            lastEl = el0.name;
             // re-resolve by name after reloads (data-dc ids are re-assigned on a new document)
             let el = el0;
             if (!(await page.locator(`[data-dc="${el.id}"]`).count().catch(() => 0))) {
@@ -292,8 +300,21 @@ async function main() {
             }
             await restore();
           }
+          if (page.isClosed()) return;
           results.pages.push(rec);
           process.stdout.write(`${p.name} ${width} ${route} ${rec.status} interactive=${rec.interactive} clicked=${rec.clicked} dead=${rec.dead}\n`);
+        };
+        for (const route of p.routes.filter((r) => !ROUTE_RE || ROUTE_RE.test(r))) {
+          let timer; lastEl = "";
+          const watchdog = new Promise((res) => { timer = setTimeout(() => res("timeout"), 360_000); });
+          const r = await Promise.race([runRoute(route, page).then(() => "ok", (e) => "error: " + String(e).slice(0, 160)), watchdog]);
+          clearTimeout(timer);
+          if (r !== "ok") {
+            results.errors.push(`${p.name} ${width} ${route}: ${r === "timeout" ? `page did not finish within 6 minutes (last element: "${lastEl}")` : r}`);
+            process.stdout.write(`${p.name} ${width} ${route} WATCHDOG ${r === "timeout" ? "timeout at " + lastEl : r}\n`);
+            await page.close().catch(() => undefined);
+            page = await ctx.newPage(); wire(page);
+          }
         }
         // link targets for this persona (with its cookies, e.g. the staff pass)
         for (const [k, l] of linkStatus) {

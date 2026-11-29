@@ -202,7 +202,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
                   <button onClick={shareToFeed} className="flex h-10 items-center justify-center gap-2 rounded-full bg-ab-text text-[14px] font-bold text-ab-bg hover:opacity-90"><Send className="h-4 w-4" strokeWidth={2} />Share to my feed</button>
                 </div>
               </div>
-              <MembersPreview c={c} onAll={() => setTab("members")} />
+              <MembersPreview c={c} onAll={tab === "members" ? null : () => setTab("members")} />
               {join.state === "owner" ? <GrowthPlan c={{ ...c, member_count: memberCount }} /> : null}
               <AboutCards c={c} members={null} hideMembers />
               {join.state === "owner" ? <button onClick={() => setConfirmDelete(true)} className="flex items-center gap-1.5 text-[14px] font-semibold text-ab-danger hover:underline"><Trash2 className="h-4 w-4" />Delete community</button> : null}
@@ -251,12 +251,12 @@ function GrowthPlan({ c }: { c: CommunityDetail }) {
   );
 }
 
-function MembersPreview({ c, onAll }: { c: CommunityDetail; onAll: () => void }) {
+function MembersPreview({ c, onAll }: { c: CommunityDetail; onAll: (() => void) | null }) {   // no "See all" while the Members tab is open
   const [m, setM] = useState<Member[] | null>(null);
   useEffect(() => { let on = true; getMembers(c.id, 0, 12).then((r) => on && setM(r.items)).catch(() => on && setM([])); return () => { on = false; }; }, [c.id, c.member_count]);
   return (
     <div className="rounded-2xl border border-ab-line p-4">
-      <div className="flex items-baseline justify-between"><p className="text-[16px] font-extrabold text-ab-text">Members</p><button onClick={onAll} className="text-[13px] font-bold text-ab-ink hover:underline">See all</button></div>
+      <div className="flex items-baseline justify-between"><p className="text-[16px] font-extrabold text-ab-text">Members</p>{onAll ? <button onClick={onAll} className="text-[13px] font-bold text-ab-ink hover:underline">See all</button> : null}</div>
       <div className="mt-3 flex flex-wrap gap-2">
         {m === null ? <Spinner size={5} /> : m.length === 0 ? <p className="text-[13px] text-ab-muted">No members yet.</p> : m.map((p) => (
           <Link key={p.id} href={`/profile/${p.handle}`} title={`@${p.handle}${p.is_demo ? " (demo)" : ""}`} aria-label={`@${p.handle}`} className="h-10 w-10 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></Link>

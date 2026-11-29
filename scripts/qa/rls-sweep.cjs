@@ -82,7 +82,7 @@ const R = {
   meta: { api: API, stamp, startedAt: new Date().toISOString() },
   catalog: { fail: [], warn: [], info: [] },
   leaks: [], writes: [], setup: [], notes: [], positives: [],
-  counts: { tables: 0, readProbes: {}, rowsChecked: 0, rowsUnjudged: 0, columnsSelectable: {}, columnsDenied: {}, rpcs: { listed: 0, called: 0, byPersona: {} }, writeProbes: 0, writeDenied: 0 },
+  counts: { tables: 0, readProbes: {}, rowsChecked: 0, rowsUnjudged: 0, columnsSelectable: {}, columnsDenied: {}, ownColumnUpdates: {}, rpcs: { listed: 0, called: 0, byPersona: {} }, writeProbes: 0, writeDenied: 0 },
 };
 const seenLeak = new Set();
 function leak(kind, o) {
@@ -226,12 +226,14 @@ const STAFF_COL = /^(moderated_by|reviewed_by|resolved_by|assigned_to|decided_by
 const STAFF_INTERNAL = new Set(["reports.priority", "reports.resolution_note"]);
 // private functions that stay executable by API roles on purpose
 const PRIVATE_EXEC_ALLOW = { recent_count: "read-only rate-limit counter used by SECURITY INVOKER BEFORE INSERT triggers (needs EXECUTE as the caller)" };
-// Real findings that are reported but deliberately not fixed by 20261201000100 (see the report). They still fail the run
-// unless RLS_ALLOW_KNOWN=1 — set it only while the finding is tracked.
-const KNOWN_OPEN = [
-  { id: "RLS-SWEEP-3 (phase-2 L-4 residual)", match: (x) => /transmissions\.moderated_by/.test(`${x.where || ""} ${x.what || ""}`),
-    why: "transmissions.moderated_by is readable through the table SELECT grant; a column grant would break SECURITY INVOKER RPCs that read whole rows (get_feed…), so the fix needs the value moved out of the table" },
-];
+// Real findings that are reported but not fixed yet. They still fail the run unless RLS_ALLOW_KNOWN=1.
+// (RLS-SWEEP-3, transmissions.moderated_by, was fixed by 20261201000300_moderation_privacy — any hit is a regression.)
+const KNOWN_OPEN = [];
+// Staff-identity columns that stay selectable (whole-row invoker RPCs need the column) but are always empty in the table.
+const STAFF_COL_NEUTRALISED = {
+  "transmissions.moderated_by": { trigger: "zz_transmission_moderation_private",
+    why: "always null: trigger zz_transmission_moderation_private (20261201000300) moves the moderator into private.transmission_moderation; verified 0 non-null rows" },
+};
 const SENSITIVE_ALLOW = {
   "messages.ciphertext": "end-to-end encrypted payload; conversation members only (RLS, verified by read probes)",
   "neural_credentials.email": "the owner's own credential row only (RLS, verified)", "neural_credentials.device_key": "owner-only (RLS, verified)",
@@ -298,6 +300,11 @@ function catalogChecks() {
       if (!readableBy(T, role)) { if (STAFF_COL.test(c.c) || SENSITIVE_COL.test(c.c)) R.catalog.info.push({ check: "column-grant-no-policy", what: `${k} (${role})`, detail: "granted but no SELECT policy for this role: unreadable" }); continue; }
       if (STAFF_COL.test(c.c) || k === "announcements.created_by" || STAFF_INTERNAL.has(k)) {
         if (STAFF_COL_ALLOW[k]) { R.catalog.info.push({ check: "staff-identity-column", what: `${k} (${role})`, detail: STAFF_COL_ALLOW[k] }); continue; }
+        if (STAFF_COL_NEUTRALISED[k]) {                // readable column that the database keeps empty: verify that, do not just trust it
+          const n = STAFF_COL_NEUTRALISED[k];
+          const ok = sql(`select (select count(*) from pg_trigger where tgname = '${n.trigger}' and not tgisinternal) = 1 and not exists (select 1 from public.${T.t} where ${c.c} is not null)`) === "t";
+          if (ok) { R.catalog.info.push({ check: "staff-identity-column", what: `${k} (${role})`, detail: n.why }); continue; }
+        }
         cfail(STAFF_INTERNAL.has(k) ? "staff-internal-column" : "staff-identity-column", `${k} (${role})`, `${role} can read ${STAFF_INTERNAL.has(k) ? "a staff-internal field" : "the staff member behind this row"} (${T.policies.filter((p) => p.cmd === "SELECT" || p.cmd === "ALL").map((p) => p.name).join("; ")})`);
       } else if (SENSITIVE_COL.test(c.c)) {
         if (SENSITIVE_ALLOW[k]) R.catalog.info.push({ check: "sensitive-column", what: `${k} (${role})`, detail: SENSITIVE_ALLOW[k] });
@@ -404,7 +411,6 @@ async function seed() {
   await mustRpc(PRO, "respond_follow_request", { _requester: C.id, _accept: true }); FOLLOWS.add("C>P");
   INTERACTIONS.push({ giver: "C", recipient: "P", aud: new Set(["C", "P"]) });
   await mustRpc(A, "follow_user", { _target: PRO.id });                      // stays a pending request A→P
-  S.followReq = true;
 
   // ── content ──
   const audFo = ["A", "C"];
@@ -439,7 +445,7 @@ async function seed() {
   await mustRpc(B, "toggle_reaction", { _tid: S.PUB, _type: "resonate", _on: true }); INTERACTIONS.push({ giver: "B", recipient: "A", aud: new Set(everyoneBut("S")) });
   await mustRpc(C, "toggle_reaction", { _tid: S.FO, _type: "resonate", _on: true }); INTERACTIONS.push({ giver: "C", recipient: "A", aud: new Set(audFo) });
   await mustRpc(C, "record_story_view", { _tid: S.STORY });
-  await mustRpc(C, "record_post_view", { _tid: S.FO });
+  for (const t of [S.FO, S.PPOST, S.PCPOST]) await mustRpc(C, "record_post_view", { _tid: t });
   await mustRpc(C, "vote_poll", { _poll: S.POLL, _option: S.POLLOPT });
   // A's own rows in more tables (targets for cross-persona PATCH/DELETE probes)
   await mustRpc(A, "follow_user", { _target: B.id }); FOLLOWS.add("A>B"); INTERACTIONS.push({ giver: "A", recipient: "B", aud: new Set(ALL()) });
@@ -798,7 +804,7 @@ function argValue(fn, a, ctx) {
   }
   if (t === "text[]") return [];
   if (/^(integer|smallint|bigint|numeric|double precision|real)$/.test(t)) return /limit/.test(n) ? 20 : /offset|before_id/.test(n) ? 0 : /days|hours/.test(n) ? 7 : 1;
-  if (t === "boolean") return /accept|on|grant|muted|blocked|paused|apply|confirm/.test(n) ? false : false;
+  if (t === "boolean") return false;                       // never "accept", "grant", "apply"…
   if (t === "jsonb" || t === "json") return {};
   if (t === "date") return today;
   if (/^timestamp/.test(t)) return null;
@@ -896,6 +902,14 @@ async function visibilityProbes() {
     if (has(v.name, "get_follow_list", (a) => a._handle === P.P.handle, C.id)) leak("relation", { where: "rpc get_follow_list(P)", persona: v.name, what: "lists a protected being's followers" });
     if (v.name !== "A" && has(v.name, "community_members_page", () => true, C.id)) leak("relation", { where: "rpc community_members_page(PC)", persona: v.name, what: "lists members of a private community" });
     if (v.name !== "A" && has(v.name, "get_story_viewers", () => true, C.id)) leak("relation", { where: "rpc get_story_viewers(STORY)", persona: v.name, what: "lists who viewed A's burst" });
+  }
+  // count oracles: an invisible post's view count must not be disclosed (C viewed FO, so the true count is ≥ 1)
+  for (const v of personas) for (const [label, tid] of [["FO", S.FO], ["PPOST", S.PPOST], ["PCPOST", S.PCPOST]]) {
+    if (AUD.get(tid) && AUD.get(tid).has(v.name)) continue;
+    for (const fn of ["post_view_count", "record_post_view"]) {
+      const r = await rpc(v, fn, { _tid: tid }); R.counts.rpcs.called++; bump(R.counts.rpcs.byPersona, v.name);
+      if (ok2(r) && Number(r.body) > 0) leak("oracle", { where: `rpc ${fn}(${label})`, persona: v.name, what: `discloses the view count (${r.body}) of a post the caller cannot see` });
+    }
   }
   // positive controls: the probes above are only meaningful if the entitled personas do see the data
   const pos = (who, fn, pred, needle, what) => { const okk = has(who, fn, pred, needle); R.positives.push({ persona: who, check: what, ok: okk }); if (!okk) setupIssue(`positive control: ${what}`, `${who} did not see it through ${fn}`); };
@@ -1162,7 +1176,7 @@ async function ownColumnProbes() {
       }
       const before = fingerprint(t.t, where);
       const r = await rest("PATCH", `${t.t}?${restFilter(col, who.id)}`, who, { [c.c]: val }, { Prefer: "return=minimal" });
-      R.counts.writeProbes++; bump(R.counts.columnsDenied, `${who.name}:update`);
+      R.counts.writeProbes++; bump(R.counts.ownColumnUpdates, who.name);
       const after = fingerprint(t.t, where);
       if (before !== after) {
         const now = sql(`select ${ident(c.c)}::text from public.${ident(t.t)} t where ${where} limit 1`);
@@ -1307,7 +1321,7 @@ function report() {
   for (const f of R.catalog.fail) L.push(`  FAIL [${f.check}] ${f.what} — ${f.detail}`);
   for (const f of R.catalog.warn) L.push(`  WARN [${f.check}] ${f.what} — ${f.detail}`);
   L.push(`tables probed: ${c.tables} × ${Object.keys(c.readProbes).length} personas (${Object.entries(c.readProbes).map(([k, v]) => `${k}:${v}`).join(" ")}); rows judged ${c.rowsChecked}, unjudged ${c.rowsUnjudged}`);
-  L.push(`columns: selectable ${Object.entries(c.columnsSelectable).map(([k, v]) => `${k}:${v}`).join(" ")}; refused-probed ${Object.entries(c.columnsDenied).map(([k, v]) => `${k}:${v}`).join(" ")}`);
+  L.push(`columns: selectable per role (read by every persona of it) ${Object.entries(c.columnsSelectable).map(([k, v]) => `${k === "B" ? "authenticated" : k}:${v}`).join(" ")}; non-granted SELECT probed ${Object.entries(c.columnsDenied).map(([k, v]) => `${k}:${v}`).join(" ")}; protected own-row UPDATE probed ${Object.entries(c.ownColumnUpdates).map(([k, v]) => `${k}:${v}`).join(" ")}`);
   L.push(`RPCs: ${c.rpcs.listed} exposed, ${c.rpcs.called} calls (${Object.entries(c.rpcs.byPersona).map(([k, v]) => `${k}:${v}`).join(" ")})`);
   L.push(`writes: ${c.writeProbes} probes, ${c.writeDenied} refused, ${R.writes.length} UNEXPECTED`);
   L.push(`positive controls: ${R.positives.filter((p) => p.ok).length}/${R.positives.length} ok`);
