@@ -93,7 +93,7 @@ function Tip({ f, i, children }: { f: Frame; i: number; children: ReactNode }) {
   );
 }
 
-function TableView({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number | null)[][] }) {
+function TableView({ caption, head, rows, missing = "not tracked" }: { caption: string; head: string[]; rows: (string | number | null)[][]; missing?: string }) {
   return (
     <details className="mt-2">
       <summary className="cursor-pointer text-[12px] font-semibold text-ab-muted hover:text-ab-text">Table view</summary>
@@ -101,7 +101,7 @@ function TableView({ caption, head, rows }: { caption: string; head: string[]; r
         <table className="w-full text-left text-[12px]">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-ab-surf"><tr>{head.map((h) => <th key={h} scope="col" className="px-3 py-1.5 font-semibold text-ab-muted">{h}</th>)}</tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-ab-line">{r.map((c, j) => <td key={j} className="px-3 py-1 tabular-nums text-ab-text">{c == null ? "not tracked" : typeof c === "number" ? nf(c) : c}</td>)}</tr>)}</tbody>
+          <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-ab-line">{r.map((c, j) => <td key={j} className="px-3 py-1 tabular-nums text-ab-text">{c == null ? missing : typeof c === "number" ? nf(c) : c}</td>)}</tr>)}</tbody>
         </table>
       </div>
     </details>
@@ -109,7 +109,8 @@ function TableView({ caption, head, rows }: { caption: string; head: string[]; r
 }
 
 /** Single-series columns (e.g. signups per day). */
-export function ColumnChart({ data, label, unit, height = 170 }: { data: { day: string; n: number | null }[]; label: string; unit: string; height?: number }) {
+/** `missing` names a day without a value: "not tracked" (staff metrics) or e.g. "no impressions" (a campaign's rates). */
+export function ColumnChart({ data, label, unit, height = 170, missing = "not tracked" }: { data: { day: string; n: number | null }[]; label: string; unit: string; height?: number; missing?: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const max = Math.max(0, ...data.map((d) => d.n ?? 0));
   const f = useFrame(width, height, data.length, max);
@@ -127,15 +128,15 @@ export function ColumnChart({ data, label, unit, height = 170 }: { data: { day: 
             <rect x={M.left} y={0} width={Math.max(0, width - M.left - M.right)} height={height} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setActive(null)} />
           </svg>
         ) : <div style={{ height }} />}
-        {active != null && data[active] ? <Tip f={f} i={active}><span className="font-bold">{fmtDate(data[active].day)}</span> · {data[active].n == null ? "not tracked" : `${nf(data[active].n)} ${unit}`}</Tip> : null}
+        {active != null && data[active] ? <Tip f={f} i={active}><span className="font-bold">{fmtDate(data[active].day)}</span> · {data[active].n == null ? missing : `${nf(data[active].n)} ${unit}`}</Tip> : null}
       </div>
-      <TableView caption={label} head={["Day (UTC)", unit]} rows={data.map((d) => [fmtDate(d.day), d.n])} />
+      <TableView caption={label} head={["Day (UTC)", unit]} rows={data.map((d) => [fmtDate(d.day), d.n])} missing={missing} />
     </div>
   );
 }
 
 /** Single-series line with gaps where the value was not tracked (null). */
-export function LineChart({ data, label, unit, height = 170 }: { data: { day: string; n: number | null }[]; label: string; unit: string; height?: number }) {
+export function LineChart({ data, label, unit, height = 170, missing = "not tracked" }: { data: { day: string; n: number | null }[]; label: string; unit: string; height?: number; missing?: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const max = Math.max(0, ...data.map((d) => d.n ?? 0));
   const f = useFrame(width, height, data.length, max);
@@ -156,7 +157,7 @@ export function LineChart({ data, label, unit, height = 170 }: { data: { day: st
           <svg width={width} height={height} className="block">
             <Axes f={f} days={data.map((d) => d.day)} />
             {firstTracked > 0 ? <rect x={M.left} y={M.top} width={f.x0(firstTracked) - M.left} height={height - M.top - M.bottom} fill="var(--ab-text)" opacity={0.04} /> : null}
-            {firstTracked > 0 ? <text x={M.left + 6} y={M.top + 14} fontSize={11} fill="var(--ab-muted)">not tracked</text> : null}
+            {firstTracked > 0 ? <text x={M.left + 6} y={M.top + 14} fontSize={11} fill="var(--ab-muted)">{missing}</text> : null}
             {segs.map((p, i) => <path key={i} d={p} fill="none" stroke="var(--viz-mark)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />)}
             {active != null && data[active]?.n != null ? <line x1={f.cx(active)} x2={f.cx(active)} y1={M.top} y2={height - M.bottom} stroke="var(--ab-muted)" strokeWidth={1} /> : null}
             {[active != null && data[active]?.n != null ? active : null, lastIdx >= 0 ? lastIdx : null].filter((i): i is number => i != null).map((i, k) => (
@@ -165,9 +166,9 @@ export function LineChart({ data, label, unit, height = 170 }: { data: { day: st
             <rect x={M.left} y={0} width={Math.max(0, width - M.left - M.right)} height={height} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setActive(null)} />
           </svg>
         ) : <div style={{ height }} />}
-        {active != null && data[active] ? <Tip f={f} i={active}><span className="font-bold">{fmtDate(data[active].day)}</span> · {data[active].n == null ? "not tracked" : `${nf(data[active].n)} ${unit}`}</Tip> : null}
+        {active != null && data[active] ? <Tip f={f} i={active}><span className="font-bold">{fmtDate(data[active].day)}</span> · {data[active].n == null ? missing : `${nf(data[active].n)} ${unit}`}</Tip> : null}
       </div>
-      <TableView caption={label} head={["Day (UTC)", unit]} rows={data.map((d) => [fmtDate(d.day), d.n])} />
+      <TableView caption={label} head={["Day (UTC)", unit]} rows={data.map((d) => [fmtDate(d.day), d.n])} missing={missing} />
     </div>
   );
 }

@@ -74,7 +74,7 @@ export function CampaignDetail() {
 
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Spend" value={money(spend)} sub={`${money(c.spend_today_cents)} today · ${money(c.daily_budget_cents)}/day${c.lifetime_budget_cents ? ` · ${money(c.lifetime_budget_cents)} total` : ""}`} />
-        <Stat label="Impressions" value={nf(c.impressions)} sub={`Reach ${nf(c.reach)} beings`} />
+        <Stat label="Impressions" value={nf(c.impressions)} sub={`Reach ${count(c.reach, "being")}`} />
         <Stat label="Clicks" value={nf(c.clicks)} sub={`CTR ${pct(c.clicks, c.impressions)}`} />
         <Stat label={c.billing_event === "click" ? "Cost per click" : "Cost per 1,000 impressions"} value={c.billing_event === "click" ? (c.clicks ? money(spend / c.clicks) : "—") : c.impressions ? money((spend / c.impressions) * 1000) : "—"} sub={`Bid ${money(c.bid_cents)}`} />
       </div>
@@ -92,11 +92,11 @@ export function CampaignDetail() {
             <Card className="p-4"><h3 className="mb-2 text-[15px] font-bold text-ab-text">Impressions</h3><ColumnChart data={s.map((d) => ({ day: d.day, n: d.impressions }))} label="Impressions by day" unit="impressions" /></Card>
             <Card className="p-4"><h3 className="mb-2 text-[15px] font-bold text-ab-text">Reach</h3><ColumnChart data={s.map((d) => ({ day: d.day, n: d.reach }))} label="Beings reached by day" unit="beings" /></Card>
             <Card className="p-4"><h3 className="mb-2 text-[15px] font-bold text-ab-text">Clicks</h3><ColumnChart data={s.map((d) => ({ day: d.day, n: d.clicks }))} label="Clicks by day" unit="clicks" /></Card>
-            <Card className="p-4"><h3 className="mb-2 text-[15px] font-bold text-ab-text">CTR</h3><LineChart data={s.map((d) => ({ day: d.day, n: d.impressions ? Math.round((d.clicks / d.impressions) * 10000) / 100 : null }))} label="Click-through rate by day" unit="%" /></Card>
+            <Card className="p-4"><h3 className="mb-2 text-[15px] font-bold text-ab-text">CTR</h3><LineChart data={s.map((d) => ({ day: d.day, n: d.impressions ? Math.round((d.clicks / d.impressions) * 10000) / 100 : null }))} label="Click-through rate by day" unit="%" missing="no impressions" /></Card>
             <Card className="p-4"><h3 className="mb-2 text-[15px] font-bold text-ab-text">Spend</h3><LineChart data={s.map((d) => ({ day: d.day, n: Math.round(Number(d.spend_cents)) / 100 }))} label="Spend by day" unit="USD" /></Card>
             <Card className="p-4"><h3 className="mb-2 text-[15px] font-bold text-ab-text">{c.billing_event === "click" ? "Cost per click" : "CPM"}</h3>
               <LineChart data={s.map((d) => ({ day: d.day, n: c.billing_event === "click" ? (d.clicks ? Math.round(Number(d.spend_cents) / d.clicks) / 100 : null) : d.impressions ? Math.round((Number(d.spend_cents) / d.impressions) * 1000) / 100 : null }))}
-                label={c.billing_event === "click" ? "Cost per click by day" : "Cost per 1,000 impressions by day"} unit="USD" /></Card>
+                label={c.billing_event === "click" ? "Cost per click by day" : "Cost per 1,000 impressions by day"} unit="USD" missing={c.billing_event === "click" ? "no clicks" : "no impressions"} /></Card>
           </div>
         )}
       </Section>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { DB_SPECIES, tribeNameForSpecies } from "@/features/species/tribes";
 import { communityNames, estimateReach, searchCommunities, type ReachEstimateResult, type Targeting } from "./api";
-import { errText, inputCls, nf } from "./ui";
+import { count, errText, inputCls, nf } from "./ui";
 
 function Chip({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
   return (
@@ -66,7 +66,7 @@ export function AudienceFields({ business, value, onChange }: { business: string
             {found.filter((c) => !value.communities.includes(c.id)).map((c) => (
               <li key={c.id} role="option" aria-selected={false}><button type="button" className="flex min-h-[40px] w-full items-center justify-between gap-3 px-3 text-left text-[14px] text-ab-text hover:bg-ab-text/[0.06]"
                 onClick={() => { if (value.communities.length < 10) { setNames((n) => ({ ...n, [c.id]: c.name })); onChange({ ...value, communities: [...value.communities, c.id] }); } setQ(""); setFound([]); }}>
-                <span className="truncate font-bold">{c.name}</span><span className="shrink-0 text-[12px] text-ab-muted">{nf(c.member_count)} members</span></button></li>
+                <span className="truncate font-bold">{c.name}</span><span className="shrink-0 text-[12px] text-ab-muted">{count(c.member_count, "member")}</span></button></li>
             ))}
           </ul>
         ) : null}
@@ -105,7 +105,7 @@ export function ReachEstimate({ business, value }: { business: string; value: Ta
         </>
       ) : r ? (
         <>
-          <p className="mt-1 text-[24px] font-extrabold leading-8 text-ab-text" data-testid="reach">{nf(r.reach)} <span className="text-[14px] font-semibold text-ab-muted">of {nf(r.total)} beings</span></p>
+          <p className="mt-1 text-[24px] font-extrabold leading-8 text-ab-text" data-testid="reach">{nf(r.reach)} <span className="text-[14px] font-semibold text-ab-muted">of {count(r.total, "being")}</span></p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-ab-text/[0.08]" role="img" aria-label={`${share}% of all beings`}><div className="h-full rounded-full bg-ab-accent" style={{ width: `${share}%` }} /></div>
           <p className="mt-2 text-[12px] leading-4 text-ab-muted">Counted from established, active profiles right now and rounded to the nearest 10. Demo profiles and your own team are never included.{r.reach === 0 ? " Nobody matches — widen the audience." : ""}</p>
         </>

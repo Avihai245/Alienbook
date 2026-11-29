@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { describeTargeting } from "@/features/business/AudienceFields";
 import { SponsoredCard } from "@/features/business/SponsoredCard";
-import { DeliveryPill, money } from "@/features/business/ui";
+import { count, DeliveryPill, money } from "@/features/business/ui";
 import type { FeedAd } from "@/features/business/api";
 import { toast } from "@/components/ui/toast";
 import {
@@ -166,12 +166,12 @@ function Campaigns({ onBusiness }: { onBusiness: (id: string) => void }) {
                 <span className="min-w-0 flex-1 basis-[200px]"><span className="block truncate text-[15px] font-bold text-ab-text">{c.name}</span>
                   <button className="text-[13px] font-semibold text-ab-ink hover:underline" onClick={() => onBusiness(c.business.id)}>{c.business.name}</button>{c.business.is_test ? <span className="ml-1.5 align-middle"><TestBadge /></span> : null}</span>
                 <DeliveryPill d={c.delivery} />
-                <span className="text-[13px] tabular-nums text-ab-muted">{c.objective} · {money(c.daily_budget_cents)}/day · {nf(c.impressions)} impr. · {nf(c.clicks)} clicks</span>
+                <span className="text-[13px] tabular-nums text-ab-muted">{c.objective} · {money(c.daily_budget_cents)}/day · {nf(c.impressions)} impr. · {count(c.clicks, "click")}</span>
                 <span className="text-[15px] font-bold tabular-nums text-ab-text">{money(c.spend_cents)}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-[12px] text-ab-muted">{nf(q.data.items.length)} of {nf(q.data.total)} campaigns</p>
+          <p className="mt-3 text-[12px] text-ab-muted">{nf(q.data.items.length)} of {count(q.data.total, "campaign")}</p>
         </>
       )}
     </Section>
