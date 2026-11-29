@@ -78,6 +78,11 @@ const INIT = () => {
   try { Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { ab.clip++; }, write: async () => { ab.clip++; }, readText: async () => "" }, configurable: true }); } catch { /* ignore */ }
   try { navigator.share = async () => { ab.share++; }; navigator.canShare = () => true; } catch { /* ignore */ }
   window.open = () => { ab.open++; return null; };
+  // a click that turns on the camera/microphone leaves a live stream: the runner reloads the page afterwards
+  try {
+    const gum = navigator.mediaDevices && navigator.mediaDevices.getUserMedia && navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    if (gum) navigator.mediaDevices.getUserMedia = (c) => { ab.media = true; return gum(c); };
+  } catch { /* ignore */ }
   const start = () => {
     new MutationObserver((list) => {
       for (const m of list) {
@@ -102,10 +107,13 @@ const COLLECT = (scopeSel) => {
   const region = (el) => (el.closest("[role=dialog],[aria-modal=true],[role=menu],[role=listbox]") ? "overlay" : el.closest("main") ? "main" : el.closest("nav,header,aside,footer,[role=navigation]") ? "nav" : "other");
   const scope = scopeSel ? [...document.querySelectorAll(scopeSel)] : [document.body];
   const out = []; const seen = new Set();
-  let n = Number(document.body.dataset.dcNext || 0);
+  // ids are unique per document (random prefix) and the counter lives on window: React may rewrite <body> attributes,
+  // and an id from an earlier document must never match an element of the new one.
+  const doc = (window.__dcDoc ||= Math.random().toString(36).slice(2, 7));
+  let n = Number(window.__dcNext || 0);
   const add = (el, kind) => {
     if (seen.has(el)) return; seen.add(el);
-    if (!el.dataset.dc) el.setAttribute("data-dc", String(n++));
+    if (!el.dataset.dc || !el.dataset.dc.startsWith(doc + "-")) el.setAttribute("data-dc", `${doc}-${n++}`);
     const tag = el.tagName.toLowerCase(); const role = el.getAttribute("role") || "";
     const disabled = el.disabled || el.getAttribute("aria-disabled") === "true" || !!el.closest("fieldset[disabled]");
     let verdict = "ok"; let why = "";
@@ -135,7 +143,7 @@ const COLLECT = (scopeSel) => {
       add(el, "pointer");
     }
   }
-  document.body.dataset.dcNext = String(n);
+  window.__dcNext = n;
   return out;
 };
 
@@ -219,6 +227,8 @@ async function main() {
             await page.evaluate(() => { window.__ab.mode = "measure"; window.__ab.hits = 0; });
             const r0 = reqs, d0 = dialogs, w0 = downloads;
             let clickErr = null;
+            if (process.env.DC_DEBUG) dbg("  target", await loc.evaluate((e) => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return `${e.outerHTML.slice(0, 160)} @${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} | at centre: ${hit ? hit.outerHTML.slice(0, 120) : "none"} | same=${hit === e || e.contains(hit)}`; }).catch((x) => String(x).slice(0, 100)));
             dbg("  click");
             await loc.click({ timeout: 4000 }).catch((e) => { clickErr = String(e); });
             dbg("  clicked", clickErr ? "(error)" : "");
@@ -236,6 +246,8 @@ async function main() {
             dbg("  effect", JSON.stringify(e));
             let any = e.url || e.self || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0;
             if (!any) { await page.waitForTimeout(1400); e = await effect(); any = e.url || e.self || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0; }
+            // a page that is busy (e.g. a live camera preview in a software-rendered browser) can paint late: one more look
+            if (!any) { await page.waitForTimeout(4000); e = await effect(); any = e.url || e.self || e.mut > 0 || e.clip || e.open || e.share || e.focus || reqs > r0 || dialogs > d0 || downloads > w0; dbg("  late effect", JSON.stringify(e)); }
             await page.evaluate(() => { window.__ab.mode = "off"; }).catch(() => undefined);
             void reopen;
             return any ? (e.url ? "nav" : "ok") : "dead";
@@ -245,7 +257,9 @@ async function main() {
             await page.waitForTimeout(150);
             const path = new URL(page.url()).pathname;
             const overlay = await page.locator("[role=dialog]:visible,[aria-modal=true]:visible,[role=menu]:visible").count().catch(() => 0);
-            if (path !== new URL(BASE + route).pathname || overlay) { await goto(route); return true; }
+            const media = await page.evaluate(() => !!window.__ab.media).catch(() => false);   // a live camera stream: leave camera mode
+            dbg("  restore", JSON.stringify({ path, overlay, media }));
+            if (path !== new URL(BASE + route).pathname || overlay || media) { await goto(route); return true; }
             return false;
           };
           let els = await page.evaluate(COLLECT, null).catch(() => []);

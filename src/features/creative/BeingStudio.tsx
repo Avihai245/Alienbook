@@ -131,13 +131,18 @@ export function BeingStudio() {
     // 30 fps is enough for the gentle bob (clips are recorded at 30 fps too); with reduced motion the frame is static,
     // so it is only refreshed 4× a second (picks up images that finish loading). Filters + shadows are costly per frame
     // on devices without GPU-accelerated canvas.
-    let last = -Infinity;
+    // Frame budget: drawing may use at most ~25% of the main thread. A device without GPU-accelerated canvas, where one
+    // filtered frame can take hundreds of milliseconds, gets fewer frames instead of a page that stops responding.
+    let last = -Infinity, cost = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const still = reduce && !burn.current;
-      if (now - last < (still ? 250 : 1000 / 30) - 1) return;
+      if (now - last < Math.max(still ? 250 : 1000 / 30, cost * 4) - 1) return;
       last = now;
+      const start = performance.now();
       draw(x, still ? 1.2 : (now - t0) / 1000, burn.current);
+      const took = performance.now() - start;
+      cost = cost ? cost * 0.8 + took * 0.2 : took;
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
