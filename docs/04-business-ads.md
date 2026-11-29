@@ -5,8 +5,8 @@ per-ad staff review, clearly labelled **Sponsored** cards in the feed (served by
 `get_feed`), results, a ledger, statements/invoices, and a staff console for review, advertisers and revenue.
 
 - Migration: `supabase/migrations/20261130000200_business_ads.sql` (rollback: `supabase/rollback/20261130000200_business_ads.down.sql`)
-- SQL tests: `supabase/tests/business_ads.test.sql` (150 checks, incl. real multi-session concurrency)
-- Browser E2E: `e2e/business-ads.spec.ts` (three beings + staff, 1440 and 390 px, both themes)
+- SQL tests: `supabase/tests/business_ads.test.sql` (152 checks, incl. real multi-session concurrency)
+- Browser E2E: `e2e/business-ads.spec.ts` (three beings + staff, 1440 and 390 px, both themes); `e2e/ads-targeting.spec.ts` (targeting on every dimension, delivery to matched viewers only, CPM vs CPC, every button per role)
 - Feature flag: `app_settings.features.ads` (default `false`). While off, everything can be set up and reviewed,
   but nothing is served and nothing is charged; the advertiser area says so in a banner.
 
@@ -134,6 +134,14 @@ reason and its billing.
 - `e2e/business-ads.spec.ts` (3 tests): the full lifecycle in a browser with three beings + staff (see the file header);
   the advertiser area at 390 px, light theme and the staff console views; 10 parallel impressions through PostgREST
   against a balance that covers 3.
+- `e2e/ads-targeting.spec.ts` (6 tests, real defaults for `ads.min_audience` / `ads.min_viewer_age_hours`: viewers are
+  back-dated, 40 SQL-made beings pad the audiences): six campaigns through the 5-step flow (lineage, community, hashtags,
+  location, a saved audience, all combined) with the estimated reach equal to `private.ad_audience_size` and the
+  below-minimum message; delivery only to matched established viewers (never other, opted-out, brand-new or team viewers;
+  a followers-only hashtag never targets); pause/resume; Why/Hide/Report; CPM (bid/1000 per impression, clicks free) vs
+  CPC (impressions free, one billable click per viewer/campaign/day) on the results page, ledger, balance and DB; zero
+  balance and a spent daily budget stop delivery; every Business Manager button for owner, admin, advertiser, analyst
+  and finance. Fixes it found: `20261201000200_ads_fixes.sql` (`ad_why` hashtag reason from public posts only).
 
 ## 5. Left out, and why
 - **Card payments / top-ups**: no payment provider exists. The flow stops at the provider boundary with an honest

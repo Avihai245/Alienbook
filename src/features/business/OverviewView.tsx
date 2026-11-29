@@ -31,7 +31,7 @@ export function OverviewView() {
               <Stat label="Spend" value={money(tot.spend)} sub={ctx.account ? `Balance ${money(ctx.account.available_cents)}` : undefined} href={ctx.caps.billing_view ? `${base}/billing` : undefined} />
               <Stat label="Impressions" value={nf(tot.impressions)} sub={tot.impressions ? `CPM ${money((tot.spend / tot.impressions) * 1000)}` : "No delivery in this period"} />
               <Stat label="Clicks" value={nf(tot.clicks)} sub={`CTR ${pct(tot.clicks, tot.impressions)}`} />
-              <Stat label="Campaigns on" value={nf(ctx.counts.on)} sub={`${nf(ctx.counts.campaigns)} total · ${nf(ctx.ads.pending)} ads in review`} href={`${base}/campaigns`} />
+              <Stat label="Campaigns on" value={nf(ctx.counts.on)} sub={`${nf(ctx.counts.campaigns)} total · ${count(ctx.ads.pending, "ad")} in review`} href={`${base}/campaigns`} />
             </div>
             {tot.impressions > 0 ? (
               <div className="mt-3 grid gap-3 lg:grid-cols-2">

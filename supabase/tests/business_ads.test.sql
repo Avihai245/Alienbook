@@ -442,6 +442,17 @@ select pg_temp.check('approved + funded + matching audience: the ad is served wi
   (select jsonb_array_length(j) = 1 and j -> 0 ->> 'advertiser' = 'Starlight Tea' and j -> 0 ->> 'ad_id' = (select v::text from ids where k = 'a1') from public.get_feed_ads(3) j));
 select pg_temp.check('"why am I seeing this" lists only reasons true for the viewer',
   (select j -> 'reasons' @> '["Your lineage is Pleiadian", "You recently posted with #tea"]'::jsonb from public.ad_why((select v from ids where k = 'a1')) j));
+-- a followers-only post neither targets nor explains an ad: the hashtag reason uses the targeting predicate (20261201000200)
+select pg_temp.as_owner();
+insert into public.transmissions (id, author_id, content, visibility) values ('41000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000007', 'only for my followers #matcha', 'followers');
+update public.ad_targeting set hashtags = '{matcha}' where campaign_id = (select v from ids where k = 'c1');
+select pg_temp.check('a hashtag used only in a followers-only post does not make the viewer targetable', not private.ad_public_hashtag_user('40000000-0000-4000-8000-000000000007', array['matcha']));
+select pg_temp.as_user('40000000-0000-4000-8000-000000000007');
+select pg_temp.check('…and "why" never cites it as a reason',
+  (select not (j -> 'reasons' @> '["You recently posted with #matcha"]'::jsonb) and j -> 'reasons' @> '["Your lineage is Pleiadian"]'::jsonb from public.ad_why((select v from ids where k = 'a1')) j));
+select pg_temp.as_owner();
+update public.ad_targeting set hashtags = '{tea}' where campaign_id = (select v from ids where k = 'c1');
+delete from public.transmissions where id = '41000000-0000-4000-8000-000000000003';
 select pg_temp.as_user('40000000-0000-4000-8000-000000000009');
 select pg_temp.check('a being outside the audience is not served', public.get_feed_ads(3) = '[]'::jsonb);
 select pg_temp.check('…and cannot record an impression for an ad it is not eligible for', not public.record_ad_impression((select v from ids where k = 'a1')));

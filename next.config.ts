@@ -10,6 +10,9 @@ const supabaseOrigin = (() => {
 })();
 const supabaseWs = supabaseOrigin.replace(/^http/, "ws");
 const isDev = process.env.NODE_ENV !== "production";
+// Media from a local (http) Supabase stack: dev server, and production builds tested against the local stack. A real
+// deployment uses an https Supabase origin, which `https:` already covers, so this adds nothing there.
+const localMedia = isDev ? " http://127.0.0.1:54321" : supabaseOrigin.startsWith("http://") ? ` ${supabaseOrigin}` : "";
 
 // Content-Security-Policy. User content is rendered as text (never as HTML), and media is only
 // loaded from https/blob. Next.js needs inline scripts for hydration, so script-src allows
@@ -19,8 +22,8 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https:" + (isDev ? " http://127.0.0.1:54321" : ""),
-  "media-src 'self' blob: https:" + (isDev ? " http://127.0.0.1:54321" : ""),
+  "img-src 'self' data: blob: https:" + localMedia,
+  "media-src 'self' blob: https:" + localMedia,
   `connect-src 'self' ${supabaseOrigin} ${supabaseWs}`.trim(),
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",

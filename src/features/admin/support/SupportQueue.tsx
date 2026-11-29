@@ -121,7 +121,7 @@ export function SupportQueue() {
             <form onSubmit={onSearch} role="search" className="mt-3 flex gap-2">
               <label className="sr-only" htmlFor="support-q">Search requests by subject, #number or @handle</label>
               <input id="support-q" ref={searchRef} value={qInput} onChange={(e) => setQInput(e.target.value)} maxLength={100} placeholder="Search subject, #number or @handle" className={inputCls} />
-              <button className={btnGhost} aria-label="Search"><Search className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Search</span></button>
+              <button className={`${btnGhost} disabled:opacity-50`} aria-label="Search" disabled={qInput.trim() === q} title={qInput.trim() === q ? "Type a subject, #number or @handle to search" : undefined}><Search className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Search</span></button>
             </form>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Topic"><select value={category} onChange={(e) => setCategory(e.target.value)} className={`${selectCls} w-full`}><option value="">Any topic</option>{CATEGORIES.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select></Field>

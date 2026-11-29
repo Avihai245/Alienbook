@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { DB_SPECIES, tribeNameForSpecies } from "@/features/species/tribes";
-import { communityNames, estimateReach, searchCommunities, type Targeting } from "./api";
-import { errText, inputCls, nf } from "./ui";
+import { communityNames, estimateReach, searchCommunities, type ReachEstimateResult, type Targeting } from "./api";
+import { count, errText, inputCls, nf } from "./ui";
 
 function Chip({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
   return (
@@ -66,7 +66,7 @@ export function AudienceFields({ business, value, onChange }: { business: string
             {found.filter((c) => !value.communities.includes(c.id)).map((c) => (
               <li key={c.id} role="option" aria-selected={false}><button type="button" className="flex min-h-[40px] w-full items-center justify-between gap-3 px-3 text-left text-[14px] text-ab-text hover:bg-ab-text/[0.06]"
                 onClick={() => { if (value.communities.length < 10) { setNames((n) => ({ ...n, [c.id]: c.name })); onChange({ ...value, communities: [...value.communities, c.id] }); } setQ(""); setFound([]); }}>
-                <span className="truncate font-bold">{c.name}</span><span className="shrink-0 text-[12px] text-ab-muted">{nf(c.member_count)} members</span></button></li>
+                <span className="truncate font-bold">{c.name}</span><span className="shrink-0 text-[12px] text-ab-muted">{count(c.member_count, "member")}</span></button></li>
             ))}
           </ul>
         ) : null}
@@ -83,7 +83,7 @@ export function AudienceFields({ business, value, onChange }: { business: string
 }
 
 export function ReachEstimate({ business, value }: { business: string; value: Targeting }) {
-  const [r, setR] = useState<{ reach: number; total: number } | null>(null);
+  const [r, setR] = useState<ReachEstimateResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const key = JSON.stringify(value);
   const seq = useRef(0);
@@ -92,15 +92,22 @@ export function ReachEstimate({ business, value }: { business: string; value: Ta
     const t = setTimeout(() => { estimateReach(business, value).then((x) => { if (id === seq.current) { setR(x); setErr(null); } }).catch((e) => { if (id === seq.current) setErr(errText(e)); }); }, 300);
     return () => clearTimeout(t);
   }, [business, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const share = r && r.total > 0 ? Math.max(r.reach > 0 ? 2 : 0, Math.round((r.reach / r.total) * 100)) : 0;
+  const reach = r?.reach ?? 0;
+  const share = r && r.total > 0 ? Math.max(reach > 0 ? 2 : 0, Math.round((reach / r.total) * 100)) : 0;
   return (
     <div className="rounded-2xl border border-ab-line p-4" aria-live="polite">
       <p className="text-[13px] font-semibold text-ab-muted">Estimated audience</p>
-      {err ? <p className="mt-1 text-[13px] text-ab-danger">{err}</p> : r ? (
+      {err ? <p className="mt-1 text-[13px] text-ab-danger">{err}</p> : r?.below_minimum || (r && r.reach == null) ? (
+        // Small audiences are withheld by the database (k-anonymity) and cannot be served or submitted.
         <>
-          <p className="mt-1 text-[24px] font-extrabold leading-8 text-ab-text" data-testid="reach">{nf(r.reach)} <span className="text-[14px] font-semibold text-ab-muted">of {nf(r.total)} beings</span></p>
+          <p className="mt-1 text-[18px] font-extrabold leading-7 text-ab-text" data-testid="reach-below-minimum">Fewer than {nf(r.minimum ?? 0)} beings</p>
+          <p className="mt-1 text-[12px] leading-4 text-ab-muted">Audiences this small are not shown or counted precisely, so no single being can be singled out. Widen the audience to at least {nf(r.minimum ?? 0)} beings to submit this campaign.</p>
+        </>
+      ) : r ? (
+        <>
+          <p className="mt-1 text-[24px] font-extrabold leading-8 text-ab-text" data-testid="reach">{nf(r.reach)} <span className="text-[14px] font-semibold text-ab-muted">of {count(r.total, "being")}</span></p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-ab-text/[0.08]" role="img" aria-label={`${share}% of all beings`}><div className="h-full rounded-full bg-ab-accent" style={{ width: `${share}%` }} /></div>
-          <p className="mt-2 text-[12px] leading-4 text-ab-muted">Counted from active profiles right now. Demo profiles and your own team are never included.{r.reach === 0 ? " Nobody matches — widen the audience." : ""}</p>
+          <p className="mt-2 text-[12px] leading-4 text-ab-muted">Counted from established, active profiles right now and rounded to the nearest 10. Demo profiles and your own team are never included.{r.reach === 0 ? " Nobody matches — widen the audience." : ""}</p>
         </>
       ) : <div className="ab-skeleton mt-2 h-8 w-40 rounded" />}
     </div>

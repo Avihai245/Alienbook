@@ -288,6 +288,8 @@ test("S09 codex (bookmark) appears in Bookmarks and is private", async ({ browse
   await f.page.goto(`/post/${pid}`);
   await card(f.page, `QA codex ${stamp}`).getByRole("button", { name: /Save to Codex/ }).click();
   await expect(card(f.page, `QA codex ${stamp}`).getByRole("button", { name: /Remove from Codex/ })).toHaveAttribute("aria-pressed", "true");
+  // the button flips at once (optimistic); the toast means the server confirmed — a full page load before that cancels the request
+  await expect(f.page.getByText("Saved to your Codex")).toBeVisible({ timeout: 60_000 });
   await f.page.goto("/bookmarks");
   await expect(card(f.page, `QA codex ${stamp}`)).toBeVisible();
   // author can't see who bookmarked

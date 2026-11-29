@@ -9,7 +9,7 @@ import { AdEditor, adProblem, EMPTY_AD, toPreview } from "./AdEditor";
 import { AudienceFields, describeTargeting, ReachEstimate } from "./AudienceFields";
 import { useBusiness } from "./BusinessShell";
 import { SponsoredCard } from "./SponsoredCard";
-import { Banner, btnGhost, btnPrimary, Card, ErrorBlock, errText, Field, inputCls, Loading, money, nf, Section, selectCls } from "./ui";
+import { Banner, btnGhost, btnPrimary, Card, count, ErrorBlock, errText, Field, inputCls, Loading, money, Section, selectCls } from "./ui";
 
 type Form = { name: string; objective: Objective; targeting: Targeting; daily: string; lifetime: string; bid: string; start: string; end: string };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -145,7 +145,7 @@ export function CampaignEditor() {
             <Field label={isCpc ? "Bid per click (USD)" : "Bid per 1,000 impressions (USD)"} hint={`Minimum ${money(minBid)}. Higher bids and ads people click are shown first. You are charged your bid.`}><input inputMode="decimal" value={f.bid} onChange={(e) => set("bid", e.target.value)} className={inputCls} /></Field>
             <div className="rounded-2xl border border-ab-line p-4 text-[13px] leading-[18px] text-ab-muted">
               <p className="text-[13px] font-semibold text-ab-muted">What the budget buys</p>
-              <p className="mt-1 text-[20px] font-extrabold leading-7 text-ab-text">up to {nf(buys)} {isCpc ? "clicks" : "impressions"} / day</p>
+              <p className="mt-1 text-[20px] font-extrabold leading-7 text-ab-text">up to {count(buys, isCpc ? "click" : "impression")} / day</p>
               <p className="mt-1">Arithmetic from your budget and bid — not a forecast. One being sees a campaign at most {ctx.limits.frequency_cap} times a day.</p>
             </div>
             <Field label="Start date (UTC)" hint={started ? "Already started." : "Delivery also needs an approved ad and funds."}><input type="date" value={f.start} min={started ? undefined : today()} disabled={started} onChange={(e) => set("start", e.target.value)} className={inputCls} /></Field>

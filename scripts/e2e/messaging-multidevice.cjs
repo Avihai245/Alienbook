@@ -25,7 +25,7 @@ if (!fs.existsSync(PHOTO)) {
 const envRaw = Object.fromEntries(fs.readFileSync(process.env.E2E_ENV_FILE || path.join(ROOT, ".env.local"), "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]));
 const env = { ANON_KEY: process.env.E2E_SUPABASE_ANON_KEY || envRaw.NEXT_PUBLIC_SUPABASE_ANON_KEY || envRaw.ANON_KEY };
 const API = "http://127.0.0.1:54321";
-const BASE = "http://localhost:3000";
+const BASE = process.env.E2E_BASE || "http://localhost:3000";
 const ANON = env.ANON_KEY;
 const stamp = Date.now().toString(36).slice(-6);
 const T = { timeout: 150_000 }; // the dev server is shared with other agents and can be very slow
@@ -122,7 +122,15 @@ async function step(name, fn) {
     await root.getByLabel(/type the last 4 characters/).fill("ZZZZ" === code.slice(-4) ? "0000" : "ZZZZ");
     await expect(root.getByRole("button", { name: button })).toBeDisabled(); // wrong confirmation keeps it locked
     await root.getByLabel(/type the last 4 characters/).fill(code.slice(-4).toLowerCase());
-    return { code, finish: () => root.getByRole("button", { name: button }).click() };
+    // finishing generates/wraps the key in the browser and stores it (key_backup_put): wait for the server to confirm, a page
+    // load right after the click would cut it off
+    return { code, finish: async () => {
+      const saved = d.page.waitForResponse((r) => r.url().includes("/rest/v1/rpc/key_backup_put") && r.request().method() === "POST", T);
+      await root.getByRole("button", { name: button }).click();
+      const r = await saved;
+      if (r.status() >= 300) throw new Error("key_backup_put answered " + r.status());
+      await d.page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
+    } };
   }
   async function send(d, text) {
     await d.page.getByLabel("Encrypted message").fill(text);
@@ -383,6 +391,8 @@ async function step(name, fn) {
       if ((await alertWith(tablet, /didn't work/).innerText()).trim() !== constantError) throw new Error("different error for a wrong passphrase");
       await tablet.page.getByLabel("Passphrase").fill(`violet kettle orbit 42 ${stamp}`);
       await tablet.page.getByRole("button", { name: "Restore messages" }).click();
+      // the key is derived from the passphrase and unwrapped in the browser: wait for it, a page load would cut it off
+      await expect(tablet.page.getByRole("heading", { name: "Restore your encrypted messages" })).toHaveCount(0, T);
       await tablet.page.goto(`${BASE}/messages/${conv}`);
       await expect(log(tablet)).toContainText(`hello from the laptop ${stamp}`, T);
       await expect(log(tablet)).not.toContainText("Can't decrypt");
