@@ -68,3 +68,35 @@ See `features-completed.md` (phase 1) and the phase-2 docs: `04-business-ads.md`
 release conditions that need the owner are open: the site has not run on AWS Amplify/staging (no access here), the production database
 migrations need a fresh backup and explicit approval, the legal pages are drafts, and the Supabase Auth settings above must be set.
 Once those are done, follow `docs/06-deployment-amplify.md` (backup → staging → phase A → deploy → phase B → smoke test).
+
+## 8. Final end-to-end verification (scheduled check, 2026-11-29 07:17 UTC, on the merged `main` tree)
+Everything below ran on the code that is on `main` (`git diff origin/main HEAD` empty), against the isolated local stacks.
+
+| Check | Result | Status |
+|---|---|---|
+| Phase-2 workstreams (advertiser/Business Manager, content & stories, personal area, multi-device DMs, admin v2, support, ranking v2) | all merged; no open work in progress | PASS |
+| `npm run test:rls` — 11 SQL suites | 11/11 green (business_ads 150, content_stories 87, messaging_keys 68, personal_area 66, ranking 40, security_fixes 30, phase2_security 22, admin_v2 18, admin_rbac 17, support 16, core_security) | PASS |
+| `npm test` — unit | 168/168 | PASS |
+| `npx tsc --noEmit`, `npx eslint .` | 0 errors | PASS |
+| Production build (`NEXT_DIST_DIR=.next-verify next build`) | 78 pages + middleware; no service-role or secret key in the client bundle | PASS |
+| Playwright — all specs (core, scenarios, support, business-ads, content-stories, personal-area, admin-gate, mobile) | **71/71 passed** | PASS |
+| Multi-device encrypted messaging script | **26/26 steps** (recovery code, restore, photos, reset, safety numbers, requests, block, realtime) — the script now makes its own photo fixture | PASS |
+| Screen + button crawl: guest, being, advertiser × 1440 / 390 | **248 page visits, 859 buttons clicked, 0 problems** (no page/console errors, no 5xx, no horizontal scroll; non-staff get 404 on `/admin`) | PASS |
+| Staff screens | covered by `admin_v2`/`admin_rbac` SQL suites and the admin-gate + business-ads staff views E2E (MFA-gated console) | PASS |
+| Algorithm — tests | `ranking.test.sql` 40/40 | PASS |
+| Algorithm — sanity on the demo graph (viewer following 10+) | top 50 of "For you": 25 in-network, 23 global, 2 exploration; 24 from followed / 26 discovery; 19 distinct authors in the top 20 (max 2 per author); all fresh (< 7 days); **0 posts the viewer may not see** (followers-only, removed, blocked) | PASS |
+| Algorithm — cold start (being who follows no one) | "For you" 30 items (trending 28, lineage 1, new voice 1); Following 0 (correct); Hot/Top/Latest 30, Rising 21 | PASS |
+| Migration rehearsal (production snapshot, 26 migrations) | forward → data checksums identical (62 profiles, 1,046 posts, 1,165 replies, 847 follows; content/counters/follows/profiles md5 unchanged) → all suites green → 26 rollbacks in reverse → forward again → all suites green | PASS |
+| Merge to `main` | PRs #2, #3, #4 (+ this report) merged; `main` tree == tested tree | PASS |
+| AWS Amplify deployment | cannot be checked from this environment (no AWS access); **not claimed to work** | **BLOCKED** |
+
+### What the owner must do to deploy and verify on Amplify
+1. **Amplify app**: connect the repository, branch `main` (and a `staging` branch), using `amplify.yml`; platform *Web Compute* (SSR).
+2. **Environment variables** (no secrets): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable key), `NEXT_PUBLIC_SITE_URL`, optional `NEXT_PUBLIC_AUTH_PROVIDERS` — see the table at the top of `docs/06-deployment-amplify.md`. Never add the service-role key.
+3. **Supabase dashboard**: Site URL and redirect URLs for the Amplify domain, leaked-password protection, TOTP MFA on, email confirmations + SMTP, secure password change.
+4. **Backup, then staging**: take a fresh backup; create a staging project, apply baseline + all migrations, deploy the `staging` branch against it and run `npm run test:rls` and `npm run test:e2e` there.
+5. **Production** (only with your explicit approval): phase-A migrations → Amplify deploys `main` → phase-B migrations (incl. the eight `20261130*` migrations) → deploy the `link-preview` Edge Function → bootstrap the first super admin (TOTP).
+6. **Verify live**: open the Amplify URL — home, sign-in, post/reply/react/follow, DM with recovery code, a protected profile in a private window, `/admin` returns 404 for a normal being and opens for staff with MFA, Admin → Dashboard counts match the backup counts, and the demo automation's next daily run still inserts posts.
+7. Keep `features.ads = false` until a payment provider is chosen.
+
+**Decision (unchanged): GO for the code on `main`; NO-GO for switching production on** until steps 1–6 are done by the owner.
