@@ -40,7 +40,7 @@ const post = async (p, jwt, body) => {
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const DESTRUCTIVE = /sign ?out|log ?out|delete|remove|deactivate|lost my code|reset|end campaign|end now|leave|\bban\b|suspend|take ?down|approve|reject|\bhide\b|restore|reduce|lift|grant|credit|refund|adjust|resolve|dismiss|assign|close ticket|mark .*resolved|recompute|revoke|demote|promote|overturn|uphold|publish|\bblock\b|\bmute\b|unfollow|archive|decline|withdraw|discard|clear|disconnect|cancel request|accept|confirm|turn off|disable|stop sharing|^(post|send|save|submit|reply|create|start|verify|continue|next|finish setup|create business|change password|change email|add|invite|update|apply|done)$/i;
+const DESTRUCTIVE = /sign ?out|log ?out|delete|remove|deactivate|lost my code|reset|end campaign|end now|leave|\bban\b|suspend|take ?down|approve|reject|\bhide\b|restore|reduce|lift|grant|credit|refund|adjust|resolve|dismiss|assign|close ticket|mark .*resolved|recompute|revoke|demote|promote|overturn|uphold|publish|\bblock\b|\bmute\b|unfollow|archive|decline|withdraw|discard|clear|disconnect|cancel request|accept|confirm|turn off|disable|stop sharing|post to your feed|use as profile|set as profile|^(post|send|save|submit|reply|create|start|verify|continue|next|finish setup|create business|change password|change email|add|invite|update|apply|done)$/i;
 
 function totp(secret) {
   const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = "";
