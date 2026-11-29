@@ -383,6 +383,8 @@ async function step(name, fn) {
       if ((await alertWith(tablet, /didn't work/).innerText()).trim() !== constantError) throw new Error("different error for a wrong passphrase");
       await tablet.page.getByLabel("Passphrase").fill(`violet kettle orbit 42 ${stamp}`);
       await tablet.page.getByRole("button", { name: "Restore messages" }).click();
+      // the key is derived from the passphrase and unwrapped in the browser: wait for it, a page load would cut it off
+      await expect(tablet.page.getByRole("heading", { name: "Restore your encrypted messages" })).toHaveCount(0, T);
       await tablet.page.goto(`${BASE}/messages/${conv}`);
       await expect(log(tablet)).toContainText(`hello from the laptop ${stamp}`, T);
       await expect(log(tablet)).not.toContainText("Can't decrypt");
