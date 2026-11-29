@@ -21,6 +21,7 @@ const HEADLINE = `Tea under the Pleiades ${stamp}`;
 const LINK = `https://example.com/qa-${stamp}`;
 
 let adv: QaUser, viewer: QaUser, mate: QaUser;
+let protWas = "";
 let adsWasOn = "false";
 let carolJwt = "";
 const businesses: string[] = [];
@@ -85,9 +86,13 @@ test.beforeAll(async () => {
   adv = await newUser("adv"); viewer = await newUser("vw"); mate = await newUser("tm");
   adsWasOn = sql("select value::text from app_settings where key = 'features.ads'");
   sql("update app_settings set value = 'true' where key = 'features.ads'");
+  // test beings are minutes old and the audiences tiny: relax the 000800 protections for this run (restored in afterAll)
+  protWas = sql("select coalesce(jsonb_object_agg(key, value), '{}'::jsonb)::text from app_settings where key in ('ads.min_audience', 'ads.min_viewer_age_hours')");
+  sql("update app_settings set value = '0' where key in ('ads.min_audience', 'ads.min_viewer_age_hours')");
 });
 test.afterAll(() => {
   sql(`update app_settings set value = ${lit(adsWasOn || "false")}::jsonb where key = 'features.ads'`);
+  if (protWas) sql(`update app_settings s set value = o.value from jsonb_each(${lit(protWas)}::jsonb) o where s.key = o.key`);
   for (const b of businesses) {
     try {
       sql(`begin; set local session_replication_role = replica;

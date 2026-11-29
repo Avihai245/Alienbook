@@ -88,7 +88,8 @@ begin
   perform extensions.dblink_connect('bac_ctl', conn);
   perform extensions.dblink_exec('bac_ctl', pg_temp.conc_cleanup());
   select jsonb_object_agg(key, value) into old from public.app_settings
-   where key in ('features.ads', 'ads.impression_min_gap_seconds', 'ads.frequency_cap_per_day', 'ads.billing_threshold_cents', 'ads.pacing_burst_pct');
+   where key in ('features.ads', 'ads.impression_min_gap_seconds', 'ads.frequency_cap_per_day', 'ads.billing_threshold_cents', 'ads.pacing_burst_pct',
+                 'ads.min_audience', 'ads.min_viewer_age_hours');
   begin
     -- committed fixtures: owner, staff (admin with an approved factor), 12 viewers
     perform extensions.dblink_exec('bac_ctl', $q$
@@ -108,6 +109,9 @@ begin
       update public.app_settings set value = '3' where key = 'ads.frequency_cap_per_day';
       update public.app_settings set value = '500' where key = 'ads.billing_threshold_cents';
       update public.app_settings set value = '10' where key = 'ads.pacing_burst_pct';
+      -- fixtures are brand-new accounts and tiny audiences: relax the 000800 protections (tested in phase2_security.test.sql)
+      update public.app_settings set value = '0' where key = 'ads.min_audience';
+      update public.app_settings set value = '0' where key = 'ads.min_viewer_age_hours';
     $q$);
     -- advertiser builds the campaign through its RPCs
     perform extensions.dblink_exec('bac_ctl', format($q$select set_config('request.jwt.claims', %L, false); set role authenticated;$q$,
@@ -215,6 +219,8 @@ update public.app_settings set value = 'true' where key = 'features.ads';
 update public.app_settings set value = '0' where key = 'ads.impression_min_gap_seconds';
 update public.app_settings set value = '100' where key = 'ads.pacing_burst_pct';
 update public.app_settings set value = '3' where key = 'ads.frequency_cap_per_day';
+update public.app_settings set value = '0' where key = 'ads.min_audience';
+update public.app_settings set value = '0' where key = 'ads.min_viewer_age_hours';
 update public.app_settings set value = '100000' where key = 'ads.billing_threshold_cents';
 -- other campaigns in a shared dev database must not interfere with "what is served"
 update public.ad_campaigns set status = 'paused' where status = 'active';
