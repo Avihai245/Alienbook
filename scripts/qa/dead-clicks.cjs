@@ -180,10 +180,11 @@ async function main() {
         if (p.session) await ctx.addInitScript((s) => { localStorage.setItem("alienbook-auth", JSON.stringify(s)); }, p.session);
         await ctx.addInitScript(INIT);
         const page = await ctx.newPage();
-        let reqs = 0; let dialogs = 0; let downloads = 0;
+        let reqs = 0; let dialogs = 0; let downloads = 0;   // a native file picker counts as a dialog
         page.on("request", (r) => { if (!/webpack-hmr|__nextjs|\/_next\/static\/development|favicon/.test(r.url())) reqs++; });
         page.on("dialog", (d) => { dialogs++; d.dismiss().catch(() => undefined); });
         page.on("download", () => { downloads++; });
+        page.on("filechooser", () => { dialogs++; });
         page.on("pageerror", (e) => results.errors.push(`${p.name} ${width} ${page.url().replace(BASE, "")}: pageerror ${String(e.message || e).slice(0, 160)}`));
         const goto = async (route) => {
           for (let i = 0; i < 3; i++) {

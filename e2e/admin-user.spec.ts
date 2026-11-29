@@ -157,11 +157,22 @@ for (const width of [1440, 390]) {
     }
     await page.waitForURL(/\/explore/, { timeout: 120_000 });
     await expect(page.locator("[data-admin-shell]")).toHaveCount(0);
-    await go(page, `/profile/${author.handle}`);
-    await expect(page.getByText(`@${author.handle}`).first()).toBeVisible({ timeout: 120_000 });
+    // on to the moderator's own profile by clicking the app navigation, then back, back and forward again
+    if (mobile) {
+      const menu = page.getByRole("complementary", { name: "Menu" });
+      await expect(async () => {
+        if (!(await menu.isVisible())) await page.getByRole("button", { name: /Open menu/ }).click({ timeout: 5_000 });
+        await expect(menu.getByRole("link", { name: "Profile", exact: true })).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 120_000 });
+      await menu.getByRole("link", { name: "Profile", exact: true }).click();
+    } else {
+      await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Profile", exact: true }).click();
+    }
+    await page.waitForURL(/\/profile/, { timeout: 120_000 });
+    await expect(page.locator("main").getByText(`@${mod.handle}`).first()).toBeVisible({ timeout: 120_000 });
     await page.goBack(); await page.waitForURL(/\/explore/, { timeout: 120_000 });
     await page.goBack(); await page.waitForURL(/\/admin\/content/, { timeout: 120_000 });
-    await expect(page.getByText("MFA verified")).toBeVisible({ timeout: 120_000 });   // no second MFA prompt within the session
+    await expect(page.getByText("MFA verified")).toBeVisible({ timeout: 120_000 });   // the console again, no second MFA prompt
     await page.goForward(); await page.waitForURL(/\/explore/, { timeout: 120_000 });
     await expect(page.locator("[data-admin-shell]")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
