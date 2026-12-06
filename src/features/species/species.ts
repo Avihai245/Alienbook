@@ -26,7 +26,14 @@ export type SpeciesKey =
   | "insectoid"
   | "aquatic"
   | "time_traveler"
-  | "interdimensional";
+  | "interdimensional"
+  | "anunnaki"
+  | "hathor"
+  | "venusian"
+  | "agarthan"
+  | "lemurian"
+  | "atlantean"
+  | "starseed";
 
 
 export type SpeciesInfo = {
@@ -400,9 +407,146 @@ export const SPECIES: Record<SpeciesKey, SpeciesInfo> = {
       { key: "wraparound", label: "Wraparound" },
     ],
   },
+  anunnaki: {
+    key: "anunnaki",
+    name: "Anunnaki",
+    description: "Towering elders of Nibiru, keepers of the first codes",
+    badgeColor: "#d4a017",
+    emoji: "👑",
+    defaultAura: "#FFD700",
+    skinVariants: ["#5a3a1e", "#8a5a2e", "#b98a52", "#e0b870", "#f4dca0"],
+    eyeColor: "#2a1800",
+    eyeStyles: [
+      { key: "intense", label: "Intense" },
+      { key: "almond", label: "Almond" },
+      { key: "glowing", label: "Glowing" },
+      { key: "narrow", label: "Narrow" },
+    ],
+  },
+  hathor: {
+    key: "hathor",
+    name: "Hathor",
+    description: "Ascended masters of sound and love from Venus' inner planes",
+    badgeColor: "#f6c177",
+    emoji: "🔔",
+    defaultAura: "#FFD700",
+    skinVariants: ["#7a5a3a", "#b08a5e", "#d8b88a", "#f0d8b0", "#fff2dc"],
+    eyeColor: "#3a2410",
+    eyeStyles: [
+      { key: "warm", label: "Warm" },
+      { key: "wide", label: "Wide" },
+      { key: "glowing", label: "Glowing" },
+      { key: "closed", label: "Serene" },
+    ],
+  },
+  venusian: {
+    key: "venusian",
+    name: "Venusian",
+    description: "Radiant beauty-keepers of the morning star",
+    badgeColor: "#ff8fab",
+    emoji: "💗",
+    defaultAura: "#FF2EBE",
+    skinVariants: ["#b88aa0", "#d8a8c0", "#ecc8da", "#ffb8e0", "#fff0f7"],
+    eyeColor: "#2a0a20",
+    eyeStyles: [
+      { key: "almond", label: "Almond" },
+      { key: "starlit", label: "Starlit" },
+      { key: "wide", label: "Wide" },
+      { key: "closed", label: "Serene" },
+    ],
+  },
+  agarthan: {
+    key: "agarthan",
+    name: "Agarthan",
+    description: "Inner-Earth guardians of the crystal cities below",
+    badgeColor: "#26a69a",
+    emoji: "💎",
+    defaultAura: "#20F6D3",
+    skinVariants: ["#2a4a44", "#3e6e66", "#5e9a90", "#8ad0c4", "#c8efe8"],
+    eyeColor: "#00140f",
+    eyeStyles: [
+      { key: "glowing", label: "Glowing" },
+      { key: "deep", label: "Deep" },
+      { key: "almond", label: "Almond" },
+      { key: "wide", label: "Wide" },
+    ],
+  },
+  lemurian: {
+    key: "lemurian",
+    name: "Lemurian",
+    description: "Gentle heart-centred souls of the sunken Pacific motherland",
+    badgeColor: "#80cbc4",
+    emoji: "🌺",
+    defaultAura: "#20F6D3",
+    skinVariants: ["#3a5a5a", "#5a8888", "#86b8b4", "#b0e0d8", "#e0f6f2"],
+    eyeColor: "#022020",
+    eyeStyles: [
+      { key: "deep", label: "Deep" },
+      { key: "warm", label: "Warm" },
+      { key: "starlit", label: "Starlit" },
+      { key: "closed", label: "Serene" },
+    ],
+  },
+  atlantean: {
+    key: "atlantean",
+    name: "Atlantean",
+    description: "Crystal-tech priests and scientists of lost Atlantis",
+    badgeColor: "#1e88e5",
+    emoji: "🔱",
+    defaultAura: "#3F51B5",
+    skinVariants: ["#1a3a5a", "#2a5a8a", "#4a86b8", "#80b8e8", "#c8e2fa"],
+    eyeColor: "#00ffe0",
+    eyeStyles: [
+      { key: "glowing", label: "Glowing" },
+      { key: "deep", label: "Deep" },
+      { key: "intense", label: "Intense" },
+      { key: "nictitating", label: "Veiled" },
+    ],
+  },
+  starseed: {
+    key: "starseed",
+    name: "Starseed",
+    description: "Not sure yet — a cosmic soul still remembering where home is",
+    badgeColor: "#d3f82b",
+    emoji: "🌟",
+    defaultAura: "#d3f82b",
+    skinVariants: ["#2a2a48", "#4a4a7a", "#7a7ab0", "#b0b0e8", "#e8e8ff"],
+    eyeColor: "#f8ffcc",
+    eyeStyles: [
+      { key: "starlit", label: "Starlit" },
+      { key: "glowing", label: "Glowing" },
+      { key: "wide", label: "Wide" },
+      { key: "almond", label: "Almond" },
+    ],
+  },
 };
 
 export const SPECIES_LIST: SpeciesInfo[] = Object.values(SPECIES);
+
+/** Every species key — the same values the database's species_type enum accepts. */
+export const SPECIES_KEYS = Object.keys(SPECIES) as SpeciesKey[];
+
+export function isSpeciesKey(v: unknown): v is SpeciesKey {
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(SPECIES, v);
+}
+
+/** Families group the lineages so a 29-species picker stays easy to scan. */
+export type SpeciesFamily = "humanoid" | "grey" | "reptilian" | "feline" | "avian" | "insectoid" | "aquatic" | "earth" | "energy";
+export const SPECIES_FAMILIES: { key: SpeciesFamily; name: string; members: SpeciesKey[] }[] = [
+  { key: "humanoid", name: "Star humanoids", members: ["pleiadian", "nordic", "anunnaki", "venusian", "andromedan", "tall_white", "orion"] },
+  { key: "grey", name: "Greys & bridge races", members: ["grey", "arcturian", "yahyel", "essassani", "hybrid"] },
+  { key: "reptilian", name: "Reptilian & Draco", members: ["reptilian", "draconian"] },
+  { key: "feline", name: "Feline", members: ["lyran", "felinoid"] },
+  { key: "avian", name: "Avian", members: ["blue_avian"] },
+  { key: "insectoid", name: "Insectoid", members: ["mantis", "insectoid"] },
+  { key: "aquatic", name: "Water beings", members: ["sirian", "aquatic", "atlantean", "lemurian"] },
+  { key: "earth", name: "Earth & inner Earth", members: ["human", "agarthan"] },
+  { key: "energy", name: "Light, time & beyond", members: ["hathor", "time_traveler", "interdimensional", "starseed"] },
+];
+
+export function familyOf(key: SpeciesKey): SpeciesFamily {
+  return SPECIES_FAMILIES.find((f) => f.members.includes(key))?.key ?? "energy";
+}
 
 /** The 6 aura colors offered in the ritual + avatar studio. */
 export const AURA_COLORS_LIST: { hex: string; name: string }[] = [
@@ -416,12 +560,12 @@ export const AURA_COLORS_LIST: { hex: string; name: string }[] = [
 
 /** Map a free-text display origin ("Pleiadian", "sirian", …) to a species key. */
 export function speciesKeyFromName(name?: string | null): SpeciesKey {
-  if (!name) return "lyran";
+  if (!name) return "starseed";
   const n = name.trim().toLowerCase();
   const found = SPECIES_LIST.find(
     (s) => s.key === n || s.name.toLowerCase() === n,
   );
-  return found?.key ?? "lyran";
+  return found?.key ?? "starseed";
 }
 
 /** Canonical species assignment for the mock beings across the app. */

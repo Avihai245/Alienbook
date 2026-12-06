@@ -25,11 +25,10 @@ export function SpeciesLibrary() {
     <main className="min-h-screen border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 flex h-[53px] items-center gap-4 bg-ab-bg/80 px-4 backdrop-blur-xl md:top-0">
         <Link href="/avatar" aria-label="Back to Avatar Studio" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></Link>
-        <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Lineage library</h1><p className="truncate text-[13px] leading-4 text-ab-muted">{LINEAGES.length} lineages · {DB_SPECIES.length} can be set on your profile</p></div>
+        <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Lineage library</h1><p className="truncate text-[13px] leading-4 text-ab-muted">{LINEAGES.length} lineages · every one can be set on your profile</p></div>
       </div>
       <p className="px-5 pb-5 pt-2 text-[15px] leading-5 text-ab-muted">
-        Every lineage the Avatar Studio can draw, with the traits it is known for. Member counts are live for the lineages you can choose on your profile;
-        the others are avatar styles only, so they have no count.
+        Every lineage on Alienbook, with the traits it is known for and live member counts.
       </p>
       {failed ? <p role="alert" className="mx-5 mb-4 rounded-xl border border-ab-danger/40 bg-ab-danger/10 px-3 py-2 text-[13px] text-ab-danger">Member counts couldn&apos;t load right now.</p> : null}
       <ul className="grid grid-cols-2 gap-px border-y border-ab-line bg-ab-line sm:grid-cols-3">

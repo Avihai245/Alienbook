@@ -4,7 +4,7 @@
 // "Set as profile picture" uploads a client-rendered PNG and writes profiles.avatar_url.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Download, Share2, Check, Sparkles, Save, UserCircle2, ScanFace, Palette, ShieldCheck, Library, Wand2 } from "lucide-react";
+import { Download, Share2, Check, Sparkles, Save, UserCircle2, ScanFace, Palette, Library } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { AlienSpeciesAvatar } from "@/features/species/AlienSpeciesAvatar";
 import { SpeciesBadge } from "@/features/species/SpeciesBadge";
@@ -86,28 +86,6 @@ export function AvatarTabBar({ tab, onTab }: { tab: "photo" | "illustrated"; onT
       <div role="tablist" aria-label="Avatar type" className="grid w-full max-w-[560px] grid-cols-2 gap-1 rounded-full border border-ab-line bg-ab-surf p-1">
         <button role="tab" aria-selected={tab === "photo"} onClick={() => onTab("photo")} className={cls(tab === "photo")}><ScanFace className="h-4 w-4" strokeWidth={1.75} />My photo, transformed</button>
         <button role="tab" aria-selected={tab === "illustrated"} onClick={() => onTab("illustrated")} className={cls(tab === "illustrated")}><Palette className="h-4 w-4" strokeWidth={1.75} />Illustrated character</button>
-      </div>
-    </div>
-  );
-}
-
-/** The design's DNA Portrait Studio needs a server-side image model that is not deployed. */
-export function PhotoPortraitUnavailable({ onIllustrated }: { onIllustrated: () => void }) {
-  return (
-    <div className="mx-auto max-w-[620px] px-5 py-12">
-      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-ab-accent/15 text-ab-ink"><ScanFace className="h-8 w-8" strokeWidth={1.75} /></span>
-      <h1 className="mt-5 text-[31px] font-extrabold leading-9 tracking-[-0.02em] text-ab-text">AI portraits aren&apos;t available yet</h1>
-      <p className="mt-2 text-[15px] leading-[22px] text-ab-text2">
-        Turning a photo of you into a lineage portrait needs a secure image-generation service with moderation and fair-use limits.
-        That service isn&apos;t running yet, so this studio is switched off instead of pretending.
-      </p>
-      <ul className="mt-5 space-y-2.5 text-[14px] leading-5 text-ab-text2">
-        <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ab-ink" strokeWidth={2} />We never ask you for your own AI keys, and no photo is uploaded from this page.</li>
-        <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ab-ink" strokeWidth={2} />When it launches, it will only ever transform a photo you take or upload of yourself.</li>
-      </ul>
-      <div className="mt-7 flex flex-wrap gap-2">
-        <button onClick={onIllustrated} className="inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Palette className="h-4 w-4" strokeWidth={2} />Design an illustrated character</button>
-        <Link href="/studio" className="inline-flex h-11 items-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Wand2 className="h-4 w-4" strokeWidth={2} />Open Being Studio</Link>
       </div>
     </div>
   );
