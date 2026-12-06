@@ -1,4 +1,5 @@
 "use client";
+import { DailySignal } from "@/features/daily/DailySignal";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, Flame, Clock, TrendingUp, Trophy, ChevronDown, Check, ArrowUp } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -121,6 +122,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               </div>
             </div>
 
+            <DailySignal />
             <Composer variant="inline" />
             {tab === "foryou" && sort === "best" ? <TopicsRow /> : null}
 
