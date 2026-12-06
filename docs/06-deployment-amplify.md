@@ -6,7 +6,7 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | `.env.production` (default) or Amplify console (override) | `https://ubkpgylpykejjeserkev.supabase.co` (prod) / staging project URL | No |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `.env.production` (default) or Amplify console (override) | the project's publishable key (`sb_publishable_…`) | No (public by design; RLS protects data) |
 | `NEXT_PUBLIC_SITE_URL` | default: the branch's Amplify domain; Amplify console (override, e.g. custom domain) | `https://<domain>` | No |
-| `NEXT_PUBLIC_AUTH_PROVIDERS` | Amplify (optional) | e.g. `google,twitter` once those providers are configured in Supabase Auth | No |
+| (removed) `NEXT_PUBLIC_AUTH_PROVIDERS` | — | No longer used: /auth always shows Google, Apple, Microsoft, Facebook and X; each starts working once enabled in Supabase Auth | No |
 | `ALLOWED_ORIGINS` | Supabase Edge Function secret (link-preview) | comma-separated site origins | No |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Only** inside Supabase Edge Functions (provided automatically) | — | Yes — never in Amplify, Git or the browser |
 
@@ -52,7 +52,7 @@ posts/profiles, robots and sitemap with the site URL.
 3. Auth → MFA: **TOTP enroll + verify enabled** (required: staff cannot open the admin console without it while `security.require_staff_mfa` is on).
 4. Auth → Email confirmations: enabled; SMTP: custom SMTP for production volume.
 5. Auth → Rate limits: keep defaults or tighten sign-in/sign-up limits.
-6. Providers: enable Google / X only if desired, then set `NEXT_PUBLIC_AUTH_PROVIDERS`.
+6. Providers: enable Google, Apple, Azure (Microsoft), Facebook and Twitter (X) in Supabase Auth → Providers; add the site callback URL. Until enabled, a button explains it is being connected.
 7. Bootstrap one super admin: first sign in and **enrol a TOTP authenticator** (Settings → Security), then run
    `insert into public.user_roles(user_id, role) values ('<your user id>', 'super_admin');` — granting the role approves the authenticators verified at that moment (000820). An authenticator added later must be approved by another super admin (`admin_approve_staff_factors`) or, for the only super admin, by the owner in SQL: `insert into private.staff_factor_approvals (factor_id, user_id) select id, user_id from auth.mfa_factors where user_id = '<id>' and status = 'verified' on conflict do nothing;`.
 
