@@ -40,11 +40,11 @@ export function courseContent(channel: { id: string; title: string }): Entry | n
   return BY_ID[channel.id] ?? BY_TITLE.get(channel.title.trim().toLowerCase()) ?? null;
 }
 
-export const cleanText = (s: string) => s.replace(/\*([^*]+)\*/g, "$1");
+export const cleanText = (s: string) => s.replace(/^## /, "").replace(/\*([^*]+)\*/g, "$1");
 export const paragraphs = (body: string) => body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 export const wordCount = (body: string) => body.split(/\s+/).filter(Boolean).length;
 export const readMinutes = (body: string) => Math.max(1, Math.round(wordCount(body) / 200));
 /** The first sentence of each paragraph (the design's "In this lesson" takeaways). */
 export function takeaways(body: string): string[] {
-  return paragraphs(cleanText(body)).map((p) => (p.match(/^[^.!?]+[.!?]/) || [p])[0].trim()).filter((x) => x.length > 25 && x.length < 220).slice(0, 4);
+  return paragraphs(cleanText(body)).filter((p) => !p.startsWith("## ")).map((p) => (p.match(/^[^.!?]+[.!?]/) || [p])[0].trim()).filter((x) => x.length > 25 && x.length < 220).slice(0, 4);
 }

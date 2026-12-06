@@ -182,6 +182,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
           {paras.map((p, i) => {
             // The paragraph being read aloud gets a soft highlight in the course color.
             const hl = n.para === i ? { background: c.color + "14", boxShadow: `0 0 0 8px ${c.color}14`, borderRadius: 6 } : undefined;
+            if (p.startsWith("## ")) return <h2 key={i} ref={(el) => { paraRefs.current[i] = el as unknown as HTMLParagraphElement; }} className="!mt-10 text-[22px] font-extrabold leading-7 tracking-[-0.01em] text-ab-text" style={hl}>{p.slice(3)}</h2>;
             return i === 0 ? (
               <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="text-ab-text transition-colors" style={{ ...p1Style, ...hl }}><DropCap text={p} color={c.color} /></p>
             ) : <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="text-ab-text2 transition-colors" style={{ ...pStyle, ...hl }}><Rich text={p} /></p>;
