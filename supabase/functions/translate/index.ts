@@ -8,7 +8,7 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const OPENAI_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
 const MODEL = Deno.env.get("OPENAI_TEXT_MODEL") ?? "gpt-6-luna";
-const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "http://localhost:3000").split(",").map((s) => s.trim());
+const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://alienbook.io,https://www.alienbook.io,http://localhost:3000").split(",").map((s) => s.trim());
 const LANGS: Record<string, string> = { en: "English", he: "Hebrew", ar: "Arabic", ru: "Russian", es: "Spanish", fr: "French", de: "German", pt: "Portuguese", it: "Italian", ja: "Japanese", zh: "Chinese (Simplified)", hi: "Hindi", tr: "Turkish", uk: "Ukrainian", nl: "Dutch" };
 
 function cors(origin: string | null) {

@@ -19,13 +19,14 @@ export const NAV_V2: NavItem[] = [
   { to: "/explore", label: "Explore", icon: Search, group: "main" },
   { to: "/notifications", label: "Notifications", icon: Bell, badge: "notifications", group: "main" },
   { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages", group: "main" },
+  { to: "/ali", label: "Ali", icon: "ali", group: "main" },
   { to: "/channels", label: "Academy", icon: GraduationCap, group: "discover" },
   { to: "/communities", label: "Communities", icon: Users, group: "discover" },
   { to: "/beams", label: "Beams", icon: Clapperboard, group: "discover" },
   { to: "/sound", label: "Sound Healing", icon: Headphones, group: "discover" },
   { to: "/avatar", label: "My Species", icon: ScanFace, group: "create" },
   { to: "/creator", label: "Creator Studio", icon: Rocket, group: "create" },
-  { to: "/ali", label: "Ali", icon: "ali", group: "create" },
+
   { to: "/profile", label: "Profile", icon: User, group: "main" },
   { to: "/membership", label: "Premium", icon: BadgeCheck, group: "grow" },
   { to: "/business", label: "Business", icon: BriefcaseBusiness, group: "grow" },
@@ -35,11 +36,12 @@ export const NAV_V2: NavItem[] = [
   { to: "/admin", label: "Admin", icon: ShieldCheck, staff: true, group: "grow" },
 ];
 
-// Mobile bottom navigation: four destinations around a centre "create" button (rendered by AppShell).
+// Mobile bottom navigation: four destinations around a centre "create" button (rendered by AppShell). Messages live
+// in the top bar next to notifications, like Instagram.
 export const TABS: NavItem[] = [
   { to: "/feed", label: "Home", icon: Home, exact: true },
   { to: "/explore", label: "Explore", icon: Search },
-  { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages" },
+  { to: "/ali", label: "Ali", icon: "ali" },
   { to: "/profile", label: "Me", icon: User },
 ];
 
