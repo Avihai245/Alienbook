@@ -135,10 +135,10 @@ export function ProfileScreen({ handle }: { handle: string }) {
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title={p.display_name} sub={limited ? `@${p.handle}` : `${p.posts_count.toLocaleString()} ${p.posts_count === 1 ? "post" : "posts"}`} />
-      <div className="h-[200px] w-full" style={banner} />
+      <div className="h-[132px] w-full sm:h-[200px]" style={banner} />
       <div className="px-4">
         <div className="flex items-start justify-between">
-          <div className="-mt-[15%] aspect-square h-auto w-[134px] min-w-[80px] max-w-[25%] shrink-0 overflow-hidden rounded-full border-4 border-ab-bg bg-ab-surf2"><BeingAvatar being={p} size="lg" /></div>
+          <div className="relative z-[1] -mt-[46px] h-[92px] w-[92px] shrink-0 overflow-hidden rounded-full border-4 border-ab-bg bg-ab-surf2 sm:-mt-[67px] sm:h-[134px] sm:w-[134px]"><BeingAvatar being={p} size="lg" /></div>
           <div className="flex items-center gap-2 pt-3">
             {me ? (
               <>

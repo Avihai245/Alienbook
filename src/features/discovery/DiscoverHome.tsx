@@ -15,6 +15,7 @@ import { DemoTag, FollowButton, eyebrow, h2cls, useFollowStates } from "./ui";
 import { frequencyLabel } from "./constants";
 import { BeingsStage } from "./BeingsStage";
 import { AtlasPromo } from "@/features/atlas/AtlasPromo";
+import { Wire } from "@/features/wire/Wire";
 import { SkyNow } from "@/features/sky/SkyNow";
 import { UpcomingGatherings } from "@/features/gatherings/UpcomingGatherings";
 
@@ -108,6 +109,8 @@ export function DiscoverHome() {
       </section>
 
       <BeingsStage />
+
+      <Wire />
 
       <AtlasPromo />
 

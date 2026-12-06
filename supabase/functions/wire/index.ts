@@ -1,0 +1,58 @@
+// wire — keeps public.wire_items fresh with headlines from a fixed list of public RSS feeds (disclosure, space,
+// frontier science). Stores only the title, link, source name and date; readers open the original article.
+// Self-throttled: does nothing if the last fetch was under 20 minutes ago, so any client may nudge it safely.
+// The feed list is fixed here (no caller-supplied URLs). Items older than 21 days are removed.
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://alienbook.io,https://www.alienbook.io,http://localhost:3000").split(",").map((s) => s.trim());
+const g = (q: string) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+const FEEDS: { url: string; topic: "disclosure" | "space" | "frontier"; source?: string }[] = [
+  { url: g("UAP OR UFO disclosure when:7d"), topic: "disclosure" },
+  { url: g("Pentagon UAP files OR AARO OR \"non-human intelligence\" when:7d"), topic: "disclosure" },
+  { url: "https://www.nasa.gov/news-release/feed/", topic: "space", source: "NASA" },
+  { url: g("exoplanet OR \"James Webb\" OR SETI OR \"signs of life\" when:7d"), topic: "space" },
+  { url: g("archaeology discovery ancient civilization when:7d"), topic: "frontier" },
+  { url: g("consciousness research OR \"quantum\" breakthrough when:7d"), topic: "frontier" },
+];
+
+function cors(origin: string | null) {
+  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return { "Access-Control-Allow-Origin": allow, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin", "Content-Type": "application/json" };
+}
+const sb = (path: string, init: RequestInit = {}) => fetch(`${SB_URL}${path}`, { ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+const decode = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, " ").trim();
+const tag = (xml: string, t: string) => { const m = xml.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i")); return m ? decode(m[1]) : ""; };
+
+async function read(feed: (typeof FEEDS)[number]) {
+  const r = await fetch(feed.url, { headers: { "User-Agent": "AlienbookWire/1.0 (+https://alienbook.io)" }, signal: AbortSignal.timeout(12_000) }).catch(() => null);
+  if (!r || !r.ok) return [];
+  const xml = (await r.text()).slice(0, 1_500_000);
+  const out: { url: string; title: string; source: string; topic: string; published_at: string }[] = [];
+  for (const item of xml.split(/<item[\s>]/i).slice(1, 13)) {
+    let title = tag(item, "title");
+    const url = tag(item, "link");
+    const src = feed.source ?? tag(item, "source");
+    const at = new Date(tag(item, "pubDate"));
+    if (src && title.endsWith(` - ${src}`)) title = title.slice(0, -(src.length + 3));
+    if (!/^https:\/\//.test(url) || url.length > 1000 || title.length < 5 || !src || isNaN(at.getTime())) continue;
+    if (Date.now() - at.getTime() > 14 * 86_400_000) continue;
+    out.push({ url, title: title.slice(0, 300), source: src.slice(0, 80), topic: feed.topic, published_at: at.toISOString() });
+  }
+  return out;
+}
+
+Deno.serve(async (req) => {
+  const headers = cors(req.headers.get("origin"));
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method !== "POST") return new Response(JSON.stringify({ error: "method" }), { status: 405, headers });
+  const last = await sb("/rest/v1/wire_items?select=fetched_at&order=fetched_at.desc&limit=1").then((r) => r.json()).catch(() => []);
+  if (Array.isArray(last) && last[0] && Date.now() - new Date(last[0].fetched_at).getTime() < 20 * 60_000) return new Response(JSON.stringify({ fresh: true }), { status: 200, headers });
+  const items = (await Promise.all(FEEDS.map(read))).flat();
+  const seen = new Set<string>();
+  const rows = items.filter((i) => { const k = i.title.toLowerCase(); if (seen.has(k) || seen.has(i.url)) return false; seen.add(k); seen.add(i.url); return true; });
+  if (rows.length) await sb("/rest/v1/wire_items?on_conflict=url", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+  // Mark the check even when nothing new arrived, so the throttle holds.
+  await sb(`/rest/v1/wire_items?published_at=gte.${new Date(Date.now() - 3 * 86_400_000).toISOString()}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ fetched_at: new Date().toISOString() }) });
+  await sb(`/rest/v1/wire_items?published_at=lt.${new Date(Date.now() - 21 * 86_400_000).toISOString()}`, { method: "DELETE" });
+  return new Response(JSON.stringify({ added: rows.length }), { status: 200, headers });
+});
