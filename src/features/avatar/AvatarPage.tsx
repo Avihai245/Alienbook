@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { SpeciesPicker } from "@/features/species/SpeciesPicker";
@@ -25,7 +26,7 @@ export function AvatarPage() {
           <h1 className="text-[26px] font-extrabold leading-8 tracking-[-0.02em] text-ab-text">See yourself as {SPECIES[sp].name}</h1>
           <p className="mt-1 text-[15px] text-ab-text2">
             Your photo, reborn in your lineage — same you, cosmic origin.{" "}
-            <button type="button" onClick={() => setChoosing((v) => !v)} className="font-bold text-ab-ink hover:underline">{choosing ? "Done" : "Change lineage"}</button>{" · "}<a href="/reading" className="font-bold text-ab-ink hover:underline">Not sure? Take the reading</a>
+            <button type="button" onClick={() => setChoosing((v) => !v)} className="font-bold text-ab-ink hover:underline">{choosing ? "Done" : "Change lineage"}</button>{" · "}<Link href="/reading" className="font-bold text-ab-ink hover:underline">Not sure? Take the reading</Link>
           </p>
           {choosing ? <div className="mt-4"><SpeciesPicker value={sp} onChange={(k) => { setSpecies(k); setChoosing(false); }} aura={aura} compact /></div> : null}
           <div className="mt-6"><PhotoPortrait key={sp} species={sp} aura={aura} onSkip={() => setTab("illustrated")} /></div>
