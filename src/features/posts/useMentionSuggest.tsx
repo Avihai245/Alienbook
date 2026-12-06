@@ -88,7 +88,7 @@ export function useMentionSuggest({ taRef, text, setText, listId, excludeId }: {
             className={`flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 ${i === active ? "bg-ab-text/[0.08]" : ""}`}>
             <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={b} /></span>
             <span className="min-w-0">
-              <span className="block truncate text-[15px] font-bold leading-5 text-ab-text">{b.display_name}{b.is_demo ? <span className="ml-1.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold text-ab-muted">Demo</span> : null}</span>
+              <span className="block truncate text-[15px] font-bold leading-5 text-ab-text">{b.display_name}{b.is_demo ? <span className="ml-1.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold text-ab-muted">Guide</span> : null}</span>
               <span className="block truncate text-[13px] leading-4 text-ab-muted">@{b.handle}</span>
             </span>
           </li>

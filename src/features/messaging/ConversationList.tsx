@@ -43,7 +43,7 @@ const Row = memo(function Row({ c, active, identity, uid, muted, pinned }: { c: 
         <span className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-[15px] ${unread ? "font-extrabold" : "font-bold"} text-ab-text`}>
             {changed ? <ShieldAlert className="mr-1 inline h-4 w-4 align-[-2px] text-ab-danger" strokeWidth={2} aria-label="Members changed" /> : null}
-            {title}{c.members.some((m) => m.is_demo) ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Demo</span> : null}
+            {title}{c.members.some((m) => m.is_demo) ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Guide</span> : null}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             {pinned ? <Pin className="h-3.5 w-3.5 text-ab-muted" strokeWidth={2} aria-label="Pinned" /> : null}

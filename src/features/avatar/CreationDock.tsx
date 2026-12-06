@@ -40,7 +40,7 @@ export function CreationDock() {
   const post = (j: PortraitJob) => { if (!j.url) return; portraitJobs.patch(j.id, { seen: true }); compose.open({ text: j.kind === "scene" ? `${label(j)} ✦ #${SPECIES[j.species].name.replace(/\s+/g, "")}` : `My ${SPECIES[j.species].name} self ✦`, media: [j.url] }); };
 
   return (
-    <div className="pointer-events-none fixed bottom-[88px] left-3 right-3 z-[70] flex flex-col items-start gap-2 md:bottom-5 md:left-auto md:right-5 md:w-[340px]">
+    <div className="pointer-events-none fixed bottom-[88px] left-3 right-20 z-[70] flex flex-col items-start gap-2 md:bottom-5 md:left-auto md:right-5 md:w-[340px]">
       {visible.map((j) => (
         <div key={j.id} className="pointer-events-auto w-full animate-rise overflow-hidden rounded-2xl border border-ab-line2 bg-ab-bg/95 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl">
           <div className="flex items-center gap-3 p-2.5">

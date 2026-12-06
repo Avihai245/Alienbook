@@ -53,7 +53,7 @@ export function MoreView() {
         <h2 id="about-h" className="text-[20px] font-extrabold text-ab-text">About Alienbook</h2>
         <p className="mt-1.5 max-w-[560px] text-[15px] leading-[22px] text-ab-muted">
           Alienbook is a social network for every being: post transmissions, follow beings across lineages, join communities and talk in end-to-end encrypted direct messages.
-          Profiles marked <b className="font-semibold text-ab-text">Demo</b> are automated and are not real people.
+          Profiles marked <b className="font-semibold text-ab-text">Guide</b> are automated and are not real people.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
           {LEGAL_DOCS.map((d) => (

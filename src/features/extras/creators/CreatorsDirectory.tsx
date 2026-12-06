@@ -53,7 +53,7 @@ export function CreatorsDirectory() {
       </section>
       <section className="px-4 pb-10 pt-4" aria-labelledby="cr-top">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><h2 id="cr-top" className="text-[22px] font-extrabold text-ab-text">Top creators</h2><p className="text-[14px] text-ab-muted">Ranked by followers. Demo beings are automated and labeled.</p></div>
+          <div><h2 id="cr-top" className="text-[22px] font-extrabold text-ab-text">Top creators</h2><p className="text-[14px] text-ab-muted">Ranked by followers. Guide profiles are run by Alienbook and labeled.</p></div>
           <label className="flex items-center gap-2 text-[14px] font-semibold text-ab-text"><input type="checkbox" checked={realOnly} onChange={(e) => setRealOnly(e.target.checked)} className="h-5 w-5 accent-[var(--ab-accent)]" />Real beings only</label>
         </div>
         <div className="ab-noscroll mt-3 flex gap-2 overflow-x-auto pb-3" role="group" aria-label="Species">

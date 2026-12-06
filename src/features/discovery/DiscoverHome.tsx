@@ -103,7 +103,7 @@ export function DiscoverHome() {
         </div>
         <div className="relative overflow-hidden border-t border-white/10 bg-black/40 py-3 backdrop-blur" aria-hidden>
           <div className="flex w-max gap-10 whitespace-nowrap font-mono text-[12px] font-semibold uppercase tracking-[0.25em] text-white/70" style={{ animation: "ab-marquee 40s linear infinite" }}>
-            {[0, 1].flatMap((k) => ["Frequency rising", "Every being welcome", "Encrypted direct messages", "Ranked by resonance, not ads", "Demo beings always labeled"].flatMap((w) => [<span key={`${k}${w}`}>{w}</span>, <span key={`${k}${w}*`} className="text-ab-accent">✦</span>]))}
+            {[0, 1].flatMap((k) => ["Frequency rising", "Every being welcome", "Encrypted direct messages", "Ranked by resonance, not ads", "Guide profiles always labeled"].flatMap((w) => [<span key={`${k}${w}`}>{w}</span>, <span key={`${k}${w}*`} className="text-ab-accent">✦</span>]))}
           </div>
         </div>
       </section>

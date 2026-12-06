@@ -231,7 +231,7 @@ test("removing the staff role takes effect on the next request; a normal being n
   // normal being
   const V = await open(browser, viewer);
   await go(V.page, "/feed");
-  await expect(V.page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Feed", exact: true })).toBeVisible({ timeout: 120_000 });
+  await expect(V.page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Home", exact: true })).toBeVisible({ timeout: 120_000 });
   await expect(V.page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
   expect((await go(V.page, "/admin"))?.status()).toBe(404);
   for (const fn of ["admin_session", "admin_users_list", "admin_overview"]) {
@@ -250,7 +250,7 @@ test("removing the staff role takes effect on the next request; a normal being n
     expect((await rpc(jwt, "admin_session")).status).toBeGreaterThanOrEqual(400);                 // the database refuses at once
     expect((await go(M.page, "/admin/content"))?.status()).toBe(404);                            // the gate asks the database on every request
     await go(M.page, "/feed");
-    await expect(M.page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Feed", exact: true })).toBeVisible({ timeout: 120_000 });
+    await expect(M.page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Home", exact: true })).toBeVisible({ timeout: 120_000 });
     await expect(M.page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
   } finally {
     sql(`insert into public.user_roles (user_id, role) values (${lit(mod.id)}, 'moderator') on conflict do nothing`);

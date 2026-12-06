@@ -70,7 +70,7 @@ export function GatheringDetail({ id }: { id: string }) {
         {g.description ? <p className="whitespace-pre-wrap break-words text-[16px] leading-7 text-ab-text2">{g.description}</p> : null}
         <section>
           <h2 className="mb-2 text-[13px] font-bold uppercase tracking-[0.14em] text-ab-muted">Host</h2>
-          <Link href={`/profile/${g.host.handle}`} className="flex items-center gap-3"><span className="h-11 w-11 overflow-hidden rounded-full"><BeingAvatar being={g.host} /></span><span><span className="block font-bold text-ab-text">{g.host.display_name}{g.host.is_demo ? " · Demo" : ""}</span><span className="text-[13px] text-ab-muted">@{g.host.handle}</span></span></Link>
+          <Link href={`/profile/${g.host.handle}`} className="flex items-center gap-3"><span className="h-11 w-11 overflow-hidden rounded-full"><BeingAvatar being={g.host} /></span><span><span className="block font-bold text-ab-text">{g.host.display_name}{g.host.is_demo ? " · Guide" : ""}</span><span className="text-[13px] text-ab-muted">@{g.host.handle}</span></span></Link>
         </section>
         {g.attendees.length ? (
           <section>

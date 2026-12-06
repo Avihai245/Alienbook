@@ -119,3 +119,10 @@ export const SCENES: { id: string; label: string; hint: string }[] = [
   { id: "moon", label: "Full moon cliff", hint: "Wind and stars" },
   { id: "stage", label: "Sound healing", hint: "Singing bowls aglow" },
 ];
+
+/** Kits: three scenes made in one tap, ready to post together like a photo carousel. */
+export const KITS: { id: string; label: string; hint: string; scenes: [string, string, string] }[] = [
+  { id: "earth", label: "Ancient Earth", hint: "Giza · crystal temple · ancient forest", scenes: ["giza", "temple", "forest"] },
+  { id: "stars", label: "Among the stars", hint: "Starship · deep space · galactic council", scenes: ["starship", "cosmos", "council"] },
+  { id: "night", label: "Night on Earth", hint: "Glowing ocean · full moon · city of light", scenes: ["ocean", "moon", "city"] },
+];

@@ -50,7 +50,7 @@ export function ChatInfoDrawer({ members, muted, pinned, safety, deviceFp, membe
             <span className="h-24 w-24 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={peer} size="lg" /></span>
             <p className="mt-3 text-[24px] font-extrabold text-ab-text">{peer.display_name}</p>
             <Link href={`/profile/${peer.handle}`} className="text-[15px] text-ab-muted hover:underline">@{peer.handle}</Link>
-            {peer.is_demo ? <span className="mt-2 rounded-full border border-ab-line2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ab-muted">Demo</span> : null}
+            {peer.is_demo ? <span className="mt-2 rounded-full border border-ab-line2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ab-muted">Guide</span> : null}
           </div>
         ) : (
           <div className="px-4 pb-3 pt-4">
@@ -60,7 +60,7 @@ export function ChatInfoDrawer({ members, muted, pinned, safety, deviceFp, membe
                 <li key={m.id} className="flex items-center gap-3">
                   <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={m} /></span>
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-bold text-ab-text">{m.display_name}{m.is_demo ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Demo</span> : null}</span>
+                    <span className="block truncate text-[15px] font-bold text-ab-text">{m.display_name}{m.is_demo ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Guide</span> : null}</span>
                     <Link href={`/profile/${m.handle}`} className="block truncate text-[13px] text-ab-muted hover:underline">@{m.handle}</Link>
                   </span>
                 </li>
