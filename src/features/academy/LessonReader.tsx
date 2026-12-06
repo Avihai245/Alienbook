@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock, Headphones } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
@@ -30,7 +30,7 @@ function Rich({ text }: { text: string }) {
 function DropCap({ text, color }: { text: string; color: string }) {
   const m = text.match(/^(\*?)(.)/);
   if (!m) return <Rich text={text} />;
-  return <><span aria-hidden className="float-left mr-3 mt-1 text-[64px] font-extrabold leading-[52px]" style={{ color }}>{m[2]}</span><span className="sr-only">{m[2]}</span><Rich text={m[1] + text.slice(m[0].length)} /></>;
+  return <><span aria-hidden className="ab-tint float-left mr-3 mt-1 text-[64px] font-extrabold leading-[52px]" style={{ "--tint": color } as CSSProperties}>{m[2]}</span><span className="sr-only">{m[2]}</span><Rich text={m[1] + text.slice(m[0].length)} /></>;
 }
 
 export function LessonReader({ id, lessonId }: { id: string; lessonId: string }) {
@@ -225,7 +225,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
 
         {take.length > 1 ? (
           <div className="mb-8 rounded-2xl border border-ab-line bg-ab-surf p-5">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.2em]" style={{ color: c.color }}>In this lesson</p>
+            <p className="ab-tint text-[12px] font-semibold uppercase tracking-[0.2em]" style={{ "--tint": c.color } as CSSProperties}>In this lesson</p>
             <ul className="mt-3 space-y-2.5">{take.map((t) => <li key={t} className="flex gap-3 text-[15px] leading-6 text-ab-text"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: c.color }} /><span>{t}</span></li>)}</ul>
           </div>
         ) : null}
@@ -243,7 +243,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
             if (p.startsWith("## ")) return (
               <h2 key={i} ref={(el) => { paraRefs.current[i] = el as unknown as HTMLParagraphElement; }} className="ab-reveal !mt-12 flex items-center gap-3 text-[23px] font-extrabold leading-7 tracking-[-0.01em] text-ab-text" style={hl}>
                 <span aria-hidden className="h-px w-8 shrink-0" style={{ background: `linear-gradient(90deg, transparent, ${c.color})` }} />
-                <span aria-hidden style={{ color: c.color }}>✦</span>{p.slice(3)}
+                <span aria-hidden className="ab-tint" style={{ "--tint": c.color } as CSSProperties}>✦</span>{p.slice(3)}
               </h2>
             );
             return i === 0 ? (

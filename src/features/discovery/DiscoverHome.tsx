@@ -60,7 +60,7 @@ export function DiscoverHome() {
         <div className="relative grid items-center gap-10 px-5 pb-12 pt-12 sm:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:pb-16 lg:pt-16">
           <div className="min-w-0">
             <h2 className="text-[44px] font-extrabold leading-[0.98] tracking-[-0.045em] text-white sm:text-[76px]" style={{ textShadow: "0 0 60px rgba(211,248,43,0.25)", animation: "ab-rise .9s cubic-bezier(.2,.8,.2,1) both" }}>
-              The social network<br />for <span className="ab-grad-text" style={{ backgroundSize: "200% 100%", animation: "ab-shimmer 5s linear infinite" }}>every being</span><br />in the universe.
+              The social network<br />for <span className="ab-grad-text-dark" style={{ backgroundSize: "200% 100%", animation: "ab-shimmer 5s linear infinite" }}>every being</span><br />in the universe.
             </h2>
             <p className="mt-6 max-w-[520px] text-[18px] leading-7 text-white/75" style={{ textWrap: "pretty" }}>The world is changing, and so are we. Alienbook is where people learn to move with it: real conversations, shared knowledge and a community that chooses light. Every act of presence raises the field for everyone.</p>
             <div className="mt-8 flex flex-wrap gap-3">

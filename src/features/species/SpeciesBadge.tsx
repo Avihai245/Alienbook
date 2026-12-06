@@ -22,10 +22,10 @@ export function SpeciesBadge({
     size === "md" ? "px-3 py-1 text-xs" : size === "sm" ? "px-2 py-0.5 text-[10px]" : "px-1.5 py-0.5 text-[9px]";
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full font-semibold ${pad} ${className}`}
+      className={`ab-tint inline-flex items-center gap-1 rounded-full font-semibold ${pad} ${className}`}
       style={{
         background: `${info.badgeColor}22`,
-        color: info.badgeColor,
+        ["--tint" as string]: info.badgeColor,
         border: `1px solid ${info.badgeColor}55`,
       }}
     >
