@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOSSIERS } from "../../src/features/atlas/dossiers.ts";
-import { TIMELINE } from "../../src/features/atlas/timeline.ts";
-import { ARCHIVE } from "../../src/features/atlas/archive.ts";
-import { eventDate } from "../../src/features/atlas/format.ts";
-import { SPECIES_KEYS } from "../../src/features/species/species.ts";
+import { DOSSIERS } from "@/features/atlas/dossiers";
+import { TIMELINE } from "@/features/atlas/timeline";
+import { ARCHIVE } from "@/features/atlas/archive";
+import { eventDate } from "@/features/atlas/format";
+import { SPECIES_KEYS } from "@/features/species/species";
 
 test("every lineage has exactly one dossier", () => {
   assert.deepEqual([...DOSSIERS.map((d) => d.key)].sort(), [...SPECIES_KEYS].sort());
