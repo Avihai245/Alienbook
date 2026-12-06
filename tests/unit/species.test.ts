@@ -14,7 +14,7 @@ test("every lineage belongs to exactly one family", () => {
 });
 
 test("database enum (original + migration) matches the app's species list", () => {
-  const sql = readFileSync("supabase/migrations/20261206000100_species_unification.sql", "utf8");
+  const sql = readFileSync("supabase/migrations/20261206153438_species_unification.sql", "utf8");
   const added = [...sql.matchAll(/add value if not exists '([a-z_]+)'/g)].map((m) => m[1]);
   assert.deepEqual([...ORIGINAL_ENUM, ...added].sort(), [...SPECIES_KEYS].sort());
 });

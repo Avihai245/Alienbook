@@ -1,4 +1,4 @@
--- Rollback of 20261206000100_species_unification.sql.
+-- Rollback of 20261206153438_species_unification.sql.
 -- Postgres cannot drop enum values. Rolling back means moving beings on the new lineages to the closest original
 -- one, so the app's older 9-value list can display them. The enum values stay (unused). Run only if needed.
 update public.profiles set species = case species::text

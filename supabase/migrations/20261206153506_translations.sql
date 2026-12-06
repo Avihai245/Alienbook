@@ -3,7 +3,7 @@
 -- Only the Edge Function (service_role) reads or writes the cache. Kill switch features.translate (public, off
 -- until OPENAI_API_KEY is set); per-being daily cap via bump_ai_usage('translate', limits.translations_per_day).
 -- An edited post keeps no stale translation: the cache key includes a hash of the text.
--- Rollback: supabase/rollback/20261206000300_translations.down.sql
+-- Rollback: supabase/rollback/20261206153506_translations.down.sql
 create table if not exists public.transmission_translations (
   transmission_id uuid not null references public.transmissions (id) on delete cascade,
   lang text not null check (lang ~ '^[a-z]{2}(-[A-Z]{2})?$'),

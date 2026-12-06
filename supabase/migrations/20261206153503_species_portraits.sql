@@ -4,7 +4,7 @@
 -- * Jobs are claimed and finished only by the Edge Function (service_role); beings read their own jobs.
 -- * Daily cap per being (limits.portraits_per_day, default 3) and a kill switch (features.portraits, default off
 --   until the OPENAI_API_KEY secret is set).
--- Rollback: supabase/rollback/20261206000200_species_portraits.down.sql
+-- Rollback: supabase/rollback/20261206153503_species_portraits.down.sql
 
 create table if not exists public.portrait_jobs (
   id uuid primary key default gen_random_uuid(),

@@ -41,5 +41,5 @@ export const TRIBES: { key: "all" | SpeciesKey; name: string; emoji: string; col
 
 export function tribeNameForSpecies(key: string) { return TRIBES.find((t) => t.key === key)?.name ?? "All Frequencies"; }
 
-// Every species the database accepts (species_type enum, extended by 20261206000100_species_unification).
+// Every species the database accepts (species_type enum, extended by 20261206153438_species_unification).
 export const DB_SPECIES: readonly SpeciesKey[] = SPECIES_KEYS;

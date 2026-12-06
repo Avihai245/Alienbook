@@ -1,4 +1,4 @@
--- Rollback of 20261206000200_species_portraits.sql. Generated images stay in storage (they may be profile pictures).
+-- Rollback of 20261206153503_species_portraits.sql. Generated images stay in storage (they may be profile pictures).
 drop function if exists public.portrait_finish(uuid, text, text);
 drop function if exists public.portrait_claim(uuid, text);
 drop function if exists public.portrait_quota();

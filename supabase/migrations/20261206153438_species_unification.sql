@@ -2,7 +2,7 @@
 -- designed in the Avatar Studio yet never saved on a profile. This adds the missing values. Additive only:
 -- existing rows, functions (they compare species::text or use enum_range) and the daily automation are unchanged.
 -- ALTER TYPE ... ADD VALUE cannot run inside a transaction block that later uses the value; nothing here uses it.
--- Rollback: supabase/rollback/20261206000100_species_unification.down.sql
+-- Rollback: supabase/rollback/20261206153438_species_unification.down.sql
 alter type public.species_type add value if not exists 'grey';
 alter type public.species_type add value if not exists 'nordic';
 alter type public.species_type add value if not exists 'tall_white';
