@@ -1,4 +1,5 @@
 "use client";
+import { AtlasPromo } from "@/features/atlas/AtlasPromo";
 import { SkyNow } from "@/features/sky/SkyNow";
 import { UpcomingGatherings } from "@/features/gatherings/UpcomingGatherings";
 import Link from "next/link";
@@ -90,6 +91,7 @@ export function RightRail() {
             {user && unread.notifications > 0 ? <span className="absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{unread.notifications}</span> : null}
           </button>
         </div>
+        <AtlasPromo compact />
         <SkyNow compact />
         <UpcomingGatherings compact />
         <NotificationsDropdown open={notif} onClose={() => setNotif(false)} />

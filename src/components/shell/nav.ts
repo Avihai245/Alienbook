@@ -1,6 +1,6 @@
 import {
   Home, Search, Bell, MessageCircle, GraduationCap, Users, Clapperboard, ScanFace, Headphones, Rocket,
-  BadgeCheck, User, CircleEllipsis, CalendarDays, ShieldCheck, LifeBuoy, BriefcaseBusiness, type LucideIcon,
+  BadgeCheck, User, CircleEllipsis, CalendarDays, Orbit, ShieldCheck, LifeBuoy, BriefcaseBusiness, type LucideIcon,
 } from "lucide-react";
 
 export type NavGroup = "main" | "discover" | "create" | "grow";
@@ -20,6 +20,7 @@ export const NAV_V2: NavItem[] = [
   { to: "/notifications", label: "Notifications", icon: Bell, badge: "notifications", group: "main" },
   { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages", group: "main" },
   { to: "/ali", label: "Ali", icon: "ali", group: "main" },
+  { to: "/atlas", label: "Atlas", icon: Orbit, group: "discover" },
   { to: "/channels", label: "Academy", icon: GraduationCap, group: "discover" },
   { to: "/communities", label: "Communities", icon: Users, group: "discover" },
   { to: "/gatherings", label: "Gatherings", icon: CalendarDays, group: "discover" },

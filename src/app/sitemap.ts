@@ -8,7 +8,7 @@ export const revalidate = 3600;
 // public communities. Demo/automated profiles and their posts are excluded from indexing.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = env.siteUrl;
-  const out: MetadataRoute.Sitemap = ["", "/feed", "/explore", "/communities", "/channels", "/species", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
+  const out: MetadataRoute.Sitemap = ["", "/feed", "/explore", "/communities", "/channels", "/species", "/atlas", "/atlas/timeline", "/atlas/archive", "/atlas/2027", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
     .map((p) => ({ url: `${base}${p}`, changeFrequency: "daily", priority: p === "" ? 1 : 0.6 }));
   const sb = anonServerClient();
   if (!sb) return out;
