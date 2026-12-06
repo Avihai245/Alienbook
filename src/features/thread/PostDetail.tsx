@@ -101,6 +101,7 @@ export function PostDetail({ id }: { id: string }) {
           <CosmicNotes postId={post.id} authorId={post.author?.id} />
           <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-ab-line px-4 py-3 text-[15px]">
             <time className="w-full text-ab-muted" dateTime={post.created_at}>{fullDate(post.created_at)}{post.edited_at ? ` · Edited ${fullDate(post.edited_at)}` : ""}</time>
+            <span><b className="text-ab-text">{(post.counts.views ?? 0).toLocaleString()}</b> <span className="text-ab-muted">Views</span></span>
             {([["transmit", "Transmits"], ["resonate", "Resonance"], ["activate", "Activations"], ["codex", "Codex saves"]] as [ReactionType, string][]).map(([k, label]) => (
               k === "codex" ? <span key={k}><b className="text-ab-text">{(post.counts.codex ?? 0).toLocaleString()}</b> <span className="text-ab-muted">{label}</span></span>
               : <button key={k} onClick={() => openWho(k)} className="hover:underline"><b className="text-ab-text">{(post.counts[k as "transmit"] ?? 0).toLocaleString()}</b> <span className="text-ab-muted">{label}</span></button>
