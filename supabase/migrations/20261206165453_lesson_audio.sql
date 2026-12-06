@@ -2,7 +2,7 @@
 -- stores the MP3 in the public academy-audio bucket and records here where each paragraph starts, so the reader can
 -- highlight and follow along. Everyone may read this table (lesson audio is public content); only service_role writes.
 -- Re-rendering happens only when the lesson text changes (text_hash).
--- Rollback: supabase/rollback/20261206170000_lesson_audio.down.sql
+-- Rollback: supabase/rollback/20261206165453_lesson_audio.down.sql
 create table if not exists public.lesson_audio (
   lesson_key text primary key check (lesson_key ~ '^[a-z0-9]{2,12}$'),
   text_hash text not null check (char_length(text_hash) = 64),

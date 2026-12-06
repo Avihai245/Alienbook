@@ -69,10 +69,15 @@ Deno.serve(async (req) => {
     const prompt = `Head-and-shoulders portrait of an invented, fictional alien being: ${CUE[sp]}. Friendly, expressive and characterful, `
       + `soft glowing ${aura} aura, deep-space background with stars and nebula. Cinematic high-detail digital art, centred. No text, no watermark.`;
     try {
-      const ai = await fetch("https://api.openai.com/v1/images/generations", {
-        method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: MODEL, prompt, size: "1024x1024", quality: "medium", output_format: "png" }), signal: AbortSignal.timeout(120_000),
-      });
+      let ai: Response | null = null;
+      for (const m of [...new Set([MODEL, "gpt-image-2"])]) {
+        ai = await fetch("https://api.openai.com/v1/images/generations", {
+          method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: m, prompt, size: "1024x1024", quality: "medium", output_format: "png" }), signal: AbortSignal.timeout(120_000),
+        });
+        if (ai.ok || !(ai.status === 404 || (ai.status === 400 && /model/i.test(await ai.clone().text().catch(() => ""))))) break;
+      }
+      if (!ai) { failed.push(p.id); continue; }
       const b64 = ai.ok ? (await ai.json())?.data?.[0]?.b64_json : null;
       if (typeof b64 !== "string") { failed.push(p.id); continue; }
       const png = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

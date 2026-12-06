@@ -23,6 +23,23 @@ const sb = (path: string, init: RequestInit & { key?: string; jwt?: string } = {
   const { key = ANON, jwt, ...rest } = init;
   return fetch(`${SB_URL}${path}`, { ...rest, headers: { apikey: key, Authorization: `Bearer ${jwt ?? key}`, "Content-Type": "application/json", ...(rest.headers ?? {}) } });
 };
+// Model names change; try the configured one, then known fallbacks, and remember the first that answers.
+const MODELS = [...new Set([MODEL, "gpt-6-luna", "gpt-5.6-luna", "gpt-5-mini", "gpt-4o-mini"])];
+let goodModel = "";
+async function respond(body: Record<string, unknown>, timeoutMs: number): Promise<Response> {
+  let last: Response | null = null;
+  for (const m of goodModel ? [goodModel] : MODELS) {
+    const r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ ...body, model: m }),
+    });
+    if (r.ok) { goodModel = m; return r; }
+    last = r;
+    const t = await r.clone().text().catch(() => "");
+    if (!(r.status === 404 || (r.status === 400 && /model/i.test(t)))) return r;
+  }
+  return last!;
+}
 const json = (b: unknown, status: number, headers: Record<string, string>) => new Response(JSON.stringify(b), { status, headers });
 const setting = async (k: string) => (await sb(`/rest/v1/app_settings?key=eq.${k}&select=value`, { key: SERVICE }).then((r) => r.json()).catch(() => []))?.[0]?.value;
 
@@ -53,10 +70,7 @@ Deno.serve(async (req) => {
   const who2 = prof?.[0] ? `\nThe being you are talking with: ${prof[0].display_name}${prof[0].species ? `, lineage ${prof[0].species}` : ""}.` : "";
 
   try {
-    const ai = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(60_000),
-      body: JSON.stringify({ model: MODEL, instructions: SYSTEM + who2, input: [...turns, { role: "user", content: message }], max_output_tokens: 900 }),
-    });
+    const ai = await respond({ instructions: SYSTEM + who2, input: [...turns, { role: "user", content: message }], max_output_tokens: 900 }, 60_000);
     if (!ai.ok) return json({ error: "failed" }, 502, headers);
     const out = await ai.json();
     const reply = (out?.output ?? []).flatMap((o: { content?: { type: string; text?: string }[] }) => o.content ?? []).filter((c: { type: string }) => c.type === "output_text").map((c: { text?: string }) => c.text ?? "").join("").trim();
