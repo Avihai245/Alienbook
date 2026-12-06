@@ -65,6 +65,11 @@ html[data-theme] :focus-visible { outline: 2px solid var(--ab-accent); outline-o
 html[data-theme] .ab-x h1, html[data-theme] .ab-x h2, html[data-theme] .ab-x h3 { font-family: "Saira", "Figtree", system-ui, sans-serif; font-weight: 500; letter-spacing: 0.02em; }
 
 .ab-grad-text { background-image: var(--ab-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Gradient text on surfaces that stay dark in both themes (heroes, brand panels): always the bright gradient. */
+.ab-grad-text-dark, html[data-theme="light"] .ab-grad-text-dark { background-image: linear-gradient(45deg, #d3f82b 0%, #7ee081 55%, #2dd4bf 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Lineage/course colours are tuned for black; on white they are deepened so text and ornaments keep contrast. */
+.ab-tint { color: var(--tint); }
+html[data-theme="light"] .ab-tint { color: color-mix(in oklab, var(--tint) 55%, #1a1630); }
 html[data-theme="light"] .ab-grad-text { background-image: linear-gradient(45deg, #566a00, #9a7a12 55%, #6b4fd0); }
 
 /* ── Light mode legibility ── */
