@@ -90,7 +90,7 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
           </div>
           <div className="relative mx-auto w-full max-w-[340px] overflow-hidden rounded-3xl border border-white/20 bg-black shadow-[0_0_60px_rgba(211,248,43,0.15)]">
             <DemoGame game={feat.key} demo />
-            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ab-accent" />Demo</span>
+            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ab-accent" />Guide</span>
           </div>
         </div>
       </section>

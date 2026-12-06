@@ -133,7 +133,7 @@ export function Onboarding() {
               {who.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 border-b border-ab-line py-3">
                   <span className="h-10 w-10 overflow-hidden rounded-full"><BeingAvatar being={p} /></span>
-                  <span className="min-w-0 flex-1"><span className="block truncate font-bold text-ab-text">{p.display_name}{p.is_demo ? <span className="ml-1 rounded bg-ab-text/[0.08] px-1 text-[11px] text-ab-muted">Demo</span> : null}</span><span className="block truncate text-[13px] text-ab-muted">@{p.handle}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-bold text-ab-text">{p.display_name}{p.is_demo ? <span className="ml-1 rounded bg-ab-text/[0.08] px-1 text-[11px] text-ab-muted">Guide</span> : null}</span><span className="block truncate text-[13px] text-ab-muted">@{p.handle}</span></span>
                   <button disabled={followed.includes(p.id)} onClick={async () => { try { await followUser(p.id); setFollowed((f) => [...f, p.id]); } catch (e) { toast.error("Couldn't follow", (e as AppError).message); } }} className="h-8 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg disabled:bg-transparent disabled:text-ab-muted">{followed.includes(p.id) ? "Following" : "Follow"}</button>
                 </li>
               ))}

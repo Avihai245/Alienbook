@@ -96,7 +96,7 @@ const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; 
           <div className="flex items-center gap-2.5">
             <Link href={a ? `/profile/${a.handle}` : "#"} className="block h-11 w-11 shrink-0 overflow-hidden rounded-full border-2" style={{ borderColor: color }} aria-label={a ? `@${a.handle}` : "Author"}><BeingAvatar being={a} /></Link>
             <div className="min-w-0 flex-1">
-              <Link href={a ? `/profile/${a.handle}` : "#"} className="block truncate text-[16px] font-extrabold text-white hover:underline">{a?.display_name ?? "Unavailable"}{a?.is_demo ? <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider">Demo</span> : null}</Link>
+              <Link href={a ? `/profile/${a.handle}` : "#"} className="block truncate text-[16px] font-extrabold text-white hover:underline">{a?.display_name ?? "Unavailable"}{a?.is_demo ? <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider">Guide</span> : null}</Link>
               <p className="truncate text-[12px] text-white/70">@{a?.handle ?? "unknown"} · {formatRelative(post.created_at, now)}</p>
             </div>
           </div>

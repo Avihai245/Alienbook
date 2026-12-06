@@ -184,7 +184,7 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
       <div className="flex h-[53px] shrink-0 items-center gap-3 border-b border-ab-line px-3">
         <button type="button" onClick={onBack} aria-label="Back to chats" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08] md:hidden"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></button>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold text-ab-text">{members.length ? memberNames(members) : "Conversation"}{members.some((m) => m.is_demo) ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Demo</span> : null}</h2>
+          <h2 className="truncate text-[17px] font-bold text-ab-text">{members.length ? memberNames(members) : "Conversation"}{members.some((m) => m.is_demo) ? <span className="ml-1.5 rounded-full border border-ab-line2 px-1.5 align-middle text-[10px] font-bold uppercase text-ab-muted">Guide</span> : null}</h2>
           {t.membersChanged ? (
             <p className="flex items-center gap-1 truncate text-[12px] font-semibold text-ab-danger"><ShieldAlert className="h-3 w-3 shrink-0" strokeWidth={2} />Members changed · {memberHandles(members)}</p>
           ) : (

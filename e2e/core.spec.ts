@@ -7,7 +7,7 @@ test("guest sees the public feed with demo labels and no console errors", async 
   const errors = collectErrors(page);
   await page.goto("/feed");
   await expect(page.locator("article").first()).toBeVisible();
-  await expect(page.getByText("Demo").first()).toBeVisible();
+  await expect(page.getByText("Guide").first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   expect(errors).toEqual([]);
 });

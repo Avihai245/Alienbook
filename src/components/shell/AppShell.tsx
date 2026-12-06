@@ -32,8 +32,8 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // The desktop rail must fit the screen without a hidden scroll area (1440×900, 1280×720 …). Frequently used
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
-const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/atlas", "/channels", "/communities", "/avatar", "/profile", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/gatherings", "/beams", "/creator", "/sound", "/support", "/membership", "/business"];
+const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/beams", "/communities", "/atlas", "/profile", "/more", "/admin"]);
+const RAIL_BY_PRIORITY = ["/bookmarks", "/channels", "/avatar", "/gatherings", "/membership", "/creator", "/sound", "/support", "/business"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
 const SHOW_FROM: Record<number, string> = {
@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
     <SpaceBackground />
-    <div className="relative z-10 min-h-screen pb-[calc(58px+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="relative z-10 min-h-screen pb-[calc(54px+env(safe-area-inset-bottom))] md:pb-0">
       <a href="#main" className="sr-only-focusable fixed left-2 top-2 z-[200] rounded-full bg-ab-accent px-4 py-2 font-bold text-ab-onaccent">Skip to content</a>
       <div className="mx-auto flex w-full max-w-none justify-center">
         {/* NavRail v2 */}
@@ -187,12 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button onClick={() => setDrawer(true)} aria-label={profile ? `Open menu for @${profile.handle}` : "Open menu"} className="-ml-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
               <span className="h-8 w-8 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></span>
             </button>
-            <span aria-hidden className="w-11 shrink-0" />
             <Link href="/feed" aria-label="Alienbook home" className="mx-auto flex shrink-0 items-center"><AlienbookLogo size={28} className="shrink-0" /></Link>
-            <Link href="/messages" aria-label={user && unread.messages + unread.message_requests > 0 ? `Messages, ${unread.messages + unread.message_requests} unread` : "Messages"} className="relative flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]">
-              <MessageCircle className="h-[22px] w-[22px]" strokeWidth={1.75} />
-              {user && unread.messages + unread.message_requests > 0 ? <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{unread.messages + unread.message_requests}</span> : null}
-            </Link>
             <button aria-label="Notifications" onClick={() => setNotifOpen((v) => !v)} className="relative -mr-1.5 flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]">
               <Bell className="h-[22px] w-[22px]" strokeWidth={1.75} />
               {user && unread.notifications > 0 ? <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{unread.notifications > 99 ? "99+" : unread.notifications}</span> : null}
@@ -264,37 +259,29 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {/* Bottom nav (mobile): Home · Explore · Create · Messages · Me */}
+      {/* Bottom nav (mobile): Home · Explore · Beams · Ali · Messages, icons only */}
       <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-ab-line bg-ab-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-        <div className="mx-auto grid h-[58px] max-w-md grid-cols-5 items-stretch">
-          {[...TABS.slice(0, 2), null, ...TABS.slice(2)].map((t) => {
-            if (!t) {
-              return (
-                <div key="create" className="flex items-center justify-center">
-                  <button onClick={openCompose} aria-label="Create" className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ab-accent text-ab-onaccent shadow-[0_0_20px_rgba(211,248,43,0.35)] transition-transform active:scale-95">
-                    <Plus className="h-6 w-6" strokeWidth={2.75} />
-                  </button>
-                </div>
-              );
-            }
-            const isMe = t.to === "/profile";
-            const href = isMe ? (profile ? `/profile/${profile.handle}` : "/auth") : t.to;
-            const active = isMe ? !!profile && pathname === `/profile/${profile.handle}` : isActive(pathname, t);
+        <div className="mx-auto grid h-[54px] max-w-md grid-cols-5 items-stretch">
+          {TABS.map((t) => {
+            const active = isActive(pathname, t);
             const b = user ? badgeFor(t, unread) : 0;
             return (
-              <Link key={t.to} href={href} aria-label={b > 0 ? `${t.label}, ${b} unread` : t.label} aria-current={active ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide transition-colors ${active ? "text-ab-text" : "text-ab-muted"}`}>
-                {isMe ? (
-                  <span className={`h-[26px] w-[26px] overflow-hidden rounded-full bg-ab-surf2 ${active ? "ring-2 ring-ab-accent" : ""}`}><BeingAvatar being={profile} /></span>
-                ) : <NavIcon item={t} active={active} size={24} />}
-                <span aria-hidden>{t.label}</span>
-                {active ? <span aria-hidden className="absolute top-0 h-0.5 w-6 rounded-full bg-ab-accent" /> : null}
-                {b > 0 ? <span aria-hidden className="absolute left-1/2 top-1.5 ml-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold text-ab-onaccent">{b > 99 ? "99+" : b}</span> : null}
+              <Link key={t.to} href={t.to} aria-label={b > 0 ? `${t.label}, ${b} unread` : t.label} aria-current={active ? "page" : undefined}
+                className={`relative flex items-center justify-center transition-colors active:scale-95 ${active ? "text-ab-text" : "text-ab-muted"}`}>
+                <NavIcon item={t} active={active} size={26} />
+                {active ? <span aria-hidden className="absolute bottom-1.5 h-1 w-1 rounded-full bg-ab-accent" /> : null}
+                {b > 0 ? <span aria-hidden className="absolute left-1/2 top-2 ml-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold text-ab-onaccent">{b > 99 ? "99+" : b}</span> : null}
               </Link>
             );
           })}
         </div>
       </nav>
+      {/* Create (mobile): floating button above the tabs, as on X */}
+      {!hideFab && pathname !== "/ali" ? (
+        <button onClick={openCompose} aria-label="Create" className="fixed bottom-[calc(70px+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-[0_6px_24px_rgba(211,248,43,0.4)] transition-transform active:scale-95 md:hidden">
+          <Plus className="h-7 w-7" strokeWidth={2.5} />
+        </button>
+      ) : null}
       {!hideFab ? (
         <div className={`fixed bottom-24 right-4 z-40 hidden flex-col gap-2 md:bottom-6 md:flex ${isFeed ? "lg:hidden" : ""}`}>
           <Link href="/ali" aria-label="Ali" title="Ali" aria-current={pathname === "/ali" ? "page" : undefined} className={fabCircle}><AliGlyph size={24} /></Link>

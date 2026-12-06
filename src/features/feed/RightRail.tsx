@@ -164,7 +164,7 @@ export function RightRail() {
                   <p className="line-clamp-2 text-[15px] font-bold leading-5 text-ab-text">{p.content}</p>
                   <div className="mt-1 flex min-w-0 items-center gap-2 text-[13px] text-ab-muted">
                     <span aria-hidden className="h-5 w-5 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p.author} /></span>
-                    <span className="truncate">@{p.author?.handle}{p.author?.is_demo ? " · Demo" : ""} · {formatRelative(p.created_at)} · {compact(p.counts.resonate)} resonance</span>
+                    <span className="truncate">@{p.author?.handle}{p.author?.is_demo ? " · Guide" : ""} · {formatRelative(p.created_at)} · {compact(p.counts.resonate)} resonance</span>
                   </div>
                 </Link></li>
               ))}
@@ -196,7 +196,7 @@ export function RightRail() {
                 <li key={p.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
                   <Link href={`/profile/${p.handle}`} tabIndex={-1} aria-hidden className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></Link>
                   <Link href={`/profile/${p.handle}`} className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1 text-[15px] font-bold leading-5 text-ab-text hover:underline"><span className="truncate">{p.display_name}</span>{p.is_demo ? <span title="Automated demo profile — not a real person" className="shrink-0 rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">Demo</span> : null}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-[15px] font-bold leading-5 text-ab-text hover:underline"><span className="truncate">{p.display_name}</span>{p.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="shrink-0 rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">Guide</span> : null}</span>
                     <span className="block truncate text-[15px] leading-5 text-ab-muted">@{p.handle}</span>
                     <span className="block truncate text-[13px] leading-4 text-ab-ink">{reasonFor(p, profile?.species)}</span>
                   </Link>

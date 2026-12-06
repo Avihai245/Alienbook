@@ -89,7 +89,7 @@ export function BeingsCarousel({ beings }: { beings: Profile[] }) {
               <Link href={`/profile/${p.handle}`} tabIndex={-1} aria-hidden className="block h-[68px] w-[68px] overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} size="lg" /></Link>
               <Link href={`/profile/${p.handle}`} className="mt-2 flex min-h-6 w-full min-w-0 items-center justify-center gap-1 text-[15px] font-bold text-ab-text hover:underline">
                 <span className="truncate">{p.display_name || p.handle}</span>
-                {p.is_demo ? <span title="Automated demo profile — not a real person" className="inline-flex shrink-0 items-center rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">Demo</span> : null}
+                {p.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="inline-flex shrink-0 items-center rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">Guide</span> : null}
               </Link>
               <span className="w-full truncate text-[12px] text-ab-muted">@{p.handle}</span>
               <span className="w-full truncate text-[12px] text-ab-ink">{reasonFor(p, profile?.species)}</span>

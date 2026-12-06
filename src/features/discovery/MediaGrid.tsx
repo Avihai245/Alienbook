@@ -17,7 +17,7 @@ export function PhotoGrid({ posts }: { posts: Post[] }) {
           className={`group relative block overflow-hidden bg-ab-surf2 ${i % 11 === 0 ? "col-span-2 row-span-2" : ""} aspect-square`}>
           <img src={img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
           <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-[12px] font-semibold text-white">
-            @{p.author?.handle ?? "unknown"}{p.author?.is_demo ? <span className="ml-1.5 font-normal text-white/70">Demo</span> : null}
+            @{p.author?.handle ?? "unknown"}{p.author?.is_demo ? <span className="ml-1.5 font-normal text-white/70">Guide</span> : null}
           </span>
         </Link>
       ))}
@@ -40,7 +40,7 @@ export function VideoGrid({ posts }: { posts: Post[] }) {
             <Play className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-white/80" aria-hidden />
           </div>
           <Link href={`/post/${p.id}`} className="block px-3 py-2.5">
-            <span className="block truncate text-[14px] font-bold text-ab-text">{p.author?.display_name ?? "Unknown being"} <span className="font-normal text-ab-muted">@{p.author?.handle}{p.author?.is_demo ? " · Demo" : ""}</span></span>
+            <span className="block truncate text-[14px] font-bold text-ab-text">{p.author?.display_name ?? "Unknown being"} <span className="font-normal text-ab-muted">@{p.author?.handle}{p.author?.is_demo ? " · Guide" : ""}</span></span>
             {p.content ? <span className="block truncate text-[13px] text-ab-muted">{p.content.slice(0, 90)}</span> : null}
           </Link>
         </div>

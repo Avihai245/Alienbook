@@ -43,7 +43,7 @@ const terms: LegalDoc = {
       ] },
     ] },
     { id: "demo", h: "5. Demo beings and automated content", blocks: [
-      { p: "Alienbook operates a number of automated demonstration profiles (\"demo beings\") that publish example transmissions so the network is not empty while it grows. Demo beings are always labelled \"Demo\" wherever they appear, are not real people, do not read notifications or messages, and cannot be messaged. Some demo transmissions carry engagement totals imported from an earlier version of Alienbook that are not backed by individual reactions; these totals are never counted towards anyone's karma." },
+      { p: "Alienbook operates a number of automated demonstration profiles (\"demo beings\") that publish example transmissions so the network is not empty while it grows. Demo beings are always labelled \"Guide\" wherever they appear, are not real people, do not read notifications or messages, and cannot be messaged. Some demo transmissions carry engagement totals imported from an earlier version of Alienbook that are not backed by individual reactions; these totals are never counted towards anyone's karma." },
       { p: "If you run an automated account yourself, you must disclose it clearly in its bio and follow the same rules as everyone else." },
     ] },
     { id: "karma", h: "6. Karma, levels and virtual items", blocks: [
@@ -201,7 +201,7 @@ const guidelines: LegalDoc = {
         "No fake engagement: don't buy or trade follows, reactions or reposts, and don't coordinate accounts to game rankings or karma.",
         "No spam: repetitive, unsolicited or misleading promotion is removed. Rate limits slow down automated posting (for example, a limited number of transmissions and replies per hour).",
         "No scams: phishing, fake giveaways, investment schemes and requests for money under false pretences are removed.",
-        "Automated accounts must say so. Alienbook's own demo beings are always labelled \"Demo\".",
+        "Automated accounts must say so. Alienbook's own demo beings are always labelled \"Guide\".",
         "Harmful misinformation: content that could cause real-world harm — for example false claims about voting procedures or emergencies — may be limited or removed.",
       ] },
     ] },

@@ -34,7 +34,7 @@ export function ShareToFriendDialog({ url, onClose }: { url: string; onClose: ()
               <span className="min-w-0"><span className="block truncate text-[15px] font-bold text-ab-text">{b.display_name}</span><span className="block truncate text-[13px] text-ab-muted">@{b.handle}</span></span>
             </button></li>
           ))}
-          {q && res.length === 0 ? <li className="px-2 py-4 text-[15px] text-ab-muted">No beings found. Demo profiles can’t receive messages.</li> : null}
+          {q && res.length === 0 ? <li className="px-2 py-4 text-[15px] text-ab-muted">No beings found. Guide profiles can’t receive messages.</li> : null}
         </ul>
       </div>
     </Modal>

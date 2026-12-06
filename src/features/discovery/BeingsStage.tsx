@@ -65,7 +65,7 @@ export function BeingsStage() {
                     </span>
                   </span>
                   <span className="mt-1.5 max-w-[140px] truncate rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                    {f.species.emoji} {f.b.display_name}{f.b.is_demo ? " · Demo" : ""}
+                    {f.species.emoji} {f.b.display_name}{f.b.is_demo ? " · Guide" : ""}
                   </span>
                 </Link>
               </li>
