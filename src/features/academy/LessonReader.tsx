@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock, Headphones } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
 import { CenterSpinner } from "@/components/ui/Spinner";
@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/toast";
 import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
 import { paragraphs, takeaways, wordCount, readMinutes } from "./content";
+import { StudioPlayer, useStudioAudio } from "./StudioAudio";
 import { completeLesson, startCourse, uncompleteLesson } from "./api";
 import { Shell, useLinkedCommunity, useStart } from "./CoursePage";
 import { LessonFigure } from "./LessonFigure";
@@ -71,6 +72,43 @@ function useFontScale() {
   return [fs, set] as const;
 }
 
+/** "Book" reading mode: serif type and warmer spacing, remembered per device. */
+function useBookMode() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { try { setOn(localStorage.getItem("ab_read_book") === "1"); } catch { /* ignore */ } }, []);
+  const set = (v: boolean) => { setOn(v); try { localStorage.setItem("ab_read_book", v ? "1" : "0"); } catch { /* ignore */ } };
+  return [on, set] as const;
+}
+
+/** How far through the article the reader has scrolled (0–1). */
+function useReadProgress() {
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    const onScroll = () => {
+      const el = document.getElementById("lesson-body");
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const total = r.height - window.innerHeight * 0.6;
+      setP(Math.min(1, Math.max(0, (window.innerHeight * 0.4 - r.top) / Math.max(1, total))));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return p;
+}
+
+/** Blocks fade and rise into place as they scroll into view (instant with reduced motion). */
+function useReveal(count: number) {
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>("#lesson-body .ab-reveal"));
+    if (!("IntersectionObserver" in window)) { els.forEach((e) => e.setAttribute("data-shown", "")); return; }
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.setAttribute("data-shown", ""); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [count]);
+}
+
 type Patch = ReturnType<typeof useAcademy>["patch"];
 
 function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch }) {
@@ -83,6 +121,11 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
   const [cm] = useLinkedCommunity(c.community);
   const paras = useMemo(() => paragraphs(L.body), [L.body]);
   const n = useNarration(paras);
+  const studio = useStudioAudio(L.id);
+  const activePara = studio.available && studio.started ? studio.para : n.para;
+  const [book, setBook] = useBookMode();
+  const readPct = useReadProgress();
+  useReveal(paras.length);
   const paraRefs = useRef<(HTMLParagraphElement | null)[]>([]);
   const take = takeaways(L.body);
   const words = wordCount(L.body);
@@ -96,12 +139,12 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
 
   // Follow along: keep the paragraph being read in view.
   useEffect(() => {
-    if (!n.follow || n.para < 0) return;
-    const el = paraRefs.current[n.para];
+    if (!n.follow || activePara < 0) return;
+    const el = paraRefs.current[activePara];
     if (!el) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
-  }, [n.para, n.follow]);
+  }, [activePara, n.follow]);
 
   const complete = async () => {
     if (!user || busy) return;
@@ -146,6 +189,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
         <div className="h-[2px] bg-ab-line" role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={c.lessons.length} aria-valuenow={doneCount}>
           <div className="h-full transition-all" style={{ width: `${(doneCount / c.lessons.length) * 100}%`, background: c.color }} />
         </div>
+        <div aria-hidden className="h-[3px] origin-left" style={{ transform: `scaleX(${readPct})`, background: `linear-gradient(90deg, ${c.color}, #ffffff)`, boxShadow: `0 0 12px ${c.color}` }} />
       </div>
 
       <CourseArt c={c} seed={`${c.id}-${idx}`} className="border-b border-ab-line">
@@ -157,18 +201,27 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
           <h1 className="mt-1 text-[34px] font-extrabold leading-[40px] tracking-[-0.025em] text-white @xl:text-[42px] @xl:leading-[46px]">{L.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-white/70">
             <span>{readMinutes(L.body)} min read</span><span>{words.toLocaleString("en-US")} words</span>{c.holder_handle ? <span>@{c.holder_handle}{c.holder?.is_demo ? " (demo)" : ""}</span> : null}
-            <ListenPill n={n} />
+            {studio.available ? (
+              <button type="button" onClick={studio.toggle} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-[13px] font-bold text-white backdrop-blur hover:bg-white/25">
+                <Headphones className="h-4 w-4" aria-hidden />{studio.playing ? "Pause" : "Listen · studio voice"}
+              </button>
+            ) : <ListenPill n={n} />}
           </div>
         </div>
       </CourseArt>
 
       <article className="mx-auto max-w-[620px] px-6 pb-16 pt-8">
-        <NarrationPlayer n={n} color={c.color} textSize={
+        {studio.available ? null : <NarrationPlayer n={n} color={c.color} textSize={
           <span className="flex items-center gap-1">
+            <button onClick={() => setBook(!book)} aria-pressed={book} className={`h-8 rounded-full px-3 text-[12px] font-bold ${book ? "bg-ab-text text-ab-bg" : "text-ab-text hover:bg-ab-text/[0.08]"}`}>Book</button>
             <button onClick={() => setFs(fs - 0.1)} disabled={fs <= 0.85} aria-label="Smaller text" className="flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A-</button>
             <button onClick={() => setFs(fs + 0.1)} disabled={fs >= 1.6} aria-label="Larger text" className="flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A+</button>
           </span>
-        } />
+        } />}
+        {studio.available ? <StudioPlayer s={studio} color={c.color} textSize={<span className="flex items-center gap-1"><button onClick={() => setBook(!book)} aria-pressed={book} className={`h-8 rounded-full px-3 text-[12px] font-bold ${book ? "bg-ab-text text-ab-bg" : "text-ab-text hover:bg-ab-text/[0.08]"}`}>Book</button>
+            <button onClick={() => setFs(fs - 0.1)} disabled={fs <= 0.85} aria-label="Smaller text" className="flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A-</button>
+            <button onClick={() => setFs(fs + 0.1)} disabled={fs >= 1.6} aria-label="Larger text" className="flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A+</button>
+          </span>} /> : null}
 
         {take.length > 1 ? (
           <div className="mb-8 rounded-2xl border border-ab-line bg-ab-surf p-5">
@@ -178,14 +231,24 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
         ) : null}
         {L.visual ? <LessonFigure v={L.visual} color={c.color} /> : null}
 
-        <div className="space-y-6">
+        <style>{`
+          .ab-reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.8,.2,1), background-color .3s, box-shadow .3s; }
+          .ab-reveal[data-shown] { opacity: 1; transform: none; }
+          @media (prefers-reduced-motion: reduce) { .ab-reveal { opacity: 1; transform: none; transition: none; } }
+        `}</style>
+        <div id="lesson-body" className="space-y-6" style={book ? { fontFamily: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif", letterSpacing: "0.005em" } : undefined}>
           {paras.map((p, i) => {
             // The paragraph being read aloud gets a soft highlight in the course color.
-            const hl = n.para === i ? { background: c.color + "14", boxShadow: `0 0 0 8px ${c.color}14`, borderRadius: 6 } : undefined;
-            if (p.startsWith("## ")) return <h2 key={i} ref={(el) => { paraRefs.current[i] = el as unknown as HTMLParagraphElement; }} className="!mt-10 text-[22px] font-extrabold leading-7 tracking-[-0.01em] text-ab-text" style={hl}>{p.slice(3)}</h2>;
+            const hl = activePara === i ? { background: c.color + "14", boxShadow: `0 0 0 8px ${c.color}14`, borderRadius: 6 } : undefined;
+            if (p.startsWith("## ")) return (
+              <h2 key={i} ref={(el) => { paraRefs.current[i] = el as unknown as HTMLParagraphElement; }} className="ab-reveal !mt-12 flex items-center gap-3 text-[23px] font-extrabold leading-7 tracking-[-0.01em] text-ab-text" style={hl}>
+                <span aria-hidden className="h-px w-8 shrink-0" style={{ background: `linear-gradient(90deg, transparent, ${c.color})` }} />
+                <span aria-hidden style={{ color: c.color }}>✦</span>{p.slice(3)}
+              </h2>
+            );
             return i === 0 ? (
-              <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="text-ab-text transition-colors" style={{ ...p1Style, ...hl }}><DropCap text={p} color={c.color} /></p>
-            ) : <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="text-ab-text2 transition-colors" style={{ ...pStyle, ...hl }}><Rich text={p} /></p>;
+              <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="ab-reveal text-ab-text" style={{ ...p1Style, ...hl }}><DropCap text={p} color={c.color} /></p>
+            ) : <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="ab-reveal text-ab-text2" style={{ ...pStyle, ...hl }}><Rich text={p} /></p>;
           })}
         </div>
 

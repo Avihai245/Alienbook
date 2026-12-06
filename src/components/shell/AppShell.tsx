@@ -31,8 +31,8 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // The desktop rail must fit the screen without a hidden scroll area (1440×900, 1280×720 …). Frequently used
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
-const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/channels", "/communities", "/avatar", "/profile", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/beams", "/creator", "/sound", "/ali", "/support", "/membership", "/business"];
+const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/channels", "/communities", "/avatar", "/profile", "/more", "/admin"]);
+const RAIL_BY_PRIORITY = ["/beams", "/creator", "/sound", "/support", "/membership", "/business"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
 const SHOW_FROM: Record<number, string> = {
@@ -185,7 +185,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button onClick={() => setDrawer(true)} aria-label={profile ? `Open menu for @${profile.handle}` : "Open menu"} className="-ml-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
               <span className="h-8 w-8 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></span>
             </button>
+            <span aria-hidden className="w-11 shrink-0" />
             <Link href="/feed" aria-label="Alienbook home" className="mx-auto flex shrink-0 items-center"><AlienbookLogo size={28} className="shrink-0" /></Link>
+            <Link href="/messages" aria-label={user && unread.messages + unread.message_requests > 0 ? `Messages, ${unread.messages + unread.message_requests} unread` : "Messages"} className="relative flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]">
+              <MessageCircle className="h-[22px] w-[22px]" strokeWidth={1.75} />
+              {user && unread.messages + unread.message_requests > 0 ? <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{unread.messages + unread.message_requests}</span> : null}
+            </Link>
             <button aria-label="Notifications" onClick={() => setNotifOpen((v) => !v)} className="relative -mr-1.5 flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]">
               <Bell className="h-[22px] w-[22px]" strokeWidth={1.75} />
               {user && unread.notifications > 0 ? <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{unread.notifications > 99 ? "99+" : unread.notifications}</span> : null}

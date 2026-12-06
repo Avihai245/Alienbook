@@ -10,7 +10,7 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const OPENAI_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
 const MODEL = Deno.env.get("OPENAI_IMAGE_MODEL") ?? "gpt-image-2.5-sunburst";
-const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "http://localhost:3000").split(",").map((s) => s.trim());
+const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://alienbook.io,https://www.alienbook.io,http://localhost:3000").split(",").map((s) => s.trim());
 const MAX_BYTES = 8 * 1024 * 1024;
 
 // How each lineage looks. Kept server-side so the client cannot send its own prompt.
@@ -114,16 +114,20 @@ Deno.serve(async (req) => {
     sb("/rest/v1/rpc/portrait_finish", { method: "POST", key: SERVICE, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _id: jobId, _url: url, _error: error }) });
 
   try {
-    const body = new FormData();
-    body.append("model", MODEL);
-    body.append("prompt", promptFor(species, aura));
-    body.append("image", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
-    body.append("size", "1024x1024");
-    body.append("quality", "high");
-    body.append("output_format", "png");
-    const ai = await fetch("https://api.openai.com/v1/images/edits", {
-      method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body, signal: AbortSignal.timeout(140_000),
-    });
+    // Try the configured image model, then gpt-image-2 if that name is not available on the account.
+    let ai: Response | null = null;
+    for (const m of [...new Set([MODEL, "gpt-image-2"])]) {
+      const body = new FormData();
+      body.append("model", m);
+      body.append("prompt", promptFor(species, aura));
+      body.append("image", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
+      body.append("size", "1024x1024");
+      body.append("quality", "high");
+      body.append("output_format", "png");
+      ai = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body, signal: AbortSignal.timeout(140_000) });
+      if (ai.ok || !(ai.status === 404 || (ai.status === 400 && /model/i.test(await ai.clone().text().catch(() => ""))))) break;
+    }
+    if (!ai) throw new Error("no response");
     if (!ai.ok) {
       const detail = await ai.text().catch(() => "");
       // Safety-system refusals come back as 400 with a moderation code; surface that kindly.
