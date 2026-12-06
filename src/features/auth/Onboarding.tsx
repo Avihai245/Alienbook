@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
-import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
+import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
 import { AlienSpeciesAvatar } from "@/features/species/AlienSpeciesAvatar";
 import { AURA_COLORS_LIST, SPECIES, isSpeciesKey, type SpeciesKey } from "@/features/species/species";
 import { SpeciesPicker } from "@/features/species/SpeciesPicker";
@@ -61,7 +61,7 @@ export function Onboarding() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-[560px]">
-        <AlienbookLogo size={40} />
+        <AlienbookWordmark size={40} />
         <ol className="mt-6 flex gap-2" aria-label="Progress">
           {steps.map((s, i) => <li key={s} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-ab-accent" : "bg-ab-line"}`} aria-current={i === step ? "step" : undefined}><span className="sr-only">{s}</span></li>)}
         </ol>
