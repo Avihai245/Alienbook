@@ -44,7 +44,12 @@ export const cleanText = (s: string) => s.replace(/^## /, "").replace(/\*([^*]+)
 export const paragraphs = (body: string) => body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 export const wordCount = (body: string) => body.split(/\s+/).filter(Boolean).length;
 export const readMinutes = (body: string) => Math.max(1, Math.round(wordCount(body) / 200));
-/** The first sentence of each paragraph (the design's "In this lesson" takeaways). */
+/**
+ * "In this lesson": the section headings of a v2 lesson (practice excluded); for a lesson without headings, the
+ * first sentence of each paragraph (the design's original takeaways).
+ */
 export function takeaways(body: string): string[] {
-  return paragraphs(cleanText(body)).filter((p) => !p.startsWith("## ")).map((p) => (p.match(/^[^.!?]+[.!?]/) || [p])[0].trim()).filter((x) => x.length > 25 && x.length < 220).slice(0, 4);
+  const heads = paragraphs(body).filter((p) => p.startsWith("## ")).map((p) => p.slice(3).trim()).filter((h) => !/^practice\b/i.test(h));
+  if (heads.length >= 2) return heads.slice(0, 5);
+  return paragraphs(cleanText(body)).map((p) => (p.match(/^[^.!?]+[.!?]/) || [p])[0].trim()).filter((x) => x.length > 25 && x.length < 220).slice(0, 4);
 }
