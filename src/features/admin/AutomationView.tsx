@@ -8,6 +8,7 @@ import { Card, Chips, Empty, ErrorBlock, Loading, NoAccess, Pill, Section, Stat,
 import type { AutomationDay, AutomationHealth } from "./types";
 import { DemoPortraits } from "./DemoPortraits";
 import { AcademyAudio } from "./AcademyAudio";
+import { ContentStudio } from "./ContentStudio";
 
 const WINDOWS = [{ key: "14", label: "14 days" }, { key: "30", label: "30 days" }, { key: "60", label: "60 days" }] as const;
 
@@ -42,6 +43,7 @@ export function AutomationView() {
       <div className="mt-4">
         {error ? <ErrorBlock error={error} onRetry={reload} /> : !data ? <Loading rows={5} /> : <div className={loading ? "opacity-60" : ""}><Health h={data} /></div>}
       </div>
+      <ContentStudio />
       <DemoPortraits />
       <AcademyAudio />
       <DemoProfiles />
