@@ -68,3 +68,8 @@ html[data-theme="light"] { --ab-ali-lime: #1f1c33; --ab-ali-spark: #9a7a12; --ab
 #main.animate-rise { animation-fill-mode: backwards; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { [class*="animate-[fadeUp"] { animation: none !important; } }
+@keyframes ab-card-drift { 0% { transform: translate(0,0) scale(1); } 50% { transform: translate(12%, -8%) scale(1.15); } 100% { transform: translate(0,0) scale(1); } }
+.ab-card-blob { animation: ab-card-drift 18s ease-in-out infinite; }
+@keyframes ab-card-in { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.ab-card-word { animation: ab-card-in .6s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .ab-card-blob, .ab-card-word { animation: none; } }

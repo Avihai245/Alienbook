@@ -1,6 +1,7 @@
 "use client";
 // /beams — vertical short-video feed (design M:1455-1490, S:5239-5271) over REAL video transmissions.
 // The design's generated "kin" scene beams, fake counts and canned insights are intentionally gone.
+import { compose } from "@/components/shell/compose-store";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +22,33 @@ import type { AppError } from "@/lib/errors";
 import type { Post, ReactionType } from "@/lib/types";
 
 const viewed = new Set<string>();
+
+export const CARD_TAG = "FrequencyCard";
+const cardText = (c: string) => c.replace(/#\w+/g, "").replace(/\s+\n/g, "\n").trim();
+const PALETTES = [
+  ["#1a0b3d", "#7c3aed", "#d3f82b"], ["#03121f", "#0891b2", "#a7f3d0"], ["#1f0a1a", "#db2777", "#fde68a"], ["#0b1026", "#4f46e5", "#67e8f9"],
+  ["#0d1f12", "#059669", "#d3f82b"], ["#1c1206", "#d97706", "#fef3c7"], ["#12061f", "#9333ea", "#f0abfc"], ["#020617", "#1d4ed8", "#e0e7ff"],
+];
+/** A Frequency Card: words over a slow, living aura. Colours come from the post id, so every card keeps its look. */
+function FrequencyCard({ id, text, active }: { id: string; text: string; active: boolean }) {
+  let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  const [bg, a, b] = PALETTES[h % PALETTES.length];
+  const words = text.split(/(\s+)/);
+  const size = text.length < 60 ? "text-[34px] leading-[1.15]" : text.length < 120 ? "text-[27px] leading-[1.2]" : "text-[22px] leading-[1.3]";
+  return (
+    <div className="absolute inset-0 overflow-hidden" style={{ background: bg }}>
+      <div aria-hidden className="ab-card-blob absolute -left-1/4 top-[8%] h-[70%] w-[90%] rounded-full opacity-70 blur-[70px]" style={{ background: a }} />
+      <div aria-hidden className="ab-card-blob absolute -right-1/4 bottom-[5%] h-[55%] w-[80%] rounded-full opacity-50 blur-[80px]" style={{ background: b, animationDelay: "-9s", animationDirection: "reverse" }} />
+      <div aria-hidden className="absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(1px 1px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 15%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 40% 70%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 85% 60%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 10% 85%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 60% 45%, #fff 50%, transparent 51%)" }} />
+      <div className="absolute inset-0 flex items-center justify-center px-8 pb-28 pr-20">
+        <p key={active ? "on" : "off"} className={`max-w-[18ch] whitespace-pre-wrap text-center font-black tracking-[-0.01em] text-white drop-shadow-[0_2px_24px_rgba(0,0,0,0.45)] ${size}`}>
+          {words.map((w, i) => /^\s+$/.test(w) ? w : <span key={i} className="ab-card-word inline-block" style={{ animationDelay: active ? `${Math.min(i, 60) * 45}ms` : "0ms" }}>{w}</span>)}
+        </p>
+      </div>
+      <span aria-hidden className="absolute left-4 top-16 text-[11px] font-bold uppercase tracking-[0.24em] text-white/60">Frequency card</span>
+    </div>
+  );
+}
 
 const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; muted: boolean; active: boolean }) {
   const router = useRouter();
@@ -84,6 +112,7 @@ const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; 
     <section data-bid={post.id} aria-label={a ? `Beam by ${a.display_name}` : "Beam"} className="relative flex h-full w-full snap-start snap-always items-center justify-center">
       <div className="relative h-full w-full max-w-[470px] overflow-hidden bg-black md:h-[calc(100%-24px)] md:rounded-2xl"
         onDoubleClick={() => { setBurst((b) => b + 1); void react("resonate", true); }}>
+        {!video ? <FrequencyCard id={post.id} text={cardText(post.content)} active={active} /> : null}
         {video ? (
           <video ref={vref} src={video} loop playsInline muted={muted} preload={active ? "auto" : "metadata"} className="absolute inset-0 h-full w-full object-cover"
             onClick={() => setPaused((x) => !x)} aria-label="Beam video. Click to pause or play." />
@@ -100,7 +129,7 @@ const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; 
               <p className="truncate text-[12px] text-white/70">@{a?.handle ?? "unknown"} · {formatRelative(post.created_at, now)}</p>
             </div>
           </div>
-          {post.content ? (
+          {post.content && video ? (
             <>
               <p onClick={() => setOpen((o) => !o)} className={`mt-3 cursor-pointer text-[15px] leading-5 text-white ${open ? "" : "line-clamp-2"}`} style={{ whiteSpace: "pre-wrap" }}>
                 {segments(post.content).map((s, i) => <span key={i} className={s.kind === "hashtag" ? "font-semibold text-[#d3f82b]" : s.kind === "mention" ? "font-semibold" : undefined}>{s.text}</span>)}
@@ -130,9 +159,18 @@ export function BeamsFeed() {
   const forYou = useFeed("media", { tag: "video", enabled: tab === "foryou" });
   const following = useFeed("following", { enabled: tab === "following" && !!user });
   const src = tab === "foryou" ? forYou : following;
-  const items = useMemo(() => src.items.filter((p) => !p.deleted && p.media_urls?.some(isVideoUrl)), [src.items]);
+  const cards = useFeed("hashtag", { tag: CARD_TAG, enabled: tab === "foryou" });
+  // For you mixes Frequency Cards (words over a living aura) with videos: two cards, then a video.
+  const items = useMemo(() => {
+    const vids = src.items.filter((p) => !p.deleted && p.media_urls?.some(isVideoUrl));
+    if (tab !== "foryou") return vids;
+    const cs = cards.items.filter((p) => !p.deleted && !p.media_urls?.length && p.content.length <= 220);
+    const out: Post[] = []; let v = 0, c = 0;
+    while (v < vids.length || c < cs.length) { for (let k = 0; k < 2 && c < cs.length; k++) out.push(cs[c++]); if (v < vids.length) out.push(vids[v++]); }
+    return out;
+  }, [src.items, cards.items, tab]);
   const scroller = useRef<HTMLDivElement>(null);
-  const more = useSentinel(useCallback(() => { void src.loadMore(); }, [src]), !src.done && !src.loading && !src.error);
+  const more = useSentinel(useCallback(() => { void src.loadMore(); if (tab === "foryou" && !cards.done) void cards.loadMore(); }, [src, cards, tab]), (!src.done || (tab === "foryou" && !cards.done)) && !src.loading && !cards.loading && !src.error);
 
   // The beam that fills most of the viewport is the active one.
   useEffect(() => {
@@ -159,7 +197,7 @@ export function BeamsFeed() {
   }, []);
 
   const pill = (on: boolean) => `h-9 rounded-full px-4 text-[14px] font-bold transition-colors ${on ? "bg-white text-black" : "text-white/80 hover:bg-white/15"}`;
-  const empty = !src.loading && !src.error && items.length === 0 && (src.done || tab === "following");
+  const empty = !src.loading && !cards.loading && !src.error && items.length === 0 && (src.done || tab === "following");
   const needsSignIn = tab === "following" && !user;
 
   return (
@@ -172,6 +210,7 @@ export function BeamsFeed() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Mute"} aria-pressed={!muted} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/60">{muted ? <VolumeX className="h-5 w-5" strokeWidth={2} /> : <Volume2 className="h-5 w-5" strokeWidth={2} />}</button>
+          <button onClick={() => (user ? compose.open({ text: `\n\n#${CARD_TAG}` }) : undefined)} className={`h-10 items-center gap-1.5 rounded-full bg-white/15 px-4 text-[14px] font-bold text-white backdrop-blur hover:bg-white/25 ${user ? "flex" : "hidden"}`}>Card</button>
           <Link href="/beams/create" className="flex h-10 items-center gap-1.5 rounded-full bg-ab-accent px-4 text-[14px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Plus className="h-4 w-4" strokeWidth={2.5} />Create</Link>
         </div>
       </div>

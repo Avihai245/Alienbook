@@ -5,7 +5,7 @@
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const API = "https://images-api.nasa.gov";
-const VIDEO_Q = ["nebula", "aurora from space", "earth from orbit", "james webb", "mars rover", "saturn", "jupiter", "black hole", "galaxy", "moon", "sun solar flare", "space station timelapse", "europa", "exoplanet", "milky way", "hubble", "comet", "artemis", "pleiades", "orion nebula"];
+const VIDEO_Q = ["nebula"];
 const IMAGE_Q = ["pleiades", "orion nebula", "andromeda galaxy", "sirius", "nebula webb", "pillars of creation", "earth blue marble", "aurora", "saturn rings", "jupiter juno", "mars surface", "europa", "enceladus", "galaxy cluster", "supernova remnant", "carina nebula", "milky way center", "exoplanet", "moon earthrise", "deep field"];
 const TAGS: Record<string, string> = { pleiades: "#Pleiades", orion: "#Orion", andromeda: "#Andromeda", sirius: "#Sirius", mars: "#Mars", europa: "#Europa", webb: "#JWST", hubble: "#Hubble", aurora: "#Aurora", earth: "#Earth", moon: "#Moon", saturn: "#Saturn", jupiter: "#Jupiter", galaxy: "#Galaxy", nebula: "#Nebula" };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -44,13 +44,13 @@ Deno.serve(async (req) => {
   if (!Array.isArray(guides) || !guides.length) return new Response(JSON.stringify({ error: "no guides" }), { status: 200, headers });
 
   let made = 0;
-  for (const media of ["video", "image"] as const) {
+  for (const media of ["image", "image"] as ("video" | "image")[]) { // images only: NASA video files were too dated for Beams
     const q = pick(media === "video" ? VIDEO_Q : IMAGE_Q);
     const found = await search(q, media);
     if (!found.length) continue;
     const known = await sb(`/rest/v1/cosmos_ingested?source=eq.nasa&source_id=in.(${found.map((f) => `"${f.id.replace(/"/g, "")}"`).join(",")})&select=source_id`).then((r) => r.json()).catch(() => []);
     const seen = new Set((Array.isArray(known) ? known : []).map((k: { source_id: string }) => k.source_id));
-    const fresh = found.filter((f) => !seen.has(f.id)).sort(() => Math.random() - 0.5).slice(0, media === "video" ? 7 : 6);
+    const fresh = found.filter((f) => !seen.has(f.id)).sort(() => Math.random() - 0.5).slice(0, 4);
     for (const f of fresh) {
       const url = await assetUrl(f.id, media);
       // Claim first so an item is never posted twice, even if two runs overlap.
