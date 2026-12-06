@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUp, BookOpen, Copy, PenLine, Sparkles, SquarePen, Wand2 } from "lucide-react";
-import { AliMark } from "@/components/brand/AliMark";
+import { AliGlyph } from "@/components/brand/AliGlyph";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/toast";
@@ -77,7 +77,7 @@ export function AliScreen() {
   return (
     <main className="flex min-h-screen flex-col border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 flex min-h-[53px] items-center justify-between border-b border-ab-line bg-ab-bg/80 px-4 py-2 backdrop-blur-xl md:top-0">
-        <div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-ab-text text-ab-bg"><AliMark size={20} /></span><div><h1 className="text-[18px] font-bold leading-5 text-ab-text">Ali</h1><p className="text-[12px] text-ab-muted">{live ? "Your cosmic guide · AI" : "Your Alienbook assistant"}</p></div></div>
+        <div className="flex items-center gap-2.5"><AliGlyph size={38} /><div><h1 className="text-[18px] font-bold leading-5 text-ab-text">Ali</h1><p className="text-[12px] text-ab-muted">{live ? "Your cosmic guide · AI" : "Your Alienbook assistant"}</p></div></div>
         {msgs.length ? <button onClick={() => setConfirm(true)} className="flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><SquarePen className="h-4 w-4" strokeWidth={2} /><span className="hidden sm:inline">New chat</span></button> : null}
       </div>
 
@@ -86,7 +86,7 @@ export function AliScreen() {
           <div className="flex flex-col items-center pt-8 text-center">
             <div className="relative flex h-24 w-24 items-center justify-center">
               <span aria-hidden className="absolute inset-0 rounded-full bg-ab-accent/20 motion-safe:animate-ping" />
-              <span className="relative flex h-20 w-20 items-center justify-center rounded-full bg-ab-text text-ab-bg shadow-[0_0_48px_rgba(211,248,43,0.45)]"><AliMark size={40} /></span>
+              <span className="relative flex h-28 w-28 items-center justify-center"><AliGlyph size={104} /></span>
             </div>
             <h2 className="mt-5 text-[30px] font-extrabold tracking-[-0.02em] text-ab-text">What&apos;s on your frequency?</h2>
             <p className="mt-1.5 max-w-[460px] text-[15px] leading-6 text-ab-text2">Ask Ali to draft a post, explain a lesson, guide a practice or just talk. Ali loves lore and always tells you what&apos;s tradition and what&apos;s proven.</p>
@@ -106,7 +106,7 @@ export function AliScreen() {
               <li key={m.id} className="flex justify-end"><p dir="auto" className="max-w-[80%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-ab-accent px-4 py-2.5 text-[15px] leading-[21px] text-ab-onaccent">{m.content}</p></li>
             ) : (
               <li key={m.id} className="flex gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ab-text text-ab-bg"><AliMark size={18} /></span>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center"><AliGlyph size={30} still /></span>
                 <div className="min-w-0 max-w-[85%]">
                   <p className="flex items-center gap-1.5 text-[13px] font-bold text-ab-text">Ali<span className="rounded border border-ab-line2 px-1 text-[10px] font-bold uppercase tracking-wide text-ab-muted">AI</span><span className="font-normal text-ab-muted">{formatRelative(m.created_at)}</span></p>
                   <p dir="auto" className="mt-0.5 whitespace-pre-wrap break-words text-[15px] leading-[23px] text-ab-text">{m.content}</p>
@@ -119,7 +119,7 @@ export function AliScreen() {
             ))}
             {busy ? (
               <li className="flex items-center gap-2.5" role="status" aria-label="Ali is thinking">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ab-text text-ab-bg"><AliMark size={18} /></span>
+                <span className="flex h-8 w-8 items-center justify-center"><AliGlyph size={30} /></span>
                 <span className="flex gap-1">{[0, 1, 2].map((i) => <span key={i} className="h-2 w-2 rounded-full bg-ab-ink motion-safe:animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />)}</span>
               </li>
             ) : null}

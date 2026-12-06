@@ -43,20 +43,79 @@ export async function preparePhoto(file: File): Promise<Blob> {
   return blob;
 }
 
-export async function generatePortrait(photo: Blob, species: SpeciesKey, aura: string): Promise<string> {
+export type PortraitJob = { id: string; kind: "portrait" | "scene"; species: SpeciesKey; scene?: string | null; status: "pending" | "done" | "failed"; url?: string | null; startedAt: number; seen?: boolean };
+
+// Jobs this device started, so generation keeps going while the being browses and the dock can report back.
+const JOBS_KEY = "alienbook_portrait_jobs";
+let jobs: PortraitJob[] = [];
+const subs = new Set<() => void>();
+function loadJobs() { try { jobs = JSON.parse(localStorage.getItem(JOBS_KEY) ?? "[]"); } catch { jobs = []; } }
+function saveJobs() { try { localStorage.setItem(JOBS_KEY, JSON.stringify(jobs.slice(-12))); } catch { /* ignore */ } subs.forEach((f) => f()); }
+if (typeof window !== "undefined") loadJobs();
+export const portraitJobs = {
+  list: () => jobs,
+  subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
+  upsert: (j: PortraitJob) => { jobs = [...jobs.filter((x) => x.id !== j.id), j]; saveJobs(); },
+  patch: (id: string, p: Partial<PortraitJob>) => { jobs = jobs.map((x) => (x.id === id ? { ...x, ...p } : x)); saveJobs(); },
+  dismiss: (id: string) => { jobs = jobs.filter((x) => x.id !== id); saveJobs(); },
+};
+
+/** Start a portrait (photo) or a scene (uses the current portrait when no photo is given). Returns at once. */
+export async function startPortrait(opts: { photo?: Blob | null; species: SpeciesKey; aura: string; kind?: "portrait" | "scene"; scene?: string }): Promise<PortraitJob> {
   const { data: s } = await supabase().auth.getSession();
   const token = s.session?.access_token;
   if (!token) throw fail(MESSAGES.auth);
   const body = new FormData();
-  body.append("photo", photo, "photo.jpg");
-  body.append("species", species);
-  body.append("aura", aura);
-  body.append("consent", "self");
-  const res = await fetch(`${env.supabaseUrl}/functions/v1/species-portrait`, {
-    method: "POST", headers: { Authorization: `Bearer ${token}`, apikey: env.supabaseAnonKey }, body,
-  }).catch(() => null);
+  if (opts.photo) { body.append("photo", opts.photo, "photo.jpg"); body.append("consent", "self"); }
+  body.append("species", opts.species);
+  body.append("aura", opts.aura);
+  if (opts.kind === "scene") { body.append("kind", "scene"); body.append("scene", opts.scene ?? ""); }
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < 2 && !res; attempt++) {
+    res = await fetch(`${env.supabaseUrl}/functions/v1/species-portrait`, { method: "POST", headers: { Authorization: `Bearer ${token}`, apikey: env.supabaseAnonKey }, body }).catch(() => null);
+  }
   if (!res) throw fail("Network problem. Check your connection and try again.");
-  const out = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-  if (!res.ok || !out.url) throw fail(MESSAGES[out.error ?? ""] ?? "The transformation didn't complete. Please try again.");
-  return out.url;
+  const out = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!res.ok || !out.id) throw fail(MESSAGES[out.error ?? ""] ?? (out.error === "need_portrait" ? "Make your lineage portrait first: scenes are built from it." : "The transformation didn't start. Please try again."));
+  const job: PortraitJob = { id: out.id, kind: opts.kind ?? "portrait", species: opts.species, scene: opts.scene ?? null, status: "pending", startedAt: Date.now() };
+  portraitJobs.upsert(job);
+  return job;
 }
+
+/** Poll a job until it finishes (max ~5 minutes). The row is readable by its owner only. */
+export async function waitForJob(id: string, signal?: AbortSignal): Promise<PortraitJob> {
+  const started = portraitJobs.list().find((j) => j.id === id)?.startedAt ?? Date.now();
+  while (!signal?.aborted) {
+    const { data } = await supabase().from("portrait_jobs").select("status,image_url,error").eq("id", id).maybeSingle();
+    if (data && data.status !== "pending") {
+      const done = data.status === "done" && data.image_url;
+      portraitJobs.patch(id, { status: done ? "done" : "failed", url: data.image_url ?? null });
+      if (!done) throw fail(/safety/i.test(String(data.error ?? "")) ? MESSAGES.photo_refused : "The transformation didn't complete. Please try again.");
+      return portraitJobs.list().find((j) => j.id === id)!;
+    }
+    if (Date.now() - started > 5 * 60_000) { portraitJobs.patch(id, { status: "failed" }); throw fail("This is taking too long. Please try again."); }
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+  throw fail("cancelled");
+}
+
+/** Start and wait: used where the screen stays open. The job also lives on in the dock if the being navigates away. */
+export async function generatePortrait(photo: Blob, species: SpeciesKey, aura: string): Promise<string> {
+  const job = await startPortrait({ photo, species, aura });
+  const done = await waitForJob(job.id);
+  portraitJobs.patch(job.id, { seen: true });
+  return done.url!;
+}
+
+export const SCENES: { id: string; label: string; hint: string }[] = [
+  { id: "giza", label: "Giza at night", hint: "Under Orion's Belt" },
+  { id: "starship", label: "Starship deck", hint: "Earth through the window" },
+  { id: "ocean", label: "Glowing ocean", hint: "Bioluminescent waves" },
+  { id: "temple", label: "Crystal temple", hint: "Meditation in light" },
+  { id: "council", label: "Galactic council", hint: "Among star beings" },
+  { id: "forest", label: "Ancient forest", hint: "Floating lights at dawn" },
+  { id: "cosmos", label: "Deep space", hint: "Among the nebulae" },
+  { id: "city", label: "City of light", hint: "Future streets at night" },
+  { id: "moon", label: "Full moon cliff", hint: "Wind and stars" },
+  { id: "stage", label: "Sound healing", hint: "Singing bowls aglow" },
+];

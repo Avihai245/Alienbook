@@ -21,7 +21,7 @@ export function ComposeModal() {
         <div className="flex h-[53px] shrink-0 items-center px-2">
           <button onClick={() => compose.close()} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><X className="h-5 w-5" strokeWidth={2} /></button>
         </div>
-        <Composer variant="modal" autoFocus replyTo={s.replyTo} quote={s.quote} communityId={s.communityId} startPoll={s.poll} startMedia={s.pickMedia} startBurst={s.burst} initialText={s.text}
+        <Composer variant="modal" autoFocus replyTo={s.replyTo} quote={s.quote} communityId={s.communityId} startPoll={s.poll} startMedia={s.pickMedia} startBurst={s.burst} initialText={s.text} initialMedia={s.media}
           onDone={() => compose.close()} />
       </div>
     </div>

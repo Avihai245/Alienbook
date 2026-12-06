@@ -1,4 +1,5 @@
 "use client";
+import { CreationDock } from "@/features/avatar/CreationDock";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -302,6 +303,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
       <CreateSheet />
       <ComposeModal />
+      <CreationDock />
       {/* Publishes an encryption key for a being's first device so others can message them right away.
           It never replaces an existing key (other devices set up from Chat). */}
       {user ? <DeviceKeyProvider userId={user.id}>{null}</DeviceKeyProvider> : null}

@@ -59,8 +59,12 @@ html[data-theme="light"] { --ab-ali-lime: #1f1c33; --ab-ali-spark: #9a7a12; --ab
 @keyframes ab-ali-p { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.08); } }
 .ab-ali-orbit { transform-box: view-box; transform-origin: 32px 32px; animation: ab-ali-o 7s linear infinite; }
 .ab-ali-pulse { transform-box: fill-box; transform-origin: center; animation: ab-ali-p 3.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .ab-ali-orbit, .ab-ali-pulse { animation: none; } }
+@keyframes ab-ali-b { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.ab-ali-blink { transform-box: view-box; transform-origin: 30px 29px; animation: ab-ali-b 5.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ab-ali-orbit, .ab-ali-pulse, .ab-ali-blink { animation: none; } }
 
 /* The design's rise-in ends on translateY(0), which would make #main the containing block for
    every position:fixed dialog inside a page. Keep the entrance animation, drop the end state. */
 #main.animate-rise { animation-fill-mode: backwards; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { [class*="animate-[fadeUp"] { animation: none !important; } }
