@@ -56,6 +56,7 @@ export function SpeciesLibrary() {
                       : <span className="ab-skeleton h-3.5 w-16 rounded" aria-label="Loading member count" />
                   ) : <span className="text-[12px] text-ab-muted">Avatar style</span>}
                   <Link href={`/avatar?species=${l.key}`} className="inline-flex items-center gap-1 text-[12px] font-bold text-ab-ink hover:underline"><Palette className="h-3.5 w-3.5" strokeWidth={2} />Design</Link>
+                  <Link href={`/atlas/${l.key}`} className="inline-flex items-center gap-1 text-[12px] font-bold text-ab-ink hover:underline">Dossier</Link>
                 </div>
               </div>
             </li>
