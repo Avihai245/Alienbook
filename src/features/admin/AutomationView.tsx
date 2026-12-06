@@ -6,6 +6,7 @@ import { automationHealth, listDemoProfiles } from "./api";
 import { StackedColumns } from "./charts";
 import { Card, Chips, Empty, ErrorBlock, Loading, NoAccess, Pill, Section, Stat, Who, ago, fmtDate, fmtDateTime, inputCls, nf, useAsync } from "./ui";
 import type { AutomationDay, AutomationHealth } from "./types";
+import { DemoPortraits } from "./DemoPortraits";
 
 const WINDOWS = [{ key: "14", label: "14 days" }, { key: "30", label: "30 days" }, { key: "60", label: "60 days" }] as const;
 
@@ -40,6 +41,7 @@ export function AutomationView() {
       <div className="mt-4">
         {error ? <ErrorBlock error={error} onRetry={reload} /> : !data ? <Loading rows={5} /> : <div className={loading ? "opacity-60" : ""}><Health h={data} /></div>}
       </div>
+      <DemoPortraits />
       <DemoProfiles />
     </div>
   );

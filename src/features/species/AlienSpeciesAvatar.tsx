@@ -75,6 +75,23 @@ function hasAcc(accessories: string[], ...keys: string[]) {
   return accessories.some((a) => keys.some((k) => a.toLowerCase().includes(k)));
 }
 
+/** Default gear for lineages drawn with a shared body, used only when the being picked no accessories. */
+const SIGNATURE_GEAR: Partial<Record<SpeciesKey, string[]>> = {
+  anunnaki: ["crown"],
+  hathor: ["halo"],
+  venusian: ["circlet"],
+  agarthan: ["thirdeye"],
+  lemurian: ["laurel"],
+  atlantean: ["circlet"],
+  starseed: ["star-ring"],
+  draconian: ["horns"],
+  blue_avian: ["wings"],
+  nordic: ["circlet"],
+  tall_white: ["veil"],
+  time_traveler: ["visor"],
+  interdimensional: ["thirdeye"],
+};
+
 export function AlienSpeciesAvatar({
   species,
   auraColor,
@@ -90,7 +107,10 @@ export function AlienSpeciesAvatar({
   auraIntensity = "glowing",
   auraFx = "none",
 }: Props) {
-  const info = SPECIES[species];
+  const known = SPECIES[species] ? species : "starseed";
+  const info = SPECIES[known];
+  // Lineages that share a body shape get their own signature gear so they still read as distinct.
+  const gear = accessories.length ? accessories : SIGNATURE_GEAR[known] ?? [];
   const aura = auraColor || info.defaultAura;
   const baseSkin = info.skinVariants[Math.max(0, Math.min(4, skinVariant))];
   const skin = tintToward(baseSkin, aura, 0.14);
@@ -113,7 +133,7 @@ export function AlienSpeciesAvatar({
     eyeStyle: eyeStyleKey,
     detailed,
     uid,
-    accessories,
+    accessories: gear,
     expression,
   };
 
@@ -159,11 +179,11 @@ export function AlienSpeciesAvatar({
 
         <circle cx="100" cy="108" r="96" fill="none" stroke={aura} strokeWidth={detailed ? 2 : 3} opacity={0.3 + Math.min(0.5, intensity * 0.12)} />
 
-        {renderSpecies(species, ctx)}
+        {renderSpecies(known, ctx)}
 
         {detailed && <ExpressionOverlay expression={expression} c={ctx} />}
         {detailed && marking !== "none" && <Marking marking={marking} aura={aura} />}
-        {detailed && <Accessories aura={aura} accessories={accessories} />}
+        {(detailed || !accessories.length) && gear.length > 0 && <Accessories aura={aura} accessories={gear} />}
       </svg>
     </div>
   );
@@ -318,7 +338,14 @@ function renderSpecies(species: SpeciesKey, c: SpeciesCtx) {
     case "aquatic": return <Sirian c={c} />;
     case "time_traveler": return <Andromedan c={c} />;
     case "interdimensional": return <Arcturian c={c} />;
-    default: return <Lyran c={c} />;
+    case "anunnaki": return <Pleiadian c={c} />;
+    case "hathor": return <Lyran c={c} />;
+    case "venusian": return <Pleiadian c={c} />;
+    case "agarthan": return <Human c={c} />;
+    case "lemurian": return <Sirian c={c} />;
+    case "atlantean": return <Sirian c={c} />;
+    case "starseed": return <Andromedan c={c} />;
+    default: return <Andromedan c={c} />;
   }
 }
 
@@ -699,6 +726,25 @@ function Accessories({ aura, accessories }: { aura: string; accessories: string[
             <path d="M112 64 l6 -5" />
           </g>
         </g>
+      )}
+      {/* Circlet — thin band with a centre jewel */}
+      {hasAcc(accessories, "circlet") && (
+        <g>
+          <path d="M58 52 q42 -18 84 0" fill="none" stroke={aura} strokeWidth={3} />
+          <path d="M100 36 l6 8 l-6 8 l-6 -8 Z" fill={aura} stroke="#fff" strokeWidth={1} />
+        </g>
+      )}
+      {/* Laurel — leaves around the brow */}
+      {hasAcc(accessories, "laurel") && (
+        <g fill={aura} opacity={0.85}>
+          {[-3, -2, -1, 1, 2, 3].map((i) => (
+            <ellipse key={i} cx={100 + i * 13} cy={44 + Math.abs(i) * 4} rx="7" ry="3.5" transform={`rotate(${i * 14} ${100 + i * 13} ${44 + Math.abs(i) * 4})`} />
+          ))}
+        </g>
+      )}
+      {/* Veil — soft light falling from the crown */}
+      {hasAcc(accessories, "veil") && (
+        <path d="M54 46 q46 -30 92 0 l14 120 q-60 -26 -120 0 Z" fill={aura} opacity={0.14} stroke={aura} strokeWidth={1} />
       )}
       {/* Astral Wings — luminous energy wings behind the head */}
       {hasAcc(accessories, "wing") && (

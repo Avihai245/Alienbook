@@ -4,9 +4,9 @@ import { Camera, X, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { SPECIES } from "@/features/species/species";
-import { DB_SPECIES } from "@/features/species/tribes";
-import { AURA_COLORS_LIST } from "@/features/species/species";
+import Link from "next/link";
+import { AURA_COLORS_LIST, isSpeciesKey } from "@/features/species/species";
+import { SpeciesPicker } from "@/features/species/SpeciesPicker";
 import { updateMyProfile, uploadMedia } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
@@ -32,7 +32,7 @@ export function EditProfileDialog({ profile, onClose, onSaved }: { profile: Prof
   const [location, setLocation] = useState(profile.location ?? "");
   const [link, setLink] = useState(profile.profile_link ?? "");
   const [mission, setMission] = useState(profile.mission ?? "");
-  const [species, setSpecies] = useState(profile.species ?? "human");
+  const [species, setSpecies] = useState<string>(profile.species ?? "starseed");
   const [aura, setAura] = useState(profile.aura_color ?? "#20F6D3");
   const [links, setLinks] = useState(profile.links ?? []);
   const [avatar, setAvatar] = useState(profile.avatar_url);
@@ -103,12 +103,9 @@ export function EditProfileDialog({ profile, onClose, onSaved }: { profile: Prof
             {links.length < 5 ? <button onClick={() => setLinks([...links, { label: "", url: "" }])} className="flex items-center gap-1 text-[14px] font-semibold text-ab-ink"><Plus className="h-4 w-4" />Add link</button> : null}
           </div>
           <div>
-            <p className="mb-2 text-[13px] font-semibold text-ab-muted">Species</p>
-            <div className="flex flex-wrap gap-2">
-              {DB_SPECIES.map((s) => (
-                <button key={s} onClick={() => setSpecies(s)} aria-pressed={species === s} className={`rounded-full border px-3 py-1.5 text-[14px] font-semibold ${species === s ? "border-ab-accent bg-ab-accent/15 text-ab-text" : "border-ab-line2 text-ab-muted"}`}>{SPECIES[s].emoji} {SPECIES[s].name}</button>
-              ))}
-            </div>
+            <p className="mb-2 text-[13px] font-semibold text-ab-muted">Lineage</p>
+            <SpeciesPicker value={isSpeciesKey(species) ? species : null} onChange={setSpecies} aura={aura} compact />
+            <Link href="/avatar" className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-semibold text-ab-ink hover:underline">Transform my photo into my lineage →</Link>
           </div>
           <div>
             <p className="mb-2 text-[13px] font-semibold text-ab-muted">Aura</p>

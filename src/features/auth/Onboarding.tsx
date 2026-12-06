@@ -4,8 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AlienSpeciesAvatar } from "@/features/species/AlienSpeciesAvatar";
-import { AURA_COLORS_LIST, SPECIES } from "@/features/species/species";
-import { DB_SPECIES } from "@/features/species/tribes";
+import { AURA_COLORS_LIST, SPECIES, isSpeciesKey, type SpeciesKey } from "@/features/species/species";
+import { SpeciesPicker } from "@/features/species/SpeciesPicker";
+import { PhotoPortrait } from "@/features/avatar/PhotoPortrait";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "./AuthProvider";
 import { followUser, isHandleAvailable, suggestBeings, updateMyProfile } from "@/lib/api";
@@ -20,7 +21,7 @@ export function Onboarding() {
   const next = safeNext(params.get("next"));
   const { user, profile, loading, refreshProfile } = useAuth();
   const [step, setStep] = useState(0);
-  const [species, setSpecies] = useState<string>("pleiadian");
+  const [species, setSpecies] = useState<SpeciesKey>("starseed");
   const [aura, setAura] = useState("#20F6D3");
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
@@ -34,7 +35,7 @@ export function Onboarding() {
   useEffect(() => {
     if (!profile) return;
     setName(profile.display_name); setHandle(profile.handle); setBio(profile.bio ?? "");
-    if (profile.species) setSpecies(profile.species);
+    if (isSpeciesKey(profile.species)) setSpecies(profile.species);
     if (profile.aura_color) setAura(profile.aura_color);
   }, [profile]);
 
@@ -50,13 +51,13 @@ export function Onboarding() {
       await updateMyProfile(profile.id, { display_name: name.trim(), handle: h, bio: bio.trim() || null, species, aura_color: aura, onboarding_complete: true });
       await refreshProfile();
       setWho(await suggestBeings(6).catch(() => []));
-      setStep(3);
+      setStep(4);
     } catch (e) { setErr((e as AppError).message); }
     finally { setBusy(false); }
   };
 
   const btn = "h-11 w-full rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-60";
-  const steps = ["Lineage", "Aura", "Identity", "Tune in"];
+  const steps = ["Lineage", "Aura", "Portrait", "Identity", "Tune in"];
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-[560px]">
@@ -67,23 +68,17 @@ export function Onboarding() {
         {step === 0 ? (
           <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Which lineage calls to you?</h1>
-            <p className="mt-2 text-[15px] text-ab-muted">Your species shapes your avatar and your tribe. You can change it later.</p>
-            <div className="mt-6 grid grid-cols-3 gap-3">
-              {DB_SPECIES.map((s) => (
-                <button key={s} onClick={() => setSpecies(s)} aria-pressed={species === s} className={`flex flex-col items-center gap-2 rounded-2xl border p-3 transition-colors ${species === s ? "border-ab-accent bg-ab-accent/10" : "border-ab-line hover:border-ab-line2"}`}>
-                  <span className="h-16 w-16"><AlienSpeciesAvatar species={s} auraColor={aura} size="sm" /></span>
-                  <span className="text-[14px] font-bold text-ab-text">{SPECIES[s].name}</span>
-                  <span className="line-clamp-2 text-center text-[12px] text-ab-muted">{SPECIES[s].description}</span>
-                </button>
-              ))}
+            <p className="mt-2 text-[15px] text-ab-muted">29 star lineages. Your choice shapes your portrait, your tribe and who finds you. Not sure? Choose Starseed — you can change it any time.</p>
+            <div className="mt-6"><SpeciesPicker value={species} onChange={setSpecies} aura={aura} /></div>
+            <div className="sticky bottom-0 -mx-4 mt-4 border-t border-ab-line bg-ab-bg/90 px-4 py-3 backdrop-blur-xl">
+              <button onClick={() => setStep(1)} className={btn}>Continue as {SPECIES[species].name}</button>
             </div>
-            <button onClick={() => setStep(1)} className={`${btn} mt-6`}>Continue</button>
           </section>
         ) : null}
         {step === 1 ? (
           <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Choose your aura</h1>
-            <div className="mx-auto mt-6 h-40 w-40"><AlienSpeciesAvatar species={species as "pleiadian"} auraColor={aura} size="lg" auraIntensity="radiant" /></div>
+            <div className="mx-auto mt-6 h-40 w-40"><AlienSpeciesAvatar species={species} auraColor={aura} size="lg" auraIntensity="radiant" /></div>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               {[{ hex: "#20F6D3", name: "Teal" }, ...AURA_COLORS_LIST].map((c) => (
                 <button key={c.hex} onClick={() => setAura(c.hex)} aria-label={c.name} aria-pressed={aura === c.hex} className={`flex h-12 w-12 items-center justify-center rounded-full border-2 ${aura === c.hex ? "border-ab-text" : "border-transparent"}`} style={{ background: c.hex }}>{aura === c.hex ? <Check className="h-5 w-5 text-black" /> : null}</button>
@@ -94,6 +89,14 @@ export function Onboarding() {
         ) : null}
         {step === 2 ? (
           <section>
+            <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Meet your {SPECIES[species].name} self</h1>
+            <p className="mb-6 mt-2 text-[15px] text-ab-muted">Upload a selfie and we&apos;ll reveal how you look in your lineage. This becomes your profile picture.</p>
+            <PhotoPortrait species={species} aura={aura} onApplied={() => setStep(3)} onSkip={() => setStep(3)} skipLabel="Skip for now — use my species avatar" />
+            <button onClick={() => setStep(1)} className="mt-4 h-11 w-full rounded-full border border-ab-line2 font-bold text-ab-text">Back</button>
+          </section>
+        ) : null}
+        {step === 3 ? (
+          <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Your identity</h1>
             <div className="mt-6 space-y-4">
               <input aria-label="Display name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
@@ -101,10 +104,10 @@ export function Onboarding() {
               <textarea aria-label="Bio" value={bio} maxLength={280} rows={3} onChange={(e) => setBio(e.target.value)} placeholder="A line about your mission on Earth (optional)" className="w-full resize-none rounded-md border border-ab-line2 bg-transparent p-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
               {err ? <p role="alert" className="text-[14px] text-ab-danger">{err}</p> : null}
             </div>
-            <div className="mt-6 flex gap-3"><button onClick={() => setStep(1)} className="h-11 flex-1 rounded-full border border-ab-line2 font-bold text-ab-text">Back</button><button disabled={busy} onClick={finishIdentity} className={`${btn} flex-1`}>{busy ? "Saving…" : "Continue"}</button></div>
+            <div className="mt-6 flex gap-3"><button onClick={() => setStep(2)} className="h-11 flex-1 rounded-full border border-ab-line2 font-bold text-ab-text">Back</button><button disabled={busy} onClick={finishIdentity} className={`${btn} flex-1`}>{busy ? "Saving…" : "Continue"}</button></div>
           </section>
         ) : null}
-        {step === 3 ? (
+        {step === 4 ? (
           <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Tune in to a few beings</h1>
             <p className="mt-2 text-[15px] text-ab-muted">Their transmissions will appear in your Following feed. Profiles marked Demo are automated.</p>

@@ -1,33 +1,17 @@
-// Lineage reference content from the design (ab-newworld.js NW.ALL + NW.DNA, which mirror
-// src/lib/speciesIdentity.ts). Static lore only: no counts or people live here.
-import type { SpeciesKey } from "@/features/species/species";
+// Lineage reference content: the list comes from the canonical species file; DNA sheets from the design
+// (ab-newworld.js NW.DNA) plus the newer lineages. Static lore only: no counts or people live here.
+import { SPECIES_LIST, type SpeciesKey } from "@/features/species/species";
 
 export type Lineage = { key: SpeciesKey; name: string; description: string; color: string; base: string };
 
-export const LINEAGES: Lineage[] = [
-  { key: "pleiadian", name: "Pleiadian", description: "Graceful beings of light and harmony", color: "#7ec8e3", base: "pleiadian" },
-  { key: "sirian", name: "Sirian", description: "Ancient water guardians of the cosmos", color: "#00bcd4", base: "sirian" },
-  { key: "arcturian", name: "Arcturian", description: "Interdimensional architects of reality", color: "#5c6bc0", base: "arcturian" },
-  { key: "lyran", name: "Lyran", description: "Proud warriors of the ancient feline races", color: "#ffa000", base: "lyran" },
-  { key: "reptilian", name: "Reptilian", description: "Powerful shapeshifters of the dragon bloodline", color: "#388e3c", base: "reptilian" },
-  { key: "andromedan", name: "Andromedan", description: "Cosmic wanderers from beyond the local galaxy", color: "#9e9e9e", base: "andromedan" },
-  { key: "orion", name: "Orion", description: "Warrior souls born from the belt of Orion", color: "#e64a19", base: "hybrid" },
-  { key: "mantis", name: "Mantis", description: "Ancient seers and healers of the insect realms", color: "#827717", base: "insectoid" },
-  { key: "human", name: "Human", description: "An Earth being awakening to cosmic truth for the first time", color: "#8D6E63", base: "human" },
-  { key: "grey", name: "Zeta Grey", description: "Classic short greys from Zeta Reticuli — telepathic observers", color: "#8ea0a8", base: "zeta" },
-  { key: "nordic", name: "Nordic", description: "Tall fair-skinned humanoids of the Pleiades system", color: "#c8b46a", base: "pleiadian" },
-  { key: "tall_white", name: "Tall White", description: "Elongated white-skinned envoys of the Andromedan reaches", color: "#e0e6f0", base: "andromedan" },
-  { key: "yahyel", name: "Yahyel", description: "Human-greys of the Yahyel bridge race, closest to Earth", color: "#b39ddb", base: "arcturian" },
-  { key: "essassani", name: "Essassani", description: "Playful human-Sassani hybrids of a future timeline", color: "#f48fb1", base: "hybrid" },
-  { key: "hybrid", name: "Hybrid", description: "Two worlds flow through your frequency — human vessel, cosmic soul", color: "#ce93d8", base: "hybrid" },
-  { key: "blue_avian", name: "Blue Avian", description: "Feathered emissaries of the Sphere-Being Alliance", color: "#42a5f5", base: "sirian" },
-  { key: "felinoid", name: "Felinoid", description: "Sleek feline star-walkers of many prides", color: "#ff8f00", base: "lyran" },
-  { key: "draconian", name: "Draconian", description: "Winged reptilian nobility of the Draco bloodline", color: "#6a1b1b", base: "draconian" },
-  { key: "insectoid", name: "Insectoid", description: "Hive-born beings of many limbs and many minds", color: "#4e342e", base: "insectoid" },
-  { key: "aquatic", name: "Aquatic", description: "Ocean-song beings from waterworld civilizations", color: "#0288d1", base: "sirian" },
-  { key: "time_traveler", name: "Time Traveler", description: "You move between the ages, past and yet to come", color: "#00e5ff", base: "andromedan" },
-  { key: "interdimensional", name: "Interdimensional", description: "You exist beyond the folds of this reality", color: "#7c4dff", base: "other" },
-];
+// Which DNA sheet each lineage reads from when it has none of its own.
+const BASE: Partial<Record<SpeciesKey, string>> = {
+  orion: "hybrid", mantis: "insectoid", grey: "zeta", nordic: "pleiadian", tall_white: "andromedan", yahyel: "arcturian",
+  essassani: "hybrid", blue_avian: "sirian", felinoid: "lyran", aquatic: "sirian", time_traveler: "andromedan", interdimensional: "other",
+};
+
+/** Every lineage, straight from the canonical species list (src/features/species/species.ts). */
+export const LINEAGES: Lineage[] = SPECIES_LIST.map((s) => ({ key: s.key, name: s.name, description: s.description, color: s.badgeColor, base: BASE[s.key] ?? s.key }));
 
 /** NW.DNA: lineage code and the three traits the studio draws. */
 export const DNA: Record<string, { code: string; traits: string[] }> = {
@@ -42,6 +26,13 @@ export const DNA: Record<string, { code: string; traits: string[] }> = {
   zeta: { code: "ZET", traits: ["Grey-tone skin", "Obsidian almond eyes", "Telepathic cranial glow"] },
   draconian: { code: "DRC", traits: ["Ember scale ridges", "Molten gold irises", "Crimson heat aura"] },
   insectoid: { code: "INS", traits: ["Faceted iris structure", "Chitin sheen", "Chlorophyll aura"] },
+  anunnaki: { code: "ANU", traits: ["Towering regal frame", "Gold-fire irises", "Crown of first codes"] },
+  hathor: { code: "HAT", traits: ["Sound-attuned ears", "Gentle deep eyes", "Harmonic halo"] },
+  venusian: { code: "VEN", traits: ["Rose-gold luminance", "Starlit irises", "Morning-star aura"] },
+  agarthan: { code: "AGA", traits: ["Crystal-fleck skin", "Jade glow irises", "Inner-sun aura"] },
+  lemurian: { code: "LEM", traits: ["Sea-green warmth", "Heart-centred gaze", "Floral light field"] },
+  atlantean: { code: "ATL", traits: ["Crystal circuit lines", "Aquamarine irises", "Temple-light aura"] },
+  starseed: { code: "STR", traits: ["Constellation freckles", "Star-flecked irises", "Awakening aura"] },
   other: { code: "XEN", traits: ["Unclassified genome", "Shifting spectrum", "Unknown origin"] },
 };
 

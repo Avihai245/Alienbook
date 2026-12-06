@@ -12,7 +12,15 @@ import { toast } from "@/components/ui/toast";
 import { safeNext } from "@/lib/safe-next";
 
 const inputCls = "h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text placeholder:text-ab-muted transition-colors focus:border-ab-accent focus:outline-none focus:ring-1 focus:ring-ab-accent";
-const PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+type Provider = "google" | "apple" | "azure" | "facebook" | "twitter";
+/** Every social sign-in Alienbook offers. Each one starts working as soon as it is enabled in Supabase Auth. */
+const PROVIDERS: { id: Provider; label: string; mark: string }[] = [
+  { id: "google", label: "Google", mark: "G" },
+  { id: "apple", label: "Apple", mark: "" },
+  { id: "azure", label: "Microsoft", mark: "⊞" },
+  { id: "facebook", label: "Facebook", mark: "f" },
+  { id: "twitter", label: "X", mark: "𝕏" },
+];
 
 function friendly(msg: string) {
   if (/invalid login/i.test(msg)) return "That email and password don't match. Try again or reset your password.";
@@ -100,9 +108,10 @@ export function AuthScreen() {
     return true;
   };
 
-  const oauth = async (provider: "google" | "twitter") => {
-    const { error } = await supabase().auth.signInWithOAuth({ provider, options: { redirectTo } });
-    if (error) setError(friendly(error.message));
+  const oauth = async (provider: Provider, label: string) => {
+    setError(null);
+    const { error } = await supabase().auth.signInWithOAuth({ provider, options: { redirectTo, scopes: provider === "azure" ? "email" : undefined } });
+    if (error) setError(/not enabled|unsupported provider/i.test(error.message) ? `Sign-in with ${label} is being connected. Use email for now.` : friendly(error.message));
   };
 
   const heading = mode === "signup" ? "Join Alienbook" : mode === "reset" ? "Reset your password" : "Welcome back";
@@ -167,11 +176,21 @@ export function AuthScreen() {
               </p>
               <div className="my-6 flex items-center gap-3"><span className="h-px flex-1 bg-ab-line" /><span className="text-[14px] text-ab-muted">or continue with</span><span className="h-px flex-1 bg-ab-line" /></div>
               <div className="space-y-3">
-                <button type="button" onClick={() => setFocusOpen(true)} className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-ab-accent bg-ab-accent/10 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-accent/20">
-                  <BrainCircuit className="h-5 w-5 text-ab-ink" strokeWidth={1.75} />Sign in with Neural Link<span className="border border-ab-line2 px-1.5 py-0.5 font-mono text-[10px] text-ab-muted">BETA</span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {PROVIDERS.map((p, i) => (
+                    <button key={p.id} type="button" onClick={() => void oauth(p.id, p.label)}
+                      className={`flex h-11 items-center justify-center gap-2 rounded-full border border-ab-line2 bg-ab-text/[0.03] text-[15px] font-semibold text-ab-text transition-colors hover:bg-ab-text/[0.08] ${i === PROVIDERS.length - 1 && PROVIDERS.length % 2 ? "col-span-2" : ""}`}>
+                      <span aria-hidden className="w-5 text-center text-[17px] font-bold">{p.mark}</span>{p.label}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => setFocusOpen(true)} className="group flex min-h-14 w-full items-center gap-3 rounded-2xl border border-ab-accent bg-ab-accent/10 px-4 py-3 text-left transition-colors hover:bg-ab-accent/20">
+                  <BrainCircuit className="h-7 w-7 shrink-0 text-ab-ink" strokeWidth={1.75} />
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-bold text-ab-text">Brain-interface sign-in</span>
+                    <span className="block text-[13px] leading-4 text-ab-muted">For Neuralink and other BCI, eye-gaze or switch users: no typing, two big clicks.</span>
+                  </span>
                 </button>
-                {PROVIDERS.includes("google") ? <button type="button" onClick={() => oauth("google")} className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ab-text text-[15px] font-semibold text-ab-bg transition-colors hover:bg-ab-text/85"><span className="text-[17px] font-bold">G</span>Continue with Google</button> : null}
-                {PROVIDERS.includes("twitter") ? <button type="button" onClick={() => oauth("twitter")} className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ab-text text-[15px] font-semibold text-ab-bg transition-colors hover:bg-ab-text/85"><span className="text-[17px] font-bold">𝕏</span>Continue with X</button> : null}
               </div>
               <Link href="/feed" className="mt-5 inline-block text-[15px] text-ab-muted transition-colors hover:text-ab-text hover:underline">Browse as a guest</Link>
             </>
@@ -183,53 +202,57 @@ export function AuthScreen() {
 }
 
 /**
- * Neural Link (BETA): the design's press-and-hold ritual. There is no neural hardware — the copy
- * says so — holding confirms intent and a one-time sign-in link is emailed.
+ * Brain-interface sign-in. Brain–computer interfaces such as Neuralink's Telepathy reach a computer as a Bluetooth
+ * cursor and keyboard, so no special protocol is needed: what helps is a flow with no typing and big, well-spaced
+ * targets that work with dwell-click. The remembered email is pre-filled, and one click sends a one-time sign-in
+ * link (which the being opens with one more click). There is no Neuralink API here and the copy never implies one.
  */
 function FocusLink({ email: initial, onClose, send }: { email: string; onClose: () => void; send: (email: string) => Promise<boolean> }) {
   const [email, setEmail] = useState(initial);
-  const [hold, setHold] = useState(0);
+  const [editing, setEditing] = useState(!/^\S+@\S+\.\S+$/.test(initial));
+  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const down = () => {
-    if (!/^\S+@\S+\.\S+$/.test(email)) { setErr("Enter the email linked to your identity."); return; }
-    setErr(null);
-    timer.current = setInterval(() => setHold((h) => {
-      const n = Math.min(100, h + 2.2);
-      if (n >= 100 && timer.current) { clearInterval(timer.current); timer.current = null; void send(email).then((ok) => ok ? setSent(true) : setErr("Couldn't send the link. Try again.")); }
-      return n;
-    }), 40);
+  const big = "flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl text-[19px] font-bold transition-colors disabled:opacity-60";
+  const go = async () => {
+    if (!/^\S+@\S+\.\S+$/.test(email)) { setErr("Enter the email of your account."); setEditing(true); return; }
+    setErr(null); setBusy(true);
+    const ok = await send(email);
+    setBusy(false);
+    if (ok) setSent(true); else setErr("Couldn't send the link. Try again.");
   };
-  const up = () => { if (timer.current) { clearInterval(timer.current); timer.current = null; } if (!sent) setHold(0); };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ab-bg/85 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="Neural Link sign-in" className="blueprint relative w-full max-w-[420px] bg-ab-surf p-7">
-        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center text-ab-muted hover:text-ab-text"><X className="h-4 w-4" /></button>
-        <p className="font-mono text-[11px] tracking-[0.18em] text-ab-muted">NEURAL LINK · SIGN-IN</p>
+      <div role="dialog" aria-modal="true" aria-label="Brain-interface sign-in" className="relative w-full max-w-[480px] rounded-3xl border border-ab-line bg-ab-surf p-7">
+        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 flex h-12 w-12 items-center justify-center rounded-full text-ab-muted hover:bg-ab-text/[0.08] hover:text-ab-text"><X className="h-6 w-6" /></button>
+        <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink"><BrainCircuit className="h-4 w-4" />Brain-interface sign-in</p>
         {sent ? (
           <>
-            <div className="mt-8 flex justify-center"><span className="flex h-20 w-20 items-center justify-center border border-ab-accent bg-ab-accent/10"><MailCheck className="h-9 w-9 text-ab-ink" strokeWidth={1.5} /></span></div>
-            <h2 className="mt-6 text-center text-[28px] font-semibold leading-8 text-ab-text">Link transmitted</h2>
-            <p className="mt-2 text-center text-[14px] leading-5 text-ab-muted">Open the message sent to {email} on this device. You&apos;ll be signed in automatically.</p>
-            <button onClick={onClose} className="mt-6 h-11 w-full bg-ab-text text-[15px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">Done</button>
+            <div className="mt-8 flex justify-center"><span className="flex h-24 w-24 items-center justify-center rounded-3xl border border-ab-accent bg-ab-accent/10"><MailCheck className="h-11 w-11 text-ab-ink" strokeWidth={1.5} /></span></div>
+            <h2 className="mt-6 text-center text-[28px] font-extrabold leading-8 text-ab-text">Link sent</h2>
+            <p className="mt-2 text-center text-[16px] leading-6 text-ab-text2">Open the email to {email} and click the link once. You&apos;ll be signed in on this device.</p>
+            <button onClick={onClose} className={`${big} mt-7 bg-ab-text text-ab-bg hover:bg-ab-text/85`}>Done</button>
           </>
         ) : (
           <>
-            <h2 className="mt-5 text-[28px] font-semibold leading-8 text-ab-text">Hold your focus to sign in</h2>
-            <p className="mt-2 text-[14px] leading-5 text-ab-muted">Focus Link uses no special hardware: holding the ring confirms your intent, then a one-time sign-in link is sent to your email.</p>
-            <input type="email" aria-label="Email linked to your identity" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="Email linked to your identity" className="mt-5 h-12 w-full border border-ab-line2 bg-transparent px-3 text-[16px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none" />
-            <div className="mt-6 flex justify-center">
-              <button type="button" onPointerDown={down} onPointerUp={up} onPointerLeave={up} onContextMenu={(e) => { e.preventDefault(); up(); }}
-                onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !timer.current) down(); }} onKeyUp={up}
-                aria-label="Hold to confirm focus" className="relative flex h-32 w-32 touch-none select-none items-center justify-center rounded-full p-[3px]"
-                style={{ background: `conic-gradient(var(--ab-accent) ${hold * 3.6}deg, var(--ab-line2) 0)` }}>
-                <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-ab-surf"><Fingerprint className="h-9 w-9 text-ab-ink" strokeWidth={1.25} /><span className="mt-1 font-mono text-[12px] tabular-nums text-ab-text">{Math.round(hold)}%</span></span>
-              </button>
-            </div>
-            {err ? <p role="alert" className="mt-4 text-center text-[14px] text-ab-danger">{err}</p> : null}
-            <p className="mt-4 text-center text-[13px] text-ab-muted">Press and hold the ring until it completes.</p>
+            <h2 className="mt-4 text-[28px] font-extrabold leading-8 text-ab-text">Sign in without typing</h2>
+            <p className="mt-2 text-[15px] leading-6 text-ab-text2">Works with any interface that moves a cursor — a Neuralink implant, eye-gaze, head-mouse or switch access. Every button here is large and dwell-click friendly.</p>
+            {editing ? (
+              <input type="email" aria-label="Email of your account" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="Email of your account"
+                className="mt-6 h-16 w-full rounded-2xl border border-ab-line2 bg-transparent px-4 text-[19px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none" />
+            ) : (
+              <div className="mt-6 flex items-center gap-3 rounded-2xl border border-ab-line2 px-4 py-3">
+                <Mail className="h-6 w-6 shrink-0 text-ab-ink" />
+                <span className="min-w-0 flex-1 truncate text-[18px] font-semibold text-ab-text">{email}</span>
+                <button type="button" onClick={() => setEditing(true)} className="h-12 shrink-0 rounded-full px-4 text-[15px] font-bold text-ab-ink hover:bg-ab-text/[0.06]">Change</button>
+              </div>
+            )}
+            {err ? <p role="alert" className="mt-3 text-[15px] text-ab-danger">{err}</p> : null}
+            <button type="button" onClick={go} disabled={busy} className={`${big} mt-5 bg-ab-accent text-ab-onaccent hover:bg-ab-accent-hover`}>
+              {busy ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-ab-onaccent/25 border-t-ab-onaccent" /> : <Fingerprint className="h-7 w-7" />}Send my sign-in link
+            </button>
+            <p className="mt-4 text-[13px] leading-5 text-ab-muted">Tip: your device&apos;s password manager or Face ID / Touch ID can also fill the regular form for you in one step.</p>
           </>
         )}
       </div>

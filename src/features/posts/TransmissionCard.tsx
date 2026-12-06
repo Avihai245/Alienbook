@@ -1,4 +1,5 @@
 "use client";
+import { TranslateLink } from "./Translate";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
@@ -314,6 +315,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                     : <a key={i} href={s.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={textLink}>{s.text}</a>)}
                 </p>
               ) : null}
+              {post.content ? <TranslateLink id={post.id} content={post.content} /> : null}
               {images.length > 1 ? (
                 <div className="ab-noscroll mt-3 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl">
                   {images.map((src, i) => (

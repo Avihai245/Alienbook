@@ -1,39 +1,46 @@
 import {
   Home, Search, Bell, MessageCircle, GraduationCap, Users, Clapperboard, ScanFace, Headphones, Rocket,
-  BadgeCheck, User, CircleEllipsis, RadioTower, ShieldCheck, LifeBuoy, BriefcaseBusiness, type LucideIcon,
+  BadgeCheck, User, CircleEllipsis, ShieldCheck, LifeBuoy, BriefcaseBusiness, type LucideIcon,
 } from "lucide-react";
 
-export type NavItem = { to: string; label: string; icon: LucideIcon | "ali"; exact?: boolean; badge?: "notifications" | "messages"; staff?: boolean };
+export type NavGroup = "main" | "discover" | "create" | "grow";
+export type NavItem = {
+  to: string; label: string; icon: LucideIcon | "ali"; exact?: boolean; badge?: "notifications" | "messages"; staff?: boolean;
+  /** Drawer section (mobile). */
+  group?: NavGroup;
+};
 
-// NAV_V2 from Alienbook v2.dc.html (S:2934-2949), same order, labels and icons.
+export const NAV_GROUP_LABEL: Record<NavGroup, string> = { main: "", discover: "Discover", create: "Create", grow: "Grow" };
+
+// Primary navigation, in order of everyday use. The rail shows the first entries always and the rest by screen
+// height (AppShell); the mobile drawer shows them grouped; /more lists every destination.
 export const NAV_V2: NavItem[] = [
-  { to: "/feed", label: "Feed", icon: Home, exact: true },
-  { to: "/explore", label: "Explore", icon: Search },
-  { to: "/notifications", label: "Notifications", icon: Bell, badge: "notifications" },
-  { to: "/messages", label: "Chat", icon: MessageCircle, badge: "messages" },
-  { to: "/ali", label: "Ali", icon: "ali" },
-  { to: "/channels", label: "Alienbook", icon: GraduationCap },
-  { to: "/communities", label: "Communities", icon: Users },
-  { to: "/beams", label: "Beams", icon: Clapperboard },
-  { to: "/avatar", label: "Avatar", icon: ScanFace },
-  { to: "/sound", label: "Sound Healing", icon: Headphones },
-  { to: "/creator", label: "Creator Studio", icon: Rocket },
-  { to: "/membership", label: "Premium", icon: BadgeCheck },
-  { to: "/profile", label: "Profile", icon: User },
-  { to: "/support", label: "Support", icon: LifeBuoy },
-  { to: "/business", label: "Business", icon: BriefcaseBusiness },
-  { to: "/more", label: "More", icon: CircleEllipsis },
-  // Production addition: only rendered for staff roles.
-  { to: "/admin", label: "Admin", icon: ShieldCheck, staff: true },
+  { to: "/feed", label: "Feed", icon: Home, exact: true, group: "main" },
+  { to: "/explore", label: "Explore", icon: Search, group: "main" },
+  { to: "/notifications", label: "Notifications", icon: Bell, badge: "notifications", group: "main" },
+  { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages", group: "main" },
+  { to: "/channels", label: "Academy", icon: GraduationCap, group: "discover" },
+  { to: "/communities", label: "Communities", icon: Users, group: "discover" },
+  { to: "/beams", label: "Beams", icon: Clapperboard, group: "discover" },
+  { to: "/sound", label: "Sound Healing", icon: Headphones, group: "discover" },
+  { to: "/avatar", label: "My Species", icon: ScanFace, group: "create" },
+  { to: "/creator", label: "Creator Studio", icon: Rocket, group: "create" },
+  { to: "/ali", label: "Ali", icon: "ali", group: "create" },
+  { to: "/profile", label: "Profile", icon: User, group: "main" },
+  { to: "/membership", label: "Premium", icon: BadgeCheck, group: "grow" },
+  { to: "/business", label: "Business", icon: BriefcaseBusiness, group: "grow" },
+  { to: "/support", label: "Support", icon: LifeBuoy, group: "grow" },
+  { to: "/more", label: "More", icon: CircleEllipsis, group: "grow" },
+  // Only rendered for staff roles.
+  { to: "/admin", label: "Admin", icon: ShieldCheck, staff: true, group: "grow" },
 ];
 
-// TABS (S:2962-2968): mobile bottom navigation.
+// Mobile bottom navigation: four destinations around a centre "create" button (rendered by AppShell).
 export const TABS: NavItem[] = [
-  { to: "/feed", label: "Feed", icon: Home, exact: true },
-  { to: "/explore", label: "Search", icon: Search },
-  { to: "/ali", label: "Ask Ali", icon: "ali" },
-  { to: "/channels", label: "Alienbook", icon: RadioTower },
+  { to: "/feed", label: "Home", icon: Home, exact: true },
+  { to: "/explore", label: "Explore", icon: Search },
   { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages" },
+  { to: "/profile", label: "Me", icon: User },
 ];
 
 export function isActive(pathname: string, item: NavItem) {

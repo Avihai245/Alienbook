@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Feather, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, type LucideIcon } from "lucide-react";
+import { Feather, Plus, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, type LucideIcon } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
@@ -10,7 +10,7 @@ import { DeviceKeyProvider } from "@/features/messaging/useDeviceKey";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
-import { NAV_V2, TABS, isActive, type NavItem } from "./nav";
+import { NAV_GROUP_LABEL, NAV_V2, TABS, isActive, type NavGroup, type NavItem } from "./nav";
 import { createSheet } from "./compose-store";
 import { NotificationsDropdown } from "./NotificationsDropdown";
 import { ComposeModal } from "@/features/posts/ComposeModal";
@@ -31,8 +31,8 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // The desktop rail must fit the screen without a hidden scroll area (1440×900, 1280×720 …). Frequently used
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
-const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/channels", "/communities", "/profile", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/creator", "/support", "/business", "/membership", "/beams", "/sound", "/avatar"];
+const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/channels", "/communities", "/avatar", "/profile", "/more", "/admin"]);
+const RAIL_BY_PRIORITY = ["/beams", "/creator", "/sound", "/ali", "/support", "/membership", "/business"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
 const SHOW_FROM: Record<number, string> = {
@@ -99,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
     <SpaceBackground />
-    <div className="relative z-10 min-h-screen pb-16 md:pb-0">
+    <div className="relative z-10 min-h-screen pb-[calc(58px+env(safe-area-inset-bottom))] md:pb-0">
       <a href="#main" className="sr-only-focusable fixed left-2 top-2 z-[200] rounded-full bg-ab-accent px-4 py-2 font-bold text-ab-onaccent">Skip to content</a>
       <div className="mx-auto flex w-full max-w-none justify-center">
         {/* NavRail v2 */}
@@ -201,21 +201,30 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <button onClick={() => setDrawer(false)} aria-label="Close menu" className="flex h-11 w-11 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><X className="h-5 w-5" strokeWidth={2} /></button>
                 </div>
                 {profile ? <div className="px-5 pb-2"><p className="truncate text-[17px] font-bold text-ab-text">{profile.display_name}</p><p className="truncate text-[15px] text-ab-muted">@{profile.handle}</p></div> : null}
-                <nav className="flex flex-col py-1">
-                  {nav.map((n) => {
-                    const b = user ? badgeFor(n, unread) : 0;
-                    const href = n.to === "/profile" && profile ? `/profile/${profile.handle}` : n.to;
-                    return (
-                      <Link key={n.to} href={href} aria-label={b > 0 ? `${n.label}, ${b} unread` : undefined} className="flex min-h-[50px] items-center gap-4 px-5 text-[17px] font-semibold tracking-[-0.005em] text-ab-text transition-colors active:bg-ab-text/[0.08]">
-                        <span className="relative flex shrink-0">
-                          <NavIcon item={n} active={false} size={22} />
-                          {b > 0 ? <span aria-hidden className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold leading-none text-ab-onaccent">{b}</span> : null}
-                        </span>
-                        <span>{n.label}</span>
-                      </Link>
-                    );
-                  })}
-                </nav>
+                {(["main", "discover", "create", "grow"] as NavGroup[]).map((g) => {
+                  const items = nav.filter((n) => (n.group ?? "grow") === g);
+                  if (!items.length) return null;
+                  return (
+                    <nav key={g} aria-label={NAV_GROUP_LABEL[g] || "Main"} className={`flex flex-col py-1 ${g !== "main" ? "border-t border-ab-line" : ""}`}>
+                      {NAV_GROUP_LABEL[g] ? <p className="px-5 pb-1 pt-3 text-[12px] font-bold uppercase tracking-[0.16em] text-ab-muted">{NAV_GROUP_LABEL[g]}</p> : null}
+                      {items.map((n) => {
+                        const b = user ? badgeFor(n, unread) : 0;
+                        const href = n.to === "/profile" && profile ? `/profile/${profile.handle}` : n.to;
+                        const active = isActive(pathname, n);
+                        return (
+                          <Link key={n.to} href={href} aria-current={active ? "page" : undefined} aria-label={b > 0 ? `${n.label}, ${b} unread` : undefined}
+                            className={`mx-2 flex min-h-[46px] items-center gap-4 rounded-xl px-3 text-[16px] tracking-[-0.005em] text-ab-text transition-colors active:bg-ab-text/[0.08] ${active ? "bg-ab-text/[0.06] font-bold" : "font-semibold"}`}>
+                            <span className="relative flex shrink-0">
+                              <NavIcon item={n} active={active} size={22} />
+                              {b > 0 ? <span aria-hidden className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold leading-none text-ab-onaccent">{b}</span> : null}
+                            </span>
+                            <span>{n.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </nav>
+                  );
+                })}
                 {profile ? (
                   <nav aria-label="Your account" className="flex flex-col border-t border-ab-line py-1">
                     <p className="px-5 pb-1 pt-3 text-[13px] font-bold uppercase tracking-[0.14em] text-ab-muted">Your account</p>
@@ -248,26 +257,37 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {/* Bottom nav (mobile) */}
-      <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-ab-line bg-ab-bg/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-        <div className="mx-auto flex h-[53px] max-w-md">
-          {TABS.map((t) => {
-            const active = isActive(pathname, t);
+      {/* Bottom nav (mobile): Home · Explore · Create · Messages · Me */}
+      <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-ab-line bg-ab-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+        <div className="mx-auto grid h-[58px] max-w-md grid-cols-5 items-stretch">
+          {[...TABS.slice(0, 2), null, ...TABS.slice(2)].map((t) => {
+            if (!t) {
+              return (
+                <div key="create" className="flex items-center justify-center">
+                  <button onClick={openCompose} aria-label="Create" className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ab-accent text-ab-onaccent shadow-[0_0_20px_rgba(211,248,43,0.35)] transition-transform active:scale-95">
+                    <Plus className="h-6 w-6" strokeWidth={2.75} />
+                  </button>
+                </div>
+              );
+            }
+            const isMe = t.to === "/profile";
+            const href = isMe ? (profile ? `/profile/${profile.handle}` : "/auth") : t.to;
+            const active = isMe ? !!profile && pathname === `/profile/${profile.handle}` : isActive(pathname, t);
             const b = user ? badgeFor(t, unread) : 0;
             return (
-              <Link key={t.to} href={t.to} aria-label={b > 0 ? `${t.label}, ${b} unread` : t.label} aria-current={active ? "page" : undefined} className="relative flex flex-1 items-center justify-center text-ab-text">
-                <NavIcon item={t} active={active} />
-                {b > 0 ? <span aria-hidden className="absolute left-1/2 top-2 ml-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold text-ab-onaccent">{b}</span> : null}
+              <Link key={t.to} href={href} aria-label={b > 0 ? `${t.label}, ${b} unread` : t.label} aria-current={active ? "page" : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide transition-colors ${active ? "text-ab-text" : "text-ab-muted"}`}>
+                {isMe ? (
+                  <span className={`h-[26px] w-[26px] overflow-hidden rounded-full bg-ab-surf2 ${active ? "ring-2 ring-ab-accent" : ""}`}><BeingAvatar being={profile} /></span>
+                ) : <NavIcon item={t} active={active} size={24} />}
+                <span aria-hidden>{t.label}</span>
+                {active ? <span aria-hidden className="absolute top-0 h-0.5 w-6 rounded-full bg-ab-accent" /> : null}
+                {b > 0 ? <span aria-hidden className="absolute left-1/2 top-1.5 ml-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-ab-accent px-1 text-[10px] font-bold text-ab-onaccent">{b > 99 ? "99+" : b}</span> : null}
               </Link>
             );
           })}
         </div>
       </nav>
-      {!hideFab ? (
-        <button onClick={openCompose} aria-label="Post" className="fixed bottom-[72px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-[0_8px_24px_rgba(0,0,0,0.5)] md:hidden">
-          <Feather className="h-6 w-6" strokeWidth={2} />
-        </button>
-      ) : null}
       {!hideFab ? (
         <div className={`fixed bottom-24 right-4 z-40 hidden flex-col gap-2 md:bottom-6 md:flex ${isFeed ? "lg:hidden" : ""}`}>
           <Link href="/ali" aria-label="Ali" title="Ali" aria-current={pathname === "/ali" ? "page" : undefined} className={fabCircle}><AliGlyph size={24} /></Link>
