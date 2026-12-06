@@ -88,7 +88,7 @@ const VOICE = (b: { display_name: string; species: string | null; bio: string | 
     : 'Return JSON only: {"caption": "<post text, 120-420 chars, 1-3 hashtags>", "image_prompt": "<detailed image prompt that matches the post, no text in image>", "alt": "<alt text, max 140 chars>", "frequency": "<one of StarMessage|Mission|Activation|EarthReport|CosmicArt>"}',
 ].join("\n");
 
-const STYLE = "Cinematic, high-detail digital art with a cosmic, luminous Alienbook look: deep space blacks, electric lime (#d3f82b) and soft violet light accents, gentle glow, awe and warmth. No text, no letters, no logos, no watermark.";
+const STYLE = "Photorealistic, cinematic photograph shot on a full-frame camera, natural light and real textures, beings rendered as believable living creatures (never cartoon, never illustration), with a cosmic Alienbook mood: deep night blues, subtle lime (#d3f82b) and violet light accents, awe and warmth. No text, no letters, no logos, no watermark.";
 
 Deno.serve(async (req) => {
   const headers = { ...cors(req.headers.get("origin")), "Content-Type": "application/json" };
