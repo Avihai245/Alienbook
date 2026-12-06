@@ -11,20 +11,24 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
   return data as T;
 }
 
-export type FeatureFlag = "features.ads" | "features.ali" | "features.dating" | "features.games";
+export type FeatureFlag = "features.ads" | "features.ali" | "features.dating" | "features.games" | "features.translate" | "features.portraits";
+
+// One request per flag per page load, however many components ask (e.g. every post card).
+const flagCache = new Map<string, Promise<unknown>>();
 
 /** Public feature flag from app_settings (is_public rows are readable by anyone). `null` while loading. */
 export function useFeatureFlag(key: FeatureFlag, fallback: boolean): boolean | null {
   const [v, setV] = useState<boolean | null>(null);
   useEffect(() => {
     let alive = true;
-    supabase().from("app_settings").select("value").eq("key", key).maybeSingle()
-      .then(({ data, error }) => {
-        if (!alive) return;
-        if (error || !data) { setV(fallback); return; }
-        const raw = (data as { value: unknown }).value;
-        setV(raw === true || raw === "true");
-      });
+    if (!flagCache.has(key)) {
+      flagCache.set(key, Promise.resolve(supabase().from("app_settings").select("value").eq("key", key).maybeSingle())
+        .then(({ data, error }) => (error || !data ? undefined : (data as { value: unknown }).value), () => undefined));
+    }
+    flagCache.get(key)!.then((raw) => {
+      if (!alive) return;
+      setV(raw === undefined ? fallback : raw === true || raw === "true");
+    });
     return () => { alive = false; };
   }, [key, fallback]);
   return v;

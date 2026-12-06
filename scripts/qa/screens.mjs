@@ -21,7 +21,19 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
       await page.waitForTimeout(1500);
       const name = `${OUT}/${w}${r.replace(/[^a-z0-9]+/gi, "_")}.png`;
       await page.screenshot({ path: name, fullPage: true });
-      console.log("shot", name);
+      // Layout checks a reviewer would otherwise eyeball: sideways scroll, tiny tap targets, overflowing text.
+      const issues = await page.evaluate(() => {
+        const out = [];
+        const vw = document.documentElement.clientWidth;
+        if (document.documentElement.scrollWidth > vw + 1) out.push(`horizontal scroll ${document.documentElement.scrollWidth}>${vw}`);
+        const wide = [...document.querySelectorAll("body *")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > vw + 2 && getComputedStyle(el).position !== "fixed"; });
+        const clipped = wide.filter((el) => !wide.some((o) => o !== el && o.contains(el))).slice(0, 5);
+        for (const el of clipped) out.push(`overflows: <${el.tagName.toLowerCase()} class="${String(el.className).slice(0, 80)}">`);
+        const small = [...document.querySelectorAll("a, button, [role=button], input, select")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.width < 24 || r.height < 24) && getComputedStyle(el).visibility !== "hidden"; });
+        if (small.length) out.push(`${small.length} tap targets under 24px, e.g. ${small.slice(0, 3).map((e) => (e.getAttribute("aria-label") || e.textContent || e.tagName).trim().slice(0, 30)).join(" | ")}`);
+        return out;
+      });
+      console.log("shot", name, issues.length ? "\n   ! " + issues.join("\n   ! ") : "ok");
     } catch (e) { console.log("fail", r, String(e).slice(0, 200)); }
   }
   if (errors.length) console.log(`page errors @${w}:`, [...new Set(errors)].slice(0, 10));
