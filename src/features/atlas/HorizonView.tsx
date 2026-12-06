@@ -21,7 +21,7 @@ export function HorizonView() {
         </div>
         <p className="relative mt-14 text-[13px] font-bold uppercase tracking-[0.24em] text-ab-ink">{days === null ? " " : days > 0 ? `${days} days to go` : "Now"}</p>
         <h1 className="relative mt-2 text-[52px] font-black leading-none text-ab-text md:text-[72px]">2027</h1>
-        <p className="relative mx-auto mt-4 max-w-[52ch] text-[16px] leading-7 text-ab-muted">Many people in our community feel 2027 is the year everything comes into the open. Here's what's actually on the calendar, what's being predicted and by whom, and how to be ready, whatever happens.</p>
+        <p className="relative mx-auto mt-4 max-w-[52ch] text-[16px] leading-7 text-ab-muted">Many people in our community feel 2027 is the year everything comes into the open. Here’s what’s actually on the calendar, what’s being predicted and by whom, and how to be ready, whatever happens.</p>
       </section>
 
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
@@ -30,8 +30,8 @@ export function HorizonView() {
       </section>
 
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
-        <h2 className="flex items-center gap-2 text-[20px] font-extrabold text-ab-text"><HelpCircle className="h-5 w-5 text-amber-500" />What's being predicted</h2>
-        <p className="mt-1 text-[14px] text-ab-muted">Claims we track but cannot verify. We'll mark each one when 2027 confirms or answers it.</p>
+        <h2 className="flex items-center gap-2 text-[20px] font-extrabold text-ab-text"><HelpCircle className="h-5 w-5 text-amber-500" />What’s being predicted</h2>
+        <p className="mt-1 text-[14px] text-ab-muted">Claims we track but cannot verify. We’ll mark each one when 2027 confirms or answers it.</p>
         <ul className="mt-4 grid gap-3 md:grid-cols-2">{HORIZON_CLAIMED.map((h) => <li key={h.who} className="rounded-2xl border border-dashed border-ab-line2 p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ab-muted">{h.who}</p><p className="mt-1 text-[14px] leading-6 text-ab-text">{h.body}</p></li>)}</ul>
       </section>
 

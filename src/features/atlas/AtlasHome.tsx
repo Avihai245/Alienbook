@@ -45,11 +45,11 @@ export function AtlasHome() {
         </div>
         <p className="relative text-[12px] font-bold uppercase tracking-[0.22em] text-ab-ink">Alienbook knowledge base</p>
         <h2 className="relative mt-2 max-w-[22ch] text-[32px] font-black leading-[1.05] text-ab-text md:text-[40px]">Everything we know, and how we know it.</h2>
-        <p className="relative mt-3 max-w-[56ch] text-[15px] leading-6 text-ab-muted">The lineages and where their stories come from, the full disclosure record, the files and footage, and the road to 2027. Every line carries a ledger, so you always know if you're reading a document, testimony, tradition or channelled teaching.</p>
+        <p className="relative mt-3 max-w-[56ch] text-[15px] leading-6 text-ab-muted">The lineages and where their stories come from, the full disclosure record, the files and footage, and the road to 2027. Every line carries a ledger, so you always know if you’re reading a document, testimony, tradition or channelled teaching.</p>
         {cd ? (
           <Link href="/atlas/2027" className="relative mt-5 inline-flex items-center gap-4 rounded-2xl border border-ab-line2 bg-ab-bg/60 px-4 py-3 backdrop-blur hover:border-ab-accent">
             <span className="text-[30px] font-black tabular-nums leading-none text-ab-text">{cd.past ? "2027" : cd.days}</span>
-            <span className="text-[13px] leading-4 text-ab-muted">{cd.past ? <>The year is here.<br />See what's unfolding</> : <>days {cd.hours}h until 2027<br /><b className="text-ab-text">Prepare with Horizon 2027 →</b></>}</span>
+            <span className="text-[13px] leading-4 text-ab-muted">{cd.past ? <>The year is here.<br />See what’s unfolding</> : <>days {cd.hours}h until 2027<br /><b className="text-ab-text">Prepare with Horizon 2027 →</b></>}</span>
           </Link>
         ) : <div className="mt-5 h-[58px]" />}
       </section>
