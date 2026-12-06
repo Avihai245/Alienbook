@@ -13,9 +13,10 @@ import type { Post, Profile } from "@/lib/types";
 import { newestCommunities, type CommunityCard } from "./api";
 import { DemoTag, FollowButton, eyebrow, h2cls, useFollowStates } from "./ui";
 import { frequencyLabel } from "./constants";
+import { BeingsStage } from "./BeingsStage";
 
 const section = "border-b border-ab-line px-5 py-12 sm:px-8";
-const ORBIT = TRIBES.filter((t) => t.key !== "all").slice(0, 8);
+const ORBIT = TRIBES.filter((t) => ["pleiadian", "reptilian", "grey", "lyran", "arcturian", "anunnaki", "blue_avian", "mantis"].includes(t.key));
 
 /**
  * The design's Discover home (M:707-891), rebuilt on real data only: trending hashtags and frequencies,
@@ -102,6 +103,8 @@ export function DiscoverHome() {
           </div>
         </div>
       </section>
+
+      <BeingsStage />
 
       {/* Trending */}
       <section className={section}>
