@@ -132,8 +132,8 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
     try { await uncompleteLesson(user.id, c.id, L.id); setDone(false); } catch (e) { toast.error("Couldn't update", (e as AppError).message); }
   };
 
-  const pStyle = { fontSize: Math.round(18 * fs), lineHeight: `${Math.round(30 * fs)}px`, textWrap: "pretty" as const };
-  const p1Style = { fontSize: Math.round(19 * fs), lineHeight: `${Math.round(31 * fs)}px`, textWrap: "pretty" as const };
+  const pStyle = { fontSize: Math.round(18 * fs), lineHeight: `${Math.round(30 * fs)}px`, textWrap: "pretty" as const, whiteSpace: "pre-line" as const };
+  const p1Style = { fontSize: Math.round(19 * fs), lineHeight: `${Math.round(31 * fs)}px`, textWrap: "pretty" as const, whiteSpace: "pre-line" as const };
   const doneCount = c.doneCount;
 
   return (

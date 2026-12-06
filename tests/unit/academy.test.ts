@@ -21,3 +21,11 @@ test("lessons are full lessons with a practice and a question", () => {
     assert.ok(takeaways(l.body).length >= 2, `${l.id} has too few takeaways`);
   }
 });
+
+test("headings are their own blocks and takeaways are just heading names", async () => {
+  const { paragraphs } = await import("@/features/academy/content/index");
+  for (const c of courses) for (const l of c.lessons) {
+    for (const p of paragraphs(l.body)) if (p.startsWith("## ")) assert.ok(!p.includes("\n") && p.length < 80, `${l.id}: heading block too long: ${p.slice(0, 60)}`);
+    for (const t of takeaways(l.body)) assert.ok(t.length < 80, `${l.id}: takeaway is not a heading: ${t.slice(0, 60)}`);
+  }
+});
