@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
 import { AURA_COLORS_LIST, SPECIES, isSpeciesKey, type SpeciesKey } from "@/features/species/species";
 import { SpeciesPicker } from "@/features/species/SpeciesPicker";
+import { LineageQuiz } from "@/features/lineage-quiz/LineageQuiz";
 import { PhotoPortrait } from "@/features/avatar/PhotoPortrait";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "./AuthProvider";
@@ -21,6 +22,7 @@ export function Onboarding() {
   const next = safeNext(params.get("next"));
   const { user, profile, loading, refreshProfile } = useAuth();
   const [step, setStep] = useState(0);
+  const [mode, setMode] = useState<"reading" | "pick">("reading");
   const [species, setSpecies] = useState<SpeciesKey>("starseed");
   const [aura, setAura] = useState("#20F6D3");
   const [name, setName] = useState("");
@@ -68,11 +70,27 @@ export function Onboarding() {
         {step === 0 ? (
           <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Which lineage calls to you?</h1>
-            <p className="mt-2 text-[15px] text-ab-muted">29 star lineages. Your choice shapes your portrait, your tribe and who finds you. Not sure? Choose Starseed — you can change it any time.</p>
-            <div className="mt-6"><SpeciesPicker value={species} onChange={setSpecies} aura={aura} /></div>
-            <div className="sticky bottom-0 -mx-4 mt-4 border-t border-ab-line bg-ab-bg/90 px-4 py-3 backdrop-blur-xl">
-              <button onClick={() => setStep(1)} className={btn}>Continue as {SPECIES[species].name}</button>
+            <p className="mt-2 text-[15px] text-ab-muted">29 star lineages. Your choice shapes your portrait, your tribe and who finds you. You can change it any time.</p>
+            <div role="tablist" aria-label="How to choose" className="mt-5 grid grid-cols-2 gap-1 rounded-full border border-ab-line2 p-1">
+              <button role="tab" aria-selected={mode === "reading"} onClick={() => setMode("reading")} className={`h-10 rounded-full text-[14px] font-bold ${mode === "reading" ? "bg-ab-text text-ab-bg" : "text-ab-muted"}`}>Help me find out</button>
+              <button role="tab" aria-selected={mode === "pick"} onClick={() => setMode("pick")} className={`h-10 rounded-full text-[14px] font-bold ${mode === "pick" ? "bg-ab-text text-ab-bg" : "text-ab-muted"}`}>I know my lineage</button>
             </div>
+            {mode === "reading" ? (
+              <div className="mt-6"><LineageQuiz onReading={(r) => { setSpecies(r.primary); if (r.aura) setAura(r.aura); }} actions={(r) => (
+                <>
+                  <button onClick={() => { setSpecies(r.primary); setStep(1); }} className={btn}>Continue as {SPECIES[r.primary].name}</button>
+                  {r.hybrid ? <button onClick={() => { setSpecies("hybrid"); setStep(1); }} className="h-11 w-full rounded-full border border-ab-line2 text-[15px] font-bold text-ab-text">I&apos;m a hybrid: continue as Hybrid</button> : null}
+                  <button onClick={() => setMode("pick")} className="h-11 w-full text-[14px] font-semibold text-ab-muted">Choose a different lineage myself</button>
+                </>
+              )} /></div>
+            ) : (
+              <>
+                <div className="mt-6"><SpeciesPicker value={species} onChange={setSpecies} aura={aura} /></div>
+                <div className="sticky bottom-0 -mx-4 mt-4 border-t border-ab-line bg-ab-bg/90 px-4 py-3 backdrop-blur-xl">
+                  <button onClick={() => setStep(1)} className={btn}>Continue as {SPECIES[species].name}</button>
+                </div>
+              </>
+            )}
           </section>
         ) : null}
         {step === 1 ? (

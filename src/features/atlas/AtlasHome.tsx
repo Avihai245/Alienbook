@@ -52,6 +52,7 @@ export function AtlasHome() {
             <span className="text-[13px] leading-4 text-ab-muted">{cd.past ? <>The year is here.<br />See what’s unfolding</> : <>days {cd.hours}h until 2027<br /><b className="text-ab-text">Prepare with Horizon 2027 →</b></>}</span>
           </Link>
         ) : <div className="mt-5 h-[58px]" />}
+        <Link href="/reading" className="relative ml-0 mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent sm:ml-3">Which lineage are you? Take the reading →</Link>
       </section>
 
       <section className="grid gap-3 border-b border-ab-line p-4 sm:grid-cols-3 md:p-6">

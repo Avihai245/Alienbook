@@ -10,7 +10,7 @@ import { updateMyProfile } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/Spinner";
 import type { AppError } from "@/lib/errors";
-import { generatePortrait, getPortraitQuota, preparePhoto, type PortraitQuota } from "./portrait";
+import { getPortraitQuota, portraitJobs, preparePhoto, startPortrait, waitForJob, type PortraitQuota } from "./portrait";
 
 const STAGES = ["Reading your features", "Tuning to your lineage", "Weaving your aura", "Rendering your cosmic self"];
 
@@ -34,6 +34,7 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
   const [compare, setCompare] = useState(50);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const info = SPECIES[species];
 
   useEffect(() => {
@@ -57,16 +58,35 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
     finally { setBusy(null); }
   };
 
+  // Generation runs on the server in the background; this screen follows the job while it's open, and the
+  // creation dock (AppShell) takes over if the being moves on.
+  const follow = async (id: string) => {
+    abortRef.current?.abort();
+    const ac = new AbortController(); abortRef.current = ac;
+    setErr(null); setBusy("gen");
+    try {
+      const done = await waitForJob(id, ac.signal);
+      if (ac.signal.aborted) return;
+      portraitJobs.patch(id, { seen: true });
+      setResult(done.url ?? null); setCompare(50);
+    } catch (e) { if (!ac.signal.aborted) setErr((e as AppError).message); }
+    finally { if (!ac.signal.aborted) setBusy(null); }
+  };
   const transform = async () => {
     if (!photo || !consent) return;
     setErr(null); setBusy("gen");
     try {
-      const url = await generatePortrait(photo.blob, species, aura);
-      setResult(url); setCompare(50);
+      const job = await startPortrait({ photo: photo.blob, species, aura });
       setQuota((q) => (q ? { ...q, used: q.used + 1 } : q));
-    } catch (e) { setErr((e as AppError).message); }
-    finally { setBusy(null); }
+      void follow(job.id);
+    } catch (e) { setErr((e as AppError).message); setBusy(null); }
   };
+  useEffect(() => {
+    const open = portraitJobs.list().filter((j) => j.kind === "portrait" && j.species === species).pop();
+    if (open?.status === "pending" && Date.now() - open.startedAt < 5 * 60_000) void follow(open.id);
+    else if (open?.status === "done" && !open.seen && open.url) { setResult(open.url); portraitJobs.patch(open.id, { seen: true }); }
+    return () => abortRef.current?.abort();
+  }, [species]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const apply = async () => {
     if (!result || !profile) return;
@@ -113,14 +133,14 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
             <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">Before</span>
             <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">{info.name}</span>
           </div>
-        ) : photo ? (
+        ) : photo || busy === "gen" ? (
           <>
-            <img src={photo.url} alt="Your photo" className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ${busy === "gen" ? "scale-105 blur-[2px] saturate-150" : ""}`} />
+            {photo ? <img src={photo.url} alt="Your photo" className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ${busy === "gen" ? "scale-105 blur-[2px] saturate-150" : ""}`} /> : <span className="absolute inset-0 scale-105 blur-[3px]"><LineagePhoto species={species} /></span>}
             {busy === "gen" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-end bg-gradient-to-t from-black/80 via-black/20 to-transparent pb-6">
                 <div aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: aura, boxShadow: `0 0 24px 6px ${aura}`, animation: "ab-scan 2.4s ease-in-out infinite" }} />
                 <p role="status" aria-live="polite" className="text-[15px] font-bold text-white">{STAGES[stage]}…</p>
-                <p className="mt-1 text-[12px] text-white/70">Usually 20–60 seconds</p>
+                <p className="mt-1 text-[12px] text-white/70">Usually 20–60 seconds. Feel free to keep exploring: we&apos;ll let you know when it&apos;s ready.</p>
               </div>
             ) : null}
           </>

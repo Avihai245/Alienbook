@@ -3,7 +3,9 @@
 // Security: JWT required; the job is claimed through public.portrait_claim (service_role only), which enforces the
 // kill switch features.portraits, an active account, a valid species and the daily cap. JPEG/PNG/WebP only, 8 MB
 // max, magic bytes checked. The uploaded photo is never written anywhere: it goes straight to the model.
-// Result: profile-images/<uid>/portrait-<job>.png (public URL, like every avatar). Errors are generic.
+// Result: profile-images/<uid>/<kind>-<job>.jpg (public URL). Generation runs in the background (EdgeRuntime.waitUntil);
+// the call returns 202 with the job id at once and the client follows portrait_jobs. kind=scene places the being's
+// current portrait (from our own storage only) into a preset scene.
 // Secrets: OPENAI_API_KEY (required), OPENAI_IMAGE_MODEL (optional, default gpt-image-2.5-sunburst), ALLOWED_ORIGINS.
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -68,7 +70,30 @@ function promptFor(species: string, aura: string) {
     `Transform the person in this photo into ${LOOKS[species]}.`,
     "Keep their identity clearly recognisable: same face shape, expression, pose, framing and hairstyle silhouette, as if this person were born of that lineage.",
     `Add a soft glowing aura in ${aura} around the head and shoulders, against a deep-space background with distant stars and nebula light.`,
-    "Cinematic, high-detail digital portrait, head and shoulders, centred, tasteful and friendly. No text, no logos, no watermark.",
+    "Photorealistic, cinematic portrait photograph, natural skin and material detail, head and shoulders, centred, tasteful and friendly. No text, no logos, no watermark.",
+  ].join(" ");
+}
+
+// Scenes: the being's own lineage portrait placed into a moment worth posting. Server-side so prompts can't be injected.
+const SCENES: Record<string, string> = {
+  giza: "standing before the pyramids of Giza at night, Orion's Belt bright above, warm torchlight on the sand",
+  starship: "on the observation deck of a starship, Earth glowing blue through the great window behind",
+  ocean: "rising waist-deep from a bioluminescent ocean at night, glowing waves around",
+  temple: "meditating cross-legged in a temple of clear crystal, beams of light falling from above",
+  council: "seated at a vast galactic council chamber among many different star beings, soft light",
+  forest: "in an ancient misty forest at dawn with floating lights between the trees",
+  cosmos: "floating in deep space among colourful nebulae and stars, arms open",
+  city: "walking through a luminous futuristic city of light at night, reflections on the street",
+  moon: "standing on a cliff under a giant full moon, wind in the hair, stars everywhere",
+  stage: "on stage at a sound-healing gathering, singing bowls glowing, an audience of beings",
+};
+
+function scenePrompt(species: string, scene: string, aura: string) {
+  return [
+    `Keep this exact character from the reference image, ${LOOKS[species]}, with the same face and identity.`,
+    `Place them ${SCENES[scene]}.`,
+    `A subtle ${aura} aura glows around them. Photorealistic, cinematic photograph, natural light, rich detail, vertical composition, full figure or three-quarter shot.`,
+    "Tasteful and friendly. No text, no logos, no watermark.",
   ].join(" ");
 }
 
@@ -91,12 +116,27 @@ Deno.serve(async (req) => {
   const species = String(form.get("species") ?? "");
   const auraRaw = String(form.get("aura") ?? "");
   const aura = /^#[0-9a-f]{6}$/i.test(auraRaw) ? auraRaw : "#d3f82b";
+  const kind = form.get("kind") === "scene" ? "scene" : "portrait";
+  const scene = String(form.get("scene") ?? "");
   const consent = form.get("consent") === "self";
   const file = form.get("photo");
   if (!LOOKS[species]) return json({ error: "invalid species" }, 400, headers);
-  if (!consent) return json({ error: "consent" }, 400, headers);
-  if (!(file instanceof File) || file.size === 0 || file.size > MAX_BYTES) return json({ error: "photo must be under 8 MB" }, 400, headers);
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (kind === "scene" && !SCENES[scene]) return json({ error: "invalid scene" }, 400, headers);
+  let bytes: Uint8Array;
+  if (file instanceof File && file.size > 0) {
+    if (!consent) return json({ error: "consent" }, 400, headers);
+    if (file.size > MAX_BYTES) return json({ error: "photo must be under 8 MB" }, 400, headers);
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } else if (kind === "scene") {
+    // Use the being's current picture, but only when it lives in our own storage (no fetching arbitrary URLs).
+    const pr = await sb(`/rest/v1/profiles?id=eq.${uid}&select=avatar_url`, { key: SERVICE });
+    const avatar = String(((await pr.json().catch(() => []))[0] ?? {}).avatar_url ?? "");
+    if (!avatar.startsWith(`${SB_URL}/storage/v1/object/public/`)) return json({ error: "need_portrait" }, 400, headers);
+    const img = await fetch(avatar).catch(() => null);
+    if (!img || !img.ok) return json({ error: "need_portrait" }, 400, headers);
+    bytes = new Uint8Array(await img.arrayBuffer());
+    if (bytes.length > MAX_BYTES) return json({ error: "need_portrait" }, 400, headers);
+  } else return json({ error: "photo must be under 8 MB" }, 400, headers);
   const mime = sniff(bytes);
   if (!mime) return json({ error: "photo must be JPEG, PNG or WebP" }, 400, headers);
 
@@ -113,43 +153,48 @@ Deno.serve(async (req) => {
   const finish = (url: string | null, error: string | null) =>
     sb("/rest/v1/rpc/portrait_finish", { method: "POST", key: SERVICE, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _id: jobId, _url: url, _error: error }) });
 
-  try {
-    // Try the configured image model, then gpt-image-2 if that name is not available on the account.
-    let ai: Response | null = null;
-    for (const m of [...new Set([MODEL, "gpt-image-2"])]) {
-      const body = new FormData();
-      body.append("model", m);
-      body.append("prompt", promptFor(species, aura));
-      body.append("image", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
-      body.append("size", "1024x1024");
-      body.append("quality", "high");
-      body.append("output_format", "png");
-      ai = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body, signal: AbortSignal.timeout(140_000) });
-      if (ai.ok || !(ai.status === 404 || (ai.status === 400 && /model/i.test(await ai.clone().text().catch(() => ""))))) break;
-    }
-    if (!ai) throw new Error("no response");
-    if (!ai.ok) {
-      const detail = await ai.text().catch(() => "");
-      // Safety-system refusals come back as 400 with a moderation code; surface that kindly.
-      const refused = ai.status === 400 && /moderation|safety/i.test(detail);
-      await finish(null, refused ? "refused by safety system" : `provider ${ai.status}`);
-      return json({ error: refused ? "photo_refused" : "generation_failed" }, refused ? 422 : 502, headers);
-    }
-    const out = await ai.json();
-    const b64 = out?.data?.[0]?.b64_json;
-    if (typeof b64 !== "string") { await finish(null, "empty result"); return json({ error: "generation_failed" }, 502, headers); }
-    const png = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (kind === "scene") await sb(`/rest/v1/portrait_jobs?id=eq.${jobId}`, { method: "PATCH", key: SERVICE, headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ kind, scene }) });
 
-    const path = `${uid}/portrait-${jobId}.png`;
-    const up = await sb(`/storage/v1/object/profile-images/${path}`, {
-      method: "POST", key: SERVICE, headers: { "Content-Type": "image/png", "Cache-Control": "max-age=31536000", "x-upsert": "false" }, body: png,
-    });
-    if (!up.ok) { await finish(null, "storage"); return json({ error: "generation_failed" }, 502, headers); }
-    const url = `${SB_URL}/storage/v1/object/public/profile-images/${path}`;
-    await finish(url, null);
-    return json({ id: jobId, url, species }, 200, headers);
-  } catch (_e) {
-    await finish(null, "timeout or network");
-    return json({ error: "generation_failed" }, 502, headers);
-  }
+  // Generate in the background so the caller gets an answer at once and can keep using the app; the client
+  // follows the job in portrait_jobs (own rows readable under RLS).
+  const work = async () => {
+    try {
+      let ai: Response | null = null;
+      for (const m of [...new Set([MODEL, "gpt-image-2"])]) {
+        const body = new FormData();
+        body.append("model", m);
+        body.append("prompt", kind === "scene" ? scenePrompt(species, scene, aura) : promptFor(species, aura));
+        body.append("image", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
+        body.append("size", kind === "scene" ? "1024x1536" : "1024x1024");
+        body.append("quality", "medium");
+        body.append("output_format", "jpeg");
+        body.append("output_compression", "88");
+        ai = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body, signal: AbortSignal.timeout(280_000) });
+        if (ai.ok || !(ai.status === 404 || (ai.status === 400 && /model/i.test(await ai.clone().text().catch(() => ""))))) break;
+      }
+      if (!ai) throw new Error("no response");
+      if (!ai.ok) {
+        const detail = await ai.text().catch(() => "");
+        const refused = ai.status === 400 && /moderation|safety/i.test(detail);
+        await finish(null, refused ? "refused by safety system" : `provider ${ai.status}`);
+        return;
+      }
+      const out = await ai.json();
+      const b64 = out?.data?.[0]?.b64_json;
+      if (typeof b64 !== "string") { await finish(null, "empty result"); return; }
+      const img = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const path = `${uid}/${kind}-${jobId}.jpg`;
+      const up = await sb(`/storage/v1/object/profile-images/${path}`, {
+        method: "POST", key: SERVICE, headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=31536000", "x-upsert": "false" }, body: img,
+      });
+      if (!up.ok) { await finish(null, "storage"); return; }
+      await finish(`${SB_URL}/storage/v1/object/public/profile-images/${path}`, null);
+    } catch (_e) {
+      await finish(null, "timeout or network");
+    }
+  };
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(work()); else await work();
+  return json({ id: jobId, status: "pending", kind, species }, 202, headers);
 });

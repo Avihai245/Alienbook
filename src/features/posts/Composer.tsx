@@ -37,7 +37,7 @@ const ALT_MAX = 1000;
 const VIDEO_MAX_MB = 50, IMAGE_MAX_MB = 10;      // same limits as the post-media bucket
 const newId = () => crypto.randomUUID();
 
-export function Composer({ variant, replyTo, quote, communityId, startPoll, startMedia, startBurst, initialText = "", onDone, autoFocus }: {
+export function Composer({ variant, replyTo, quote, communityId, startPoll, startMedia, startBurst, initialText = "", initialMedia, onDone, autoFocus }: {
   variant: "inline" | "modal" | "reply";
   replyTo?: Post | null;
   quote?: Post | null;
@@ -46,13 +46,15 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   startMedia?: boolean;
   startBurst?: boolean;
   initialText?: string;
+  /** Already-hosted image URLs (e.g. a generated scene) to attach without re-uploading. */
+  initialMedia?: string[];
   onDone?: (id: string) => void;
   autoFocus?: boolean;
 }) {
   const { user, profile } = useAuth();
   const [text, setText] = useState(initialText);
   const [focused, setFocused] = useState(variant !== "inline");
-  const [media, setMedia] = useState<Media[]>([]);
+  const [media, setMedia] = useState<Media[]>(() => (initialMedia ?? []).slice(0, 4).map((u) => ({ file: new File([], "image.jpg", { type: "image/jpeg" }), url: u, kind: "image" as const, alt: "", uploaded: u })));
   const [poll, setPoll] = useState<string[] | null>(startPoll ? ["", ""] : null);
   const [pollDays, setPollDays] = useState(1);
   const [audience, setAudience] = useState<Visibility>(() => (profile?.privacy?.default_post_audience === "followers" ? "followers" : "public"));

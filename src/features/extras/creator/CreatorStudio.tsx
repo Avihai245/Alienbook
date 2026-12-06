@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AudioLines, Clapperboard, Image as ImageIcon, Megaphone, PenLine, ScanFace, Users, Wallet, Landmark, Waves } from "lucide-react";
-import { AliMark } from "@/components/brand/AliMark";
+import { AliGlyph } from "@/components/brand/AliGlyph";
 import { compose } from "@/components/shell/compose-store";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { toast } from "@/components/ui/toast";
@@ -19,7 +19,7 @@ export function CreatorStudio() {
     { icon: <AudioLines className="h-6 w-6" strokeWidth={2} />, title: "Space", sub: "Live audio", go: need(() => router.push("/spaces")) },
     { icon: <ScanFace className="h-6 w-6" strokeWidth={2} />, title: "Avatar", sub: "Your lineage portrait", go: need(() => router.push("/avatar")) },
     { icon: <Users className="h-6 w-6" strokeWidth={2} />, title: "Community", sub: "Build your group", go: need(() => router.push("/communities")) },
-    { icon: <AliMark size={24} />, title: "Ali", sub: "Assistant (not connected yet)", go: need(() => router.push("/ali")) },
+    { icon: <AliGlyph size={26} still />, title: "Ali", sub: "Assistant (not connected yet)", go: need(() => router.push("/ali")) },
     { icon: <Megaphone className="h-6 w-6" strokeWidth={2} />, title: "Campaign", sub: "Ads (private beta)", go: need(() => router.push("/ads")) },
   ];
   return (
