@@ -15,8 +15,10 @@ type Row = { id: string; content: string; media_urls: string[]; publish_at: stri
 export function ScheduledView() {
   const { user } = useAuth();
   const [rows, setRows] = useState<Row[] | null>(null);
-  const load = () => supabase().from("scheduled_transmissions").select("id,content,media_urls,publish_at,status,transmission_id,error").order("publish_at", { ascending: true }).limit(200)
-    .then(({ data, error }) => { if (error) throw toAppError(error); setRows((data ?? []) as Row[]); }).catch(() => setRows([]));
+  const load = async () => {
+    const { data, error } = await supabase().from("scheduled_transmissions").select("id,content,media_urls,publish_at,status,transmission_id,error").order("publish_at", { ascending: true }).limit(200);
+    setRows(error ? [] : ((data ?? []) as Row[]));
+  };
   useEffect(() => { if (user) void load(); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const cancel = async (id: string) => {
     const { error } = await supabase().rpc("cancel_scheduled_transmission", { _id: id });
