@@ -41,7 +41,13 @@ export function courseContent(channel: { id: string; title: string }): Entry | n
 }
 
 export const cleanText = (s: string) => s.replace(/^## /, "").replace(/\*([^*]+)\*/g, "$1");
-export const paragraphs = (body: string) => body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+/** Blank-line separated blocks; a "## Heading" line always becomes its own block, even with no blank line after it. */
+export const paragraphs = (body: string) => body.split(/\n\s*\n/).flatMap((block) => {
+  const b = block.trim();
+  if (!b.startsWith("## ")) return [b];
+  const nl = b.indexOf("\n");
+  return nl < 0 ? [b] : [b.slice(0, nl).trim(), b.slice(nl + 1).trim()];
+}).filter(Boolean);
 export const wordCount = (body: string) => body.split(/\s+/).filter(Boolean).length;
 export const readMinutes = (body: string) => Math.max(1, Math.round(wordCount(body) / 200));
 /**
