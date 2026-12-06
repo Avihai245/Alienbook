@@ -140,7 +140,7 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
               <div className="absolute inset-0 flex flex-col items-center justify-end bg-gradient-to-t from-black/80 via-black/20 to-transparent pb-6">
                 <div aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: aura, boxShadow: `0 0 24px 6px ${aura}`, animation: "ab-scan 2.4s ease-in-out infinite" }} />
                 <p role="status" aria-live="polite" className="text-[15px] font-bold text-white">{STAGES[stage]}…</p>
-                <p className="mt-1 text-[12px] text-white/70">Usually 20–60 seconds. Feel free to keep exploring: we&apos;ll let you know when it&apos;s ready.</p>
+                <p className="mt-1 text-[12px] text-white/70">Usually about a minute. Feel free to keep exploring: we&apos;ll let you know when it&apos;s ready.</p>
               </div>
             ) : null}
           </>

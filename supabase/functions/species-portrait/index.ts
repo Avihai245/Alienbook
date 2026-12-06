@@ -67,10 +67,12 @@ function sniff(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null 
 
 function promptFor(species: string, aura: string) {
   return [
-    `Transform the person in this photo into ${LOOKS[species]}.`,
-    "Keep their identity clearly recognisable: same face shape, expression, pose, framing and hairstyle silhouette, as if this person were born of that lineage.",
-    `Add a soft glowing aura in ${aura} around the head and shoulders, against a deep-space background with distant stars and nebula light.`,
-    "Photorealistic, cinematic portrait photograph, natural skin and material detail, head and shoulders, centred, tasteful and friendly. No text, no logos, no watermark.",
+    `A real photograph of the person in this photo as ${LOOKS[species]}, as if they had truly been born of that lineage.`,
+    "Preserve this exact person: the same bone structure, face shape, eye spacing, nose and mouth proportions, expression, age, hairstyle, pose and framing, so anyone who knows them would recognise them at once.",
+    "The transformation must look biologically real, like a living creature photographed in person: true-to-life skin, scales, fur or feathers with pores, fine hairs, subsurface light, natural imperfections and moist, reflective eyes with real catchlights. Lineage features grow naturally out of their own anatomy; nothing looks pasted on.",
+    "Shot on a full-frame camera with an 85mm lens at f/2, shallow depth of field, soft cinematic key light with gentle rim light, natural colour grading, ultra-detailed.",
+    `Behind them, softly out of focus, a deep-space sky with distant stars; a faint, subtle ${aura} glow rims the hair and shoulders.`,
+    "Not an illustration, not a painting, not CGI, not a cartoon, no plastic or airbrushed skin, no costume or mask look. No text, no logos, no watermark.",
   ].join(" ");
 }
 
@@ -90,10 +92,10 @@ const SCENES: Record<string, string> = {
 
 function scenePrompt(species: string, scene: string, aura: string) {
   return [
-    `Keep this exact character from the reference image, ${LOOKS[species]}, with the same face and identity.`,
-    `Place them ${SCENES[scene]}.`,
-    `A subtle ${aura} aura glows around them. Photorealistic, cinematic photograph, natural light, rich detail, vertical composition, full figure or three-quarter shot.`,
-    "Tasteful and friendly. No text, no logos, no watermark.",
+    `A real photograph of this exact character from the reference image, ${LOOKS[species]}, keeping the same face, features and identity.`,
+    `They are ${SCENES[scene]}.`,
+    `Looks like a living being photographed on location: true-to-life skin and materials, natural light, real depth of field, full-frame camera, 35mm lens, rich detail, vertical composition, three-quarter or full figure. A faint ${aura} glow around them.`,
+    "Not an illustration, not CGI, not a cartoon. No text, no logos, no watermark.",
   ].join(" ");
 }
 
@@ -160,17 +162,23 @@ Deno.serve(async (req) => {
   const work = async () => {
     try {
       let ai: Response | null = null;
-      for (const m of [...new Set([MODEL, "gpt-image-2"])]) {
+      const call = (m: string, fidelity: boolean) => {
         const body = new FormData();
         body.append("model", m);
         body.append("prompt", kind === "scene" ? scenePrompt(species, scene, aura) : promptFor(species, aura));
         body.append("image", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
         body.append("size", kind === "scene" ? "1024x1536" : "1024x1024");
-        body.append("quality", "medium");
+        body.append("quality", "high");
+        if (fidelity) body.append("input_fidelity", "high");
         body.append("output_format", "jpeg");
-        body.append("output_compression", "88");
-        ai = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body, signal: AbortSignal.timeout(280_000) });
-        if (ai.ok || !(ai.status === 404 || (ai.status === 400 && /model/i.test(await ai.clone().text().catch(() => ""))))) break;
+        body.append("output_compression", "90");
+        return fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body, signal: AbortSignal.timeout(300_000) });
+      };
+      for (const m of [...new Set([MODEL, "gpt-image-2"])]) {
+        ai = await call(m, true);
+        let t = ai.ok ? "" : await ai.clone().text().catch(() => "");
+        if (ai.status === 400 && /input_fidelity/i.test(t)) { ai = await call(m, false); t = ai.ok ? "" : await ai.clone().text().catch(() => ""); }
+        if (ai.ok || !(ai.status === 404 || (ai.status === 400 && /model/i.test(t)))) break;
       }
       if (!ai) throw new Error("no response");
       if (!ai.ok) {
