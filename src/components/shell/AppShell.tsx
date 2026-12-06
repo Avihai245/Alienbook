@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Feather, Plus, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, type LucideIcon } from "lucide-react";
+import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, type LucideIcon } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
@@ -32,7 +32,7 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
 const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/channels", "/communities", "/avatar", "/profile", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/beams", "/creator", "/sound", "/support", "/membership", "/business"];
+const RAIL_BY_PRIORITY = ["/gatherings", "/beams", "/creator", "/sound", "/support", "/membership", "/business"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
 const SHOW_FROM: Record<number, string> = {
@@ -58,6 +58,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
     { href: `/profile/${handle}?edit=1`, label: "Edit profile", icon: PenLine },
     { href: "/bookmarks", label: "Saved (Codex)", icon: Bookmark },
     { href: "/stories/archive", label: "Your bursts", icon: Timer },
+    { href: "/scheduled", label: "Scheduled", icon: CalendarClock },
     { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/messages", label: "Messages", icon: MessageCircle },
     { href: "/insights", label: "Insights", icon: BarChart3 },

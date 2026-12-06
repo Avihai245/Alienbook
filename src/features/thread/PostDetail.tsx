@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getReplies, getThread, getReactors } from "@/lib/api";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
+import { CosmicNotes } from "./CosmicNotes";
 import { Composer } from "@/features/posts/Composer";
 import { onPostCreated, onPostPatched } from "@/features/posts/events";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -97,6 +98,7 @@ export function PostDetail({ id }: { id: string }) {
         <>
           {ancestors.map((a) => <TransmissionCard key={a.id} post={a} showThreadLine />)}
           <TransmissionCard post={post} />
+          <CosmicNotes postId={post.id} authorId={post.author?.id} />
           <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-ab-line px-4 py-3 text-[15px]">
             <time className="w-full text-ab-muted" dateTime={post.created_at}>{fullDate(post.created_at)}{post.edited_at ? ` · Edited ${fullDate(post.edited_at)}` : ""}</time>
             {([["transmit", "Transmits"], ["resonate", "Resonance"], ["activate", "Activations"], ["codex", "Codex saves"]] as [ReactionType, string][]).map(([k, label]) => (

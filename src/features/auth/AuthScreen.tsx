@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, CircleAlert, Mail, BrainCircuit, Fingerprint, MailCheck, X, Moon, Sun } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
-import { AlienSpeciesAvatar } from "@/features/species/AlienSpeciesAvatar";
+import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { SPECIES } from "@/features/species/species";
 import { supabase } from "@/lib/supabase/client";
 import { isHandleAvailable } from "@/lib/api";
@@ -221,8 +221,8 @@ function BrandPanel() {
         <div className="absolute inset-0 motion-safe:animate-[ab-orbit_60s_linear_infinite]">
           {ring.map((k, i) => (
             <div key={k} className="absolute inset-0" style={{ transform: `rotate(${(360 / ring.length) * i}deg)` }}>
-              <div className="absolute left-1/2 top-[-6%] h-12 w-12 -translate-x-1/2 overflow-hidden rounded-full border-2 bg-black motion-safe:animate-[ab-orbit-r_60s_linear_infinite]" style={{ borderColor: SPECIES[k].badgeColor, transform: `translateX(-50%) rotate(${-(360 / ring.length) * i}deg)` }}>
-                <AlienSpeciesAvatar species={k} size="sm" />
+              <div className="absolute left-1/2 top-[-8%] h-16 w-16 -translate-x-1/2 overflow-hidden rounded-full border-2 bg-black motion-safe:animate-[ab-orbit-r_60s_linear_infinite]" style={{ borderColor: SPECIES[k].badgeColor, transform: `translateX(-50%) rotate(${-(360 / ring.length) * i}deg)` }}>
+                <LineagePhoto species={k} />
               </div>
             </div>
           ))}

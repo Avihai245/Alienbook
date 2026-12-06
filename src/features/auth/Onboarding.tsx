@@ -1,9 +1,9 @@
 "use client";
+import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
-import { AlienSpeciesAvatar } from "@/features/species/AlienSpeciesAvatar";
 import { AURA_COLORS_LIST, SPECIES, isSpeciesKey, type SpeciesKey } from "@/features/species/species";
 import { SpeciesPicker } from "@/features/species/SpeciesPicker";
 import { PhotoPortrait } from "@/features/avatar/PhotoPortrait";
@@ -78,7 +78,7 @@ export function Onboarding() {
         {step === 1 ? (
           <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Choose your aura</h1>
-            <div className="mx-auto mt-6 h-40 w-40"><AlienSpeciesAvatar species={species} auraColor={aura} size="lg" auraIntensity="radiant" /></div>
+            <div className="mx-auto mt-6 h-44 w-44 overflow-hidden rounded-full transition-shadow duration-500" style={{ boxShadow: `0 0 0 4px ${aura}, 0 0 60px ${aura}88` }}><LineagePhoto species={species} /></div>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               {[{ hex: "#20F6D3", name: "Teal" }, ...AURA_COLORS_LIST].map((c) => (
                 <button key={c.hex} onClick={() => setAura(c.hex)} aria-label={c.name} aria-pressed={aura === c.hex} className={`flex h-12 w-12 items-center justify-center rounded-full border-2 ${aura === c.hex ? "border-ab-text" : "border-transparent"}`} style={{ background: c.hex }}>{aura === c.hex ? <Check className="h-5 w-5 text-black" /> : null}</button>

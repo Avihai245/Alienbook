@@ -14,6 +14,8 @@ import { newestCommunities, type CommunityCard } from "./api";
 import { DemoTag, FollowButton, eyebrow, h2cls, useFollowStates } from "./ui";
 import { frequencyLabel } from "./constants";
 import { BeingsStage } from "./BeingsStage";
+import { SkyNow } from "@/features/sky/SkyNow";
+import { UpcomingGatherings } from "@/features/gatherings/UpcomingGatherings";
 
 const section = "border-b border-ab-line px-5 py-12 sm:px-8";
 const ORBIT = TRIBES.filter((t) => ["pleiadian", "reptilian", "grey", "lyran", "arcturian", "anunnaki", "blue_avian", "mantis"].includes(t.key));
@@ -105,6 +107,11 @@ export function DiscoverHome() {
       </section>
 
       <BeingsStage />
+
+      <section className="grid gap-4 border-b border-ab-line px-5 py-10 sm:px-8 lg:grid-cols-2">
+        <SkyNow />
+        <UpcomingGatherings />
+      </section>
 
       {/* Trending */}
       <section className={section}>

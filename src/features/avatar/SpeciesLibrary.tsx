@@ -1,11 +1,11 @@
 "use client";
+import { LineagePhoto } from "@/features/species/LineagePhoto";
 // /species — lineage reference library. Static lore from the design (NW.ALL + NW.DNA) with real member
 // counts from species_population() for the nine lineages that exist as a profile species.
 // The design's per-lineage "reference portrait" upload is an admin/CMS tool and is not exposed here.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Palette } from "lucide-react";
-import { AlienSpeciesAvatar } from "@/features/species/AlienSpeciesAvatar";
 import { DB_SPECIES } from "@/features/species/tribes";
 import { speciesPopulation } from "@/lib/api-extra";
 import { pluralize } from "@/lib/format";
@@ -39,9 +39,7 @@ export function SpeciesLibrary() {
             <li key={l.key} className="flex flex-col bg-ab-bg">
               <Link href={`/avatar?species=${l.key}`} aria-label={`Design a ${l.name} avatar`} className="group relative block aspect-[4/5] w-full overflow-hidden bg-ab-surf">
                 <div className="absolute inset-0" style={{ background: `radial-gradient(circle at 50% 38%, ${l.color}44 0%, transparent 62%), linear-gradient(180deg, #0b0a14 0%, #05040a 100%)` }} />
-                <div className="absolute inset-x-[12%] top-[10%] bottom-[22%] flex items-center justify-center transition-transform duration-500 group-hover:scale-[1.04]">
-                  <AlienSpeciesAvatar species={l.key} auraColor={l.color} size="lg" />
-                </div>
+                <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-[1.05]"><LineagePhoto species={l.key} alt={`${l.name} portrait`} /></div>
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
                 <span className="absolute bottom-3 left-3 right-3 flex items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: l.color, boxShadow: `0 0 14px ${l.color}` }} /><span className="truncate text-[15px] font-bold text-white">{l.name}</span></span>
                 <span className="absolute right-3 top-3 font-mono text-[10px] tracking-[0.14em] text-white/50">{dna.code}</span>

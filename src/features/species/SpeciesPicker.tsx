@@ -3,7 +3,7 @@
 // search, so all 29 lineages stay easy to scan on a 390 px screen.
 import { useMemo, useState } from "react";
 import { Check, Search } from "lucide-react";
-import { AlienSpeciesAvatar } from "./AlienSpeciesAvatar";
+import { LineagePhoto } from "./LineagePhoto";
 import { SPECIES, SPECIES_FAMILIES, SPECIES_KEYS, type SpeciesFamily, type SpeciesKey } from "./species";
 
 export function SpeciesPicker({ value, onChange, aura, compact = false }: {
@@ -48,7 +48,7 @@ export function SpeciesPicker({ value, onChange, aura, compact = false }: {
               <button type="button" role="radio" aria-checked={on} key={k} onClick={() => onChange(k)}
                 className={`group relative flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center transition-all ${on ? "border-ab-accent bg-ab-accent/10 shadow-[0_0_24px_rgba(211,248,43,0.18)]" : "border-ab-line hover:-translate-y-0.5 hover:border-ab-line2"}`}>
                 {on ? <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><Check className="h-3 w-3" strokeWidth={3} /></span> : null}
-                <span className={compact ? "h-12 w-12" : "h-16 w-16"}><AlienSpeciesAvatar species={k} auraColor={aura ?? s.defaultAura} size="sm" /></span>
+                <span className={`block overflow-hidden rounded-full ring-2 ring-offset-2 ring-offset-ab-bg ${compact ? "h-14 w-14" : "h-20 w-20"}`} style={{ ["--tw-ring-color" as string]: on ? "var(--ab-accent)" : (aura ?? s.badgeColor) + "66" }}><LineagePhoto species={k} /></span>
                 <span className="text-[14px] font-bold leading-tight text-ab-text">{s.name}</span>
                 {!compact ? <span className="line-clamp-2 text-[12px] leading-4 text-ab-muted">{s.description}</span> : null}
               </button>
