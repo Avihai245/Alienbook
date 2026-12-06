@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Sparkles, Timer, WandSparkles, Clapperboard } from "lucide-react";
+import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Sparkles, Timer, WandSparkles, Clapperboard, CalendarClock, Moon } from "lucide-react";
+import { nextMoon } from "@/features/sky/sky";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { getThread, isVideoUrl, uploadMedia } from "@/lib/api";
@@ -9,7 +10,7 @@ import { supabase } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
 import { firstUrl } from "@/lib/text";
-import type { AppError } from "@/lib/errors";
+import { toAppError, type AppError } from "@/lib/errors";
 import type { FrequencyTag, Post, Visibility } from "@/lib/types";
 import { emitPostCreated, emitPostPatched } from "./events";
 import { QuotedPost } from "./QuotedPost";
@@ -60,6 +61,9 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const [freqOpen, setFreqOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [burst, setBurst] = useState(!!startBurst);
+  // Scheduling (top-level posts only): a local date-time, or null to post now.
+  const [schedule, setSchedule] = useState<string | null>(null);
+  const [schedOpen, setSchedOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -131,6 +135,17 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
       const urls: string[] = [];
       for (const m of media) { m.uploaded ??= await uploadMedia(user.id, m.file); urls.push(m.uploaded); }
       const alts = media.map((m) => (m.kind === "image" ? m.alt.trim() : ""));
+      if (schedule && !replyTo && !quote && !poll && !burst) {
+        const at = new Date(schedule);
+        const { error } = await supabase().rpc("schedule_transmission", { _content: text.trim(), _media_urls: urls, _media_alt: alts.some(Boolean) ? alts : [], _frequency_tag: freq, _visibility: audience, _community_id: communityId ?? null, _publish_at: at.toISOString() });
+        if (error) throw toAppError(error);
+        media.forEach((m) => URL.revokeObjectURL(m.url));
+        setText(""); setMedia([]); setSchedule(null); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
+        if (dKey) { latest.current = { dKey, text: "" }; clearDraft(dKey); }
+        toast("Scheduled ✦", `It goes out ${at.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. See it under Scheduled.`);
+        onDone?.("");
+        return;
+      }
       const { id } = await createPost({
         id: postId.current,
         content: text.trim(),
@@ -326,12 +341,31 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
                     ) : null}
                   </div>
                 ) : null}
+                {!replyTo && !quote && !poll && !burst ? (
+                  <div className="relative">
+                    <button onClick={() => setSchedOpen((v) => !v)} aria-label="Schedule" aria-pressed={!!schedule} title="Schedule for later" className={`flex h-9 items-center gap-1 rounded-full px-2 text-[13px] font-bold transition-colors hover:bg-ab-accent/10 ${schedule ? "bg-ab-accent/15" : ""}`}><CalendarClock className="h-4 w-4" strokeWidth={1.75} />{schedule ? new Date(schedule).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null}</button>
+                    {schedOpen ? (
+                      <>
+                        <div className="fixed inset-0 z-[55]" onClick={() => setSchedOpen(false)} />
+                        <div className="absolute left-0 top-10 z-[60] w-72 rounded-xl border border-ab-line bg-ab-bg p-3 shadow-[0_0_15px_rgba(255,255,255,0.2)]">
+                          <p className="text-[14px] font-bold text-ab-text">Schedule this transmission</p>
+                          <input type="datetime-local" aria-label="Publish at" value={schedule ?? ""} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + 120000).toISOString().slice(0, 16)} onChange={(e) => setSchedule(e.target.value || null)} className="mt-2 h-10 w-full rounded-lg border border-ab-line2 bg-transparent px-2 text-[14px] text-ab-text" />
+                          <button type="button" onClick={() => { const d = nextMoon("full"); d.setHours(20, 0, 0, 0); setSchedule(new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)); }} className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[12px] font-bold text-ab-text"><Moon className="h-3.5 w-3.5" />Next full moon, 8 pm</button>
+                          <div className="mt-3 flex justify-between">
+                            <button type="button" onClick={() => { setSchedule(null); setSchedOpen(false); }} className="text-[13px] font-semibold text-ab-muted">Post now instead</button>
+                            <button type="button" onClick={() => setSchedOpen(false)} className="h-8 rounded-full bg-ab-text px-3 text-[13px] font-bold text-ab-bg">Done</button>
+                          </div>
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
                 {!replyTo && !quote ? <button onClick={() => setBurst((v) => !v)} aria-pressed={burst} title="Burst: disappears after 24 hours" className={`flex h-9 items-center gap-1 rounded-full px-2 text-[13px] font-bold transition-colors hover:bg-ab-accent/10 ${burst ? "bg-ab-accent/15" : ""}`}><Timer className="h-4 w-4" strokeWidth={1.75} />Burst</button> : null}
               </div>
               <div className="flex items-center gap-3">
                 {text.length > 0 ? <span className={counterCls} aria-live="polite">{remaining}</span> : null}
                 <button onClick={submit} disabled={!canPost} className="h-9 rounded-full bg-ab-accent px-4 text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-50">
-                  {busy ? "Sending…" : replyTo ? "Reply" : "Post"}
+                  {busy ? "Sending…" : replyTo ? "Reply" : schedule && !quote && !poll && !burst ? "Schedule" : "Post"}
                 </button>
               </div>
             </div>

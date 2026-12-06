@@ -57,6 +57,7 @@ export function describeNotification(n: Notification, myHandle?: string | null):
     case "message": return by(" sent you a message", `/messages/${p.conversation_id ?? n.entity_id}`, "message");
     case "message_request": return by(" wants to send you a message", `/messages/${p.conversation_id ?? n.entity_id}`, "message");
     case "dating_match": return by(" is a Soul Match — say hello", p.conversation_id ? `/messages/${p.conversation_id}` : "/dating", "message");
+    case "gathering": return p.event === "cancelled" ? by(` cancelled “${p.title ?? "a gathering"}”`, `/gatherings/${n.entity_id}`, "community") : by(` is going to “${p.title ?? "your gathering"}”`, `/gatherings/${n.entity_id}`, "community");
     case "community": {
       const href = p.slug ? `/communities/${p.slug}` : "/communities";
       if (p.event === "join_approved") return by(" approved your request to join a community", href, "community");

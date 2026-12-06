@@ -1,10 +1,10 @@
 "use client";
+import { LineagePhoto } from "@/features/species/LineagePhoto";
 // "My photo, transformed": a being uploads or takes a photo of themselves and gets a portrait of their lineage.
 // Used on /avatar and as an onboarding step. Honest states: switched off, daily limit, refused photo, errors.
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, RefreshCw, ScanFace, Sparkles, UserCircle2, Wand2 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { AlienSpeciesAvatar } from "@/features/species/AlienSpeciesAvatar";
 import { SPECIES, type SpeciesKey } from "@/features/species/species";
 import { updateMyProfile } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
@@ -126,7 +126,7 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
           </>
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-            <span className="h-32 w-32 opacity-90"><AlienSpeciesAvatar species={species} auraColor={aura} size="md" auraIntensity="radiant" /></span>
+            <span className="block h-32 w-32 overflow-hidden rounded-full" style={{ boxShadow: `0 0 0 3px ${aura}, 0 0 40px ${aura}66` }}><LineagePhoto species={species} /></span>
             <p className="text-[15px] font-bold text-ab-text">Become {info.name}</p>
             <p className="text-[13px] leading-4 text-ab-muted">Upload a clear, front-facing photo of yourself. We keep only the portrait — never your photo.</p>
           </div>
