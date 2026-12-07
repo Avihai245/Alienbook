@@ -39,13 +39,15 @@ function FrequencyCard({ id, text, active }: { id: string; text: string; active:
     <div className="absolute inset-0 overflow-hidden" style={{ background: bg }}>
       <div aria-hidden className="ab-card-blob absolute -left-1/4 top-[8%] h-[70%] w-[90%] rounded-full opacity-70 blur-[70px]" style={{ background: a }} />
       <div aria-hidden className="ab-card-blob absolute -right-1/4 bottom-[5%] h-[55%] w-[80%] rounded-full opacity-50 blur-[80px]" style={{ background: b, animationDelay: "-9s", animationDirection: "reverse" }} />
+      {h % 3 === 1 ? <div aria-hidden className="ab-card-spin absolute left-1/2 top-1/2 h-[140%] w-[140%] -translate-x-1/2 -translate-y-1/2 opacity-30 blur-[40px]" style={{ background: `conic-gradient(from 0deg, ${a}, transparent 30%, ${b} 55%, transparent 80%, ${a})` }} /> : null}
+      {h % 3 === 2 ? <div aria-hidden className="ab-card-rings absolute inset-0 opacity-40" style={{ backgroundImage: `repeating-radial-gradient(circle at 50% 45%, transparent 0 34px, ${b}55 34px 35px)` }} /> : null}
       <div aria-hidden className="absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(1px 1px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 15%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 40% 70%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 85% 60%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 10% 85%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 60% 45%, #fff 50%, transparent 51%)" }} />
       <div className="absolute inset-0 flex items-center justify-center px-8 pb-28 pr-20">
         <p key={active ? "on" : "off"} className={`max-w-[18ch] whitespace-pre-wrap text-center font-black tracking-[-0.01em] text-white drop-shadow-[0_2px_24px_rgba(0,0,0,0.45)] ${size}`}>
           {words.map((w, i) => /^\s+$/.test(w) ? w : <span key={i} className="ab-card-word inline-block" style={{ animationDelay: active ? `${Math.min(i, 60) * 45}ms` : "0ms" }}>{w}</span>)}
         </p>
       </div>
-      <span aria-hidden className="absolute left-4 top-16 text-[11px] font-bold uppercase tracking-[0.24em] text-white/60">Frequency card</span>
+      <span aria-hidden className="absolute left-4 top-16 text-[11px] font-bold uppercase tracking-[0.24em] text-white/60">{/\?\s*$/.test(text) ? "Question" : /^Did you know/i.test(text) ? "Star fact" : "Frequency card"}</span>
     </div>
   );
 }
