@@ -1,4 +1,5 @@
 "use client";
+import { WhatsInside } from "./WhatsInside";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -70,7 +71,7 @@ export function DiscoverHome() {
             <p className="mt-6 max-w-[520px] text-[18px] leading-7 text-white/75" style={{ textWrap: "pretty" }}>The world is changing, and so are we. Alienbook is where people learn to move with it: real conversations, shared knowledge and a community that chooses light. Every act of presence raises the field for everyone.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href={cta.href} className="inline-flex items-center gap-2 rounded-full bg-ab-accent px-7 py-3.5 text-[16px] font-bold text-ab-onaccent shadow-[0_0_40px_rgba(211,248,43,0.3)] transition-colors hover:bg-ab-accent-hover">{cta.label}<ArrowRight className="h-4 w-4" strokeWidth={2.5} /></Link>
-              <Link href="/karma" className="inline-flex items-center rounded-full border border-white/30 px-7 py-3.5 text-[16px] font-bold text-white transition-colors hover:bg-white/10">See your frequency</Link>
+              {user ? <Link href="/karma" className="inline-flex items-center rounded-full border border-white/30 px-7 py-3.5 text-[16px] font-bold text-white transition-colors hover:bg-white/10">See your frequency</Link> : <Link href="/feed" className="inline-flex items-center rounded-full border border-white/30 px-7 py-3.5 text-[16px] font-bold text-white transition-colors hover:bg-white/10">Look around as a guest</Link>}
             </div>
             <div className="mt-10 grid max-w-[520px] grid-cols-3 divide-x divide-white/15 rounded-2xl border border-white/15 bg-white/[0.03] backdrop-blur">
               <div className="min-w-0 px-3 py-3.5 sm:px-4"><p className="truncate text-[17px] font-extrabold leading-8 text-white sm:text-[28px]">Lineages</p><p className="text-[12px] text-white/60">choose how you appear</p></div>
@@ -111,6 +112,8 @@ export function DiscoverHome() {
           </div>
         </div>
       </section>
+
+      <WhatsInside guest={!user} />
 
       <BeingsStage />
 
