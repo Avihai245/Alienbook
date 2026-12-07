@@ -85,13 +85,13 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
 
   // Count a view once per session when at least 60% of the card stays visible for 1s.
   useEffect(() => {
-    if (!user || !ref.current || viewed.has(post.id)) return;
+    if (!ref.current || viewed.has(post.id)) return;
     let t: ReturnType<typeof setTimeout> | null = null;
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) t = setTimeout(() => {
         viewed.add(post.id); queueView(post.id); io.disconnect();
         // A burst read in a feed or on its own page counts as seen, exactly like in the burst viewer.
-        if (post.is_burst && !post.parent_id && post.author_id !== user.id && !post.story?.seen) void markStorySeen(post.id);
+        if (user && post.is_burst && !post.parent_id && post.author_id !== user.id && !post.story?.seen) void markStorySeen(post.id);
       }, 1000);
       else if (t) clearTimeout(t);
     }, { threshold: 0.6 });
@@ -412,7 +412,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   </>
                 ) : null}
               </div>
-              <span className="group flex items-center text-[13px]" title="Views by signed-in beings">
+              <span className="group flex items-center text-[13px]" title="Views">
                 <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full"><ChartNoAxesColumn className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
                 <span className="min-w-[2ch] tabular-nums">{compact(post.counts.views)}</span>
               </span>
