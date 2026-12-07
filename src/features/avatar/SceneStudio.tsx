@@ -21,6 +21,13 @@ const CAT_BG: Record<KitCat, string> = {
 };
 const shotLabel = (scene: string | null) => { const m = scene?.match(/^([a-z]+)\.([0-2])$/); const kit = m ? KITS.find((k) => k.id === m[1]) : null; return kit && m ? `${kit.name} · ${kit.shots[Number(m[2])][0]}` : "Scene"; };
 
+/** Cover photo for a kit (brand/kits/<id>.jpg); hidden until it exists. */
+function KitCover({ id }: { id: string }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return <span className="relative block aspect-[4/3] w-full overflow-hidden bg-ab-surf"><img src={`${env.supabaseUrl}/storage/v1/object/public/brand/kits/${id}.jpg`} alt="" loading="lazy" onError={() => setOk(false)} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /></span>;
+}
+
 export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: string }) {
   const { profile } = useAuth();
   const [cat, setCat] = useState<KitCat | "All">("All");
@@ -58,11 +65,14 @@ export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: stri
       <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {list.map((k) => (
           <li key={k.id}>
-            <button onClick={() => setKit(k)} className={`group flex h-full w-full flex-col rounded-2xl border border-ab-line bg-gradient-to-br ${CAT_BG[k.cat]} to-transparent p-3 text-left transition-colors hover:border-ab-accent`}>
+            <button onClick={() => setKit(k)} className={`group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-ab-line bg-gradient-to-br ${CAT_BG[k.cat]} to-transparent text-left transition-colors hover:border-ab-accent`}>
+              <KitCover id={k.id} />
+              <span className="flex flex-1 flex-col p-3">
               <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-ab-muted">{k.cat}</span>
               <span className="mt-1 text-[16px] font-extrabold leading-5 text-ab-text">{k.name}</span>
               <span className="mt-0.5 text-[12px] text-ab-muted">{k.why}</span>
               <span className="mt-2 flex flex-wrap gap-1">{k.shots.map((s, i) => <span key={i} className="rounded-full bg-ab-bg/60 px-2 py-0.5 text-[11px] font-semibold text-ab-text">{i + 1}. {s[0]}</span>)}</span>
+              </span>
             </button>
           </li>
         ))}
@@ -76,6 +86,7 @@ export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: stri
               <div><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-ab-ink">{kit.cat}</p><h3 className="text-[24px] font-black leading-7 text-ab-text">{kit.name}</h3><p className="mt-0.5 text-[14px] text-ab-muted">{kit.why} · as {SPECIES[species].name}</p></div>
               <button onClick={() => setKit(null)} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-ab-text/[0.08]"><X className="h-5 w-5" /></button>
             </div>
+            <div className="mt-3 overflow-hidden rounded-2xl"><KitCover id={kit.id} /></div>
             <ol className="mt-4 space-y-2">{kit.shots.map((s, i) => <li key={i} className="flex gap-3 rounded-xl border border-ab-line p-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ab-accent text-[12px] font-black text-ab-onaccent">{i + 1}</span><span><span className="block text-[14px] font-bold text-ab-text">{s[0]}</span><span className="block text-[13px] leading-5 text-ab-muted">You, {s[1]}.</span></span></li>)}</ol>
             <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-muted">Shape</p>
             <div className="mt-1.5 flex flex-wrap gap-2">{Object.entries(FORMATS).map(([id, f]) => <button key={id} onClick={() => setFormat(id)} aria-pressed={format === id} className={chip(format === id)}>{f.label}</button>)}</div>
