@@ -67,14 +67,18 @@ function sniff(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null 
   return null;
 }
 
-function promptFor(species: string, aura: string) {
+// Two images go to the model: [1] the being's own photo, [2] Alienbook's reference portrait of the lineage.
+// The result is the creature of image 2, wearing the face of image 1.
+function promptFor(species: string, aura: string, hasRef: boolean) {
   return [
-    `A real photograph of the person in this photo as ${LOOKS[species]}, as if they had truly been born of that lineage.`,
-    "Preserve this exact person: the same bone structure, face shape, eye spacing, nose and mouth proportions, expression, age, hairstyle, pose and framing, so anyone who knows them would recognise them at once.",
-    "The transformation must look biologically real, like a living creature photographed in person: true-to-life skin, scales, fur or feathers with pores, fine hairs, subsurface light, natural imperfections and moist, reflective eyes with real catchlights. Lineage features grow naturally out of their own anatomy; nothing looks pasted on.",
-    "Shot on a full-frame camera with an 85mm lens at f/2, shallow depth of field, soft cinematic key light with gentle rim light, natural colour grading, ultra-detailed.",
-    `Behind them, softly out of focus, a deep-space sky with distant stars; a faint, subtle ${aura} glow rims the hair and shoulders.`,
-    "Not an illustration, not a painting, not CGI, not a cartoon, no plastic or airbrushed skin, no costume or mask look. No text, no logos, no watermark.",
+    hasRef
+      ? `Image 1 is a photo of a person. Image 2 is the reference portrait of ${LOOKS[species]}. Create a new portrait of that same kind of being as in image 2: the same species anatomy, skin, scales, fur or feathers, eye type, materials, wardrobe style, lighting, background and photographic quality as image 2.`
+      : `Create a portrait of ${LOOKS[species]}.`,
+    `This being must have the face of the person in image 1: their bone structure, face shape, eye spacing and eye shape, brow, nose and mouth proportions, jawline, expression, age and gender presentation, and their hairstyle translated into the being's own hair, mane, crest or head shape, so that anyone who knows the person recognises them in the creature.`,
+    "It is a complete transformation into the species, never a human wearing make-up, paint, a mask or a costume: the head shape, skin and features are truly those of the being, built over the person's facial structure.",
+    "Photorealistic to the level of a high-end film creature portrait: lifelike three-dimensional form, real skin, scale, fur or feather micro-detail, subsurface light, moist reflective eyes with catchlights, 85mm lens, shallow depth of field, cinematic key and rim light.",
+    `Head and shoulders, centred, looking at the camera, deep-space background with soft stars and a faint ${aura} glow behind the shoulders.`,
+    "Not an illustration, not a cartoon, not flat digital art, no plastic skin. No text, no logos, no watermark.",
   ].join(" ");
 }
 
@@ -174,14 +178,21 @@ Deno.serve(async (req) => {
   const work = async () => {
     try {
       let ai: Response | null = null;
+      // Portraits are guided by our own reference portrait of the lineage (public brand bucket).
+      let ref: Uint8Array | null = null;
+      if (kind === "portrait") {
+        const rr = await fetch(`${SB_URL}/storage/v1/object/public/brand/lineages/${species}.jpg`).catch(() => null);
+        if (rr && rr.ok) ref = new Uint8Array(await rr.arrayBuffer());
+      }
       const call = (m: string, fidelity: boolean) => {
         const body = new FormData();
         body.append("model", m);
-        body.append("prompt", kind === "scene" ? scenePrompt(species, scene, aura, vibe) : promptFor(species, aura));
-        body.append("image", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
+        body.append("prompt", kind === "scene" ? scenePrompt(species, scene, aura, vibe) : promptFor(species, aura, !!ref));
+        body.append("image[]", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
+        if (ref) body.append("image[]", new Blob([ref], { type: "image/jpeg" }), "lineage.jpg");
         body.append("size", kind === "scene" ? FORMATS[format].size : "1024x1024");
         body.append("quality", "high");
-        if (fidelity) body.append("input_fidelity", "high");
+        if (fidelity && kind === "scene") body.append("input_fidelity", "high");
         body.append("output_format", "jpeg");
         body.append("output_compression", "90");
         return fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body, signal: AbortSignal.timeout(300_000) });

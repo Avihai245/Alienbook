@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AudioLines, Blocks, BrainCircuit, Eye, Grid2x2, Play, Rocket, Search, Target, Worm, Zap, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -64,6 +64,19 @@ export function GamesScreen() {
   );
 }
 
+/** Mounts its children only while the tile is on screen, so 59 live previews never run at once. */
+function LazyPreview({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { rootMargin: "120px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <div ref={ref} className="absolute inset-0 flex items-center justify-center">{on ? <div className="aspect-square h-full">{children}</div> : null}</div>;
+}
+
 function Menu({ onPlay }: { onPlay: (k: string) => void }) {
   const { user } = useAuth();
   const bests = useAsync(() => (user ? myGameBests() : Promise.resolve({})), [user?.id]);
@@ -75,25 +88,6 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
   const pillars: [LucideIcon, string, string][] = [[Zap, "Reflex", "Train your reaction speed and hand-eye coordination."], [BrainCircuit, "Memory", "Hold patterns, sequences and lineages in mind."], [Eye, "Focus", "Track motion and decide fast. The eye wakes the brain."]];
   return (
     <>
-      <section className="relative overflow-hidden border-b border-ab-line" style={{ background: "#030405" }}>
-        <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 85% 10%, rgba(211,248,43,0.18), transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(74,158,255,0.16), transparent 55%)" }} />
-        <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: "radial-gradient(1px 1px at 15% 25%, #fff, transparent), radial-gradient(1px 1px at 65% 15%, #fff, transparent), radial-gradient(1.5px 1.5px at 35% 75%, #fff, transparent), radial-gradient(1px 1px at 90% 60%, #fff, transparent)" }} />
-        <div className="relative grid items-center gap-6 px-5 py-9 md:grid-cols-[1.2fr_1fr]">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-ab-ink">Alienbook · Game Arena</p>
-            <h2 className="mt-3 text-[38px] font-extrabold leading-[40px] tracking-[-0.035em] text-white md:text-[48px] md:leading-[50px]">Play to wake<br />the mind.</h2>
-            <p className="mt-4 max-w-[460px] text-[16px] leading-6 text-white/75">{GAMES.length} games built for the brain and the eye. Reflex, memory and focus in short rounds. Your best scores go on the leaderboard.</p>
-            <div className="mt-5 grid max-w-[480px] grid-cols-3 gap-2">
-              {pillars.map(([I, t, b]) => <div key={t} className="min-w-0 rounded-xl border border-white/15 bg-white/[0.04] p-3"><I className="h-5 w-5 text-ab-ink" strokeWidth={1.75} /><p className="mt-2 text-[14px] font-bold text-white">{t}</p><p className="mt-0.5 text-[11px] leading-4 text-white/60">{b}</p></div>)}
-            </div>
-            <button onClick={() => onPlay(feat.key)} className="mt-6 flex h-12 items-center gap-2 rounded-full bg-ab-accent px-7 text-[16px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Play className="h-5 w-5" strokeWidth={2} />Play {feat.name}</button>
-          </div>
-          <div className="relative mx-auto w-full max-w-[340px] overflow-hidden rounded-3xl border border-white/20 bg-black shadow-[0_0_60px_rgba(211,248,43,0.15)]">
-            <DemoGame game={feat.key} demo />
-            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ab-accent" />Guide</span>
-          </div>
-        </div>
-      </section>
       <div className="px-5 pb-2 pt-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-[22px] font-extrabold leading-7 text-ab-text">All {GAMES.length} games</p><p className="text-[14px] text-ab-muted">Two minutes a day trains memory, focus and reflexes. {user ? "Tap any game. Your best scores are saved." : "Tap any game. Sign in to save your scores."}</p></div>
@@ -114,7 +108,7 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
           return (
             <button key={g.key} onClick={() => onPlay(g.key)} title={g.desc} className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-ab-line bg-ab-surf text-left transition-all hover:-translate-y-0.5 hover:border-ab-accent active:scale-[0.97]">
               <div className="relative aspect-square overflow-hidden bg-black">
-                <GameCover game={COVER_OF[g.key] ?? "match"} />
+                {g.kind === "arcade" ? <LazyPreview><DemoGame game={g.key} demo /></LazyPreview> : <GameCover game={COVER_OF[g.key] ?? "match"} />}
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
                 <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-ab-ink"><I className="h-4 w-4" strokeWidth={2} /></span>
                 {b ? <span className="absolute right-2 top-2 rounded-full bg-ab-accent px-1.5 py-0.5 text-[10px] font-bold text-ab-onaccent">{formatScore(g, b.best)}</span> : null}
@@ -125,6 +119,25 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
         })}
       </div>
       {filtered.length === 0 ? <p className="px-5 pb-8 text-center text-[15px] text-ab-muted">No games match.</p> : null}
+      <section className="relative overflow-hidden border-b border-ab-line" style={{ background: "#030405" }}>
+        <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 85% 10%, rgba(211,248,43,0.18), transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(74,158,255,0.16), transparent 55%)" }} />
+        <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: "radial-gradient(1px 1px at 15% 25%, #fff, transparent), radial-gradient(1px 1px at 65% 15%, #fff, transparent), radial-gradient(1.5px 1.5px at 35% 75%, #fff, transparent), radial-gradient(1px 1px at 90% 60%, #fff, transparent)" }} />
+        <div className="relative grid items-center gap-6 px-5 py-9 md:grid-cols-[1.2fr_1fr]">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-ab-ink">Alienbook · Game Arena</p>
+            <h2 className="mt-3 text-[38px] font-extrabold leading-[40px] tracking-[-0.035em] text-white md:text-[48px] md:leading-[50px]">Play to wake<br />the mind.</h2>
+            <p className="mt-4 max-w-[460px] text-[16px] leading-6 text-white/75">{GAMES.length} games built for the brain and the eye. Reflex, memory and focus in short rounds. Your best scores go on the leaderboard.</p>
+            <div className="mt-5 grid max-w-[480px] grid-cols-3 gap-2">
+              {pillars.map(([I, t, b]) => <div key={t} className="min-w-0 rounded-xl border border-white/15 bg-white/[0.04] p-3"><I className="h-5 w-5 text-ab-ink" strokeWidth={1.75} /><p className="mt-2 text-[14px] font-bold text-white">{t}</p><p className="mt-0.5 text-[11px] leading-4 text-white/60">{b}</p></div>)}
+            </div>
+            <button onClick={() => onPlay(feat.key)} className="mt-6 flex h-12 items-center gap-2 rounded-full bg-ab-accent px-7 text-[16px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Play className="h-5 w-5" strokeWidth={2} />Play {feat.name}</button>
+          </div>
+          <div className="relative mx-auto w-full max-w-[340px] overflow-hidden rounded-3xl border border-white/20 bg-black shadow-[0_0_60px_rgba(211,248,43,0.15)]">
+            <DemoGame game={feat.key} demo />
+            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ab-accent" />Live preview</span>
+          </div>
+        </div>
+      </section>
     </>
   );
 }
