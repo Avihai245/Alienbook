@@ -1,6 +1,7 @@
 "use client";
 // The Wire: what the world is saying right now about disclosure, space and frontier science. Headlines link to the
 // original source; "Discuss" opens the composer with the link so the conversation happens here.
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ExternalLink, MessageSquarePlus, Radio } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -54,7 +55,7 @@ export function Wire({ compact }: { compact?: boolean }) {
         {items === null ? [0, 1, 2].map((k) => <li key={k} className="ab-skeleton h-16 rounded-xl" />) : list.map((i, n) => (
           <li key={i.id} className={compact ? "" : "rounded-2xl border border-ab-line p-4"}>
             <p className="text-[12px] text-ab-muted">{compact ? `${n + 1} · ` : ""}{i.source} · {formatRelative(i.published_at)}</p>
-            <a href={i.url} target="_blank" rel="noopener noreferrer nofollow" className={`mt-0.5 block font-bold text-ab-text hover:underline ${compact ? "line-clamp-2 text-[14px] leading-5" : "text-[16px] leading-6"}`}>{i.title}</a>
+            <Link href={`/wire/${i.id}`} className={`mt-0.5 block font-bold text-ab-text hover:underline ${compact ? "line-clamp-2 text-[14px] leading-5" : "text-[16px] leading-6"}`}>{i.title}</Link>
             <div className="mt-1.5 flex items-center gap-3">
               <button onClick={() => discuss(i)} className="inline-flex items-center gap-1 text-[13px] font-bold text-ab-ink hover:underline"><MessageSquarePlus className="h-3.5 w-3.5" />Discuss</button>
               {!compact ? <a href={i.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-[13px] text-ab-muted hover:text-ab-text">Read at the source<ExternalLink className="h-3 w-3" /></a> : null}

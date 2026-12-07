@@ -1,18 +1,21 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X, Hash, Users, Clock } from "lucide-react";
+import { Search, X, Hash, Users, Clock, TrendingUp, Orbit } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { Spinner } from "@/components/ui/Spinner";
 import { search } from "@/lib/api";
 import type { Community, Profile } from "@/lib/types";
 import { DemoTag } from "./ui";
 import { currentUid } from "./history";
+import { atlasHits, loadWireHits, type WireHit } from "./hot";
 
 type Option =
   | { kind: "query"; q: string }
   | { kind: "recent"; q: string }
   | { kind: "tag"; tag: string; count: number }
+  | { kind: "wire"; id: string; title: string; source: string }
+  | { kind: "atlas"; href: string; title: string; sub: string }
   | { kind: "being"; being: Profile }
   | { kind: "community"; community: Pick<Community, "id" | "slug" | "name" | "member_count"> };
 
@@ -89,17 +92,27 @@ export function SearchBox({ value, onSubmit, placeholder = "Search posts, beings
     return () => document.removeEventListener("mousedown", h);
   }, [open]);
 
+  // Hot topics from the Wire (loaded once when the box first opens) and matches from the Atlas.
+  const [wire, setWire] = useState<WireHit[]>([]);
+  const wireLoaded = useRef(false);
+  useEffect(() => { if (!open || wireLoaded.current) return; wireLoaded.current = true; void loadWireHits().then(setWire); }, [open]);
+
   const options: Option[] = useMemo(() => {
     const term = q.trim();
-    if (!term) return recent.map((r) => ({ kind: "recent", q: r }) as Option);
+    if (!term) return [...recent.map((r) => ({ kind: "recent", q: r }) as Option), ...wire.slice(0, 5).map((w) => ({ kind: "wire", ...w }) as Option)];
     const list: Option[] = [{ kind: "query", q: term }];
+    const words = term.toLowerCase().replace(/^[#@]/, "").split(/\s+/).filter((w) => w.length >= 2);
+    if (words.length) {
+      list.push(...atlasHits(words).map((a) => ({ kind: "atlas", ...a }) as Option));
+      list.push(...wire.filter((w) => words.every((x) => w.title.toLowerCase().includes(x))).slice(0, 4).map((w) => ({ kind: "wire", ...w }) as Option));
+    }
     if (res && res.q === term) {
       list.push(...res.tags.map((t) => ({ kind: "tag", tag: t.tag, count: t.count }) as Option));
       list.push(...res.beings.map((b) => ({ kind: "being", being: b }) as Option));
       list.push(...res.communities);
     }
     return list;
-  }, [q, res, recent]);
+  }, [q, res, recent, wire]);
   useEffect(() => setActive(-1), [options.length, q]);
 
   const choose = (o: Option) => {
@@ -107,6 +120,8 @@ export function SearchBox({ value, onSubmit, placeholder = "Search posts, beings
     input.current?.blur();
     if (o.kind === "query" || o.kind === "recent") { rememberSearch(o.q); onSubmit(o.q); }
     else if (o.kind === "tag") { rememberSearch("#" + o.tag); onSubmit("#" + o.tag); }
+    else if (o.kind === "wire") router.push(`/wire/${o.id}`);
+    else if (o.kind === "atlas") router.push(o.href);
     else if (o.kind === "being") router.push(`/profile/${o.being.handle}`);
     else router.push(`/communities/${o.community.slug}`);
   };
@@ -137,14 +152,16 @@ export function SearchBox({ value, onSubmit, placeholder = "Search posts, beings
         <div id={listId} role="listbox" aria-label="Search suggestions" className="absolute inset-x-0 top-[48px] z-50 max-h-[min(70vh,520px)] overflow-y-auto rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
           {!q.trim() ? (
             <div className="flex items-center justify-between px-4 pb-1 pt-2">
-              <p className="text-[15px] font-extrabold text-ab-text">Recent</p>
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { try { localStorage.removeItem(recentKey()); } catch { /* ignore */ } setRecent([]); }} className="text-[13px] font-semibold text-ab-ink hover:underline">Clear all</button>
+              <p className="text-[15px] font-extrabold text-ab-text">{recent.length ? "Recent" : "Hot right now"}</p>
+              {recent.length ? <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { try { localStorage.removeItem(recentKey()); } catch { /* ignore */ } setRecent([]); }} className="text-[13px] font-semibold text-ab-ink hover:underline">Clear all</button> : null}
             </div>
           ) : null}
           {options.map((o, i) => (
             <button type="button" key={i} id={optId(i)} role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(o)} onMouseEnter={() => setActive(i)} className={rowCls(i)}>
               {o.kind === "query" ? <><Search className="h-5 w-5 shrink-0 text-ab-muted" /><span className="min-w-0 truncate text-[15px] text-ab-text">Search for “<b>{o.q}</b>”</span></>
                 : o.kind === "recent" ? <><Clock className="h-5 w-5 shrink-0 text-ab-muted" /><span className="min-w-0 truncate text-[15px] text-ab-text">{o.q}</span></>
+                : o.kind === "wire" ? <><TrendingUp className="h-5 w-5 shrink-0 text-ab-ink" /><span className="min-w-0 flex-1"><span className="line-clamp-2 text-[14px] font-bold leading-5 text-ab-text">{o.title}</span><span className="block text-[12px] text-ab-muted">Trending on the Wire · {o.source}</span></span></>
+                : o.kind === "atlas" ? <><Orbit className="h-5 w-5 shrink-0 text-ab-ink" /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold text-ab-text">{o.title}</span><span className="block truncate text-[12px] text-ab-muted">{o.sub}</span></span></>
                 : o.kind === "tag" ? <><Hash className="h-5 w-5 shrink-0 text-ab-ink" /><span className="min-w-0 flex-1 truncate text-[15px] font-bold text-ab-text">#{o.tag}</span><span className="shrink-0 text-[13px] text-ab-muted">{o.count.toLocaleString()} {o.count === 1 ? "post" : "posts"}</span></>
                 : o.kind === "being" ? (
                   <>
