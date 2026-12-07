@@ -3,7 +3,7 @@ import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, Bot, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3 } from "lucide-react";
+import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3 } from "lucide-react";
 import { BackHeader } from "@/features/thread/PostDetail";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -180,7 +180,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           <div className="flex flex-wrap items-center gap-1">
             <h2 className="text-[20px] font-extrabold leading-6 text-ab-text">{p.display_name}</h2>
             {p.is_protected ? <Lock className="h-[18px] w-[18px] text-ab-text" aria-label="Protected account" /> : null}
-            {p.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="ml-1 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1.5 py-0.5 text-[12px] font-bold text-ab-muted"><Bot className="h-3.5 w-3.5" />Guide</span> : null}
+            {p.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="ml-1 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1.5 py-0.5 text-[12px] font-bold text-ab-muted">Guide</span> : null}
           </div>
           <p className="text-[15px] leading-5 text-ab-muted">@{p.handle}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
         </div>

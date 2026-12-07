@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Bot } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -33,10 +33,10 @@ export function ScreenHeader({ title, sub, back, action, border = true }: { titl
   );
 }
 
-export function DemoTag({ long }: { long?: boolean }) {
+export function DemoTag(_: { long?: boolean }) {
   return (
     <span title="Guide profile run by Alienbook, not a real person" className="ml-1 inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">
-      {long ? <Bot className="h-3 w-3" /> : null}Guide
+      Guide
     </span>
   );
 }

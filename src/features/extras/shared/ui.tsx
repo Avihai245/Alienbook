@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bot, Info } from "lucide-react";
+import { Info } from "lucide-react";
 
 /** The design's sticky screen header (53px under the mobile top bar, 0 on desktop). */
 export function ScreenHeader({ title, sub, right, children }: { title: string; sub?: string; right?: ReactNode; children?: ReactNode }) {
@@ -50,7 +50,7 @@ export function Notice({ title, children, tone = "info" }: { title: string; chil
 export function DemoBadge({ small }: { small?: boolean }) {
   return (
     <span title="Guide profile run by Alienbook, not a real person" className={`inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] font-bold text-ab-muted ${small ? "px-1 text-[11px] leading-4" : "px-1.5 py-0.5 text-[12px]"}`}>
-      <Bot className="h-3 w-3" strokeWidth={2} />Guide
+      Guide
     </span>
   );
 }
