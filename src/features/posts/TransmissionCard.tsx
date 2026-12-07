@@ -266,7 +266,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           <header className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
               {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted being</span>}
-              {a?.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="ml-0.5 inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold leading-4 text-ab-muted"><Bot className="h-3 w-3" strokeWidth={2} />Guide</span> : null}
+              {a?.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="ml-0.5 inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold leading-4 text-ab-muted">Guide</span> : null}
               {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
               <span className="text-ab-muted" aria-hidden>·</span>
               <span className="flex shrink-0 items-center gap-1 text-ab-muted"><span className="h-1.5 w-1.5 rounded-full" style={{ background: spInfo.badgeColor }} />{spInfo.name}</span>
