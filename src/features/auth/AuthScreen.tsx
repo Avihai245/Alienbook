@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff, CircleAlert, Mail, BrainCircuit, Fingerprint, MailCheck, X, Moon, Sun } from "lucide-react";
+import { Eye, EyeOff, CircleAlert, Mail, BrainCircuit, Fingerprint, MailCheck, X } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
 import { LineagePhoto } from "@/features/species/LineagePhoto";
@@ -40,7 +40,7 @@ export function AuthScreen() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const { user, profile, loading } = useAuth();
-  const [theme, setTheme] = useTheme();
+  useTheme(); // applies the saved theme; the switch itself lives inside the app
   const [mode, setMode] = useState<"login" | "signup" | "reset">(params.get("mode") === "signup" ? "signup" : "login");
   const [fullName, setFullName] = useState("");
   const [handle, setHandle] = useState("");
@@ -119,14 +119,9 @@ export function AuthScreen() {
 
   const heading = mode === "signup" ? "Join Alienbook" : mode === "reset" ? "Reset your password" : "Welcome back";
   const sub = mode === "signup" ? "Create your being and tune in to the collective." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to continue your transmission.";
-  const seg = (on: boolean) => `flex h-9 flex-1 items-center justify-center gap-1.5 px-3 text-[13px] font-semibold transition-colors ${on ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:text-ab-text"}`;
 
   return (
     <>
-      <div role="group" aria-label="Feed theme" className="fixed right-4 top-4 z-30 flex items-center border border-ab-line bg-ab-bg">
-        <button onClick={() => setTheme("dark")} aria-pressed={theme === "dark"} className={seg(theme === "dark")}><Moon className="h-4 w-4" />Black</button>
-        <button onClick={() => setTheme("light")} aria-pressed={theme === "light"} className={seg(theme === "light")}><Sun className="h-4 w-4" />White</button>
-      </div>
       {focusOpen ? <FocusLink email={email} onClose={() => setFocusOpen(false)} send={magicLink} /> : null}
       <main className="relative z-10 grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
         <BrandPanel />
