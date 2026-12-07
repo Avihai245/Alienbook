@@ -1,11 +1,12 @@
 "use client";
 // /beams — vertical short-video feed (design M:1455-1490, S:5239-5271) over REAL video transmissions.
 // The design's generated "kin" scene beams, fake counts and canned insights are intentionally gone.
+import { queueView } from "@/lib/api-extra";
 import { compose } from "@/components/shell/compose-store";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Clapperboard, Heart, MessageCircle, Repeat2, Bookmark, Send, Volume2, VolumeX, Plus, Play } from "lucide-react";
+import { Clapperboard, Heart, MessageCircle, Repeat2, Bookmark, Send, Volume2, VolumeX, Plus, Play, Eye } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useFeed, useSentinel } from "@/features/feed/useFeed";
 import { emitPostPatched, onPostPatched } from "@/features/posts/events";
@@ -52,6 +53,7 @@ function FrequencyCard({ id, text, active }: { id: string; text: string; active:
   );
 }
 
+const beamViewed = new Set<string>();
 const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; muted: boolean; active: boolean }) {
   const router = useRouter();
   const now = useNow();
@@ -60,6 +62,12 @@ const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; 
   const [burst, setBurst] = useState(0);
   const [open, setOpen] = useState(false);
   const [paused, setPaused] = useState(false);
+  // A Beam counts as a view after 1.5 s on screen, once per session.
+  useEffect(() => {
+    if (!active || beamViewed.has(post.id)) return;
+    const t = setTimeout(() => { beamViewed.add(post.id); queueView(post.id); }, 1500);
+    return () => clearTimeout(t);
+  }, [active, post.id]);
   const vref = useRef<HTMLVideoElement>(null);
   const video = post.media_urls.find(isVideoUrl);
   const a = post.author;
@@ -147,6 +155,7 @@ const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; 
           <button onClick={() => react("transmit")} aria-label={reposted ? "Undo repost" : "Repost"} aria-pressed={reposted} className={rail}><span className={disc}><Repeat2 className={`h-6 w-6 ${reposted ? "text-[#00ba7c]" : ""}`} strokeWidth={2} /></span>{compact(post.counts.transmit) || "0"}</button>
           <button onClick={() => react("codex")} aria-label={saved ? "Remove bookmark" : "Bookmark"} aria-pressed={saved} className={rail}><span className={disc}><Bookmark className={`h-6 w-6 ${saved ? "text-[#d3f82b]" : ""}`} fill={saved ? "#d3f82b" : "none"} strokeWidth={2} /></span>Save</button>
           <button onClick={share} aria-label="Share" className={rail}><span className={disc}><Send className="h-6 w-6" strokeWidth={2} /></span>Share</button>
+          <span aria-label={`${post.counts.views ?? 0} views`} className={rail}><span className={disc}><Eye className="h-6 w-6" strokeWidth={2} /></span>{compact(post.counts.views ?? 0) || "0"}</span>
         </div>
       </div>
     </section>

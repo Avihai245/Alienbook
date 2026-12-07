@@ -12,7 +12,20 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 export type Frequency = { posts: number; replies: number; given: number; received: number; replies_received: number; followers: number; karma: number; given_points: number; received_points: number; level_index: number };
 export const getFrequency = (handle?: string) => rpc<Frequency | null>("get_frequency", { _handle: handle ?? null });
 export const getBursts = () => rpc<Post[]>("get_bursts");
-export const recordViews = (ids: string[]) => rpc("record_post_views", { _ids: ids }).catch(() => undefined);
+// Signed-in beings count once per post per day; guests too, under a random visitor key kept in their browser.
+function visitorKey(): string | null {
+  try {
+    let k = localStorage.getItem("alienbook_visitor");
+    if (!k) { k = crypto.randomUUID(); localStorage.setItem("alienbook_visitor", k); }
+    return k;
+  } catch { return null; }
+}
+export const recordViews = async (ids: string[]) => {
+  const { data } = await supabase().auth.getSession();
+  if (data.session) return rpc("record_post_views", { _ids: ids }).catch(() => undefined);
+  const k = visitorKey();
+  return k ? rpc("record_guest_views", { _ids: ids, _visitor: k }).catch(() => undefined) : undefined;
+};
 export const speciesPopulation = () => rpc<Record<string, number>>("species_population");
 
 // Batches view records: cards call queueView(id); one RPC per ~2s flushes up to 50 ids.
