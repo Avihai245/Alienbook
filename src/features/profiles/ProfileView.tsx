@@ -1,4 +1,5 @@
 "use client";
+import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -24,18 +25,19 @@ import { supabase } from "@/lib/supabase/client";
 import type { FeedKind, ProfileView as PV } from "@/lib/types";
 import { EditProfileDialog } from "./EditProfileDialog";
 
-const TABS: { key: FeedKind; label: string }[] = [
+const TABS: { key: FeedKind | "creations"; label: string }[] = [
   { key: "profile_posts", label: "Posts" },
   { key: "profile_replies", label: "Replies" },
   { key: "profile_media", label: "Media" },
   { key: "profile_likes", label: "Likes" },
+  { key: "creations", label: "Creations" },
 ];
 
 export function ProfileScreen({ handle }: { handle: string }) {
   const router = useRouter();
   const { user, refreshProfile } = useAuth();
   const [p, setP] = useState<PV | null | undefined>(undefined);
-  const [tab, setTab] = useState<FeedKind>("profile_posts");
+  const [tab, setTab] = useState<FeedKind | "creations">("profile_posts");
   const [menu, setMenu] = useState(false);
   const [dialog, setDialog] = useState<null | "edit" | "block" | "report">(null);
   const [karma, setKarma] = useState<number | null>(null);
@@ -70,7 +72,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
   useEffect(() => { if (p) getFrequency(p.handle).then((f) => setKarma(f?.karma ?? null)).catch(() => undefined); }, [p?.handle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canView = !!p && p.viewer.can_view_posts && !p.viewer.blocked;
-  const feed = useFeed(tab, { target: p?.handle, enabled: !!p && canView });
+  const feed = useFeed(tab === "creations" ? "profile_posts" : tab, { target: p?.handle, enabled: !!p && canView && tab !== "creations" });
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
 
   if (failed && !p) {
@@ -199,7 +201,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         </div>}
       </div>
       {limited ? <div className="mt-4 border-b border-ab-line" /> : <div role="tablist" className="mt-4 flex border-b border-ab-line">
-        {TABS.filter((t) => t.key !== "profile_likes" || me).map((t) => (
+        {TABS.filter((t) => (t.key !== "profile_likes" && t.key !== "creations") || me).map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${tab === t.key ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`}>
             {t.label}{tab === t.key ? <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
           </button>
@@ -209,6 +211,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         : restricted && !me ? <EmptyState title={p.account_status === "deactivated" ? "Account deactivated" : `Account ${p.account_status}`} body="Transmissions from this account aren't available." />
         : p.viewer.blocked ? <EmptyState title={`You blocked @${p.handle}`} body="Unblock to see their transmissions." />
         : !canView ? <EmptyState title="These transmissions are protected" body={p.viewer.requested ? `Your follow request is waiting for @${p.handle}'s approval.` : `Only approved followers can see @${p.handle}'s transmissions. Send a follow request to ask.`} />
+        : tab === "creations" && me ? <CreationsGallery />
         : (
           <>
             {feed.items.map((x) => <TransmissionCard key={x.id} post={x} />)}
