@@ -1,6 +1,6 @@
 import {
   Home, Search, Bell, MessageCircle, GraduationCap, Users, Clapperboard, ScanFace, Headphones, Rocket,
-  BadgeCheck, User, CircleEllipsis, Bookmark, CalendarDays, Orbit, ShieldCheck, LifeBuoy, BriefcaseBusiness, type LucideIcon,
+  BadgeCheck, User, CircleEllipsis, Bookmark, Gamepad2, CalendarDays, Orbit, ShieldCheck, LifeBuoy, BriefcaseBusiness, type LucideIcon,
 } from "lucide-react";
 
 export type NavGroup = "main" | "discover" | "create" | "grow";
@@ -22,6 +22,7 @@ export const NAV_V2: NavItem[] = [
   { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages", group: "main" },
   { to: "/ali", label: "Ali", icon: "ali", group: "main" },
   { to: "/beams", label: "Beams", icon: Clapperboard, group: "main" },
+  { to: "/games", label: "Games", icon: Gamepad2, group: "main" },
   { to: "/bookmarks", label: "Bookmarks", icon: Bookmark, group: "main" },
   { to: "/communities", label: "Communities", icon: Users, group: "discover" },
   { to: "/atlas", label: "Atlas", icon: Orbit, group: "discover" },
@@ -39,12 +40,13 @@ export const NAV_V2: NavItem[] = [
   { to: "/admin", label: "Admin", icon: ShieldCheck, staff: true, group: "grow" },
 ];
 
-// Mobile bottom bar, five icon tabs like X and Instagram. The profile lives behind the picture at the top left
+// Mobile bottom bar, icon tabs like X and Instagram. The profile lives behind the picture at the top left
 // (opens the drawer), notifications at the top right, and creating is a floating button.
 export const TABS: NavItem[] = [
   { to: "/feed", label: "Home", icon: Home, exact: true },
   { to: "/explore", label: "Explore", icon: Search },
   { to: "/beams", label: "Beams", icon: Clapperboard },
+  { to: "/games", label: "Games", icon: Gamepad2 },
   { to: "/ali", label: "Ali", icon: "ali" },
   { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages" },
 ];

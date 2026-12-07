@@ -1,0 +1,78 @@
+"use client";
+// A Wire story on Alienbook: the headline with its source, the conversation about it here, and related stories.
+// We show the headline and link to the publisher for the article itself.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ExternalLink, MessageSquarePlus } from "lucide-react";
+import { BackHeader } from "@/features/thread/PostDetail";
+import { TransmissionCard } from "@/features/posts/TransmissionCard";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { compose } from "@/components/shell/compose-store";
+import { supabase } from "@/lib/supabase/client";
+import { search } from "@/lib/api";
+import { formatRelative } from "@/lib/format";
+import type { Post } from "@/lib/types";
+
+type Item = { id: string; url: string; title: string; source: string; topic: string; published_at: string };
+const STOP = new Set(["the", "and", "for", "with", "from", "that", "this", "are", "was", "has", "have", "its", "new", "says", "after", "over", "into", "about", "what", "will", "could"]);
+const keywords = (t: string) => t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w)).slice(0, 3).join(" ");
+
+export function WireTopic({ id }: { id: string }) {
+  const { user } = useAuth();
+  const router = useRouter();
+  const [item, setItem] = useState<Item | null | undefined>(undefined);
+  const [more, setMore] = useState<Item[]>([]);
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  useEffect(() => {
+    let on = true;
+    (async () => {
+      if (!/^[0-9a-f-]{36}$/.test(id)) { setItem(null); return; }
+      const { data } = await supabase().from("wire_items").select("id,url,title,source,topic,published_at").eq("id", id).maybeSingle();
+      if (!on) return;
+      setItem((data as Item) ?? null);
+      if (!data) return;
+      const [rel, found] = await Promise.all([
+        supabase().from("wire_items").select("id,url,title,source,topic,published_at").eq("topic", data.topic).neq("id", id).order("published_at", { ascending: false }).limit(6),
+        search(keywords(data.title) || data.title.slice(0, 40), "posts", 10).catch(() => null),
+      ]);
+      if (!on) return;
+      setMore((rel.data ?? []) as Item[]);
+      setPosts(found?.posts ?? []);
+    })();
+    return () => { on = false; };
+  }, [id]);
+
+  if (item === undefined) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><div className="space-y-3 p-4"><div className="ab-skeleton h-24 rounded-2xl" /><div className="ab-skeleton h-40 rounded-2xl" /></div></main>;
+  if (!item) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><EmptyState title="This story has left the Wire" body="Headlines stay for three weeks." action="See what’s on the Wire now" href="/explore" /></main>;
+  const discuss = () => (user ? compose.open({ text: `${item.title}\n${item.url}\n\n` }) : router.push(`/auth?next=/wire/${item.id}`));
+  return (
+    <main className="min-h-screen border-ab-line md:border-x">
+      <BackHeader title="On the Wire" sub={item.source} />
+      <section className="border-b border-ab-line px-5 py-6 md:px-8">
+        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{item.topic} · {formatRelative(item.published_at)}</p>
+        <h1 className="mt-2 text-[26px] font-black leading-8 text-ab-text md:text-[30px] md:leading-9">{item.title}</h1>
+        <p className="mt-2 text-[14px] text-ab-muted">Reported by {item.source}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button onClick={discuss} className="inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><MessageSquarePlus className="h-5 w-5" />Discuss on Alienbook</button>
+          <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex h-11 items-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text">Read the full story at {item.source}<ExternalLink className="h-4 w-4" /></a>
+        </div>
+      </section>
+      <section>
+        <h2 className="px-5 pb-1 pt-5 text-[18px] font-extrabold text-ab-text md:px-8">What beings are saying</h2>
+        {posts === null ? <div className="p-4"><div className="ab-skeleton h-24 rounded-2xl" /></div>
+          : posts.length ? posts.map((p) => <TransmissionCard key={p.id} post={p} />)
+          : <p className="px-5 pb-6 pt-2 text-[15px] text-ab-muted md:px-8">No one has posted about this yet. Start the conversation.</p>}
+      </section>
+      {more.length ? (
+        <section className="border-t border-ab-line px-5 py-5 md:px-8">
+          <h2 className="text-[18px] font-extrabold text-ab-text">More on the Wire</h2>
+          <ul className="mt-2 divide-y divide-ab-line">{more.map((m) => (
+            <li key={m.id}><Link href={`/wire/${m.id}`} className="block py-3 hover:bg-ab-text/[0.03]"><span className="block text-[12px] text-ab-muted">{m.source} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span></Link></li>
+          ))}</ul>
+        </section>
+      ) : null}
+    </main>
+  );
+}
