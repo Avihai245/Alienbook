@@ -2,6 +2,7 @@
 // /sound — Sound Healing (port of SoundHealing.dc.html). Everything is synthesized live in the browser
 // with WebAudio; there are no listener counts or remote audio. Likes, recents and volume are this
 // device's preferences only.
+import { LivingMandala } from "./LivingMandala";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { Play, Pause, AudioLines, Heart, Shuffle, SkipBack, SkipForward, Repeat, Timer, ListMusic, Volume2, ChevronUp, ChevronDown, Headphones } from "lucide-react";
 import { SoundEngine, TRACKS, trackArt, trackColor, type Category, type Track } from "./sound-engine";
@@ -41,6 +42,7 @@ export function SoundHealing() {
   const [hour, setHour] = useState(12);
   const [err, setErr] = useState("");
   const track = byId(cur);
+  const level = useCallback(() => eng.current?.level() ?? 0.2, []);
 
   useEffect(() => {
     setLiked(ls("ab_sound_liked", [])); setRecent(ls("ab_sound_recent", [])); setVol(ls("ab_sound_vol", 70)); setHour(new Date().getHours());
@@ -247,7 +249,7 @@ export function SoundHealing() {
           <div className="relative mx-auto flex min-h-full w-full max-w-[1100px] flex-col gap-8 px-5 py-5 lg:flex-row lg:items-center lg:gap-14 lg:px-10">
             <div className="flex w-full flex-col lg:max-w-[520px]">
               <div className="flex items-center justify-between"><button autoFocus onClick={() => setOpen(false)} aria-label="Close player" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"><ChevronDown className="h-6 w-6" strokeWidth={2} /></button><p className="text-[12px] font-bold uppercase tracking-[0.18em] text-white/70">Now playing</p><span className="w-11" /></div>
-              <div className="mx-auto mt-4 aspect-square w-full max-w-[460px] rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,0.6)]" style={art(track)} />
+              <LivingMandala color={trackColor(track)} playing={playing} level={level} className="mx-auto mt-4 aspect-square w-full max-w-[460px] shadow-[0_30px_80px_rgba(0,0,0,0.6)]" />
               <div className="mt-6 flex items-start gap-3">
                 <div className="min-w-0 flex-1"><p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">{track.title}</p><p className="mt-1 text-[15px] text-white/70">{track.desc}</p><p className="mt-1 text-[13px] text-white/50">{track.hzLabel}</p></div>
                 <button onClick={like} aria-label={liked.includes(track.id) ? "Unlike" : "Like"} aria-pressed={liked.includes(track.id)} className={`flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 ${liked.includes(track.id) ? "text-[#1ed760]" : "text-white/80"}`}><Heart className="h-6 w-6" strokeWidth={2} fill={liked.includes(track.id) ? "currentColor" : "none"} /></button>

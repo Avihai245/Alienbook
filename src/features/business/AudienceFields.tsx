@@ -107,7 +107,7 @@ export function ReachEstimate({ business, value }: { business: string; value: Ta
         <>
           <p className="mt-1 text-[24px] font-extrabold leading-8 text-ab-text" data-testid="reach">{nf(r.reach)} <span className="text-[14px] font-semibold text-ab-muted">of {count(r.total, "being")}</span></p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-ab-text/[0.08]" role="img" aria-label={`${share}% of all beings`}><div className="h-full rounded-full bg-ab-accent" style={{ width: `${share}%` }} /></div>
-          <p className="mt-2 text-[12px] leading-4 text-ab-muted">Counted from established, active profiles right now and rounded to the nearest 10. Demo profiles and your own team are never included.{r.reach === 0 ? " Nobody matches — widen the audience." : ""}</p>
+          <p className="mt-2 text-[12px] leading-4 text-ab-muted">Counted from established, active profiles right now and rounded to the nearest 10. Guide profiles and your own team are never included.{r.reach === 0 ? " Nobody matches — widen the audience." : ""}</p>
         </>
       ) : <div className="ab-skeleton mt-2 h-8 w-40 rounded" />}
     </div>
