@@ -1,4 +1,5 @@
 "use client";
+import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, ShieldCheck, Activity, BadgeCheck, HandHeart, Inbox, TrendingUp, Check, Heart, Users, Hash, Radio, MessageCircle } from "lucide-react";
@@ -87,7 +88,10 @@ export function DiscoverHome() {
             <div className="absolute inset-0 rounded-full border border-white/10" />
             <div className="absolute inset-[13%] rounded-full border border-white/10" />
             <div className="absolute inset-[14%] rounded-full" style={{ background: "radial-gradient(circle, rgba(211,248,43,0.4), rgba(125,200,255,0.12) 45%, transparent 70%)", animation: "ab-glow 3.4s ease-in-out infinite" }} />
-            <div className="absolute inset-[30%] flex items-center justify-center rounded-full border-2 border-ab-accent/70 bg-black"><span className="text-[13px] font-bold uppercase tracking-[0.25em] text-ab-accent">Alienbook</span></div>
+            <div className="absolute inset-[28%] flex flex-col items-center justify-center rounded-full border border-ab-accent/60 bg-[radial-gradient(circle_at_50%_35%,rgba(211,248,43,0.28),rgba(139,92,246,0.18)_55%,rgba(10,10,10,0.85)_100%)] shadow-[0_0_70px_rgba(211,248,43,0.35),inset_0_0_30px_rgba(211,248,43,0.18)] backdrop-blur-md">
+              <AlienbookLogo size={64} className="drop-shadow-[0_0_18px_rgba(211,248,43,0.6)]" />
+              <span className="mt-1 text-[11px] font-extrabold uppercase tracking-[0.3em] text-white">Alienbook</span>
+            </div>
             <div className="absolute inset-0 motion-safe:animate-[ab-orbit_70s_linear_infinite]">
               {ORBIT.map((t, i) => (
                 <div key={t.key} className="absolute inset-0" style={{ transform: `rotate(${(360 / ORBIT.length) * i}deg)` }}>

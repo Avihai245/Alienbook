@@ -1,4 +1,5 @@
 "use client";
+import { PageGuide } from "./PageGuide";
 import { CreationDock } from "@/features/avatar/CreationDock";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -255,6 +256,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span>You&apos;re offline or the connection dropped. {user ? "You're still signed in — we'll reconnect automatically." : "We'll reconnect automatically."}</span>
             </div>
           ) : null}
+          <PageGuide />
           <div id="main" className="min-w-0 flex-1 animate-rise">{children}</div>
         </div>
       </div>
