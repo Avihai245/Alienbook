@@ -61,7 +61,7 @@ export const portraitJobs = {
 };
 
 /** Start a portrait (photo) or a scene (uses the current portrait when no photo is given). Returns at once. */
-export async function startPortrait(opts: { photo?: Blob | null; species: SpeciesKey; aura: string; kind?: "portrait" | "scene"; scene?: string }): Promise<PortraitJob> {
+export async function startPortrait(opts: { photo?: Blob | null; species: SpeciesKey; aura: string; kind?: "portrait" | "scene"; scene?: string; vibe?: string; format?: string }): Promise<PortraitJob> {
   const { data: s } = await supabase().auth.getSession();
   const token = s.session?.access_token;
   if (!token) throw fail(MESSAGES.auth);
@@ -69,7 +69,7 @@ export async function startPortrait(opts: { photo?: Blob | null; species: Specie
   if (opts.photo) { body.append("photo", opts.photo, "photo.jpg"); body.append("consent", "self"); }
   body.append("species", opts.species);
   body.append("aura", opts.aura);
-  if (opts.kind === "scene") { body.append("kind", "scene"); body.append("scene", opts.scene ?? ""); }
+  if (opts.kind === "scene") { body.append("kind", "scene"); body.append("scene", opts.scene ?? ""); if (opts.vibe) body.append("vibe", opts.vibe); if (opts.format) body.append("format", opts.format); }
   let res: Response | null = null;
   for (let attempt = 0; attempt < 2 && !res; attempt++) {
     res = await fetch(`${env.supabaseUrl}/functions/v1/species-portrait`, { method: "POST", headers: { Authorization: `Bearer ${token}`, apikey: env.supabaseAnonKey }, body }).catch(() => null);
@@ -120,9 +120,3 @@ export const SCENES: { id: string; label: string; hint: string }[] = [
   { id: "stage", label: "Sound healing", hint: "Singing bowls aglow" },
 ];
 
-/** Kits: three scenes made in one tap, ready to post together like a photo carousel. */
-export const KITS: { id: string; label: string; hint: string; scenes: [string, string, string] }[] = [
-  { id: "earth", label: "Ancient Earth", hint: "Giza · crystal temple · ancient forest", scenes: ["giza", "temple", "forest"] },
-  { id: "stars", label: "Among the stars", hint: "Starship · deep space · galactic council", scenes: ["starship", "cosmos", "council"] },
-  { id: "night", label: "Night on Earth", hint: "Glowing ocean · full moon · city of light", scenes: ["ocean", "moon", "city"] },
-];

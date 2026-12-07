@@ -7,6 +7,8 @@
 // the call returns 202 with the job id at once and the client follows portrait_jobs. kind=scene places the being's
 // current portrait (from our own storage only) into a preset scene.
 // Secrets: OPENAI_API_KEY (required), OPENAI_IMAGE_MODEL (optional, default gpt-image-2.5-sunburst), ALLOWED_ORIGINS.
+import { FORMATS, KITS, VIBES } from "./kits.ts";
+
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -90,13 +92,21 @@ const SCENES: Record<string, string> = {
   stage: "on stage at a sound-healing gathering, singing bowls glowing, an audience of beings",
 };
 
-function scenePrompt(species: string, scene: string, aura: string) {
+/** "giza" (single scene) or "giza.1" (shot 1 of the giza kit) to the scene description, or null. */
+function sceneText(scene: string): string | null {
+  const m = scene.match(/^([a-z]{2,20})\.([0-2])$/);
+  if (m) return KITS.find((k) => k.id === m[1])?.shots[Number(m[2])]?.[1] ?? null;
+  return SCENES[scene] ?? null;
+}
+
+function scenePrompt(species: string, scene: string, aura: string, vibe: string) {
   return [
     `A real photograph of this exact character from the reference image, ${LOOKS[species]}, keeping the same face, features and identity.`,
-    `They are ${SCENES[scene]}.`,
+    `They are ${sceneText(scene)}.`,
+    VIBES[vibe] ? `Look: ${VIBES[vibe]}.` : "",
     `Looks like a living being photographed on location: true-to-life skin and materials, natural light, real depth of field, full-frame camera, 35mm lens, rich detail, vertical composition, three-quarter or full figure. A faint ${aura} glow around them.`,
     "Not an illustration, not CGI, not a cartoon. No text, no logos, no watermark.",
-  ].join(" ");
+  ].filter(Boolean).join(" ");
 }
 
 const json = (body: unknown, status: number, headers: Record<string, string>) => new Response(JSON.stringify(body), { status, headers });
@@ -123,7 +133,9 @@ Deno.serve(async (req) => {
   const consent = form.get("consent") === "self";
   const file = form.get("photo");
   if (!LOOKS[species]) return json({ error: "invalid species" }, 400, headers);
-  if (kind === "scene" && !SCENES[scene]) return json({ error: "invalid scene" }, 400, headers);
+  if (kind === "scene" && !sceneText(scene)) return json({ error: "invalid scene" }, 400, headers);
+  const vibe = String(form.get("vibe") ?? "");
+  const format = FORMATS[String(form.get("format") ?? "")] ? String(form.get("format")) : "portrait";
   let bytes: Uint8Array;
   if (file instanceof File && file.size > 0) {
     if (!consent) return json({ error: "consent" }, 400, headers);
@@ -165,9 +177,9 @@ Deno.serve(async (req) => {
       const call = (m: string, fidelity: boolean) => {
         const body = new FormData();
         body.append("model", m);
-        body.append("prompt", kind === "scene" ? scenePrompt(species, scene, aura) : promptFor(species, aura));
+        body.append("prompt", kind === "scene" ? scenePrompt(species, scene, aura, vibe) : promptFor(species, aura));
         body.append("image", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
-        body.append("size", kind === "scene" ? "1024x1536" : "1024x1024");
+        body.append("size", kind === "scene" ? FORMATS[format].size : "1024x1024");
         body.append("quality", "high");
         if (fidelity) body.append("input_fidelity", "high");
         body.append("output_format", "jpeg");

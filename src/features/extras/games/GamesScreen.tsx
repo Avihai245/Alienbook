@@ -69,7 +69,7 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
   const bests = useAsync(() => (user ? myGameBests() : Promise.resolve({})), [user?.id]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
-  const [n, setN] = useState(12);
+  const [, setN] = useState(12);
   const feat = useMemo(() => featuredGame(), []);
   const filtered = GAMES.filter((g) => (cat === "all" || g.cat === cat) && (!q || (g.name + " " + g.desc).toLowerCase().includes(q.toLowerCase())));
   const pillars: [LucideIcon, string, string][] = [[Zap, "Reflex", "Train your reaction speed and hand-eye coordination."], [BrainCircuit, "Memory", "Hold patterns, sequences and lineages in mind."], [Eye, "Focus", "Track motion and decide fast. The eye wakes the brain."]];
@@ -96,7 +96,7 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
       </section>
       <div className="px-5 pb-2 pt-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><p className="text-[22px] font-extrabold leading-7 text-ab-text">All {GAMES.length} games</p><p className="text-[14px] text-ab-muted">{user ? "Tap any game to play. Your best scores are saved." : "Tap any game to play. Sign in to save your scores."}</p></div>
+          <div><p className="text-[22px] font-extrabold leading-7 text-ab-text">All {GAMES.length} games</p><p className="text-[14px] text-ab-muted">Two minutes a day trains memory, focus and reflexes. {user ? "Tap any game. Your best scores are saved." : "Tap any game. Sign in to save your scores."}</p></div>
           <label className="flex h-10 w-full items-center gap-2 rounded-full bg-ab-line px-4 focus-within:ring-1 focus-within:ring-ab-accent sm:w-[240px]">
             <Search className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2} /><span className="sr-only">Search games</span>
             <input value={q} onChange={(e) => { setQ(e.target.value); setN(12); }} placeholder="Search games" className="w-full bg-transparent text-[14px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
@@ -106,30 +106,25 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
           {["all", ...CATEGORIES].map((c) => <button key={c} aria-pressed={cat === c} onClick={() => { setCat(c); setN(12); }} className={chipCls(cat === c)}>{c === "all" ? `All ${GAMES.length}` : c}</button>)}
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 px-5 pb-8 pt-3 sm:grid-cols-2 xl:grid-cols-3">
-        {filtered.slice(0, n).map((g, i) => {
+      {/* Compact tiles so the whole arcade fits on one screen */}
+      <div className="grid grid-cols-3 gap-2.5 px-4 pb-8 pt-3 sm:grid-cols-4 lg:grid-cols-5">
+        {filtered.map((g) => {
           const I = ICONS[g.icon];
           const b = (bests.data as Record<string, { best: number }> | null)?.[g.key];
           return (
-            <button key={g.key} onClick={() => onPlay(g.key)} className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-ab-line bg-ab-surf text-left transition-colors hover:border-ab-accent">
-              <div className="relative aspect-[16/10] overflow-hidden bg-black">
-                {g.kind === "arcade" ? <div className="absolute inset-0 flex items-center justify-center"><div className="aspect-square h-full"><DemoGame game={g.key} demo /></div></div> : <GameCover game={COVER_OF[g.key] ?? "match"} />}
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                <span className="absolute left-3 top-3 font-mono text-[12px] font-bold tracking-widest text-white/70">{String(i + 1).padStart(2, "0")}</span>
-                <span className="absolute right-3 top-3 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-ab-ink">{g.cat}</span>
-                <span className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><Play className="h-5 w-5" strokeWidth={2.25} /></span>
-              </div>
-              <div className="p-4">
-                <p className="flex items-center gap-2 text-[19px] font-extrabold leading-6 text-ab-text"><I className="h-5 w-5 shrink-0 text-ab-ink" strokeWidth={1.75} /><span className="truncate">{g.name}</span></p>
-                <p className="mt-1 line-clamp-2 text-[14px] leading-5 text-ab-muted">{g.desc}</p>
-                <p className="mt-2 text-[12px] font-semibold text-ab-muted">{b ? `Best: ${formatScore(g, b.best)}` : "No score yet"}</p>
+            <button key={g.key} onClick={() => onPlay(g.key)} title={g.desc} className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-ab-line bg-ab-surf text-left transition-all hover:-translate-y-0.5 hover:border-ab-accent active:scale-[0.97]">
+              <div className="relative aspect-square overflow-hidden bg-black">
+                <GameCover game={COVER_OF[g.key] ?? "match"} />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
+                <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-ab-ink"><I className="h-4 w-4" strokeWidth={2} /></span>
+                {b ? <span className="absolute right-2 top-2 rounded-full bg-ab-accent px-1.5 py-0.5 text-[10px] font-bold text-ab-onaccent">{formatScore(g, b.best)}</span> : null}
+                <span className="absolute inset-x-2 bottom-2"><span className="block truncate text-[13px] font-extrabold leading-4 text-white sm:text-[14px]">{g.name}</span><span className="block truncate text-[10px] font-semibold uppercase tracking-wide text-white/65">{g.cat}</span></span>
               </div>
             </button>
           );
         })}
       </div>
       {filtered.length === 0 ? <p className="px-5 pb-8 text-center text-[15px] text-ab-muted">No games match.</p> : null}
-      {filtered.length > n ? <div className="flex justify-center px-5 pb-10"><button onClick={() => setN(n + 12)} className="h-11 rounded-full border border-ab-line2 px-7 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Show more ({filtered.length - n})</button></div> : null}
     </>
   );
 }

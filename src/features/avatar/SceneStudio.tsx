@@ -1,88 +1,111 @@
 "use client";
-// Scenes of you: the being's lineage portrait placed into ready-made moments (Giza at night, a starship deck, a
-// crystal temple…) to post or share. Built from their current picture on the server; runs in the background.
-import { useEffect, useState } from "react";
-import { ImageIcon, Loader2, Send, Sparkles } from "lucide-react";
+// Photo kits: themed shoots of three shots that place the being's lineage portrait into a scene. Browse by
+// category, open a kit to see its shots, choose a shape and a look, and create all three in one tap. Generation
+// runs in the background; results land in the creation dock and under "Your creations".
+import { useEffect, useMemo, useState } from "react";
+import { Check, ImageIcon, Loader2, Search, Send, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
 import { toast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase/client";
 import { env } from "@/lib/env";
-import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { SPECIES, type SpeciesKey } from "@/features/species/species";
-import { KITS, SCENES, portraitJobs, startPortrait } from "./portrait";
+import { portraitJobs, startPortrait } from "./portrait";
+import { FORMATS, KITS, KIT_CATS, VIBES, type Kit, type KitCat } from "./kits";
 import type { AppError } from "@/lib/errors";
 
 type Made = { id: string; kind: string; scene: string | null; image_url: string; species: SpeciesKey; created_at: string };
+const CAT_BG: Record<KitCat, string> = {
+  "Ancient Earth": "from-amber-500/35 via-orange-900/20", "Among the stars": "from-indigo-500/40 via-violet-900/20", Nature: "from-emerald-500/35 via-teal-900/20",
+  "Ritual and energy": "from-fuchsia-500/35 via-purple-900/20", "City and daily life": "from-sky-500/35 via-slate-900/20", "Home worlds": "from-cyan-400/35 via-blue-900/20", "Sky and seasons": "from-rose-400/35 via-rose-900/20",
+};
+const shotLabel = (scene: string | null) => { const m = scene?.match(/^([a-z]+)\.([0-2])$/); const kit = m ? KITS.find((k) => k.id === m[1]) : null; return kit && m ? `${kit.name} · ${kit.shots[Number(m[2])][0]}` : "Scene"; };
 
 export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: string }) {
   const { profile } = useAuth();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [cat, setCat] = useState<KitCat | "All">("All");
+  const [q, setQ] = useState("");
+  const [kit, setKit] = useState<Kit | null>(null);
+  const [format, setFormat] = useState("portrait");
+  const [vibe, setVibe] = useState("cinematic");
+  const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<Made[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const hasPortrait = !!profile?.avatar_url?.startsWith(`${env.supabaseUrl}/storage/v1/object/public/`);
-  const load = () => supabase().from("portrait_jobs").select("id,kind,scene,image_url,species,created_at").eq("status", "done").order("created_at", { ascending: false }).limit(24)
+  const load = () => supabase().from("portrait_jobs").select("id,kind,scene,image_url,species,created_at").eq("status", "done").order("created_at", { ascending: false }).limit(36)
     .then(({ data }) => setMade(((data ?? []) as Made[]).filter((m) => m.image_url)));
   useEffect(() => { if (profile) void load(); }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => portraitJobs.subscribe(() => { if (portraitJobs.list().some((j) => j.status === "done")) void load(); }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const make = async (scene: string) => {
-    setBusy(scene);
-    try { await startPortrait({ species, aura, kind: "scene", scene }); toast("Creating your scene ✦", "It runs in the background, so keep exploring. It'll appear in the corner."); }
-    catch (e) { toast.error("Couldn't start", (e as AppError).message); }
-    finally { setBusy(null); }
-  };
-
-  const makeKit = async (k: (typeof KITS)[number]) => {
-    setBusy(k.id);
+  const list = useMemo(() => KITS.filter((k) => (cat === "All" || k.cat === cat) && (!q.trim() || `${k.name} ${k.why} ${k.shots.map((s) => s[0]).join(" ")}`.toLowerCase().includes(q.trim().toLowerCase()))), [cat, q]);
+  const create = async () => {
+    if (!kit) return;
+    setBusy(true);
     try {
-      for (const scene of k.scenes) await startPortrait({ species, aura, kind: "scene", scene });
-      toast(`Creating your ${k.label} kit ✦`, "Three photos are on their way. Keep exploring: they appear in the corner and under Your creations.");
+      for (let i = 0; i < 3; i++) await startPortrait({ species, aura, kind: "scene", scene: `${kit.id}.${i}`, vibe, format });
+      toast(`Shooting “${kit.name}” ✦`, "Three photos are on their way. Keep exploring: they appear in the corner and below.");
+      setKit(null);
     } catch (e) { toast.error("Couldn't finish the kit", (e as AppError).message); }
-    finally { setBusy(null); }
+    finally { setBusy(false); }
   };
-  const latest3 = made.filter((m) => m.kind === "scene").slice(0, 3);
+  const chip = (on: boolean) => `h-8 shrink-0 rounded-full px-3.5 text-[13px] font-bold ${on ? "bg-ab-text text-ab-bg" : "border border-ab-line2 text-ab-muted hover:text-ab-text"}`;
 
   return (
-    <section className="mt-10">
-      <h2 className="flex items-center gap-2 text-[22px] font-extrabold text-ab-text"><Sparkles className="h-5 w-5 text-ab-ink" />Scenes of you</h2>
-      <p className="mt-1 text-[14px] text-ab-muted">Your {SPECIES[species].name} self in moments made for posting. Each scene uses one of today&apos;s creations.</p>
-      {!hasPortrait ? <p className="mt-3 rounded-2xl border border-dashed border-ab-line2 p-4 text-[14px] text-ab-muted">Transform your photo above and set it as your picture first. Scenes are built from it.</p> : null}
-      <h3 className="mt-5 text-[15px] font-bold text-ab-text">Photo kits · 3 photos in one tap</h3>
-      <ul className="mt-2 grid gap-2 sm:grid-cols-3">
-        {KITS.map((k) => (
+    <div className="mt-4">
+      {!hasPortrait ? <p className="mb-4 rounded-2xl border border-dashed border-ab-accent/60 bg-ab-accent/[0.06] p-4 text-[14px] text-ab-text">Finish step 2 first and set the result as your picture. Kits are built from that portrait, so every photo is you.</p> : null}
+      <label className="flex h-10 items-center gap-2 rounded-full border border-ab-line2 px-4 focus-within:border-ab-accent"><Search className="h-4 w-4 text-ab-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${KITS.length} kits`} aria-label="Search kits" className="h-full w-full bg-transparent text-[14px] text-ab-text placeholder:text-ab-muted focus:outline-none" /></label>
+      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{(["All", ...KIT_CATS] as const).map((c) => <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c} className={chip(cat === c)}>{c}</button>)}</div>
+      <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {list.map((k) => (
           <li key={k.id}>
-            <button disabled={!hasPortrait || !!busy} onClick={() => makeKit(k)} className="flex w-full items-center gap-3 rounded-2xl border border-ab-line2 bg-gradient-to-br from-violet-500/15 to-transparent p-3 text-left hover:border-ab-accent disabled:opacity-50">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ab-accent text-ab-onaccent">{busy === k.id ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}</span>
-              <span className="min-w-0"><span className="block text-[15px] font-extrabold text-ab-text">{k.label}</span><span className="block truncate text-[12px] text-ab-muted">{k.hint}</span></span>
+            <button onClick={() => setKit(k)} className={`group flex h-full w-full flex-col rounded-2xl border border-ab-line bg-gradient-to-br ${CAT_BG[k.cat]} to-transparent p-3 text-left transition-colors hover:border-ab-accent`}>
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-ab-muted">{k.cat}</span>
+              <span className="mt-1 text-[16px] font-extrabold leading-5 text-ab-text">{k.name}</span>
+              <span className="mt-0.5 text-[12px] text-ab-muted">{k.why}</span>
+              <span className="mt-2 flex flex-wrap gap-1">{k.shots.map((s, i) => <span key={i} className="rounded-full bg-ab-bg/60 px-2 py-0.5 text-[11px] font-semibold text-ab-text">{i + 1}. {s[0]}</span>)}</span>
             </button>
           </li>
         ))}
       </ul>
-      {latest3.length === 3 ? <button onClick={() => compose.open({ text: `${SPECIES[species].name} life ✦`, media: latest3.map((m) => m.image_url) })} className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-ab-accent px-4 text-[14px] font-bold text-ab-onaccent"><Send className="h-4 w-4" />Post my latest 3 as a carousel</button> : null}
-      <h3 className="mt-6 text-[15px] font-bold text-ab-text">Single scenes</h3>
-      <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {SCENES.map((s, i) => (
-          <li key={s.id}>
-            <button disabled={!hasPortrait || !!busy} onClick={() => make(s.id)} className="group relative block aspect-[3/4] w-full overflow-hidden rounded-2xl border border-ab-line text-left disabled:opacity-50">
-              <span className="absolute inset-0 opacity-80 transition-transform duration-500 group-hover:scale-105"><LineagePhoto species={(["pleiadian", "sirian", "arcturian", "lyran", "andromedan", "hathor", "anunnaki", "atlantean", "nordic", "venusian"] as SpeciesKey[])[i % 10]} /></span>
-              <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-              <span className="absolute inset-x-0 bottom-0 p-3"><span className="block text-[15px] font-extrabold text-white">{s.label}</span><span className="block text-[12px] text-white/75">{s.hint}</span></span>
-              {busy === s.id ? <span className="absolute inset-0 flex items-center justify-center bg-black/50"><Loader2 className="h-6 w-6 animate-spin text-white" /></span> : null}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {!list.length ? <p className="py-8 text-center text-[14px] text-ab-muted">No kit matches that search.</p> : null}
+
+      {kit ? (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={kit.name} onClick={() => !busy && setKit(null)}>
+          <div className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-t-3xl border border-ab-line bg-ab-bg p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-ab-ink">{kit.cat}</p><h3 className="text-[24px] font-black leading-7 text-ab-text">{kit.name}</h3><p className="mt-0.5 text-[14px] text-ab-muted">{kit.why} · as {SPECIES[species].name}</p></div>
+              <button onClick={() => setKit(null)} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-ab-text/[0.08]"><X className="h-5 w-5" /></button>
+            </div>
+            <ol className="mt-4 space-y-2">{kit.shots.map((s, i) => <li key={i} className="flex gap-3 rounded-xl border border-ab-line p-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ab-accent text-[12px] font-black text-ab-onaccent">{i + 1}</span><span><span className="block text-[14px] font-bold text-ab-text">{s[0]}</span><span className="block text-[13px] leading-5 text-ab-muted">You, {s[1]}.</span></span></li>)}</ol>
+            <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-muted">Shape</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">{Object.entries(FORMATS).map(([id, f]) => <button key={id} onClick={() => setFormat(id)} aria-pressed={format === id} className={chip(format === id)}>{f.label}</button>)}</div>
+            <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-muted">Look</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">{Object.keys(VIBES).map((v) => <button key={v} onClick={() => setVibe(v)} aria-pressed={vibe === v} className={`${chip(vibe === v)} capitalize`}>{v}</button>)}</div>
+            <button disabled={busy || !hasPortrait} onClick={create} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent disabled:opacity-50">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}{hasPortrait ? "Create these 3 photos" : "Make your portrait first (step 2)"}</button>
+            <p className="mt-2 text-center text-[12px] text-ab-muted">Uses 3 of your 12 daily creations. About a minute each, in the background.</p>
+          </div>
+        </div>
+      ) : null}
+
       {made.length ? (
         <>
-          <h3 className="mt-8 flex items-center gap-2 text-[16px] font-bold text-ab-text"><ImageIcon className="h-4 w-4" />Your creations</h3>
-          <ul className="mt-3 grid grid-cols-3 gap-2">{made.map((m) => (
-            <li key={m.id} className="group relative overflow-hidden rounded-xl">
-              <img src={m.image_url} alt="" loading="lazy" className="aspect-square w-full object-cover" />
-              <button onClick={() => compose.open({ text: `${m.kind === "scene" ? SCENES.find((s) => s.id === m.scene)?.label ?? "" : `My ${SPECIES[m.species]?.name ?? ""} self`} ✦`, media: [m.image_url] })} aria-label="Post this" className="absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow"><Send className="h-4 w-4" /></button>
-            </li>
-          ))}</ul>
+          <div className="mt-8 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-[16px] font-bold text-ab-text"><ImageIcon className="h-4 w-4" />Your creations</h3>
+            {picked.length ? <button onClick={() => { compose.open({ text: `${SPECIES[species].name} life ✦`, media: picked.slice(0, 4) }); setPicked([]); }} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ab-accent px-4 text-[13px] font-bold text-ab-onaccent"><Send className="h-4 w-4" />Post {picked.length} selected</button> : <span className="text-[12px] text-ab-muted">Tap photos to select up to 4, then post</span>}
+          </div>
+          <ul className="mt-3 grid grid-cols-3 gap-2">{made.map((m) => {
+            const on = picked.includes(m.image_url);
+            return (
+              <li key={m.id}>
+                <button onClick={() => setPicked((p) => (on ? p.filter((u) => u !== m.image_url) : p.length < 4 ? [...p, m.image_url] : p))} aria-pressed={on} title={m.kind === "scene" ? shotLabel(m.scene) : "Portrait"} className={`relative block w-full overflow-hidden rounded-xl ${on ? "ring-2 ring-ab-accent" : ""}`}>
+                  <img src={m.image_url} alt={m.kind === "scene" ? shotLabel(m.scene) : "Portrait"} loading="lazy" className="aspect-square w-full object-cover" />
+                  {on ? <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><Check className="h-4 w-4" strokeWidth={3} /></span> : null}
+                </button>
+              </li>
+            );
+          })}</ul>
         </>
       ) : null}
-    </section>
+    </div>
   );
 }
