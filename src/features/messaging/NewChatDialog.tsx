@@ -81,7 +81,7 @@ export function NewChatDialog({ myId, myHandle, onClose, onStarted }: { myId: st
           })}
           {people && people.length === 0 ? (
             <p className="px-4 py-4 text-[15px] text-ab-muted">
-              {err ?? (q.trim() ? "No beings found." : "Search for a being to start an encrypted chat.")} Demo profiles can&apos;t receive messages.
+              {err ?? (q.trim() ? "No beings found." : "Search for a being to start an encrypted chat.")} Guide profiles can&apos;t receive messages.
             </p>
           ) : null}
         </div>

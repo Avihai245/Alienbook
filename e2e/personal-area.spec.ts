@@ -447,7 +447,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   const demo = sql("select handle from profiles where is_demo and account_status = 'active' order by followers_count desc limit 1");
   if (demo) {
     await open(b, `/profile/${demo}`);
-    await expect(b.getByText("Demo being · automated")).toBeVisible({ timeout: 30_000 });
+    await expect(b.getByText("Guide · run by Alienbook")).toBeVisible({ timeout: 30_000 });
     await expect(b.getByRole("button", { name: `Message @${demo}` })).toHaveCount(0);
     await expect(b.getByRole("button", { name: /^(Follow|Following)$/ })).toBeVisible();
     await b.screenshot({ path: `${SHOTS}/profile-demo-1440.png` });

@@ -128,7 +128,7 @@ export function Onboarding() {
         {step === 4 ? (
           <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Tune in to a few beings</h1>
-            <p className="mt-2 text-[15px] text-ab-muted">Their transmissions will appear in your Following feed. Profiles marked Demo are automated.</p>
+            <p className="mt-2 text-[15px] text-ab-muted">Their transmissions will appear in your Following feed. Profiles marked Guide are run by Alienbook to show the way.</p>
             <ul className="mt-5">
               {who.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 border-b border-ab-line py-3">
