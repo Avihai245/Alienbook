@@ -24,6 +24,7 @@ const MESSAGES: Record<string, string> = {
   photo_refused: "This photo couldn't be transformed. Try a clear, well-lit photo of just your face.",
   consent: "Confirm that the photo is of you.",
   auth: "Sign in again to continue.",
+  credits: "Not enough credits for this creation. Collect your daily credits or earn more through karma on the Credits page.",
 };
 
 /** Resize to fit 1536 px and re-encode as JPEG (also strips EXIF/location data). */
@@ -79,6 +80,7 @@ export async function startPortrait(opts: { photo?: Blob | null; species: Specie
   if (!res.ok || !out.id) throw fail(MESSAGES[out.error ?? ""] ?? (out.error === "need_portrait" ? "Make your lineage portrait first: scenes are built from it." : "The transformation didn't start. Please try again."));
   const job: PortraitJob = { id: out.id, kind: opts.kind ?? "portrait", species: opts.species, scene: opts.scene ?? null, status: "pending", startedAt: Date.now() };
   portraitJobs.upsert(job);
+  void import("@/features/credits/credits").then((m) => m.refreshCredits());
   return job;
 }
 

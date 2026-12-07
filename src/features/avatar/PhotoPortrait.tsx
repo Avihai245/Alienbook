@@ -186,7 +186,7 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
             ) : null}
           </>
         )}
-        <p className="text-center text-[12px] text-ab-muted">{left} of {quota.limit} transformations left today</p>
+        <p className="text-center text-[12px] text-ab-muted">40 credits per transformation (refunded if it fails) · {left} of {quota.limit} creations left today</p>
         {onSkip ? <button type="button" onClick={onSkip} className="text-[14px] font-semibold text-ab-muted hover:text-ab-text">{skipLabel}</button> : null}
       </div>
     </div>

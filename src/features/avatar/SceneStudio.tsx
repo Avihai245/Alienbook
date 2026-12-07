@@ -93,7 +93,7 @@ export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: stri
             <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-muted">Look</p>
             <div className="mt-1.5 flex flex-wrap gap-2">{Object.keys(VIBES).map((v) => <button key={v} onClick={() => setVibe(v)} aria-pressed={vibe === v} className={`${chip(vibe === v)} capitalize`}>{v}</button>)}</div>
             <button disabled={busy || !hasPortrait} onClick={create} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent disabled:opacity-50">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}{hasPortrait ? "Create these 3 photos" : "Make your portrait first (step 2)"}</button>
-            <p className="mt-2 text-center text-[12px] text-ab-muted">Uses 3 of your 12 daily creations. About a minute each, in the background.</p>
+            <p className="mt-2 text-center text-[12px] text-ab-muted">60 credits for the three photos (refunded if one fails). About a minute each, in the background.</p>
           </div>
         </div>
       ) : null}
