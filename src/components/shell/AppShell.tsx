@@ -1,4 +1,5 @@
 "use client";
+import { CreditsBadge } from "@/features/credits/CreditsBadge";
 import { PageGuide } from "./PageGuide";
 import { CreationDock } from "@/features/avatar/CreationDock";
 import Link from "next/link";
@@ -203,7 +204,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link href={profile ? `/profile/${profile.handle}` : "/auth"} className="h-10 w-10 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></Link>
                   <button onClick={() => setDrawer(false)} aria-label="Close menu" className="flex h-11 w-11 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><X className="h-5 w-5" strokeWidth={2} /></button>
                 </div>
-                {profile ? <div className="px-5 pb-2"><p className="truncate text-[17px] font-bold text-ab-text">{profile.display_name}</p><p className="truncate text-[15px] text-ab-muted">@{profile.handle}</p></div> : null}
+                {profile ? <div className="px-5 pb-2"><p className="truncate text-[17px] font-bold text-ab-text">{profile.display_name}</p><p className="truncate text-[15px] text-ab-muted">@{profile.handle}</p><CreditsBadge className="mt-2" /></div> : null}
                 {(["main", "discover", "create", "grow"] as NavGroup[]).map((g) => {
                   const items = nav.filter((n) => (n.group ?? "grow") === g);
                   if (!items.length) return null;

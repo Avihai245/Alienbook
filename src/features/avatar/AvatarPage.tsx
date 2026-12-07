@@ -1,4 +1,5 @@
 "use client";
+import { CreditsBadge } from "@/features/credits/CreditsBadge";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -34,7 +35,7 @@ export function AvatarPage() {
       {tab === "photo" ? (
         <div className="mx-auto max-w-[620px] px-4 py-6">
           <h1 className="text-[26px] font-extrabold leading-8 tracking-[-0.02em] text-ab-text">Your avatar studio</h1>
-          <p className="mt-1 text-[15px] text-ab-text2">Three steps: choose your lineage, turn your photo into it, then shoot photo kits to post.</p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2"><p className="text-[15px] text-ab-text2">Three steps: choose your lineage, turn your photo into it, then shoot photo kits to post.</p><CreditsBadge /></div>
 
           <section className="mt-6 rounded-3xl border border-ab-line p-4">
             <StepTitle n={1} title="Your lineage" />

@@ -159,11 +159,12 @@ Deno.serve(async (req) => {
   if (!mime) return json({ error: "photo must be JPEG, PNG or WebP" }, 400, headers);
 
   // Claim a job (cap, kill switch, active account, species) — throws PT429 / PT503 / 42501.
-  const claim = await sb("/rest/v1/rpc/portrait_claim", { method: "POST", key: SERVICE, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _uid: uid, _species: species }) });
+  const claim = await sb("/rest/v1/rpc/portrait_claim", { method: "POST", key: SERVICE, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _uid: uid, _species: species, _kind: kind }) });
   if (!claim.ok) {
     const e = await claim.json().catch(() => ({}));
     const code = String((e as { code?: string }).code ?? "");
     if (code === "PT429") return json({ error: "daily_limit" }, 429, headers);
+    if (code === "PT402") return json({ error: "credits" }, 402, headers);
     if (code === "PT503") return json({ error: "unavailable" }, 503, headers);
     return json({ error: "not_allowed" }, 403, headers);
   }
