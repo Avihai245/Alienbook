@@ -95,6 +95,8 @@ html[data-theme="light"] { --ab-ali-lime: #1f1c33; --ab-ali-spark: #9a7a12; --ab
   transform: translate(-50%, 12%); animation: ab-arr-land 3.2s cubic-bezier(.2,.7,.2,1) .2s forwards; }
 .ab-arr-face { opacity: 0; animation: ab-arr-face 1.4s ease-out forwards, ab-arr-float 9s ease-in-out infinite; }
 .ab-arr-in { opacity: 0; animation: ab-arr-up .9s cubic-bezier(.2,.8,.2,1) forwards; }
+/* phones: lift the gathering clear of the words, keep only the nearer faces, leave room for the + button */
+@media (max-width: 767px) { .ab-arr-crowd { transform: translateY(-17%); } .ab-arr-far { display: none; } }
 @keyframes ab-arr-fade { to { opacity: 1; } }
 @keyframes ab-arr-drift { to { background-position: -640px 0; } }
 @keyframes ab-arr-rise { to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
