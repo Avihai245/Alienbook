@@ -22,7 +22,7 @@ export function ArrivalHero({ signedIn }: { signedIn: boolean }) {
       <div aria-hidden className="ab-arr-stars absolute inset-0" />
       <div aria-hidden className="ab-arr-stars ab-arr-stars-2 absolute inset-0" />
       {/* the world's dawn rising behind its horizon */}
-      <div aria-hidden className="ab-arr-dawn absolute left-1/2 top-[58%] h-[120%] w-[160%] -translate-x-1/2 rounded-[50%]" />
+      <div aria-hidden className="ab-arr-dawn absolute left-1/2 top-[56%] h-[120%] w-[170%] rounded-[50%]" />
       {/* the gathered beings */}
       <div aria-hidden className="absolute inset-0">
         {CROWD.map((c, i) => (
@@ -35,7 +35,7 @@ export function ArrivalHero({ signedIn }: { signedIn: boolean }) {
         ))}
       </div>
       {/* the planet itself, its rim catching the light */}
-      <div aria-hidden className="ab-arr-planet absolute left-1/2 top-[74%] h-[200%] w-[220%] -translate-x-1/2 rounded-[50%]" />
+      <div aria-hidden className="ab-arr-planet absolute left-1/2 top-[72%] h-[200%] w-[230%] rounded-[50%]" />
 
       <div className="relative z-10 mx-auto mt-auto flex w-full max-w-[680px] flex-col items-center px-6 pb-12 text-center md:pb-16">
         <p className="ab-arr-in text-[12px] font-bold uppercase tracking-[0.4em] text-white/60" style={{ animationDelay: "2.1s" }}>You’ve arrived</p>
