@@ -1,9 +1,9 @@
 "use client";
 import { WhatsInside } from "./WhatsInside";
-import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
+import { ArrivalHero } from "./ArrivalHero";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, ShieldCheck, Activity, BadgeCheck, HandHeart, Inbox, TrendingUp, Check, Heart, Users, Hash, Radio, MessageCircle } from "lucide-react";
+import { ArrowRight, HandHeart, Inbox, TrendingUp, Check, Heart, Users, Hash, Radio, MessageCircle } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { getFeed, getTrending, suggestBeings } from "@/lib/api";
@@ -22,7 +22,6 @@ import { SkyNow } from "@/features/sky/SkyNow";
 import { UpcomingGatherings } from "@/features/gatherings/UpcomingGatherings";
 
 const section = "border-b border-ab-line px-5 py-12 sm:px-8";
-const ORBIT = TRIBES.filter((t) => ["pleiadian", "reptilian", "grey", "lyran", "arcturian", "anunnaki", "blue_avian", "mantis"].includes(t.key));
 
 /**
  * The design's Discover home (M:707-891), rebuilt on real data only: trending hashtags and frequencies,
@@ -48,7 +47,7 @@ export function DiscoverHome() {
     if (user) getFrequency().then(setFreq).catch(() => setFreq(null)); else setFreq(null);
   }, [user]);
 
-  const cta = user ? { href: "/feed", label: "Enter my world" } : { href: "/auth?mode=signup", label: "Step through the gate" };
+  const cta = user ? { href: "/feed", label: "Go to my feed" } : { href: "/auth?mode=signup", label: "Join free" };
   const steps = profile ? [
     { title: "Make your profile yours", body: "Add a bio and a picture, or keep your species avatar.", cta: "Edit profile", href: `/profile/${profile.handle}`, done: !!profile.bio && (!!profile.avatar_url || !!profile.species) },
     { title: "Follow a few beings", body: "Follow three beings and your Following feed comes alive.", cta: "Who to follow", href: "/follow", done: profile.following_count >= 3 },
@@ -58,67 +57,7 @@ export function DiscoverHome() {
 
   return (
     <div className="w-full">
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-ab-line" style={{ background: "#030405" }}>
-        <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 75% 45%, rgba(211,248,43,0.22), transparent 58%), radial-gradient(ellipse at 5% 100%, rgba(74,158,255,0.2), transparent 55%), radial-gradient(ellipse at 50% -10%, rgba(176,140,255,0.22), transparent 60%)" }} />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] opacity-50" style={{ backgroundImage: "linear-gradient(rgba(211,248,43,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(211,248,43,0.35) 1px, transparent 1px)", backgroundSize: "56px 56px", transform: "perspective(500px) rotateX(62deg)", transformOrigin: "bottom", animation: "ab-grid 3s linear infinite", maskImage: "linear-gradient(to top, #000, transparent 85%)", WebkitMaskImage: "linear-gradient(to top, #000, transparent 85%)" }} />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, #d3f82b, transparent)", animation: "ab-scan 5s ease-in-out infinite" }} />
-        <div className="relative grid items-center gap-10 px-5 pb-12 pt-12 sm:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:pb-16 lg:pt-16">
-          <div className="min-w-0">
-            <p className="mb-4 text-[12px] font-bold uppercase tracking-[0.32em] text-ab-accent">Alienbook · every being, every age</p>
-            <h2 className="text-[44px] font-extrabold leading-[0.98] tracking-[-0.045em] text-white sm:text-[76px]" style={{ textShadow: "0 0 60px rgba(211,248,43,0.25)", animation: "ab-rise .9s cubic-bezier(.2,.8,.2,1) both" }}>
-              The gate to<br /><span className="ab-grad-text-dark" style={{ backgroundSize: "200% 100%", animation: "ab-shimmer 5s linear infinite" }}>the new world.</span>
-            </h2>
-            <p className="mt-6 max-w-[520px] text-[18px] leading-7 text-white/75" style={{ textWrap: "pretty" }}>Every being, every lineage, every star and every age is welcome here. The history, the knowledge and the record of what we are learning, in one home where you belong from the moment you arrive.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={cta.href} className="inline-flex items-center gap-2 rounded-full bg-ab-accent px-7 py-3.5 text-[16px] font-bold text-ab-onaccent shadow-[0_0_40px_rgba(211,248,43,0.3)] transition-colors hover:bg-ab-accent-hover">{cta.label}<ArrowRight className="h-4 w-4" strokeWidth={2.5} /></Link>
-              {user ? <Link href="/karma" className="inline-flex items-center rounded-full border border-white/30 px-7 py-3.5 text-[16px] font-bold text-white transition-colors hover:bg-white/10">See your frequency</Link> : <Link href="/feed" className="inline-flex items-center rounded-full border border-white/30 px-7 py-3.5 text-[16px] font-bold text-white transition-colors hover:bg-white/10">Look around first</Link>}
-            </div>
-            <div className="mt-10 grid max-w-[520px] grid-cols-3 divide-x divide-white/15 rounded-2xl border border-white/15 bg-white/[0.03] backdrop-blur">
-              <div className="min-w-0 px-3 py-3.5 sm:px-4"><p className="truncate text-[17px] font-extrabold leading-8 text-white sm:text-[28px]">29</p><p className="text-[12px] text-white/60">lineages, one family</p></div>
-              <div className="min-w-0 px-3 py-3.5 sm:px-4"><p className="truncate text-[17px] font-extrabold leading-8 text-white sm:text-[28px]">1947→2027</p><p className="text-[12px] text-white/60">the record, in one place</p></div>
-              <div className="min-w-0 px-3 py-3.5 sm:px-4"><p className="truncate text-[17px] font-extrabold leading-8 text-white sm:text-[28px]">Home</p><p className="text-[12px] text-white/60">for every being</p></div>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-white/60">
-              <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-ab-accent" strokeWidth={2} />End-to-end encrypted chat</span>
-              <span className="flex items-center gap-1.5"><Activity className="h-4 w-4 text-ab-accent" strokeWidth={2} />Ranked by resonance, not ads</span>
-              <span className="flex items-center gap-1.5"><BadgeCheck className="h-4 w-4 text-ab-accent" strokeWidth={2} />No fake numbers</span>
-            </div>
-          </div>
-          <div className="relative mx-auto aspect-square w-full max-w-[420px]" aria-hidden>
-            <div className="absolute inset-[20%] rounded-full border border-ab-accent/60" style={{ animation: "ab-pulse-ring 3.2s ease-out infinite" }} />
-            <div className="absolute inset-0 rounded-full border border-white/10" />
-            <div className="absolute inset-[13%] rounded-full border border-white/10" />
-            <div className="absolute inset-[14%] rounded-full" style={{ background: "radial-gradient(circle, rgba(211,248,43,0.4), rgba(125,200,255,0.12) 45%, transparent 70%)", animation: "ab-glow 3.4s ease-in-out infinite" }} />
-            {/* The gate: an arch of light with the new world showing through it */}
-            <div className="absolute inset-x-[31%] bottom-[16%] top-[14%] overflow-hidden rounded-b-[14px] rounded-t-full border-2 border-ab-accent/80 shadow-[0_0_60px_rgba(211,248,43,0.45),inset_0_0_40px_rgba(211,248,43,0.35)]"
-              style={{ background: "radial-gradient(ellipse at 50% 85%, rgba(255,255,255,0.95), rgba(211,248,43,0.75) 18%, rgba(139,92,246,0.55) 45%, rgba(10,12,30,0.95) 80%)" }}>
-              <div className="absolute inset-0 opacity-80" style={{ backgroundImage: "radial-gradient(1px 1px at 20% 25%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 15%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 45% 40%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 80% 45%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 30% 55%, #fff 50%, transparent 51%)" }} />
-              <div className="absolute inset-x-0 top-[16%] flex flex-col items-center"><AlienbookLogo size={44} className="drop-shadow-[0_0_14px_rgba(211,248,43,0.8)]" /></div>
-              <div className="absolute inset-x-[-20%] bottom-0 h-1/2 motion-safe:animate-[ab-glow_3.4s_ease-in-out_infinite]" style={{ background: "radial-gradient(ellipse at 50% 100%, rgba(255,255,255,0.9), transparent 60%)" }} />
-            </div>
-            {/* Light spilling out of the gate onto the floor */}
-            <div className="absolute inset-x-[18%] bottom-[8%] h-[12%] rounded-[50%] blur-xl" style={{ background: "radial-gradient(ellipse, rgba(211,248,43,0.55), transparent 70%)" }} />
-            <span className="absolute inset-x-0 bottom-[2%] text-center text-[11px] font-extrabold uppercase tracking-[0.34em] text-white/80">The new world</span>
-            <div className="absolute inset-0 motion-safe:animate-[ab-orbit_70s_linear_infinite]">
-              {ORBIT.map((t, i) => (
-                <div key={t.key} className="absolute inset-0" style={{ transform: `rotate(${(360 / ORBIT.length) * i}deg)` }}>
-                  <div className="absolute left-1/2 top-[-4%] -translate-x-1/2" style={{ transform: `translateX(-50%) rotate(${-(360 / ORBIT.length) * i}deg)` }}>
-                    <div className="h-[58px] w-[58px] overflow-hidden rounded-full border-2 bg-black shadow-[0_0_24px_rgba(0,0,0,0.6)] motion-safe:animate-[ab-orbit-r_70s_linear_infinite] sm:h-[68px] sm:w-[68px]" style={{ borderColor: t.color }}>
-                      <BeingAvatar being={{ species: t.key, aura_color: t.color }} />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="relative overflow-hidden border-t border-white/10 bg-black/40 py-3 backdrop-blur" aria-hidden>
-          <div className="flex w-max gap-10 whitespace-nowrap font-mono text-[12px] font-semibold uppercase tracking-[0.25em] text-white/70" style={{ animation: "ab-marquee 40s linear infinite" }}>
-            {[0, 1].flatMap((k) => ["Every being welcome", "Every lineage, every age", "The history and the record", "Ranked by resonance, not ads", "Encrypted direct messages", "Guide profiles always labeled"].flatMap((w) => [<span key={`${k}${w}`}>{w}</span>, <span key={`${k}${w}*`} className="text-ab-accent">✦</span>]))}
-          </div>
-        </div>
-      </section>
+      <ArrivalHero signedIn={!!user} />
 
       <WhatsInside guest={!user} />
 
