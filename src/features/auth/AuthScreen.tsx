@@ -208,8 +208,8 @@ function BrandPanel() {
   return (
     <aside aria-hidden className="relative hidden overflow-hidden border-r border-ab-line lg:flex lg:flex-col lg:justify-center lg:px-14" style={{ background: "radial-gradient(ellipse at 30% 20%, rgba(211,248,43,0.16), transparent 55%), radial-gradient(ellipse at 80% 90%, rgba(122,92,255,0.22), transparent 60%), #030405" }}>
       <AlienbookWordmark size={64} />
-      <h2 className="mt-10 max-w-[520px] text-[54px] font-extrabold leading-[1.02] tracking-[-0.045em] text-white">The social network for <span className="ab-grad-text-dark">every being</span> in the universe.</h2>
-      <p className="mt-5 max-w-[460px] text-[17px] leading-7 text-white/70">29 lineages. One frequency. Become your cosmic self, learn in the Academy, talk with Ali, and find your tribe.</p>
+      <h2 className="mt-10 max-w-[520px] text-[54px] font-extrabold leading-[1.02] tracking-[-0.045em] text-white">The gate to <span className="ab-grad-text-dark">the new world.</span></h2>
+      <p className="mt-5 max-w-[460px] text-[17px] leading-7 text-white/70">Every being, every lineage, every age. Step through, become your cosmic self, and find the ones who have been waiting for you.</p>
       <div className="relative mt-12 h-[260px] w-[260px]">
         <div className="absolute inset-0 rounded-full border border-white/10" />
         <div className="absolute inset-[22%] flex items-center justify-center rounded-full border border-ab-accent/50 bg-black"><AlienbookLogo size={64} /></div>
