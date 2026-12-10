@@ -16,11 +16,12 @@ export type ArrivalFrame = {
 
 export function arrivalFrame(w: number, h: number, t: number): ArrivalFrame {
   const approach = easeOut((t - 0.8) / 2.7);
-  const rFinal = Math.max(60, Math.min(w * 0.27, h * 0.22));
+  const phone = w < 500;
+  const rFinal = Math.max(60, phone ? Math.min(w * 0.25, h * 0.19) : Math.min(w * 0.27, h * 0.22));
   const r = rFinal * (0.05 + 0.95 * approach);
   return {
     cx: w / 2,
-    cy: h * 0.31 + (1 - approach) * h * 0.05,
+    cy: h * (phone ? 0.29 : 0.31) + (1 - approach) * h * 0.05,
     r,
     rx: r * 1.62, ry: r * 0.34, tilt: -0.2,
     speed: 1 - smooth(0.3, 2.9, t),

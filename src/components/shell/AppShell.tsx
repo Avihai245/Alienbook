@@ -280,7 +280,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
       {/* Create (mobile): floating button above the tabs, as on X */}
-      {!hideFab && pathname !== "/ali" ? (
+      {!hideFab && pathname !== "/ali" && pathname !== "/explore" ? (
         <button onClick={openCompose} aria-label="Create" className="fixed bottom-[calc(70px+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-[0_6px_24px_rgba(211,248,43,0.4)] transition-transform active:scale-95 md:hidden">
           <Plus className="h-7 w-7" strokeWidth={2.5} />
         </button>
