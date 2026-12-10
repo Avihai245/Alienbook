@@ -88,23 +88,17 @@ html[data-theme="light"] { --ab-ali-lime: #1f1c33; --ab-ali-spark: #9a7a12; --ab
   radial-gradient(1px 1px at 74% 40%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 35% 42%, #eef 50%, transparent 51%);
   background-size: 640px 420px; opacity: 0; animation: ab-arr-fade 2.4s ease-out .2s forwards, ab-arr-drift 120s linear infinite; }
 .ab-arr-stars-2 { background-size: 380px 300px; background-position: 120px 60px; animation: ab-arr-fade 2.4s ease-out .6s forwards, ab-arr-drift 80s linear infinite reverse; }
-.ab-arr-dawn { background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.95) 0%, rgba(232,255,140,0.75) 6%, rgba(211,248,43,0.42) 14%, rgba(124,92,246,0.35) 30%, rgba(30,20,80,0.0) 55%);
-  opacity: 0; transform: translate(-50%, 18%) scale(.8); animation: ab-arr-rise 3s cubic-bezier(.2,.7,.2,1) .4s forwards; }
-.ab-arr-planet { background: radial-gradient(ellipse at 50% 0%, #0b1220 0%, #04060b 30%, #000 60%);
-  box-shadow: 0 -2px 0 rgba(232,255,160,0.9), 0 -10px 40px rgba(211,248,43,0.55), 0 -40px 120px rgba(124,92,246,0.45), inset 0 20px 60px rgba(211,248,43,0.18);
-  transform: translate(-50%, 12%); animation: ab-arr-land 3.2s cubic-bezier(.2,.7,.2,1) .2s forwards; }
-.ab-arr-face { opacity: 0; animation: ab-arr-face 1.4s ease-out forwards, ab-arr-float 9s ease-in-out infinite; }
 .ab-arr-in { opacity: 0; animation: ab-arr-up .9s cubic-bezier(.2,.8,.2,1) forwards; }
-/* phones: lift the gathering clear of the words, keep only the nearer faces, leave room for the + button */
-@media (max-width: 767px) { .ab-arr-crowd { transform: translateY(-17%); } .ab-arr-far { display: none; } }
+[data-nogl] .ab-arr-canvas { display: none; }
+.ab-arr-hud { opacity: 0; animation: ab-arr-fade 1.2s ease-out 2.6s forwards; }
+.ab-arr-live { animation: ab-arr-pulse 1.6s ease-in-out infinite; }
+.ab-arr-scan { opacity: 0; background: linear-gradient(90deg, transparent, rgba(211,248,43,.9) 30%, #fff 50%, rgba(211,248,43,.9) 70%, transparent);
+  box-shadow: 0 0 18px 2px rgba(211,248,43,.55); animation: ab-arr-scan 1.6s cubic-bezier(.4,0,.2,1) 2.9s forwards; }
+@keyframes ab-arr-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@keyframes ab-arr-scan { 0% { opacity: 0; top: 0; } 10% { opacity: 1; } 90% { opacity: .8; } 100% { opacity: 0; top: 100%; } }
 @keyframes ab-arr-fade { to { opacity: 1; } }
 @keyframes ab-arr-drift { to { background-position: -640px 0; } }
-@keyframes ab-arr-rise { to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
-@keyframes ab-arr-land { to { transform: translate(-50%, 0); } }
-@keyframes ab-arr-face { from { opacity: 0; margin-top: 24px; } to { opacity: var(--o, 1); margin-top: 0; } }
-@keyframes ab-arr-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
 @keyframes ab-arr-up { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .ab-arr-stars, .ab-arr-dawn, .ab-arr-planet, .ab-arr-face, .ab-arr-in { animation: none !important; opacity: 1; }
-  .ab-arr-dawn { transform: translate(-50%, 0); } .ab-arr-planet { transform: translate(-50%, 0); }
+  .ab-arr-stars, .ab-arr-in, .ab-arr-hud { animation: none !important; opacity: 1; } .ab-arr-scan { display: none; }
 }
