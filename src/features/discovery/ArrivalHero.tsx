@@ -121,7 +121,7 @@ export function ArrivalHero({ signedIn }: { signedIn: boolean }) {
   }, []);
 
   return (
-    <section ref={sectionRef} aria-label="Welcome" className="ab-arrival relative isolate flex min-h-[760px] flex-col overflow-hidden border-b border-ab-line bg-black md:min-h-[800px]">
+    <section ref={sectionRef} aria-label="Welcome" className="ab-arrival relative isolate flex min-h-[560px] flex-col overflow-hidden border-b border-ab-line bg-black md:min-h-[800px]">
       {/* fallback sky when WebGL is unavailable (shown under the canvas) */}
       <div aria-hidden className="ab-arr-stars absolute inset-0" />
       <canvas ref={canvasRef} aria-hidden className="ab-arr-canvas absolute inset-0 h-full w-full" />
@@ -154,7 +154,7 @@ export function ArrivalHero({ signedIn }: { signedIn: boolean }) {
       </div>
       <div aria-hidden className="ab-arr-scan pointer-events-none absolute inset-x-0 top-0 z-[4] h-px" />
 
-      <div className="relative z-10 mx-auto mt-auto flex w-full max-w-[680px] flex-col items-center px-6 pb-28 text-center md:pb-14">
+      <div className="relative z-10 mx-auto mt-auto flex w-full max-w-[680px] flex-col items-center px-6 pb-8 text-center md:pb-14">
         <p className="ab-arr-in font-mono text-[11px] font-bold uppercase tracking-[0.45em] text-ab-accent/80" style={{ animationDelay: "3.4s" }}>You’ve arrived</p>
         <h2 className="ab-arr-in mt-3 text-[46px] font-black leading-[1] tracking-[-0.04em] text-white sm:text-[68px]" style={{ animationDelay: "3.6s", textShadow: "0 0 60px rgba(120,170,255,0.35)" }}>Welcome home.</h2>
         <p className="ab-arr-in mt-4 max-w-[34ch] text-[17px] leading-7 text-white/75" style={{ animationDelay: "3.9s" }}>They’ve been waiting for you.</p>
