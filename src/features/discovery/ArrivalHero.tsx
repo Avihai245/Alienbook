@@ -36,7 +36,7 @@ export function ArrivalHero({ signedIn }: { signedIn: boolean }) {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const faceRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const distRef = useRef<HTMLSpanElement>(null);
+  const distRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current, canvas = canvasRef.current;
