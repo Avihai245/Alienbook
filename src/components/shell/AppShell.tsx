@@ -185,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="flex w-full min-w-0 flex-1 flex-col">
           {/* Mobile top bar */}
-          <header className="sticky top-0 z-30 flex h-[53px] items-center border-b border-ab-line bg-ab-bg/80 px-4 backdrop-blur-xl md:hidden">
+          <header className={`sticky top-0 z-30 h-[53px] items-center border-b border-ab-line bg-ab-bg/80 px-4 backdrop-blur-xl md:hidden ${pathname === "/beams" ? "hidden" : "flex"}`}>
             <button onClick={() => setDrawer(true)} aria-label={profile ? `Open menu for @${profile.handle}` : "Open menu"} className="-ml-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
               <span className="h-8 w-8 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></span>
             </button>
