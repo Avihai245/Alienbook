@@ -37,6 +37,12 @@
 @keyframes ab-wordin { 0% { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(6px); } 5% { opacity: 1; transform: none; filter: none; } 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes ab-drift { 0% { background-position: 0% 0%, 100% 100%, 0 0; } 100% { background-position: 100% 60%, 0% 20%, 0 0; } }
 @keyframes ab-prog { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+@keyframes ab-heart { 0% { transform: scale(.3) rotate(-12deg); opacity: 0 } 25% { transform: scale(1.15) rotate(-6deg); opacity: 1 } 45% { transform: scale(.95) rotate(-6deg) } 75% { transform: scale(1) rotate(-6deg); opacity: 1 } 100% { transform: translateY(-60px) scale(1.1) rotate(-6deg); opacity: 0 } }
+.ab-disc { animation: ab-disc 5s linear infinite; }
+@keyframes ab-disc { to { transform: rotate(360deg); } }
+.ab-marquee { padding-right: 2rem; animation: ab-marquee 9s linear 1s infinite; }
+@keyframes ab-marquee { 0%, 10% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .ab-disc, .ab-marquee { animation: none; } }
 @keyframes ab-pop { 0% { transform: scale(.6); opacity: 0 } 40% { transform: scale(1.05); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
 @keyframes ab-glow { 0%, 100% { filter: drop-shadow(0 0 18px rgba(211, 248, 43, .35)) } 50% { filter: drop-shadow(0 0 42px rgba(211, 248, 43, .75)) } }
 

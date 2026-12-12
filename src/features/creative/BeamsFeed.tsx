@@ -6,7 +6,7 @@ import { compose } from "@/components/shell/compose-store";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Clapperboard, Heart, MessageCircle, Repeat2, Bookmark, Send, Volume2, VolumeX, Plus, Play, Eye } from "lucide-react";
+import { Clapperboard, Heart, MessageCircle, Repeat2, Bookmark, Send, Volume2, VolumeX, Camera, Play, Eye, Music2, Type } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useFeed, useSentinel } from "@/features/feed/useFeed";
 import { emitPostPatched, onPostPatched } from "@/features/posts/events";
@@ -16,7 +16,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { toast } from "@/components/ui/toast";
 import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import { compact, formatRelative, useNow } from "@/lib/format";
-import { isVideoUrl, recordView, toggleReaction } from "@/lib/api";
+import { followUser, isVideoUrl, recordView, toggleReaction } from "@/lib/api";
 import { segments } from "@/lib/text";
 import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
@@ -54,12 +54,16 @@ function FrequencyCard({ id, text, active }: { id: string; text: string; active:
 }
 
 const beamViewed = new Set<string>();
-const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; muted: boolean; active: boolean }) {
+const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { post: Post; muted: boolean; active: boolean; showFollow: boolean }) {
   const router = useRouter();
   const now = useNow();
   const { user } = useAuth();
   const [post, setPost] = useState(initial);
-  const [burst, setBurst] = useState(0);
+  const [burst, setBurst] = useState<{ n: number; x: number; y: number } | null>(null);
+  const [followed, setFollowed] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const lastTap = useRef(0);
+  const down = useRef({ x: 0, y: 0 });
   const [open, setOpen] = useState(false);
   const [paused, setPaused] = useState(false);
   // A Beam counts as a view after 1.5 s on screen, once per session.
@@ -115,48 +119,80 @@ const Beam = memo(function Beam({ post: initial, muted, active }: { post: Post; 
   }
   const liked = !!post.viewer?.resonate, saved = !!post.viewer?.codex, reposted = !!post.viewer?.transmit;
   const long = post.content.length > 90 || post.content.split("\n").length > 2;
-  const rail = "flex flex-col items-center gap-1 text-[12px] font-semibold";
-  const disc = "flex h-11 w-11 items-center justify-center rounded-full bg-black/45 backdrop-blur transition-transform active:scale-90";
+  // Reels-style rail: bare icons with a soft shadow, numbers only when there is something to count.
+  const rail = "flex flex-col items-center gap-1 text-[12px] font-semibold [text-shadow:0_1px_3px_rgba(0,0,0,.6)] transition-transform active:scale-90";
+  const ico = "h-7 w-7 drop-shadow-[0_1px_3px_rgba(0,0,0,.55)]";
+  const n = (v: number | undefined) => (v ? compact(v) : "");
+  const isMe = !!user && a?.id === user.id;
+
+  // One tap pauses a video; a double tap anywhere likes it, with the heart where the finger was.
+  function onTap(e: React.PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest("a,button")) return;
+    if (Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y) > 10) return; // a swipe, not a tap
+    const now = Date.now(), r = e.currentTarget.getBoundingClientRect();
+    if (now - lastTap.current < 300) {
+      lastTap.current = 0;
+      setBurst({ n: now, x: e.clientX - r.left, y: e.clientY - r.top });
+      void react("resonate", true);
+    } else {
+      lastTap.current = now;
+      if (video) setTimeout(() => { if (lastTap.current === now) setPaused((x) => !x); }, 300);
+    }
+  }
+  async function follow() {
+    if (!requireAuth() || !a) return;
+    setFollowed(true);
+    try { await followUser(a.id); } catch (e) { setFollowed(false); toast.error("Couldn't follow", (e as AppError).message); }
+  }
 
   return (
     <section data-bid={post.id} aria-label={a ? `Beam by ${a.display_name}` : "Beam"} className="relative flex h-full w-full snap-start snap-always items-center justify-center">
-      <div className="relative h-full w-full max-w-[470px] overflow-hidden bg-black md:h-[calc(100%-24px)] md:rounded-2xl"
-        onDoubleClick={() => { setBurst((b) => b + 1); void react("resonate", true); }}>
+      <div className="relative h-full w-full max-w-[470px] select-none overflow-hidden bg-black md:h-[calc(100%-24px)] md:rounded-2xl" onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }} onPointerUp={onTap}>
         {!video ? <FrequencyCard id={post.id} text={cardText(post.content)} active={active} /> : null}
         {video ? (
           <video ref={vref} src={video} loop playsInline muted={muted} preload={active ? "auto" : "metadata"} className="absolute inset-0 h-full w-full object-cover"
-            onClick={() => setPaused((x) => !x)} aria-label="Beam video. Click to pause or play." />
+            onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(v.currentTime / v.duration); }} aria-label="Beam video. Tap to pause or play, double tap to like." />
         ) : null}
-        {paused && active ? <button onClick={() => setPaused(false)} aria-label="Play" className="absolute inset-0 m-auto flex h-16 w-16 items-center justify-center rounded-full bg-black/50 text-white"><Play className="h-8 w-8" fill="currentColor" /></button> : null}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/85 to-transparent" />
-        {burst ? <div key={burst} className="pointer-events-none absolute inset-0 flex items-center justify-center" style={{ animation: "ab-pop .7s ease-out both" }}><Heart className="h-28 w-28 text-[#ff4d6d]" fill="#ff4d6d" strokeWidth={0} /></div> : null}
+        {paused && active ? <span aria-hidden className="pointer-events-none absolute inset-0 m-auto flex h-20 w-20 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"><Play className="h-10 w-10 translate-x-0.5" fill="currentColor" strokeWidth={0} /></span> : null}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/50 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+        {burst ? (
+          <div key={burst.n} className="pointer-events-none absolute" style={{ left: burst.x - 56, top: burst.y - 56, animation: "ab-heart 0.9s ease-out both" }}>
+            <Heart className="h-28 w-28 text-[#ff3b5c] drop-shadow-[0_6px_20px_rgba(255,59,92,.5)]" fill="#ff3b5c" strokeWidth={0} />
+          </div>
+        ) : null}
 
-        <div className="absolute bottom-0 left-0 right-20 p-4 md:right-16">
+        <div className="absolute bottom-0 left-0 right-16 px-3.5 pb-4">
           <div className="flex items-center gap-2.5">
-            <Link href={a ? `/profile/${a.handle}` : "#"} className="block h-11 w-11 shrink-0 overflow-hidden rounded-full border-2" style={{ borderColor: color }} aria-label={a ? `@${a.handle}` : "Author"}><BeingAvatar being={a} /></Link>
-            <div className="min-w-0 flex-1">
-              <Link href={a ? `/profile/${a.handle}` : "#"} className="block truncate text-[16px] font-extrabold text-white hover:underline">{a?.display_name ?? "Unavailable"}{a?.is_demo ? <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider">Guide</span> : null}</Link>
-              <p className="truncate text-[12px] text-white/70">@{a?.handle ?? "unknown"} · {formatRelative(post.created_at, now)}</p>
-            </div>
+            <Link href={a ? `/profile/${a.handle}` : "#"} className="block h-8 w-8 shrink-0 overflow-hidden rounded-full ring-2" style={{ ["--tw-ring-color" as string]: color }} aria-label={a ? `@${a.handle}` : "Author"}><BeingAvatar being={a} /></Link>
+            <Link href={a ? `/profile/${a.handle}` : "#"} className="min-w-0 truncate text-[14px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">{a?.handle ?? "unknown"}</Link>
+            {a?.is_demo ? <span className="shrink-0 rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">Guide</span> : null}
+            {showFollow && a && !isMe ? (
+              <button onClick={follow} disabled={followed} className="shrink-0 rounded-lg border border-white/70 px-2.5 py-1 text-[13px] font-semibold text-white backdrop-blur-sm transition-colors enabled:hover:bg-white/15 disabled:border-white/30 disabled:text-white/60">{followed ? "Following" : "Follow"}</button>
+            ) : null}
           </div>
           {post.content && video ? (
-            <>
-              <p onClick={() => setOpen((o) => !o)} className={`mt-3 cursor-pointer text-[15px] leading-5 text-white ${open ? "" : "line-clamp-2"}`} style={{ whiteSpace: "pre-wrap" }}>
-                {segments(post.content).map((s, i) => <span key={i} className={s.kind === "hashtag" ? "font-semibold text-[#d3f82b]" : s.kind === "mention" ? "font-semibold" : undefined}>{s.text}</span>)}
-              </p>
-              {long ? <button onClick={() => setOpen((o) => !o)} className="text-[14px] font-bold text-white/75">{open ? "less" : "more"}</button> : null}
-            </>
+            <p onClick={() => setOpen((o) => !o)} className={`mt-2.5 cursor-pointer text-[14px] leading-[19px] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)] ${open ? "max-h-40 overflow-y-auto" : "line-clamp-2"}`} style={{ whiteSpace: "pre-wrap" }}>
+              {segments(post.content).map((sg, i) => <span key={i} className={sg.kind === "hashtag" ? "font-semibold text-[#d3f82b]" : sg.kind === "mention" ? "font-semibold" : undefined}>{sg.text}</span>)}
+              {long && !open ? <span className="font-semibold text-white/70"> … more</span> : null}
+            </p>
           ) : null}
+          <div className="mt-2.5 flex items-center gap-2 text-[12.5px] text-white/90">
+            <Music2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+            <span className="ab-marquee-wrap min-w-0 flex-1 overflow-hidden whitespace-nowrap"><span className={active ? "ab-marquee inline-block" : "inline-block"}>{video ? `Original audio · ${a?.display_name ?? "Alienbook"}` : `Frequency · ${a?.display_name ?? "Alienbook"}`} · {formatRelative(post.created_at, now)}</span></span>
+          </div>
         </div>
 
-        <div className="absolute bottom-24 right-3 flex flex-col items-center gap-4 text-white md:bottom-4">
-          <button onClick={() => react("resonate")} aria-label={liked ? "Unlike" : "Like"} aria-pressed={liked} className={rail}><span className={disc}><Heart className={`h-6 w-6 ${liked ? "text-[#ff4d6d]" : ""}`} fill={liked ? "#ff4d6d" : "none"} strokeWidth={2} /></span>{compact(post.counts.resonate) || "0"}</button>
-          <Link href={`/post/${post.id}`} aria-label="Comments" className={rail}><span className={disc}><MessageCircle className="h-6 w-6" strokeWidth={2} /></span>{compact(post.counts.replies) || "0"}</Link>
-          <button onClick={() => react("transmit")} aria-label={reposted ? "Undo repost" : "Repost"} aria-pressed={reposted} className={rail}><span className={disc}><Repeat2 className={`h-6 w-6 ${reposted ? "text-[#00ba7c]" : ""}`} strokeWidth={2} /></span>{compact(post.counts.transmit) || "0"}</button>
-          <button onClick={() => react("codex")} aria-label={saved ? "Remove bookmark" : "Bookmark"} aria-pressed={saved} className={rail}><span className={disc}><Bookmark className={`h-6 w-6 ${saved ? "text-[#d3f82b]" : ""}`} fill={saved ? "#d3f82b" : "none"} strokeWidth={2} /></span>Save</button>
-          <button onClick={share} aria-label="Share" className={rail}><span className={disc}><Send className="h-6 w-6" strokeWidth={2} /></span>Share</button>
-          <span aria-label={`${post.counts.views ?? 0} views`} className={rail}><span className={disc}><Eye className="h-6 w-6" strokeWidth={2} /></span>{compact(post.counts.views ?? 0) || "0"}</span>
+        <div className="absolute bottom-4 right-2 flex w-14 flex-col items-center gap-[18px] text-white">
+          <button onClick={() => react("resonate")} aria-label={liked ? "Unlike" : "Like"} aria-pressed={liked} className={rail}><Heart className={`${ico} ${liked ? "text-[#ff3b5c]" : ""}`} fill={liked ? "#ff3b5c" : "none"} strokeWidth={1.9} />{n(post.counts.resonate)}</button>
+          <Link href={`/post/${post.id}`} aria-label="Comments" className={rail}><MessageCircle className={`${ico} -scale-x-100`} strokeWidth={1.9} />{n(post.counts.replies)}</Link>
+          <button onClick={() => react("transmit")} aria-label={reposted ? "Undo repost" : "Repost"} aria-pressed={reposted} className={rail}><Repeat2 className={`${ico} ${reposted ? "text-[#00ba7c]" : ""}`} strokeWidth={1.9} />{n(post.counts.transmit)}</button>
+          <button onClick={share} aria-label="Share" className={rail}><Send className={ico} strokeWidth={1.9} /></button>
+          <button onClick={() => react("codex")} aria-label={saved ? "Remove bookmark" : "Save"} aria-pressed={saved} className={rail}><Bookmark className={`${ico} ${saved ? "text-[#d3f82b]" : ""}`} fill={saved ? "#d3f82b" : "none"} strokeWidth={1.9} /></button>
+          <span aria-label={`${post.counts.views ?? 0} views`} className={rail}><Eye className="h-6 w-6 drop-shadow-[0_1px_3px_rgba(0,0,0,.55)]" strokeWidth={1.9} />{n(post.counts.views)}</span>
+          <Link href={a ? `/profile/${a.handle}` : "#"} aria-label="Sound" className={`mt-1 block h-8 w-8 overflow-hidden rounded-full border-[3px] border-neutral-800 ring-1 ring-white/40 ${active ? "ab-disc" : ""}`}><BeingAvatar being={a} /></Link>
         </div>
+        {video ? <div aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-white/20"><div className="h-full bg-white" style={{ width: `${(progress * 100).toFixed(2)}%` }} /></div> : null}
       </div>
     </section>
   );
@@ -207,22 +243,22 @@ export function BeamsFeed() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const pill = (on: boolean) => `h-9 rounded-full px-4 text-[14px] font-bold transition-colors ${on ? "bg-white text-black" : "text-white/80 hover:bg-white/15"}`;
+  const pill = (on: boolean) => `relative py-1 text-[17px] font-extrabold tracking-[-0.01em] transition-colors [text-shadow:0_1px_4px_rgba(0,0,0,.5)] ${on ? "text-white after:absolute after:inset-x-1 after:-bottom-0.5 after:h-[2px] after:rounded-full after:bg-white" : "text-white/55 hover:text-white/80"}`;
   const empty = !src.loading && !cards.loading && !src.error && items.length === 0 && (src.done || tab === "following");
   const needsSignIn = tab === "following" && !user;
 
   return (
-    <main className="relative h-[calc(100dvh-106px)] overflow-hidden bg-black md:h-screen md:border-x md:border-ab-line">
+    <main className="relative h-[calc(100dvh-54px-env(safe-area-inset-bottom))] overflow-hidden bg-black md:h-screen md:border-x md:border-ab-line">
       <h1 className="sr-only">Beams</h1>
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 py-3">
-        <div role="tablist" aria-label="Beams feed" className="flex items-center gap-1">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-3 pt-[calc(10px+env(safe-area-inset-top))] [&>*]:pointer-events-auto">
+        <div role="tablist" aria-label="Beams feed" className="flex items-center gap-4 pl-1">
           <button role="tab" aria-selected={tab === "foryou"} onClick={() => setTab("foryou")} className={pill(tab === "foryou")}>For you</button>
           <button role="tab" aria-selected={tab === "following"} onClick={() => setTab("following")} className={pill(tab === "following")}>Following</button>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Mute"} aria-pressed={!muted} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/60">{muted ? <VolumeX className="h-5 w-5" strokeWidth={2} /> : <Volume2 className="h-5 w-5" strokeWidth={2} />}</button>
-          <button onClick={() => (user ? compose.open({ text: `\n\n#${CARD_TAG}` }) : undefined)} className={`h-10 items-center gap-1.5 rounded-full bg-white/15 px-4 text-[14px] font-bold text-white backdrop-blur hover:bg-white/25 ${user ? "flex" : "hidden"}`}>Card</button>
-          <Link href="/beams/create" className="flex h-10 items-center gap-1.5 rounded-full bg-ab-accent px-4 text-[14px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Plus className="h-4 w-4" strokeWidth={2.5} />Create</Link>
+        <div className="flex items-center gap-1 text-white">
+          <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Mute"} aria-pressed={!muted} className="flex h-10 w-10 items-center justify-center rounded-full drop-shadow-[0_1px_3px_rgba(0,0,0,.6)] hover:bg-white/10">{muted ? <VolumeX className="h-6 w-6" strokeWidth={1.9} /> : <Volume2 className="h-6 w-6" strokeWidth={1.9} />}</button>
+          {user ? <button onClick={() => compose.open({ text: `\n\n#${CARD_TAG}` })} aria-label="Make a frequency card" className="flex h-10 w-10 items-center justify-center rounded-full drop-shadow-[0_1px_3px_rgba(0,0,0,.6)] hover:bg-white/10"><Type className="h-6 w-6" strokeWidth={1.9} /></button> : null}
+          <Link href="/beams/create" aria-label="Create a beam" className="flex h-10 w-10 items-center justify-center rounded-full drop-shadow-[0_1px_3px_rgba(0,0,0,.6)] hover:bg-white/10"><Camera className="h-[26px] w-[26px]" strokeWidth={1.9} /></Link>
         </div>
       </div>
 
@@ -243,7 +279,7 @@ export function BeamsFeed() {
         </div>
       ) : (
         <div ref={scroller} className="ab-noscroll h-full snap-y snap-mandatory overflow-y-auto scroll-smooth">
-          {items.map((p) => <Beam key={p.id} post={p} muted={muted} active={active === p.id} />)}
+          {items.map((p) => <Beam key={p.id} post={p} muted={muted} active={active === p.id} showFollow={tab === "foryou"} />)}
           {!items.length && src.loading ? <div className="flex h-full items-center justify-center"><Spinner label="Loading beams" /></div> : null}
           <div ref={more} className="h-px w-full" />
           {items.length && src.loading ? <div className="flex justify-center py-6"><Spinner label="Loading more beams" /></div> : null}
