@@ -1,5 +1,7 @@
 "use client";
 import { DailySignal } from "@/features/daily/DailySignal";
+import { KnowledgeCard, QuestStrip, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
+import { useKnowledge } from "@/features/learn/knowledge";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, Flame, Clock, TrendingUp, Trophy, ChevronDown, Check, ArrowUp } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -48,6 +50,9 @@ export function FeedView({ initial }: { initial?: Post[] }) {
 
   const kind: FeedKind = tab === "following" && user ? "following" : sort;
   const feed = useFeed(kind, { enabled: !authLoading, initial: kind === "latest" ? initial : undefined });
+  // Knowledge cards join For you every 6 transmissions (things you have not read yet).
+  const knowledge = useFeedKnowledge(useKnowledge());
+  const kAt = (i: number) => (tab === "foryou" && i > 0 && i % 6 === 3 ? knowledge[Math.floor(i / 6) % Math.max(1, knowledge.length)] : undefined);
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
 
   // Realtime: the database broadcasts each new top-level public post on "feed:public" ({ id, author_id }).
@@ -123,6 +128,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             </div>
 
             <DailySignal />
+            <QuestStrip />
             <Composer variant="inline" />
             {tab === "foryou" && sort === "best" ? <TopicsRow /> : null}
 
@@ -139,6 +145,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               <Fragment key={p.id + (p.reposted_by?.handle ?? "")}>
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
                 {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
+                {kAt(i) ? <KnowledgeCard k={kAt(i)!} /> : null}
                 <TransmissionCard post={p} />
               </Fragment>
             ))}

@@ -21,6 +21,8 @@ import { segments } from "@/lib/text";
 import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
 import type { Post, ReactionType } from "@/lib/types";
+import { useKnowledge, type Knowledge } from "@/features/learn/knowledge";
+import { KnowledgeReel } from "@/features/learn/KnowledgeReel";
 
 const viewed = new Set<string>();
 
@@ -216,6 +218,13 @@ export function BeamsFeed() {
     while (v < vids.length || c < cs.length) { for (let k = 0; k < 2 && c < cs.length; k++) out.push(cs[c++]); if (v < vids.length) out.push(vids[v++]); }
     return out;
   }, [src.items, cards.items, tab]);
+  // Knowledge reels (a 60-second read with one question) join For you after every fourth beam.
+  const knowledge = useKnowledge();
+  const stream = useMemo(() => {
+    const out: ({ t: "p"; p: Post } | { t: "k"; k: Knowledge })[] = [];
+    items.forEach((p, i) => { out.push({ t: "p", p }); if (tab === "foryou" && knowledge.length && i % 4 === 3) out.push({ t: "k", k: knowledge[Math.floor(i / 4) % knowledge.length] }); });
+    return out;
+  }, [items, knowledge, tab]);
   const scroller = useRef<HTMLDivElement>(null);
   const more = useSentinel(useCallback(() => { void src.loadMore(); if (tab === "foryou" && !cards.done) void cards.loadMore(); }, [src, cards, tab]), (!src.done || (tab === "foryou" && !cards.done)) && !src.loading && !cards.loading && !src.error);
 
@@ -227,7 +236,7 @@ export function BeamsFeed() {
     }, { root, threshold: [0.6] });
     root.querySelectorAll("section[data-bid]").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [items]);
+  }, [stream]);
   useEffect(() => { if (!active && items[0]) setActive(items[0].id); }, [items, active]);
 
   // Keyboard: ↑/↓ (or j/k) step between beams, m toggles sound.
@@ -279,7 +288,9 @@ export function BeamsFeed() {
         </div>
       ) : (
         <div ref={scroller} className="ab-noscroll h-full snap-y snap-mandatory overflow-y-auto scroll-smooth">
-          {items.map((p) => <Beam key={p.id} post={p} muted={muted} active={active === p.id} showFollow={tab === "foryou"} />)}
+          {stream.map((x, i) => x.t === "p"
+            ? <Beam key={x.p.id} post={x.p} muted={muted} active={active === x.p.id} showFollow={tab === "foryou"} />
+            : <KnowledgeReel key={`k${i}:${x.k.ref}`} k={x.k} active={active === `k:${x.k.ref}`} />)}
           {!items.length && src.loading ? <div className="flex h-full items-center justify-center"><Spinner label="Loading beams" /></div> : null}
           <div ref={more} className="h-px w-full" />
           {items.length && src.loading ? <div className="flex justify-center py-6"><Spinner label="Loading more beams" /></div> : null}

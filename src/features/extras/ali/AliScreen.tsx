@@ -56,6 +56,11 @@ export function AliScreen() {
   const live = flag === true && !!user;
 
   useEffect(() => { if (hist.data) setMsgs(hist.data); }, [hist.data]);
+  // "Ask Ali about this" from a brief or lesson arrives as ?ask=…; it is placed in the box, never sent unasked.
+  useEffect(() => {
+    const ask = new URLSearchParams(window.location.search).get("ask");
+    if (ask) setText(ask.slice(0, 600));
+  }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs.length, busy]);
 
   const send = async (e?: FormEvent, preset?: string) => {

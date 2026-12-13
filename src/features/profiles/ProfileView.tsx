@@ -1,4 +1,5 @@
 "use client";
+import { SeekerBadge } from "@/features/learn/SeekerBadge";
 import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -189,6 +190,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         {limited ? null : <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] leading-5 text-ab-muted">
           <span className="rounded-full px-2 py-0.5 text-[13px] font-semibold" style={{ background: `${sp.badgeColor}22`, color: sp.badgeColor }}>{sp.emoji} {sp.name}</span>
           {lvl ? <Link href="/karma" className="rounded-full px-2 py-0.5 text-[13px] font-semibold" style={{ background: `${lvl.level.color}22`, color: lvl.level.color }}>{lvl.level.dim} · {lvl.level.name}</Link> : null}
+          <SeekerBadge handle={p.handle} />
           {p.location ? <span className="flex items-center gap-1"><MapPin className="h-[18px] w-[18px]" strokeWidth={1.75} />{p.location}</span> : null}
           {p.profile_link ? <a href={p.profile_link} target="_blank" rel="noopener noreferrer nofollow ugc" className="flex items-center gap-1 text-ab-ink hover:underline"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />{p.profile_link.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}</a> : null}
           {p.links?.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="flex items-center gap-1 text-ab-ink hover:underline"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />{l.label}</a>)}
