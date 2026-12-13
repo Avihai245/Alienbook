@@ -131,7 +131,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-[14px] font-semibold text-white">{compact(memberCount) || "0"} {memberCount === 1 ? "member" : "members"}</span>
-            <span className="text-[13px] text-white/60">{c.post_count != null ? `· ${pluralize(c.post_count, "post")} ` : ""}{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link>{c.owner.is_demo ? " (demo)" : ""}</> : null}</span>
+            <span className="text-[13px] text-white/60">{c.post_count != null ? `· ${pluralize(c.post_count, "post")} ` : ""}{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link>{c.owner.is_demo ? " · Guide" : ""}</> : null}</span>
             <span className="ml-auto flex gap-2">
               {join.state === "owner" ? <button onClick={() => setTab("moderation")} className="h-10 rounded-full border border-white/40 px-5 text-[14px] font-bold text-white hover:bg-white/10">Manage</button>
                 : join.state === "banned" ? <span className="flex h-10 items-center rounded-full border border-white/25 px-4 text-[13px] font-semibold text-white/70">You can&apos;t join this community</span>
@@ -259,7 +259,7 @@ function MembersPreview({ c, onAll }: { c: CommunityDetail; onAll: (() => void) 
       <div className="flex items-baseline justify-between"><p className="text-[16px] font-extrabold text-ab-text">Members</p>{onAll ? <button onClick={onAll} className="text-[13px] font-bold text-ab-ink hover:underline">See all</button> : null}</div>
       <div className="mt-3 flex flex-wrap gap-2">
         {m === null ? <Spinner size={5} /> : m.length === 0 ? <p className="text-[13px] text-ab-muted">No members yet.</p> : m.map((p) => (
-          <Link key={p.id} href={`/profile/${p.handle}`} title={`@${p.handle}${p.is_demo ? " (demo)" : ""}`} aria-label={`@${p.handle}`} className="h-10 w-10 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></Link>
+          <Link key={p.id} href={`/profile/${p.handle}`} title={`@${p.handle}${p.is_demo ? " · Guide" : ""}`} aria-label={`@${p.handle}`} className="h-10 w-10 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></Link>
         ))}
       </div>
     </div>
