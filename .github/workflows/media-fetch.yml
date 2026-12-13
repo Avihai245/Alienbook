@@ -14,10 +14,18 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           mkdir -p media && cd media
-          curl -fsSL -o vo2.mp3 "$VO"
-                    ls -la
+          g() { curl -fsSL -o "$1" "$2" || echo "failed $1"; }
+          g vo_signal.mp3 "https://elevenlabsusercontent.com/database/workspace/bfd631f244294d56b284d11d8a24b286/content_generation/gVZU3vJukqdHl7MJIQKh/kp9npQVZ98QhoyB29AxR/content.mp3?Expires=1797174000&KeyName=assets-cdn-key-1&Signature=quk_-p20NRwZvjX2lIoRqRjKqh4="
+          g vo_every.mp3 "https://elevenlabsusercontent.com/database/workspace/bfd631f244294d56b284d11d8a24b286/content_generation/zZn1M50FKTu4zt7X5vti/wWETCBPw9tyrKFYyfd7m/content.mp3?Expires=1797174000&KeyName=assets-cdn-key-1&Signature=TbdjKkhcZL3Rx0P6hguZsQ-ToYE="
+          g vo_story.mp3 "https://elevenlabsusercontent.com/database/workspace/bfd631f244294d56b284d11d8a24b286/content_generation/5mF2F8aVlXxL6ldpvzs8/jQwrrb0PYRPEKYgV8G9x/content.mp3?Expires=1797174000&KeyName=assets-cdn-key-1&Signature=dzp9ko3ags5mSJPQBig05uH6rOQ="
+          g sfx_glitch.wav "https://soundza.com/g/cmxltmlhn00ef08icb7y0e1sj"
+          g sfx_whoosh.wav "https://soundza.com/g/cmxltmw1q003q07l5zmbykd2l"
+          g sfx_boom.wav "https://soundza.com/g/cmxltmybk003v07l55wpy1unq"
+          g sfx_riser.wav "https://soundza.com/g/cmxltn24o004307l5smpyvnf8"
+          g sfx_signal.wav "https://soundza.com/g/cmxltn4m2004707l5d24s3cz2"
+          g music_beat.wav "https://soundza.com/g/cmxlto3ll004b07l55ovipdhc"
+          for k in grey mantis reptilian; do g face_$k.jpg "https://ubkpgylpykejjeserkev.supabase.co/storage/v1/object/public/brand/lineages/$k.jpg"; done
+          ls -la
           cd ..
           git config user.name "github-actions" && git config user.email "actions@github.com"
-          git add media && git commit -m "[media] promo voice v2" && git push
-        env:
-          VO: "https://elevenlabsusercontent.com/database/workspace/bfd631f244294d56b284d11d8a24b286/content_generation/XcX3FQbnROV40tYjqPep/qxVaYlYgl7Yt5OGnuUFF/content.mp3?Expires=1797174000&KeyName=assets-cdn-key-1&Signature=k2ipBTqDU39dXsDCt-NchZJiGog="
+          git add media && git commit -m "[media] promo set 3" && git push
