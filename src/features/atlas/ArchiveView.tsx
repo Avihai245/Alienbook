@@ -41,7 +41,7 @@ export function ArchiveView() {
           );
         })}
       </ul>
-      <p className="px-6 pb-8 text-[13px] leading-5 text-ab-muted">Every entry has a full Alienbook write-up, with the official host cited at the end. We don't re-upload footage. Saw something new from an official source? Add a Cosmic Note to the post that shares it.</p>
+      <p className="px-6 pb-8 text-[13px] leading-5 text-ab-muted">Every entry has a full Alienbook write-up, with the official host cited at the end. We don’t re-upload footage. Saw something new from an official source? Add a Cosmic Note to the post that shares it.</p>
     </main>
   );
 }
