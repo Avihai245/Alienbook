@@ -1,9 +1,11 @@
 "use client";
-// The Wire: what the world is saying right now about disclosure, space and frontier science. Headlines link to the
-// original source; "Discuss" opens the composer with the link so the conversation happens here.
+// The Wire: what the world is saying right now about disclosure, space and frontier science. Every headline opens
+// our own brief of the story inside Alienbook; "Discuss" opens the composer with that page.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ExternalLink, MessageSquarePlus, Radio } from "lucide-react";
+import { MessageSquarePlus, Radio } from "lucide-react";
+import { fetchBriefSummaries } from "@/features/briefs/brief";
+import { siteUrl } from "@/lib/site";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { env } from "@/lib/env";
@@ -36,13 +38,20 @@ export function Wire({ compact }: { compact?: boolean }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[] | null>(null);
   const [topic, setTopic] = useState<(typeof TOPICS)[number]["key"]>("all");
+  const [sums, setSums] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!items?.length || compact) return;
+    let on = true;
+    fetchBriefSummaries(items.map((i) => `wire:${i.id}`)).then((x) => on && setSums(x)).catch(() => {});
+    return () => { on = false; };
+  }, [items, compact]);
   useEffect(() => {
     let on = true;
     load().then(async (x) => { if (!on) return; setItems(x); if (await nudge(x)) { const y = await load(); if (on) setItems(y); } }).catch(() => on && setItems([]));
     return () => { on = false; };
   }, []);
   const list = (items ?? []).filter((i) => topic === "all" || i.topic === topic).slice(0, compact ? 5 : 12);
-  const discuss = (i: Item) => (user ? compose.open({ text: `${i.title}\n${i.url}\n\n${TAG[i.topic]} ` }) : router.push("/auth?next=/explore"));
+  const discuss = (i: Item) => (user ? compose.open({ text: `${i.title}\n${siteUrl()}/wire/${i.id}\n\n${TAG[i.topic]} ` }) : router.push("/auth?next=/explore"));
   if (items && !items.length) return null;
   return (
     <section aria-label="The Wire" className={compact ? "rounded-2xl border border-ab-line p-4" : "border-b border-ab-line px-5 py-10 sm:px-8"}>
@@ -56,9 +65,10 @@ export function Wire({ compact }: { compact?: boolean }) {
           <li key={i.id} className={compact ? "" : "rounded-2xl border border-ab-line p-4"}>
             <p className="text-[12px] text-ab-muted">{compact ? `${n + 1} · ` : ""}{i.source} · {formatRelative(i.published_at)}</p>
             <Link href={`/wire/${i.id}`} className={`mt-0.5 block font-bold text-ab-text hover:underline ${compact ? "line-clamp-2 text-[14px] leading-5" : "text-[16px] leading-6"}`}>{i.title}</Link>
+            {!compact && sums[`wire:${i.id}`] ? <p className="mt-1 line-clamp-3 text-[14px] leading-5 text-ab-muted">{sums[`wire:${i.id}`]}</p> : null}
             <div className="mt-1.5 flex items-center gap-3">
               <button onClick={() => discuss(i)} className="inline-flex items-center gap-1 text-[13px] font-bold text-ab-ink hover:underline"><MessageSquarePlus className="h-3.5 w-3.5" />Discuss</button>
-              {!compact ? <a href={i.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-[13px] text-ab-muted hover:text-ab-text">Read at the source<ExternalLink className="h-3 w-3" /></a> : null}
+              {!compact ? <Link href={`/wire/${i.id}`} className="text-[13px] font-semibold text-ab-muted hover:text-ab-text">Read the brief</Link> : null}
             </div>
           </li>
         ))}

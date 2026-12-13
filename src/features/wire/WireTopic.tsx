@@ -1,10 +1,13 @@
 "use client";
-// A Wire story on Alienbook: the headline with its source, the conversation about it here, and related stories.
-// We show the headline and link to the publisher for the article itself.
+// A Wire story on Alienbook: our own full brief of the story (written from public reporting, in our words), the
+// conversation about it here, and related stories. The publisher stays credited as a source at the end.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ExternalLink, MessageSquarePlus } from "lucide-react";
+import { MessageSquarePlus } from "lucide-react";
+import { BriefArticle, BriefPending } from "@/features/briefs/BriefArticle";
+import { fetchBrief, fetchBriefSummaries, type Brief } from "@/features/briefs/brief";
+import { siteUrl } from "@/lib/site";
 import { BackHeader } from "@/features/thread/PostDetail";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -25,6 +28,8 @@ export function WireTopic({ id }: { id: string }) {
   const [item, setItem] = useState<Item | null | undefined>(undefined);
   const [more, setMore] = useState<Item[]>([]);
   const [posts, setPosts] = useState<Post[] | null>(null);
+  const [brief, setBrief] = useState<Brief | null | undefined>(undefined);
+  const [sums, setSums] = useState<Record<string, string>>({});
   useEffect(() => {
     let on = true;
     (async () => {
@@ -33,12 +38,15 @@ export function WireTopic({ id }: { id: string }) {
       if (!on) return;
       setItem((data as Item) ?? null);
       if (!data) return;
-      const [rel, found] = await Promise.all([
+      const [rel, found, b] = await Promise.all([
         supabase().from("wire_items").select("id,url,title,source,topic,published_at").eq("topic", data.topic).neq("id", id).order("published_at", { ascending: false }).limit(6),
         search(keywords(data.title) || data.title.slice(0, 40), "posts", 10).catch(() => null),
+        fetchBrief(`wire:${id}`).catch(() => null),
       ]);
       if (!on) return;
+      setBrief(b);
       setMore((rel.data ?? []) as Item[]);
+      fetchBriefSummaries(((rel.data ?? []) as Item[]).map((m) => `wire:${m.id}`)).then((x) => on && setSums(x)).catch(() => {});
       setPosts(found?.posts ?? []);
     })();
     return () => { on = false; };
@@ -46,18 +54,23 @@ export function WireTopic({ id }: { id: string }) {
 
   if (item === undefined) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><div className="space-y-3 p-4"><div className="ab-skeleton h-24 rounded-2xl" /><div className="ab-skeleton h-40 rounded-2xl" /></div></main>;
   if (!item) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><EmptyState title="This story has left the Wire" body="Headlines stay for three weeks." action="See what’s on the Wire now" href="/explore" /></main>;
-  const discuss = () => (user ? compose.open({ text: `${item.title}\n${item.url}\n\n` }) : router.push(`/auth?next=/wire/${item.id}`));
+  const here = `${siteUrl()}/wire/${item.id}`;
+  const discuss = () => (user ? compose.open({ text: `${item.title}\n${here}\n\n` }) : router.push(`/auth?next=/wire/${item.id}`));
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title="On the Wire" sub={item.source} />
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
         <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{item.topic} · {formatRelative(item.published_at)}</p>
         <h1 className="mt-2 text-[26px] font-black leading-8 text-ab-text md:text-[30px] md:leading-9">{item.title}</h1>
-        <p className="mt-2 text-[14px] text-ab-muted">Reported by {item.source}</p>
+        <p className="mt-2 text-[14px] text-ab-muted">Alienbook brief · based on reporting by {item.source}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={discuss} className="inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><MessageSquarePlus className="h-5 w-5" />Discuss on Alienbook</button>
-          <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex h-11 items-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text">Read the full story at {item.source}<ExternalLink className="h-4 w-4" /></a>
         </div>
+      </section>
+      <section className="border-b border-ab-line pt-6">
+        {brief === undefined ? <div className="space-y-3 px-5 pb-6 md:px-8"><div className="ab-skeleton h-6 w-3/4 rounded" /><div className="ab-skeleton h-40 rounded-2xl" /></div>
+          : brief ? <BriefArticle brief={brief} discussText={`${brief.question ?? item.title}\n${here}\n\n`} discussNext={`/wire/${item.id}`} />
+          : <BriefPending />}
       </section>
       <section>
         <h2 className="px-5 pb-1 pt-5 text-[18px] font-extrabold text-ab-text md:px-8">What beings are saying</h2>
@@ -69,7 +82,7 @@ export function WireTopic({ id }: { id: string }) {
         <section className="border-t border-ab-line px-5 py-5 md:px-8">
           <h2 className="text-[18px] font-extrabold text-ab-text">More on the Wire</h2>
           <ul className="mt-2 divide-y divide-ab-line">{more.map((m) => (
-            <li key={m.id}><Link href={`/wire/${m.id}`} className="block py-3 hover:bg-ab-text/[0.03]"><span className="block text-[12px] text-ab-muted">{m.source} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span></Link></li>
+            <li key={m.id}><Link href={`/wire/${m.id}`} className="block py-3 hover:bg-ab-text/[0.03]"><span className="block text-[12px] text-ab-muted">{m.source} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span>{sums[`wire:${m.id}`] ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{sums[`wire:${m.id}`]}</span> : null}</Link></li>
           ))}</ul>
         </section>
       ) : null}

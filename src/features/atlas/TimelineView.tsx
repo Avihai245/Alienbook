@@ -1,7 +1,9 @@
 "use client";
 // The disclosure record, 1947 to now, filterable by era and by ledger.
 import { useMemo, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { timelineSlug } from "@/features/briefs/slug";
 import { BackHeader } from "@/features/thread/PostDetail";
 import { TIMELINE, TIMELINE_REVIEWED } from "./timeline";
 import { LedgerBadge, LEDGER } from "./Ledger";
@@ -33,9 +35,9 @@ export function TimelineView() {
             <span aria-hidden className={`relative z-10 mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-ab-bg ${e.kind === "documented" ? "bg-emerald-500" : "bg-sky-500"}`} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><time dateTime={e.date} className="text-[13px] font-bold text-ab-ink">{eventDate(e.date)}</time><LedgerBadge kind={e.kind} /></div>
-              <h2 className="mt-1 text-[17px] font-extrabold leading-6 text-ab-text">{e.title}</h2>
+              <h2 className="mt-1 text-[17px] font-extrabold leading-6 text-ab-text"><Link href={`/atlas/timeline/${timelineSlug(e)}`} className="hover:underline">{e.title}</Link></h2>
               <p className="mt-1 text-[15px] leading-6 text-ab-muted">{e.body}</p>
-              {e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-bold text-ab-ink hover:underline">Primary source<ExternalLink className="h-3 w-3" /></a> : null}
+              <Link href={`/atlas/timeline/${timelineSlug(e)}`} className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-bold text-ab-ink hover:underline">Read the full story<ArrowRight className="h-3 w-3" /></Link>
             </div>
           </li>
         ))}

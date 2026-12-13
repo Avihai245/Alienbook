@@ -1,7 +1,7 @@
 "use client";
 import { TranslateLink } from "./Translate";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
@@ -57,6 +57,7 @@ type Menu = null | "more" | "repost" | "share";
 export const TransmissionCard = memo(function TransmissionCard({ post: initial, showThreadLine, compactCard, onRemoved }: {
   post: Post; showThreadLine?: boolean; compactCard?: boolean; onRemoved?: (id: string) => void;
 }) {
+  const pathname = usePathname();
   const router = useRouter();
   const now = useNow();
   const { user } = useAuth();
@@ -340,6 +341,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 </div>
               ) : null}
               {post.link_url && !post.media_urls?.length ? (
+                pathname === `/post/${post.id}` ? (
                 <a href={post.link_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 block overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
                   {post.link_preview?.image_url ? <div className="aspect-[1.91/1] w-full bg-cover bg-center" style={{ backgroundImage: `url("${encodeURI(post.link_preview.image_url)}")` }} /> : null}
                   <div className="px-3 py-2">
@@ -348,6 +350,16 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                     {post.link_preview?.description ? <p className="line-clamp-2 text-[13px] text-ab-muted">{post.link_preview.description}</p> : null}
                   </div>
                 </a>
+                ) : (
+                <Link href={`/post/${post.id}`} onClick={(e) => e.stopPropagation()} className="mt-3 block overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
+                  {post.link_preview?.image_url ? <div className="aspect-[1.91/1] w-full bg-cover bg-center" style={{ backgroundImage: `url("${encodeURI(post.link_preview.image_url)}")` }} /> : null}
+                  <div className="px-3 py-2">
+                    <p className="truncate text-[13px] text-ab-muted">{safeHost(post.link_url)}{post.link_preview?.site_name && post.link_preview.site_name.toLowerCase() !== safeHost(post.link_url).toLowerCase() ? <span> · {post.link_preview.site_name}</span> : null}</p>
+                    {post.link_preview?.title ? <p className="truncate text-[15px] text-ab-text">{post.link_preview.title}</p> : null}
+                    {post.link_preview?.description ? <p className="line-clamp-2 text-[13px] text-ab-muted">{post.link_preview.description}</p> : null}
+                  </div>
+                </Link>
+                )
               ) : null}
               {post.quote ? <div className="mt-3"><QuotedPost post={post.quote as Post} /></div> : null}
               {post.poll ? <PollView post={post} onChange={(poll) => setPost((p) => ({ ...p, poll }))} /> : null}

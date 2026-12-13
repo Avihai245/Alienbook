@@ -10,6 +10,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { useRouter } from "next/navigation";
 import { DOSSIERS, dossierFor } from "./dossiers";
 import { LedgerBadge } from "./Ledger";
+import { ReadMarker } from "@/features/learn/LearnBlocks";
 
 function Block({ icon: Icon, title, children, ledger }: { icon: typeof Eye; title: string; children: React.ReactNode; ledger?: Parameters<typeof LedgerBadge>[0]["kind"] }) {
   return (
@@ -87,6 +88,7 @@ export function DossierView({ speciesKey }: { speciesKey: SpeciesKey }) {
         </section>
       ) : null}
       <Link href={`/atlas/${next.key}`} className="flex items-center justify-between px-5 py-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.03] md:px-8"><span className="text-ab-muted">Next dossier</span>{SPECIES[next.key].name} →</Link>
+    <ReadMarker refKey={`atlas:${speciesKey}`} />
     </main>
   );
 }
