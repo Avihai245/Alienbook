@@ -14,14 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           mkdir -p media && cd media
-          curl -fsSL -o vo.mp3 "$VO"
-          curl -fsSL -o music.wav "https://soundza.com/g/cmxlrsmnh001p08l3axl89qpv"
-          for k in pleiadian sirian arcturian lyran anunnaki andromedan hathor blue_avian; do
-            curl -fsSL -o face_$k.jpg "https://ubkpgylpykejjeserkev.supabase.co/storage/v1/object/public/brand/lineages/$k.jpg" || echo "missing $k"
-          done
-          ls -la
+          curl -fsSL -o vo2.mp3 "$VO"
+                    ls -la
           cd ..
           git config user.name "github-actions" && git config user.email "actions@github.com"
-          git add media && git commit -m "[media] promo media" && git push
+          git add media && git commit -m "[media] promo voice v2" && git push
         env:
-          VO: "https://elevenlabsusercontent.com/database/workspace/bfd631f244294d56b284d11d8a24b286/content_generation/Pqf3EwLQsTBqLMFdPtnZ/v4HeyZ9YbBbmYfQB7lyI/content.mp3?Expires=1797170400&KeyName=assets-cdn-key-1&Signature=EEaoFpy3ceaHF3oYy1IVVFEveis="
+          VO: "https://elevenlabsusercontent.com/database/workspace/bfd631f244294d56b284d11d8a24b286/content_generation/XcX3FQbnROV40tYjqPep/qxVaYlYgl7Yt5OGnuUFF/content.mp3?Expires=1797174000&KeyName=assets-cdn-key-1&Signature=k2ipBTqDU39dXsDCt-NchZJiGog="
