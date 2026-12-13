@@ -1,0 +1,132 @@
+// brief-writer — writes Alienbook's own briefs so every story, record and lesson can be read inside Alienbook.
+// Claims a few 'pending' rows from public.briefs, researches each with web search, and stores an original
+// write-up (summary, body, key points, a discussion question, citations). Never copies the source's text.
+// Called by pg_cron every 2 minutes while anything is pending; safe to call by anyone (it only drains the queue).
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const OPENAI_KEY = Deno.env.get("OPENAI_API_KEY") ?? Deno.env.get("OPEN AI") ?? Deno.env.get("OPEN_AI") ?? Deno.env.get("OPENAI_KEY") ?? "";
+const MODEL = Deno.env.get("OPENAI_TEXT_MODEL") ?? "gpt-6-luna";
+const MODELS = [...new Set([MODEL, "gpt-6-luna", "gpt-5.6-luna", "gpt-5-mini", "gpt-4o-mini"])];
+let goodModel = "";
+
+const sb = (path: string, init: RequestInit = {}) =>
+  fetch(`${SB_URL}${path}`, { ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+
+type Brief = { ref: string; kind: "wire" | "archive" | "timeline" | "lesson"; title: string; context: string | null; source_name: string | null; source_url: string | null };
+
+const QUIZ = `Quiz: exactly 3 multiple-choice questions that test understanding of what you wrote (not trivia from elsewhere), each with exactly 4 short options, the index (0-3) of the one correct option, and a one-sentence "why" explaining the answer. Make wrong options plausible. Vary the position of the correct answer.`;
+
+const TOPIC = `on_topic: true only if the piece is really about space, astronomy, UFOs/UAP, disclosure, ancient history or archaeology, myth and religion, consciousness, or frontier science. false if it only shares a word with those topics (for example a trade union or company named UFO). When false, still fill the other fields briefly.`;
+
+const RULES = `Rules you never break:
+- Write everything in your own words. Never copy a sentence from any source. At most one short quote (under 12 words), in quotation marks, credited.
+- Do not invent facts, numbers, names, dates or quotes. If something cannot be verified, say so plainly ("reports say", "it is claimed", "this has not been confirmed").
+- Keep claims and evidence apart. Mark tradition, testimony and speculation as such.
+- Neutral, clear, curious tone. Short paragraphs. No hype, no clickbait, no emojis.
+- Do not put links or citations inside the body text; list them only in sources.
+- English.`;
+
+function prompt(b: Brief) {
+  if (b.kind === "wire") {
+    return {
+      instructions: `You are the newsroom of Alienbook, a social network about space, disclosure, ancient history, consciousness and frontier science. You write short original briefs about news stories so readers can understand a story fully without leaving Alienbook. Research the story with web search first: find the original report and, where possible, one or two other reputable reports.\n${RULES}\nBody: 220 to 380 words, with these section headings each on its own line starting with "## ": "What happened", "Background", "What we know and don't", "Why it matters". Summary: one or two sentences, under 260 characters. Key points: exactly 3, each under 120 characters. Question: one open question to start a respectful discussion. Sources: 1 to 4 items with title and https url, the original report first.\n${QUIZ}\n${TOPIC}`,
+      input: `Headline: ${b.title}\nReported by: ${b.source_name ?? "unknown"}\nLink: ${b.source_url ?? "none"}\n${b.context ?? ""}`,
+    };
+  }
+  if (b.kind === "lesson") {
+    return {
+      instructions: `You write lessons for the Alienbook Academy. Each lesson keeps tradition and evidence side by side: what ancient texts, cultures or teachers say, and what history, archaeology or science can show. Research with web search to get facts, dates and names right.\n${RULES}\nBody: 480 to 680 words. Open with a vivid, factual first paragraph (no heading). Then 3 or 4 sections, each heading on its own line starting with "## ". End with a section whose heading starts "## Practice:" giving one simple thing to do, and a final line starting "*Question to carry:*". Summary: one sentence under 200 characters. Key points: exactly 3. Question: one discussion question. Sources: 2 to 5 reputable references (museums, universities, encyclopaedias, primary texts) with https urls.\n${QUIZ}`,
+      input: `Course and lesson:\n${b.context ?? ""}\nLesson title: ${b.title}`,
+    };
+  }
+  return {
+    instructions: `You write the Alienbook Atlas, an honest record of UFO/UAP disclosure history and the people, files and events in it. Every entry carries a ledger label: documented (official records), testimony (sworn or first-hand accounts), tradition, channelled, or hypothesis. Research the entry with web search, using official and reputable sources.\n${RULES}\nBody: 380 to 560 words, with headings each on its own line starting with "## ": "What it is", "What happened", "What the record shows", "What remains open", "Why it matters". Summary: one or two sentences under 260 characters. Key points: exactly 3. Question: one discussion question. Sources: 2 to 5 items with title and https url, official sources first.\n${QUIZ}`,
+    input: `Entry: ${b.title}\n${b.context ?? ""}\nOfficial source: ${b.source_name ?? ""} ${b.source_url ?? ""}`,
+  };
+}
+
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["on_topic", "summary", "body", "key_points", "question", "sources", "quiz"],
+  properties: {
+    on_topic: { type: "boolean" },
+    summary: { type: "string" },
+    body: { type: "string" },
+    key_points: { type: "array", items: { type: "string" } },
+    question: { type: "string" },
+    sources: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "url"], properties: { title: { type: "string" }, url: { type: "string" } } } },
+    quiz: { type: "array", items: { type: "object", additionalProperties: false, required: ["q", "options", "answer", "why"], properties: {
+      q: { type: "string" }, options: { type: "array", items: { type: "string" } }, answer: { type: "integer" }, why: { type: "string" } } } },
+  },
+};
+
+async function respond(body: Record<string, unknown>): Promise<Response> {
+  let last: Response | null = null;
+  for (const m of goodModel ? [goodModel] : MODELS) {
+    const r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(110_000),
+      body: JSON.stringify({ ...body, model: m }),
+    });
+    if (r.ok) { goodModel = m; return r; }
+    last = r;
+    const t = await r.clone().text().catch(() => "");
+    if (!(r.status === 404 || (r.status === 400 && /model/i.test(t)))) return r;
+  }
+  return last!;
+}
+
+function outputText(j: any): string {
+  if (typeof j.output_text === "string") return j.output_text;
+  for (const o of j.output ?? []) for (const c of o.content ?? []) if (c.type === "output_text" && c.text) return c.text;
+  return "";
+}
+
+const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
+
+async function write(b: Brief) {
+  const p = prompt(b);
+  const r = await respond({
+    instructions: p.instructions, input: p.input, tools: [{ type: "web_search" }], max_output_tokens: 4000,
+    text: { format: { type: "json_schema", name: "brief", strict: true, schema: SCHEMA } },
+  });
+  if (!r.ok) throw new Error(`openai ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const j = await r.json();
+  const d = JSON.parse(outputText(j));
+  if (b.kind === "wire" && d.on_topic === false) {
+    // Off-topic headline (shares a word only): remove it from the Wire; its brief goes with it.
+    await sb(`/rest/v1/wire_items?id=eq.${encodeURIComponent(b.ref.slice(5))}`, { method: "DELETE" });
+    return;
+  }
+  d.body = String(d.body ?? "").replace(/\s*\(\[[^\]]*\]\([^)]*\)\)/g, "").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1");
+  const words = String(d.body ?? "").split(/\s+/).filter(Boolean).length;
+  if (words < (b.kind === "wire" ? 140 : 250)) throw new Error(`too short (${words} words)`);
+  const sources = (Array.isArray(d.sources) ? d.sources : []).filter((s: any) => /^https:\/\//.test(String(s?.url ?? ""))).slice(0, 5)
+    .map((s: any) => ({ title: clip(s.title, 200), url: clip(s.url, 1000) }));
+  if (b.source_url && !sources.some((s: any) => s.url === b.source_url)) sources.unshift({ title: b.source_name ?? "Original report", url: b.source_url });
+  const patch = {
+    status: "done", summary: clip(d.summary, 600), body: clip(d.body, 12000),
+    key_points: (Array.isArray(d.key_points) ? d.key_points : []).slice(0, 4).map((k: unknown) => clip(k, 200)),
+    question: clip(d.question, 300), sources: sources.slice(0, 5), model: goodModel || MODEL, updated_at: new Date().toISOString(),
+    quiz: (Array.isArray(d.quiz) ? d.quiz : []).filter((x: any) => Array.isArray(x?.options) && x.options.length === 4 && Number.isInteger(x.answer) && x.answer >= 0 && x.answer < 4).slice(0, 3)
+      .map((x: any) => ({ q: clip(x.q, 240), options: x.options.map((o: unknown) => clip(o, 140)), answer: x.answer, why: clip(x.why, 300) })),
+  };
+  const u = await sb(`/rest/v1/briefs?ref=eq.${encodeURIComponent(b.ref)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+  if (!u.ok) throw new Error(`save ${u.status}: ${await u.text()}`);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok");
+  if (!OPENAI_KEY) return new Response(JSON.stringify({ error: "no key" }), { status: 500 });
+  const claimed = await sb("/rest/v1/rpc/claim_briefs", { method: "POST", body: JSON.stringify({ _n: 6 }) }).then((r) => r.json()).catch(() => []);
+  const rows: Brief[] = Array.isArray(claimed) ? claimed : [];
+  const results = await Promise.allSettled(rows.map((b) => write(b)));
+  const failed: string[] = [];
+  await Promise.all(results.map(async (res, i) => {
+    if (res.status === "rejected") {
+      failed.push(`${rows[i].ref}: ${String(res.reason).slice(0, 160)}`);
+      await sb(`/rest/v1/briefs?ref=eq.${encodeURIComponent(rows[i].ref)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "pending", updated_at: new Date().toISOString() }) });
+    }
+  }));
+  return new Response(JSON.stringify({ claimed: rows.length, done: rows.length - failed.length, failed }), { headers: { "Content-Type": "application/json" } });
+});

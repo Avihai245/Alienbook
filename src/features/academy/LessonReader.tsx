@@ -12,6 +12,7 @@ import type { AppError } from "@/lib/errors";
 import { paragraphs, takeaways, wordCount, readMinutes } from "./content";
 import { StudioPlayer, useStudioAudio } from "./StudioAudio";
 import { completeLesson, startCourse, uncompleteLesson } from "./api";
+import { recordLearning } from "@/features/learn/learning";
 import { Shell, useLinkedCommunity, useStart } from "./CoursePage";
 import { LessonFigure } from "./LessonFigure";
 import { ListenPill, NarrationPlayer, useNarration } from "./Narration";
@@ -159,6 +160,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
       }
       await completeLesson(user.id, c.id, L.id);
       setDone(true);
+      void recordLearning(`lesson:${c.id}:${L.id}`, "read");
       toast(next ? "Lesson complete" : "Course complete ✦", next ? `Next: ${next.title}` : `You finished ${c.title}.`);
       const text = reflection.trim();
       if (text) {

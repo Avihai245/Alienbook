@@ -4,7 +4,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import type { AppError } from "@/lib/errors";
 import { courseContent, type Lesson } from "./content";
-import { getAcademy, type AcademyChannel, type LessonProgress } from "./api";
+import { getAcademy, type AcademyChannel, type DbLesson, type LessonProgress } from "./api";
 
 export type Course = AcademyChannel & {
   lessons: Lesson[];
@@ -28,9 +28,9 @@ function tidyTeaser(t: string | null) {
   return (cut > 40 ? s.slice(0, cut) : s).replace(/[\s,;:—-]+$/, "") + "…";
 }
 
-export function toCourse(ch: AcademyChannel, progress: LessonProgress[]): Course {
+export function toCourse(ch: AcademyChannel, progress: LessonProgress[], dbLessons: DbLesson[] = []): Course {
   const content = courseContent(ch);
-  const lessons = content?.lessons ?? [];
+  const lessons: Lesson[] = content?.lessons ?? dbLessons.filter((l) => l.channel_id === ch.id).sort((a, b) => a.position - b.position).map((l) => ({ id: l.id, title: l.title, body: l.body, visual: null }));
   const keys = new Set(lessons.map((l) => l.id));
   const done = new Set(progress.filter((p) => p.channel_id === ch.id && keys.has(p.lesson_key)).map((p) => p.lesson_key));
   const sk = speciesKeyFromName(ch.species);
@@ -46,7 +46,7 @@ export function toCourse(ch: AcademyChannel, progress: LessonProgress[]): Course
 /** Catalog from the `channels` table plus the caller's unlocks and server-side lesson progress. */
 export function useAcademy() {
   const { user, loading: authLoading } = useAuth();
-  const [data, setData] = useState<{ channels: AcademyChannel[]; progress: LessonProgress[] } | null>(null);
+  const [data, setData] = useState<{ channels: AcademyChannel[]; progress: LessonProgress[]; dbLessons: DbLesson[] } | null>(null);
   const [error, setError] = useState<AppError | null>(null);
 
   const load = useCallback(async () => {
@@ -54,9 +54,9 @@ export function useAcademy() {
   }, []);
   useEffect(() => { if (!authLoading) void load(); }, [load, authLoading, user?.id]);
 
-  const courses = useMemo(() => (data ? data.channels.map((c) => toCourse(c, data.progress)) : null), [data]);
+  const courses = useMemo(() => (data ? data.channels.map((c) => toCourse(c, data.progress, data.dbLessons)) : null), [data]);
 
-  const patch = useCallback((fn: (d: { channels: AcademyChannel[]; progress: LessonProgress[] }) => { channels: AcademyChannel[]; progress: LessonProgress[] }) => {
+  const patch = useCallback((fn: (d: { channels: AcademyChannel[]; progress: LessonProgress[]; dbLessons: DbLesson[] }) => { channels: AcademyChannel[]; progress: LessonProgress[]; dbLessons: DbLesson[] }) => {
     setData((d) => (d ? fn(d) : d));
   }, []);
 

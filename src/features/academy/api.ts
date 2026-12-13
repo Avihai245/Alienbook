@@ -23,10 +23,19 @@ export type AcademyChannel = {
 };
 export type LessonProgress = { channel_id: string; lesson_key: string; completed_at: string };
 
-export async function getAcademy(): Promise<{ channels: AcademyChannel[]; progress: LessonProgress[] }> {
-  const { data, error } = await supabase().rpc("get_academy");
-  if (error) throw toAppError(error);
-  return data as { channels: AcademyChannel[]; progress: LessonProgress[] };
+export type DbLesson = { channel_id: string; id: string; title: string; body: string; position: number };
+
+export async function getAcademy(): Promise<{ channels: AcademyChannel[]; progress: LessonProgress[]; dbLessons: DbLesson[] }> {
+  const [acad, lessons] = await Promise.all([
+    supabase().rpc("get_academy"),
+    // Lessons written into public.briefs (kind 'lesson', ref 'lesson:<channel id>:<n>') for courses without bundled text.
+    supabase().from("briefs").select("ref,title,body,position").eq("kind", "lesson").order("position", { ascending: true }),
+  ]);
+  if (acad.error) throw toAppError(acad.error);
+  const dbLessons = ((lessons.data ?? []) as { ref: string; title: string; body: string | null; position: number | null }[])
+    .map((r) => { const [, channel_id, n] = r.ref.split(":"); return { channel_id, id: `db-${n}`, title: r.title, body: r.body ?? "", position: r.position ?? Number(n) }; })
+    .filter((l) => l.channel_id && l.body);
+  return { ...(acad.data as { channels: AcademyChannel[]; progress: LessonProgress[] }), dbLessons };
 }
 
 /** Existing mechanic: unlock_channel charges channels.price in Starseeds (0 for free courses). */
