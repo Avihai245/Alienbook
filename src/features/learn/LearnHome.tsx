@@ -9,6 +9,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { supabase } from "@/lib/supabase/client";
 import { DAILY_CAP, hrefFor, isDone, useLearning } from "./learning";
 import { PATHS, dayIndex } from "./paths";
+import { LineageLeague } from "./LineageLeague";
 
 type Pick = { ref: string; title: string; summary: string | null };
 
@@ -86,6 +87,8 @@ export function LearnHome() {
           })}
         </ul>
       </section>
+
+      <LineageLeague />
 
       <section className="px-5 py-6 md:px-8">
         <h2 className="text-[20px] font-extrabold text-ab-text">Paths</h2>

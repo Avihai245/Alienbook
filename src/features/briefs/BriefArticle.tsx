@@ -2,7 +2,9 @@
 // One brief, read inside Alienbook: the lead, key points, the full write-up, a question for the community, and the
 // sources at the end (small, for anyone who wants the original).
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { ExternalLink, MessageSquarePlus, Sparkles } from "lucide-react";
+import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
 import { blocks, hostOf, type Brief } from "./brief";
@@ -35,7 +37,10 @@ export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief
         <div className="mt-8 rounded-2xl border border-ab-accent/40 bg-ab-accent/[0.06] p-5">
           <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">Open question</p>
           <p className="mt-1.5 text-[18px] font-bold leading-6 text-ab-text">{brief.question}</p>
-          <button onClick={discuss} className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><MessageSquarePlus className="h-5 w-5" />Share your view</button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button onClick={discuss} className="inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><MessageSquarePlus className="h-5 w-5" />Share your view</button>
+            <Link href={`/ali?ask=${encodeURIComponent(`Tell me more about "${brief.title}". What is solid evidence here, and what is still open?`)}`} className="inline-flex h-11 items-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]"><AliGlyph size={22} />Ask Ali about this</Link>
+          </div>
         </div>
       ) : null}
       <footer className="mt-8 border-t border-ab-line pt-4">
