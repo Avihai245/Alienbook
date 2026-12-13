@@ -1,0 +1,25 @@
+# Temporary (approved by Avihai): fetch promo-video media as a build artifact. Branch is deleted after use.
+name: media-fetch
+on:
+  push:
+    branches: [claude/media-fetch]
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir media && cd media
+          curl -fsSL -o vo.mp3 "$VO"
+          curl -fsSL -o music.wav "https://soundza.com/g/cmxlrsmnh001p08l3axl89qpv"
+          for k in pleiadian sirian arcturian lyran anunnaki andromedan hathor blue_avian; do
+            curl -fsSL -o face_$k.jpg "https://ubkpgylpykejjeserkev.supabase.co/storage/v1/object/public/brand/lineages/$k.jpg" || echo "missing $k"
+          done
+          ls -la
+        env:
+          VO: "https://elevenlabsusercontent.com/database/workspace/bfd631f244294d56b284d11d8a24b286/content_generation/Pqf3EwLQsTBqLMFdPtnZ/v4HeyZ9YbBbmYfQB7lyI/content.mp3?Expires=1797170400&KeyName=assets-cdn-key-1&Signature=EEaoFpy3ceaHF3oYy1IVVFEveis="
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media
+          path: media
+          retention-days: 1
