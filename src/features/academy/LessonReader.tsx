@@ -202,7 +202,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
           <p aria-hidden className="mt-4 text-[72px] font-extrabold leading-[64px] tracking-[-0.05em] text-white/20">{num}</p>
           <h1 className="mt-1 text-[34px] font-extrabold leading-[40px] tracking-[-0.025em] text-white @xl:text-[42px] @xl:leading-[46px]">{L.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-white/70">
-            <span>{readMinutes(L.body)} min read</span><span>{words.toLocaleString("en-US")} words</span>{c.holder_handle ? <span>@{c.holder_handle}{c.holder?.is_demo ? " (demo)" : ""}</span> : null}
+            <span>{readMinutes(L.body)} min read</span><span>{words.toLocaleString("en-US")} words</span>{c.holder_handle ? <span>@{c.holder_handle}{c.holder?.is_demo ? " · Guide" : ""}</span> : null}
             {studio.available ? (
               <button type="button" onClick={studio.toggle} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-[13px] font-bold text-white backdrop-blur hover:bg-white/25">
                 <Headphones className="h-4 w-4" aria-hidden />{studio.playing ? "Pause" : "Listen · studio voice"}
