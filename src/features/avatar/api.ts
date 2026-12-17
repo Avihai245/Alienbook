@@ -1,4 +1,5 @@
 "use client";
+import { uuid } from "@/lib/uuid";
 // Avatar Studio data access: the being's saved design (public.avatars, RLS own-row write / public read)
 // and the exported portrait image (profile-images bucket, owner-only writes under <uid>/).
 import { supabase } from "@/lib/supabase/client";
@@ -68,7 +69,7 @@ export function configFromSaved(row: SavedAvatar): AvatarConfig | null {
 export async function uploadAvatarImage(userId: string, png: Blob): Promise<string> {
   if (png.type !== "image/png") throw toAppError({ code: "22023", message: "The portrait could not be encoded." });
   if (png.size > 10 * 1024 * 1024) throw toAppError({ code: "22023", message: "Files must be under 10 MB." });
-  const path = `${userId}/avatar-${crypto.randomUUID()}.png`;
+  const path = `${userId}/avatar-${uuid()}.png`;
   const bucket = supabase().storage.from("profile-images");
   const { error } = await bucket.upload(path, png, { contentType: "image/png", upsert: false, cacheControl: "31536000" });
   if (error) {

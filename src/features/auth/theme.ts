@@ -30,4 +30,4 @@ export function useTheme(): [Theme, (t: Theme) => void] {
 }
 
 // Inline, pre-hydration script: applies the saved theme before first paint (no flash).
-export const THEME_BOOT = `try{var t=localStorage.getItem("${KEY}");document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}`;
+export const THEME_BOOT = `try{if(localStorage.getItem("alienbook-auth"))document.documentElement.setAttribute("data-auth","1")}catch(e){}try{var t=localStorage.getItem("${KEY}");document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}`;

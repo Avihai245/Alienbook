@@ -1,4 +1,5 @@
 "use client";
+import { uuid } from "@/lib/uuid";
 import { supabase } from "@/lib/supabase/client";
 import { toAppError } from "@/lib/errors";
 import type { Post } from "@/lib/types";
@@ -16,7 +17,7 @@ export const getBursts = () => rpc<Post[]>("get_bursts");
 function visitorKey(): string | null {
   try {
     let k = localStorage.getItem("alienbook_visitor");
-    if (!k) { k = crypto.randomUUID(); localStorage.setItem("alienbook_visitor", k); }
+    if (!k) { k = uuid(); localStorage.setItem("alienbook_visitor", k); }
     return k;
   } catch { return null; }
 }

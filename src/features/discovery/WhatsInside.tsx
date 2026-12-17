@@ -13,7 +13,7 @@ const AREAS: { href: string; title: string; body: string; face: SpeciesKey }[] =
   { href: "/beams", title: "Beams", body: "Swipe frequency cards, questions and short videos.", face: "blue_avian" },
   { href: "/learn", title: "Learn & level up", body: "A daily quest, quick checks, streaks and a Lineage League. Learning raises your karma.", face: "arcturian" },
   { href: "/channels", title: "Academy", body: "16 courses: Egypt, the tablets, the faiths, the sky, the mind and raising your energy.", face: "hathor" },
-  { href: "/sound", title: "Sound Healing", body: "Tones for calm, sleep and focus, with a mandala to breathe with.", face: "sirian" },
+  { href: "/sound", title: "Breath & Sound", body: "Tones for calm, sleep and focus, with a mandala to breathe with.", face: "sirian" },
   { href: "/games", title: "Games", body: "Two-minute brain games and a leaderboard.", face: "grey" },
   { href: "/gatherings", title: "Gatherings", body: "Watch the sky together: meteor showers, the solstice, the supermoon.", face: "mantis" },
   { href: "/communities", title: "Communities", body: "A circle for every lineage and topic.", face: "lyran" },

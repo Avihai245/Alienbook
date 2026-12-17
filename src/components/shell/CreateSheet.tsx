@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { X, Image as ImageIcon, Clapperboard, ListTodo, Wand2, AudioLines, PenLine } from "lucide-react";
+import { X, Image as ImageIcon, Clapperboard, ListTodo, Wand2, PenLine } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose, createSheet, useCreateSheet } from "./compose-store";
@@ -17,7 +17,6 @@ export function CreateSheet() {
     { label: "Beam", sub: "Short video", icon: Clapperboard, on: () => router.push("/beams/create") },
     { label: "Poll", sub: "Ask the field", icon: ListTodo, on: () => compose.open({ poll: true }) },
     { label: "Editor", sub: "Filters, text, music", icon: Wand2, on: () => router.push("/create") },
-    { label: "Space", sub: "Live audio", icon: AudioLines, on: () => router.push("/spaces") },
     { label: "Text", sub: "Quick thought", icon: PenLine, on: () => compose.open() },
   ];
   return (

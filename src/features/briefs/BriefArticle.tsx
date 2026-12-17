@@ -44,7 +44,7 @@ export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief
         </div>
       ) : null}
       <footer className="mt-8 border-t border-ab-line pt-4">
-        <p className="flex items-center gap-1.5 text-[13px] text-ab-muted"><Sparkles className="h-3.5 w-3.5 text-ab-ink" />Written by the Alienbook newsroom from public sources, in our own words.</p>
+        <p className="flex items-start gap-1.5 text-[13px] leading-5 text-ab-muted"><Sparkles className="h-3.5 w-3.5 shrink-0 text-ab-ink" /><span>Written by the Alienbook newsroom with AI assistance, from the public sources below. <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link> · <Link href={`/support?topic=content&from=${encodeURIComponent(discussNext)}`} className="font-semibold text-ab-text hover:underline">Report a mistake</Link> · Updated {new Date(brief.updated_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span></p>
         {sources.length ? (
           <>
             <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-muted">Sources</p>

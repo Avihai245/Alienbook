@@ -10,7 +10,7 @@ import { SoundEngine, TRACKS, trackArt, trackColor, type Category, type Track } 
 const CATS: [Category, string, string][] = [
   ["lift", "Lift your mood", "For low, heavy days"], ["calm", "Calm and unwind", "Slow your breath and settle"], ["sleep", "Deep sleep", "Wind down for the night"],
   ["energy", "Raise your energy", "Wake up body and mind"], ["focus", "Focus and flow", "Study, work and create"], ["frequency", "Solfeggio frequencies", "The scale of ancient chant"],
-  ["chakra", "Chakra journey", "Seven centres, root to crown"], ["cosmic", "Cosmic healing chambers", "Lineage sound worlds"],
+  ["chakra", "Chakra journey", "Seven centres, root to crown"], ["cosmic", "Cosmic sound chambers", "Lineage sound worlds"],
 ];
 const MOODS: [Category, string, string, string][] = [
   ["lift", "Low or sad", "Lift me up", "linear-gradient(135deg,#f59e0b,#db2777)"], ["calm", "Stressed", "Calm me down", "linear-gradient(135deg,#0ea5e9,#4338ca)"],
@@ -148,7 +148,7 @@ export function SoundHealing() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/55 to-ab-bg" />
         <canvas ref={viz} aria-hidden className="absolute inset-0 h-full w-full opacity-80" />
         <div className="relative px-5 pb-8 pt-10 sm:px-8 sm:pt-14">
-          <p className="text-[12px] font-bold uppercase tracking-[0.22em] text-white/80">Sound Healing</p>
+          <p className="text-[12px] font-bold uppercase tracking-[0.22em] text-white/80">Breath &amp; Sound</p>
           <h1 className="mt-2 max-w-[620px] text-[40px] font-extrabold leading-[42px] tracking-[-0.035em] text-white sm:text-[56px] sm:leading-[58px]">{greeting}</h1>
           <p className="mt-3 max-w-[520px] text-[16px] leading-6 text-white/80">Healing frequencies, binaural beats and singing bowls, generated live on your device. Put on headphones for the full effect.</p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -208,7 +208,7 @@ export function SoundHealing() {
         );
       })}
 
-      <p className="px-6 pt-10 text-center text-[12px] text-ab-muted">Sound Healing supports relaxation and mood. It is not a medical treatment. If you are struggling, please also reach out to a professional or someone you trust.</p>
+      <p className="px-6 pt-10 text-center text-[12px] text-ab-muted">These sessions support relaxation and mood. It is not a medical treatment. If you are struggling, please also reach out to a professional or someone you trust.</p>
 
       {track ? (
         <div className="sticky bottom-14 z-40 mt-6 md:bottom-0">

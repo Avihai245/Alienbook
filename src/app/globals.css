@@ -108,3 +108,7 @@ html[data-theme="light"] { --ab-ali-lime: #1f1c33; --ab-ali-spark: #9a7a12; --ab
 @media (prefers-reduced-motion: reduce) {
   .ab-arr-stars, .ab-arr-in, .ab-arr-hud { animation: none !important; opacity: 1; } .ab-arr-scan { display: none; }
 }
+
+/* A stored session hides guest-only blocks before first paint (THEME_BOOT sets data-auth), so a signed-in
+   visitor never sees the welcome flash while auth loads. Crawlers and first-time visitors get the full markup. */
+html[data-auth="1"] .guest-only { display: none; }

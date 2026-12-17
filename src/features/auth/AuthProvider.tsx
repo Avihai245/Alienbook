@@ -48,6 +48,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef<Session | null>(null);
   const retry = useRef<{ timer: ReturnType<typeof setTimeout> | null; n: number }>({ timer: null, n: 0 });
 
+  // Keeps the pre-paint hint (THEME_BOOT) in step with the real session: guest-only blocks hide while signed in
+  // and come back after signing out, without a reload.
+  useEffect(() => {
+    if (loading) return;
+    if (session) document.documentElement.setAttribute("data-auth", "1");
+    else document.documentElement.removeAttribute("data-auth");
+  }, [session, loading]);
+
   // A failed fetch never means "signed out": keep what we have, say we're offline and try again (QA-10).
   const refreshProfile = useCallback(async () => {
     if (retry.current.timer) { clearTimeout(retry.current.timer); retry.current.timer = null; }

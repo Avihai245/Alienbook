@@ -10,6 +10,7 @@ import { SPECIES } from "@/features/species/species";
 import { supabase } from "@/lib/supabase/client";
 import { isHandleAvailable } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
+import { ageOn, MIN_AGE } from "./age";
 import { useTheme } from "./theme";
 import { toast } from "@/components/ui/toast";
 import { safeNext } from "@/lib/safe-next";
@@ -48,6 +49,7 @@ export function AuthScreen() {
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [agree, setAgree] = useState(false);
+  const [birth, setBirth] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
@@ -81,10 +83,13 @@ export function AuthScreen() {
       if (fullName.trim().length < 1) return setError("Tell us your name (it can be your being's name).");
       if (!/^[a-z0-9_]{3,20}$/.test(h)) return setError("Usernames are 3–20 characters: letters, numbers and _.");
       if (password.length < 8) return setError("Use at least 8 characters for your password.");
-      if (!agree) return setError("Please accept the Terms and confirm you are 16 or older.");
+      const age = ageOn(birth);
+      if (age === null) return setError("Enter your date of birth.");
+      if (age < MIN_AGE) return setError(`Alienbook is for people ${MIN_AGE} and older. We can’t create an account for you yet.`);
+      if (!agree) return setError("Please accept the Terms, Privacy Policy and Community Guidelines.");
       setBusy(true);
       try { if (!(await isHandleAvailable(h))) { setBusy(false); return setError(`@${h} is taken. Try another.`); } } catch { /* the database also enforces uniqueness */ }
-      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: h, display_name: fullName.trim() }, emailRedirectTo: redirectTo } });
+      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: h, display_name: fullName.trim(), birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString() }, emailRedirectTo: redirectTo } });
       setBusy(false);
       if (error) return setError(friendly(error.message));
       try { localStorage.setItem("alienbook_last_email", email.trim()); } catch { /* ignore */ }
@@ -118,7 +123,7 @@ export function AuthScreen() {
   };
 
   const heading = mode === "signup" ? "Join Alienbook" : mode === "reset" ? "Reset your password" : "Welcome back";
-  const sub = mode === "signup" ? "Create your being and tune in to the collective." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to continue your transmission.";
+  const sub = mode === "signup" ? "Free account. Read, learn and discuss with sources." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to continue.";
 
   return (
     <>
@@ -140,7 +145,12 @@ export function AuthScreen() {
                     <input aria-label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value.slice(0, 50))} autoComplete="name" placeholder="Full name" className={inputCls} />
                     <div>
                       <input aria-label="Username" value={handle} onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20))} autoComplete="username" placeholder="Username" className={inputCls} />
-                      <p className="mt-1 text-[13px] text-ab-muted">alienbook.app/@{handle.toLowerCase() || "you"}</p>
+                      <p className="mt-1 text-[13px] text-ab-muted">alienbook.io/profile/{handle.toLowerCase() || "you"}</p>
+                    </div>
+                    <div>
+                      <label htmlFor="birth" className="mb-1 block text-[13px] font-semibold text-ab-text">Date of birth</label>
+                      <input id="birth" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" max={new Date().toISOString().slice(0, 10)} className={inputCls} />
+                      <p className="mt-1 text-[13px] text-ab-muted">You must be {MIN_AGE} or older. We keep only your birth year, never show it.</p>
                     </div>
                   </div>
                 ) : null}
@@ -156,7 +166,7 @@ export function AuthScreen() {
                     <p className="-mt-2 text-[13px] text-ab-muted">At least 8 characters.</p>
                     <label className="flex items-start gap-2 text-[13px] leading-5 text-ab-muted">
                       <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--ab-accent)]" />
-                      <span>I&apos;m 16 or older and agree to the <Link href="/legal/terms" className="text-ab-ink hover:underline">Terms</Link>, <Link href="/legal/privacy" className="text-ab-ink hover:underline">Privacy Policy</Link> and <Link href="/legal/community-guidelines" className="text-ab-ink hover:underline">Community Guidelines</Link>.</span>
+                      <span>I agree to the <Link href="/legal/terms" className="text-ab-ink hover:underline">Terms</Link>, <Link href="/legal/privacy" className="text-ab-ink hover:underline">Privacy Policy</Link> and <Link href="/legal/community-guidelines" className="text-ab-ink hover:underline">Community Guidelines</Link>.</span>
                     </label>
                   </>
                 ) : null}

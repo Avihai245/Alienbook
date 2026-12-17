@@ -13,6 +13,8 @@ import { useAuth } from "./AuthProvider";
 import { followUser, isHandleAvailable, suggestBeings, updateMyProfile } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { safeNext } from "./AuthScreen";
+import { ageOn, MIN_AGE } from "./age";
+import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
 
@@ -28,6 +30,9 @@ export function Onboarding() {
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
   const [bio, setBio] = useState("");
+  const [birth, setBirth] = useState("");
+  // Email sign-ups confirm their age on the sign-up form; Google/Apple sign-ups confirm it here.
+  const needsAge = !!user && !(user.user_metadata as Record<string, unknown> | undefined)?.age_confirmed_at;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [who, setWho] = useState<Profile[]>([]);
@@ -47,8 +52,14 @@ export function Onboarding() {
     const h = handle.toLowerCase();
     if (!/^[a-z0-9_]{3,20}$/.test(h)) return setErr("Usernames are 3–20 characters: letters, numbers and _.");
     if (!name.trim()) return setErr("Add a display name.");
+    if (needsAge) {
+      const age = ageOn(birth);
+      if (age === null) return setErr("Enter your date of birth.");
+      if (age < MIN_AGE) return setErr(`Alienbook is for people ${MIN_AGE} and older. We can’t finish setting up this account.`);
+    }
     setBusy(true);
     try {
+      if (needsAge) await supabase().auth.updateUser({ data: { birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString() } });
       if (h !== profile.handle && !(await isHandleAvailable(h, profile.id))) { setBusy(false); return setErr(`@${h} is taken.`); }
       await updateMyProfile(profile.id, { display_name: name.trim(), handle: h, bio: bio.trim() || null, species, aura_color: aura, onboarding_complete: true });
       await refreshProfile();
@@ -120,6 +131,13 @@ export function Onboarding() {
               <input aria-label="Display name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
               <input aria-label="Username" value={handle} maxLength={20} onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="username" className="h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
               <textarea aria-label="Bio" value={bio} maxLength={280} rows={3} onChange={(e) => setBio(e.target.value)} placeholder="A line about your mission on Earth (optional)" className="w-full resize-none rounded-md border border-ab-line2 bg-transparent p-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
+              {needsAge ? (
+                <div>
+                  <label htmlFor="ob-birth" className="mb-1 block text-[14px] font-semibold text-ab-text">Date of birth</label>
+                  <input id="ob-birth" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" max={new Date().toISOString().slice(0, 10)} className="h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
+                  <p className="mt-1 text-[13px] text-ab-muted">You must be {MIN_AGE} or older. We keep only your birth year, never show it.</p>
+                </div>
+              ) : null}
               {err ? <p role="alert" className="text-[14px] text-ab-danger">{err}</p> : null}
             </div>
             <div className="mt-6 flex gap-3"><button onClick={() => setStep(2)} className="h-11 flex-1 rounded-full border border-ab-line2 font-bold text-ab-text">Back</button><button disabled={busy} onClick={finishIdentity} className={`${btn} flex-1`}>{busy ? "Saving…" : "Continue"}</button></div>

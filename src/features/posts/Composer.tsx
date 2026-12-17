@@ -1,4 +1,5 @@
 "use client";
+import { uuid } from "@/lib/uuid";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Sparkles, Timer, WandSparkles, Clapperboard, CalendarClock, Moon } from "lucide-react";
@@ -35,7 +36,7 @@ const AUDIENCES: { key: Visibility; label: string; sub: string; icon: typeof Glo
 type Media = { file: File; url: string; kind: "image" | "video"; alt: string; uploaded?: string };
 const ALT_MAX = 1000;
 const VIDEO_MAX_MB = 50, IMAGE_MAX_MB = 10;      // same limits as the post-media bucket
-const newId = () => crypto.randomUUID();
+const newId = () => uuid();
 
 export function Composer({ variant, replyTo, quote, communityId, startPoll, startMedia, startBurst, initialText = "", initialMedia, onDone, autoFocus }: {
   variant: "inline" | "modal" | "reply";

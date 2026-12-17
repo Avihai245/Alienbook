@@ -1,4 +1,5 @@
 "use client";
+import { uuid } from "@/lib/uuid";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
@@ -190,7 +191,7 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
     if (!text.trim() && !file) return;
     if (membersChangedRef.current) throw new Error(DM_MEMBERS_CHANGED);
     if (missingKeys.length) throw new Error("recipient-has-no-key");
-    const id = crypto.randomUUID();
+    const id = uuid();
     let meta: MediaMeta | null = null;
     if (file) {
       const mime = file.type || "application/octet-stream";

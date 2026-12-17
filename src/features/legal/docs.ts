@@ -81,7 +81,7 @@ const privacy: LegalDoc = {
   sections: [
     { id: "collect", h: "1. What we collect", blocks: [
       { table: { head: ["Category", "Examples", "Source"], rows: [
-        ["Account", "Email address, password (stored only as a salted hash by our authentication provider), sign-up and last sign-in times, two-factor authentication factors you enrol", "You"],
+        ["Account", "Email address, password (stored only as a salted hash by our authentication provider), year of birth (only to check the minimum age; never shown), sign-up and last sign-in times, two-factor authentication factors you enrol", "You"],
         ["Profile", "Handle, display name, species/lineage, aura colour, bio, mission, links, location you choose to add, avatar and banner images", "You"],
         ["Content", "Transmissions, replies, quotes, polls and votes, photos and videos, link previews of URLs you attach", "You"],
         ["Activity", "Reactions (resonate, activate, repost, bookmark, dissonance), follows and follow requests, community memberships, view counts on transmissions, days on which you were active", "Your use of the service"],
