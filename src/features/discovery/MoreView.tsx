@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AudioLines, Rocket, UserPlus, Phone, ShieldCheck, Users, Heart, ShoppingBag, Sparkles, Gamepad2, Activity, Bookmark,
-  History, Megaphone, ScanFace, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon,
+  AudioLines, UserPlus, ShieldCheck, Gamepad2, Activity, LifeBuoy,
+  History, ScanFace, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon,
 } from "lucide-react";
 import { NAV_V2 } from "@/components/shell/nav";
 import { AliGlyph } from "@/components/brand/AliGlyph";
@@ -13,10 +13,9 @@ import { LEGAL_DOCS } from "@/features/legal/docs";
 
 // moreLinks from the design (S:4662), same order, labels and icons.
 const LINKS: [string, string, LucideIcon][] = [
-  ["Spaces", "/spaces", AudioLines], ["Creator Studio", "/creator", Rocket], ["Follow people", "/follow", UserPlus], ["Calls", "/calls", Phone],
-  ["Safety", "/safety", ShieldCheck], ["Communities", "/communities", Users], ["Soul Match", "/dating", Heart], ["Shop", "/shop", ShoppingBag],
-  ["Creators", "/creators", Sparkles], ["Invite", "/invite", UserPlus], ["Games", "/games", Gamepad2], ["Frequency", "/karma", Activity],
-  ["Bookmarks", "/bookmarks", Bookmark], ["History", "/history", History], ["Ads Studio", "/ads", Megaphone], ["Avatar studio", "/avatar", ScanFace],
+  ["Follow people", "/follow", UserPlus], ["Frequency & karma", "/karma", Activity], ["Breath & Sound", "/sound", AudioLines],
+  ["Games", "/games", Gamepad2], ["Avatar studio", "/avatar", ScanFace], ["History", "/history", History],
+  ["Invite a friend", "/invite", UserPlus], ["Safety", "/safety", ShieldCheck], ["Help & support", "/support", LifeBuoy],
   ["Settings", "/settings", Settings],
 ];
 // Everything in the navigation rail is also listed here: on short screens the rail keeps only its most-used
@@ -52,7 +51,7 @@ export function MoreView() {
       <section id="about" aria-labelledby="about-h" className="px-4 py-6">
         <h2 id="about-h" className="text-[20px] font-extrabold text-ab-text">About Alienbook</h2>
         <p className="mt-1.5 max-w-[560px] text-[15px] leading-[22px] text-ab-muted">
-          Alienbook is a social network for every being: post transmissions, follow beings across lineages, join communities and talk in end-to-end encrypted direct messages.
+          Alienbook is a place to learn and talk about what is documented, what is claimed and what is still open: disclosure, ancient records and the inner work of attention. Every article cites its sources.
           Profiles marked <b className="font-semibold text-ab-text">Guide</b> are automated and are not real people.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
@@ -60,7 +59,8 @@ export function MoreView() {
             <li key={d.slug}><Link href={`/legal/${d.slug}`} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ab-line px-3.5 text-[14px] font-semibold text-ab-text transition-colors hover:border-ab-accent"><FileText className="h-4 w-4 text-ab-muted" />{d.short}</Link></li>
           ))}
         </ul>
-        <p className="mt-4 text-[13px] text-ab-muted">© {new Date().getFullYear()} Alienbook</p>
+        <p className="mt-4 text-[14px]"><Link href="/about" className="font-semibold text-ab-text hover:underline">About us</Link> · <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link></p>
+        <p className="mt-2 text-[13px] text-ab-muted">© {new Date().getFullYear()} Alienbook</p>
       </section>
     </main>
   );

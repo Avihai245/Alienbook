@@ -7,15 +7,15 @@ import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
-  title: { default: "Alienbook — The Social Network for Star People", template: "%s | Alienbook" },
-  description: "A home for every being, every lineage and every age, with the history, the knowledge and the community in one place.",
+  title: { default: "Alienbook — Disclosure, ancient records and inner practice, with sources", template: "%s | Alienbook" },
+  description: "A community and reading room for UAP disclosure, the ancient record and the inner work of breath and attention. Daily briefs, short courses and open discussion, every article with its sources.",
   applicationName: "Alienbook",
   // Installed web app (manifest: src/app/manifest.ts). No service worker: nothing signed-in is cached offline.
   appleWebApp: { capable: true, title: "Alienbook", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
-  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook", description: "Connect. Share. Discover.", images: [{ url: "/og.png", width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", title: "Alienbook", description: "Welcome home. A home for every being, every lineage and every age." },
+  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook — the open questions, with the sources on the table", description: "Daily disclosure briefs, the documented record and short courses on breath and attention. Free to join.", images: [{ url: "/og.png", width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", title: "Alienbook — the open questions, with the sources on the table", description: "Daily disclosure briefs, the documented record and short courses on breath and attention. Free to join." },
   robots: { index: true, follow: true },
 };
 

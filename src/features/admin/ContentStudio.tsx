@@ -1,4 +1,5 @@
 "use client";
+import { uuid } from "@/lib/uuid";
 // Admin Content Studio: fills Alienbook with lifelike demo content made with OpenAI — image posts and Beams — always
 // posted by demo beings (labelled "Demo"), with no fake engagement. Beams are rendered in this browser tab, so keep
 // it open and visible while they run.
@@ -49,7 +50,7 @@ export function ContentStudio() {
         say(`Beam ${i + 1}/${beams}: rendering for @${a.handle}…`);
         const color = SPECIES[speciesKeyFromName(a.species as string | null)].badgeColor;
         const blob = await renderBeam({ imageUrl: String(a.image_url), title: String(a.title || ""), lines: (a.lines as string[]) ?? [], color, handle: String(a.handle) });
-        const path = `${user.id}/beam-${crypto.randomUUID()}.webm`;
+        const path = `${user.id}/beam-${uuid()}.webm`;
         const bucket = supabase().storage.from("post-media");
         const { error } = await bucket.upload(path, blob, { contentType: "video/webm", cacheControl: "31536000" });
         if (error) throw new Error(error.message);

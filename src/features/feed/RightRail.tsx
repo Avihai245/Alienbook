@@ -146,9 +146,9 @@ export function RightRail() {
 
         {user ? (
           <section className={`${box} px-4 py-3`}>
-            <h2 className={title}>Get verified</h2>
-            <p className="mt-1 text-[15px] leading-5 text-ab-text">Verification and Premium are coming soon. See the plans and join the waitlist.</p>
-            <Link href="/membership" className="mt-3 inline-flex h-9 items-center rounded-full bg-[#0b6fc2] px-4 text-[15px] font-bold text-white transition-opacity hover:opacity-90">Get verified</Link>
+            <h2 className={title}>Today’s learning</h2>
+            <p className="mt-1 text-[15px] leading-5 text-ab-text">One brief, one record, one lesson. Each takes a few minutes, cites its sources and ends with a short question.</p>
+            <Link href="/learn" className="mt-3 inline-flex h-9 items-center rounded-full bg-ab-accent px-4 text-[15px] font-bold text-ab-onaccent transition-opacity hover:opacity-90">Open Learn</Link>
           </section>
         ) : null}
 
@@ -209,12 +209,12 @@ export function RightRail() {
         ) : null}
 
         <nav aria-label="Footer" className="flex flex-wrap gap-x-3 px-4 text-[13px] text-ab-muted [&_a]:inline-block [&_a]:py-1">
-          <Link href="/more" className="hover:underline">About</Link>
+          <Link href="/about" className="hover:underline">About</Link>
+          <Link href="/about/editorial" className="hover:underline">How we write</Link>
           <Link href="/karma" className="hover:underline">Frequency Guide</Link>
           <Link href="/legal/community-guidelines" className="hover:underline">Community rules</Link>
           <Link href="/legal/privacy" className="hover:underline">Privacy</Link>
           <Link href="/legal/terms" className="hover:underline">Terms</Link>
-          <Link href="/ads" className="hover:underline">Advertise</Link>
           <span>© {new Date().getFullYear()} Alienbook</span>
         </nav>
       </div>

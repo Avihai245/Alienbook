@@ -1,4 +1,5 @@
 "use client";
+import { uuid } from "@/lib/uuid";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -79,7 +80,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
   const videoRef = useRef<HTMLVideoElement>(null);
   const elapsed = useRef(0);
   const holdAt = useRef(0);
-  const replyId = useRef(crypto.randomUUID());
+  const replyId = useRef(uuid());
 
   const group = groups[pos.g];
   const slides = useMemo(() => (group ? slidesOf(group) : []), [group]);
@@ -211,7 +212,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
     setSending(true);
     try {
       await createPost({ id: replyId.current, content: text, parent_id: post.id });
-      replyId.current = crypto.randomUUID();
+      replyId.current = uuid();
       setReply(""); patchPost(post.id, { counts: { ...post.counts, replies: post.counts.replies + 1 } });
       toast("Reply sent", a ? `@${a.handle} will be notified.` : undefined);
       (document.activeElement as HTMLElement | null)?.blur();

@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { anonServerClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
+import { entries } from "@/features/atlas/entries";
+import { doneBriefs } from "@/features/briefs/server";
 
 export const revalidate = 3600;
 
@@ -8,7 +10,7 @@ export const revalidate = 3600;
 // public communities. Demo/automated profiles and their posts are excluded from indexing.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = env.siteUrl;
-  const out: MetadataRoute.Sitemap = ["", "/feed", "/explore", "/communities", "/channels", "/species", "/atlas", "/atlas/timeline", "/atlas/archive", "/atlas/2027", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
+  const out: MetadataRoute.Sitemap = ["", "/feed", "/explore", "/communities", "/channels", "/species", "/atlas", "/atlas/timeline", "/atlas/archive", "/atlas/2027", "/wire", "/learn", "/about", "/about/editorial", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
     .map((p) => ({ url: `${base}${p}`, changeFrequency: "daily", priority: p === "" ? 1 : 0.6 }));
   const sb = anonServerClient();
   if (!sb) return out;
@@ -23,5 +25,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     out.push({ url: `${base}/post/${t.id}`, lastModified: t.edited_at ?? t.created_at, changeFrequency: "monthly", priority: 0.4 });
   }
   for (const c of comms ?? []) out.push({ url: `${base}/communities/${c.slug}`, lastModified: c.created_at, changeFrequency: "daily", priority: 0.5 });
+  // The newsroom's own articles: the Wire, every Archive and Record entry, and written lessons.
+  const [wire, lessons] = await Promise.all([doneBriefs("wire", 5000), doneBriefs("lesson", 2000)]);
+  for (const b of wire) out.push({ url: `${base}/wire/${b.ref.slice(5)}`, lastModified: b.updated_at, changeFrequency: "monthly", priority: 0.7 });
+  for (const e of [...entries("archive"), ...entries("timeline")]) out.push({ url: `${base}${e.href}`, changeFrequency: "monthly", priority: 0.7 });
+  for (const b of lessons) {
+    const [, channel, n] = b.ref.split(":");
+    if (channel && n) out.push({ url: `${base}/channels/${channel}/db-${n}`, lastModified: b.updated_at, changeFrequency: "monthly", priority: 0.6 });
+  }
   return out;
 }

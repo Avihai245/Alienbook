@@ -52,7 +52,7 @@ const TOPICS: { q: string; a: string; links: { href: string; label: string }[] }
 ];
 
 const TOPIC_PARAM: Record<string, TicketCategory> = {
-  account: "account", safety: "safety", report: "safety", content: "content", post: "content",
+  account: "account", correction: "content", safety: "safety", report: "safety", content: "content", post: "content",
   ads: "billing_ads", billing: "billing_ads", business: "billing_ads", bug: "bug", other: "other",
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

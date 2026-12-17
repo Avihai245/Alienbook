@@ -16,6 +16,7 @@ import { RightRail } from "./RightRail";
 import { TopicsRow } from "./TopicsRow";
 import { BeingsCarousel, useBeingSuggestions } from "./BeingsCarousel";
 import { onNewPublicPost } from "./publicFeed";
+import { GuestWelcome } from "./GuestWelcome";
 import { SponsoredCard } from "@/features/business/SponsoredCard";
 import { getFeedAds, type FeedAd } from "@/features/business/api";
 
@@ -92,7 +93,8 @@ export function FeedView({ initial }: { initial?: Post[] }) {
       <div className="flex gap-6">
         <div className="w-full min-w-0 flex-1">
           <main className="min-h-screen w-full border-ab-line md:border-x">
-            <h1 className="sr-only">Alienbook feed</h1>
+            <h1 className="sr-only">Alienbook: disclosure news, ancient records and inner practice, with sources</h1>
+            {!user ? <GuestWelcome /> : null}
             <BurstRail />
             <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
               <div className="flex items-center">

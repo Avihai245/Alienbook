@@ -61,6 +61,18 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The production branch is also served at Amplify's own address. Send people and crawlers to the real domain so
+  // there is one canonical site (duplicate hosts split search ranking and confuse sign-in redirects).
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "main.d2llbawqgd2920.amplifyapp.com" }],
+        destination: "https://alienbook.io/:path*",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

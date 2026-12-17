@@ -1,10 +1,11 @@
 "use client";
 import { useEffect } from "react";
 import { logClientEvent } from "@/lib/api";
+import { isChunkError, reloadForNewBuild } from "@/lib/chunkReload";
 
 /** Shared by the root and the (app) error boundaries. */
 export function ErrorBody({ error, reset, inShell }: { error: Error & { digest?: string }; reset: () => void; inShell?: boolean }) {
-  useEffect(() => { void logClientEvent("error", (error.message || "render error").slice(0, 120), undefined, error.digest); }, [error]);
+  useEffect(() => { if (isChunkError(error) && reloadForNewBuild()) return; void logClientEvent("error", (error.message || "render error").slice(0, 120), undefined, error.digest); }, [error]);
   // `relative z-10` keeps the content above the root layout's fixed background layer.
   return (
     <main className={`relative z-10 min-h-screen ${inShell ? "border-ab-line md:border-x" : ""}`}>

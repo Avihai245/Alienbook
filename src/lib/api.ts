@@ -1,4 +1,5 @@
 "use client";
+import { uuid } from "@/lib/uuid";
 // Typed data-access layer. Components never call supabase.from()/rpc() directly; they go through
 // these functions so authorization rules, shapes and error handling live in one place.
 import { supabase } from "@/lib/supabase/client";
@@ -175,7 +176,7 @@ export async function uploadMedia(userId: string, file: File | Blob, bucket: "po
   const max = (isVideo ? 50 : 10) * 1024 * 1024;
   if (file.size > max) throw toAppError({ code: "22023", message: `Files must be under ${isVideo ? 50 : 10} MB.` });
   const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as Record<string, string>)[type];
-  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+  const path = `${userId}/${uuid()}.${ext}`;
   const { error } = await supabase().storage.from(bucket).upload(path, file, { contentType: type, upsert: false, cacheControl: "31536000" });
   if (error) {
     logClientEvent("upload_failed", bucket, file.size, error.message.slice(0, 200));

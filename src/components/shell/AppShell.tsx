@@ -34,8 +34,8 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // The desktop rail must fit the screen without a hidden scroll area (1440×900, 1280×720 …). Frequently used
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
-const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/beams", "/games", "/communities", "/atlas", "/profile", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/bookmarks", "/channels", "/avatar", "/gatherings", "/membership", "/creator", "/sound", "/support", "/business"];
+const RAIL_ALWAYS = new Set(["/feed", "/explore", "/learn", "/notifications", "/messages", "/ali", "/communities", "/beams", "/profile", "/more", "/admin"]);
+const RAIL_BY_PRIORITY = ["/atlas", "/channels", "/gatherings", "/bookmarks"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
 const SHOW_FROM: Record<number, string> = {
