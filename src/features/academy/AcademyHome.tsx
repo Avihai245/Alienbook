@@ -45,7 +45,7 @@ export function AcademyHome() {
     <main className="min-h-screen border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
         <div className="flex items-center justify-between gap-3 px-4 pt-3">
-          <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Alienbook</h1><p className="text-[13px] text-ab-muted">Courses and lessons on the cosmos, consciousness and every lineage.</p></div>
+          <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Alienbook</h1><p className="text-[13px] text-ab-muted">Courses on the record, the sky, the ancient world and the mind. Every lesson with its sources.</p></div>
           {user && profile ? <span title="Your Starseeds balance" className="flex shrink-0 items-center gap-1 rounded-full border border-ab-line2 px-3 py-1 text-[13px] font-bold tabular-nums text-ab-text">✦ {profile.starseeds_balance.toLocaleString("en-US")}</span> : null}
         </div>
         <div className="px-4 pt-3">
@@ -163,7 +163,7 @@ function Browse({ courses, signedIn, balance, onTag }: { courses: Course[]; sign
       ) : null}
 
       {facts.length > 2 ? (
-        <Rail title="Things they didn't teach you" sub="One line from each lesson. Tap to go deeper.">
+        <Rail title="First lines" sub="How each lesson opens. Tap to read on.">
           {facts.map((x) => (
             <Link key={x.c.id + x.lessonId} href={`/channels/${x.c.id}/${x.lessonId}`} className="flex w-[280px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-ab-line bg-ab-surf p-4 transition-colors hover:border-ab-accent">
               <p className="text-[15px] font-semibold leading-[22px] text-ab-text">“{x.text}”</p>
@@ -175,7 +175,7 @@ function Browse({ courses, signedIn, balance, onTag }: { courses: Course[]; sign
 
       {started.length ? <Rail title="Continue learning">{started.map((c) => <PosterCard key={c.id} c={c} sub={`${c.doneCount} of ${c.lessons.length} done`} />)}</Rail> : null}
       {popular.length >= 3 ? <Rail title="Most learners" sub="Courses with the most people enrolled.">{popular.slice(0, 10).map((c) => <PosterCard key={c.id} c={c} sub={`${c.learners.toLocaleString("en-US")} ${c.learners === 1 ? "learner" : "learners"}`} />)}</Rail> : null}
-      {free.length ? <Rail title="Start free" sub="No Starseeds needed. Start reading right away.">{free.map((c) => <PosterCard key={c.id} c={c} />)}</Rail> : null}
+      {free.length ? <Rail title="Start free" sub="Every course is free. Start reading right away.">{free.map((c) => <PosterCard key={c.id} c={c} />)}</Rail> : null}
       {rails.map(([tag, a]) => (
         <Rail key={tag} title={tag} sub={`${a.length} courses`} action={<button onClick={() => onTag(tag)} className="h-9 rounded-full px-3 text-[14px] font-bold text-ab-ink hover:bg-ab-text/[0.06]">See all</button>}>
           {a.map((c) => <PosterCard key={c.id} c={c} />)}
