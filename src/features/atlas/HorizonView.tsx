@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, CalendarCheck, HelpCircle, Sprout } from "lucide-react";
 import { BackHeader } from "@/features/thread/PostDetail";
-import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { HORIZON_CLAIMED, HORIZON_PREPARE, HORIZON_SCHEDULED } from "./horizon";
 import { LedgerBadge } from "./Ledger";
 
@@ -16,9 +15,6 @@ export function HorizonView() {
       <BackHeader title="Horizon 2027" sub="The Atlas" />
       <section className="relative overflow-hidden border-b border-ab-line px-5 py-10 text-center md:px-8">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(139,92,246,0.35),transparent_60%)]" />
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-6 flex justify-center gap-3 opacity-40 blur-[1px]">
-          {(["andromedan", "pleiadian", "yahyel", "sirian", "arcturian"] as const).map((k) => <span key={k} className="h-14 w-14 overflow-hidden rounded-full"><LineagePhoto species={k} /></span>)}
-        </div>
         <p className="relative mt-14 text-[13px] font-bold uppercase tracking-[0.24em] text-ab-ink">{days === null ? " " : days > 0 ? `${days} days to go` : "Now"}</p>
         <h1 className="relative mt-2 text-[52px] font-black leading-none text-ab-text md:text-[72px]">2027</h1>
         <p className="relative mx-auto mt-4 max-w-[52ch] text-[16px] leading-7 text-ab-muted">Many people in our community feel 2027 is the year everything comes into the open. Here’s what’s actually on the calendar, what’s being predicted and by whom, and how to be ready, whatever happens.</p>

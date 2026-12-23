@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ExternalLink, Eye, MapPin, MessageSquareQuote, Orbit, Sparkles, Telescope, Users } from "lucide-react";
 import { BackHeader } from "@/features/thread/PostDetail";
-import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { SPECIES, SPECIES_FAMILIES, familyOf, type SpeciesKey } from "@/features/species/species";
 import { compose } from "@/components/shell/compose-store";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -34,11 +33,7 @@ export function DossierView({ speciesKey }: { speciesKey: SpeciesKey }) {
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title={s.name} sub="Atlas dossier" />
-      <div className="relative border-b border-ab-line md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="relative aspect-[4/5] max-h-[560px] w-full overflow-hidden bg-ab-surf md:aspect-auto md:h-full md:max-h-none md:min-h-[440px]">
-          <LineagePhoto species={d.key} alt={`${s.name}: a generated portrait`} />
-          <span className="absolute bottom-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white/80 backdrop-blur">AI-generated portrait</span>
-        </div>
+      <div className="relative border-b border-ab-line">
         <div className="flex flex-col justify-end px-5 py-6 md:px-8">
           <p className="text-[12px] font-bold uppercase tracking-[0.2em]" style={{ color: s.badgeColor }}>{fam?.name}</p>
           <h1 className="mt-1 text-[36px] font-black leading-none text-ab-text md:text-[44px]">{s.name}</h1>
@@ -83,7 +78,7 @@ export function DossierView({ speciesKey }: { speciesKey: SpeciesKey }) {
         <section className="px-5 py-5 md:px-8">
           <h2 className="text-[13px] font-bold uppercase tracking-[0.16em] text-ab-muted">Kindred lineages</h2>
           <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{kin.map((k) => (
-            <li key={k}><Link href={`/atlas/${k}`} className="block overflow-hidden rounded-xl border border-ab-line hover:border-ab-accent"><span className="block aspect-square overflow-hidden"><LineagePhoto species={k} /></span><span className="block px-2.5 py-2 text-[14px] font-bold text-ab-text">{SPECIES[k].name}</span></Link></li>
+            <li key={k}><Link href={`/atlas/${k}`} className="block overflow-hidden rounded-xl border border-ab-line hover:border-ab-accent"><span className="block px-3 py-3 text-[14px] font-bold text-ab-text">{SPECIES[k].name}</span></Link></li>
           ))}</ul>
         </section>
       ) : null}

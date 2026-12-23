@@ -9,10 +9,8 @@ import { CenterSpinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { toast } from "@/components/ui/toast";
-import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { MoonGlyph } from "@/features/sky/SkyNow";
 import { moonPhase } from "@/features/sky/sky";
-import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import type { AppError } from "@/lib/errors";
 import { cancelGathering, getGathering, icsFor, rsvp, whenLabel, type Gathering } from "./api";
 
@@ -27,7 +25,7 @@ export function GatheringDetail({ id }: { id: string }) {
 
   const url = typeof window !== "undefined" ? window.location.href : `https://alienbook.io/gatherings/${g.id}`;
   const m = moonPhase(new Date(g.starts_at));
-  const color = g.species ? SPECIES[speciesKeyFromName(g.species)].badgeColor : "#d3f82b";
+  const color = "#d3f82b";
   const set = async (s: "going" | "interested" | null) => {
     if (!user) { window.location.href = `/auth?next=/gatherings/${g.id}`; return; }
     setBusy(true);
@@ -42,7 +40,7 @@ export function GatheringDetail({ id }: { id: string }) {
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title="Gathering" />
       <div className="relative h-[260px] overflow-hidden" style={{ background: `radial-gradient(circle at 70% 30%, ${color}55, #05060b 70%)` }}>
-        {g.species ? <div className="absolute inset-0 opacity-80"><LineagePhoto species={g.species} /></div> : <div className="absolute right-8 top-8"><MoonGlyph illumination={m.illumination} waxing={m.waxing} size={120} /></div>}
+        <div className="absolute right-8 top-8"><MoonGlyph illumination={m.illumination} waxing={m.waxing} size={120} /></div>
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-5">
           {g.cancelled ? <span className="rounded-full bg-ab-danger px-2.5 py-0.5 text-[12px] font-bold text-white">Cancelled</span> : null}

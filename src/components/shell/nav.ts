@@ -37,7 +37,7 @@ export const NAV_V2: NavItem[] = [
 /** Features that exist in code but are not ready for the public (no payments, no real-time rooms yet). They are
  * kept out of every menu and out of search engines until they work end to end; the pages stay reachable by URL
  * for staff testing. Remove a route from here the day it is ready. */
-export const NOT_LAUNCHED = ["/membership", "/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls"] as const;
+export const NOT_LAUNCHED = ["/membership", "/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls", "/avatar", "/reading"] as const;
 export const isLaunched = (href: string) => !NOT_LAUNCHED.some((r) => href === r || href.startsWith(r + "/"));
 
 // Mobile bottom bar, icon tabs like X and Instagram. The profile lives behind the picture at the top left

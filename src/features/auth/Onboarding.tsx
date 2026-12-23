@@ -23,7 +23,8 @@ export function Onboarding() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const { user, profile, loading, refreshProfile } = useAuth();
-  const [step, setStep] = useState(0);
+  // Sign-up goes straight to identity and follows; the lineage, aura and portrait steps stay in code for later.
+  const [step, setStep] = useState(3);
   const [mode, setMode] = useState<"reading" | "pick">("reading");
   const [species, setSpecies] = useState<SpeciesKey>("starseed");
   const [aura, setAura] = useState("#20F6D3");
@@ -70,13 +71,13 @@ export function Onboarding() {
   };
 
   const btn = "h-11 w-full rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-60";
-  const steps = ["Lineage", "Aura", "Portrait", "Identity", "Tune in"];
+  const steps = ["Identity", "Follow"];
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-[560px]">
         <AlienbookWordmark size={40} />
         <ol className="mt-6 flex gap-2" aria-label="Progress">
-          {steps.map((s, i) => <li key={s} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-ab-accent" : "bg-ab-line"}`} aria-current={i === step ? "step" : undefined}><span className="sr-only">{s}</span></li>)}
+          {steps.map((s, i) => <li key={s} className={`h-1 flex-1 rounded-full ${i <= step - 3 ? "bg-ab-accent" : "bg-ab-line"}`} aria-current={i === step - 3 ? "step" : undefined}><span className="sr-only">{s}</span></li>)}
         </ol>
         {step === 0 ? (
           <section>
@@ -126,11 +127,11 @@ export function Onboarding() {
         ) : null}
         {step === 3 ? (
           <section>
-            <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Your identity</h1>
+            <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Set up your profile</h1>
             <div className="mt-6 space-y-4">
               <input aria-label="Display name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
               <input aria-label="Username" value={handle} maxLength={20} onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="username" className="h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
-              <textarea aria-label="Bio" value={bio} maxLength={280} rows={3} onChange={(e) => setBio(e.target.value)} placeholder="A line about your mission on Earth (optional)" className="w-full resize-none rounded-md border border-ab-line2 bg-transparent p-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
+              <textarea aria-label="Bio" value={bio} maxLength={280} rows={3} onChange={(e) => setBio(e.target.value)} placeholder="A line about you and what you are curious about (optional)" className="w-full resize-none rounded-md border border-ab-line2 bg-transparent p-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none" />
               {needsAge ? (
                 <div>
                   <label htmlFor="ob-birth" className="mb-1 block text-[14px] font-semibold text-ab-text">Date of birth</label>
@@ -140,13 +141,13 @@ export function Onboarding() {
               ) : null}
               {err ? <p role="alert" className="text-[14px] text-ab-danger">{err}</p> : null}
             </div>
-            <div className="mt-6 flex gap-3"><button onClick={() => setStep(2)} className="h-11 flex-1 rounded-full border border-ab-line2 font-bold text-ab-text">Back</button><button disabled={busy} onClick={finishIdentity} className={`${btn} flex-1`}>{busy ? "Saving…" : "Continue"}</button></div>
+            <div className="mt-6 flex gap-3"><button disabled={busy} onClick={finishIdentity} className={`${btn} flex-1`}>{busy ? "Saving…" : "Continue"}</button></div>
           </section>
         ) : null}
         {step === 4 ? (
           <section>
-            <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Tune in to a few beings</h1>
-            <p className="mt-2 text-[15px] text-ab-muted">Their transmissions will appear in your Following feed. Profiles marked Guide are run by Alienbook to show the way.</p>
+            <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Follow a few people</h1>
+            <p className="mt-2 text-[15px] text-ab-muted">Their posts will appear in your Following feed. Profiles marked Guide are automated accounts run by Alienbook.</p>
             <ul className="mt-5">
               {who.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 border-b border-ab-line py-3">
@@ -156,7 +157,7 @@ export function Onboarding() {
                 </li>
               ))}
             </ul>
-            <button onClick={() => { toast("Welcome to Alienbook ✦"); router.replace(next); }} className={`${btn} mt-6`}>Enter Alienbook</button>
+            <button onClick={() => { toast("Welcome to Alienbook"); router.replace(next); }} className={`${btn} mt-6`}>Enter Alienbook</button>
           </section>
         ) : null}
       </div>

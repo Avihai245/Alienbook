@@ -5,8 +5,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, CircleAlert, Mail, BrainCircuit, Fingerprint, MailCheck, X } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
-import { LineagePhoto } from "@/features/species/LineagePhoto";
-import { SPECIES } from "@/features/species/species";
 import { supabase } from "@/lib/supabase/client";
 import { isHandleAvailable } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
@@ -212,26 +210,17 @@ export function AuthScreen() {
   );
 }
 
-/** Desktop brand panel: the mark, the promise and the lineages orbiting, on deep space. */
+/** Desktop brand panel: the mark and the promise on deep space, with an orbit ring around the mark. */
 function BrandPanel() {
-  const ring = ["pleiadian", "reptilian", "grey", "lyran", "arcturian", "anunnaki", "blue_avian", "mantis", "sirian", "hathor"] as const;
   return (
     <aside aria-hidden className="relative hidden overflow-hidden border-r border-ab-line lg:flex lg:flex-col lg:justify-center lg:px-14" style={{ background: "radial-gradient(ellipse at 30% 20%, rgba(211,248,43,0.16), transparent 55%), radial-gradient(ellipse at 80% 90%, rgba(122,92,255,0.22), transparent 60%), #030405" }}>
       <AlienbookWordmark size={64} />
-      <h2 className="mt-10 max-w-[520px] text-[54px] font-extrabold leading-[1.02] tracking-[-0.045em] text-white">Welcome <span className="ab-grad-text-dark">home.</span></h2>
-      <p className="mt-5 max-w-[460px] text-[17px] leading-7 text-white/70">They’ve been waiting for you.</p>
+      <h2 className="mt-10 max-w-[520px] text-[54px] font-extrabold leading-[1.02] tracking-[-0.045em] text-white">The open questions, <span className="ab-grad-text-dark">with sources.</span></h2>
+      <p className="mt-5 max-w-[460px] text-[17px] leading-7 text-white/70">Disclosure news, the documented record and ancient texts, discussed by people who read the evidence.</p>
       <div className="relative mt-12 h-[260px] w-[260px]">
         <div className="absolute inset-0 rounded-full border border-white/10" />
         <div className="absolute inset-[22%] flex items-center justify-center rounded-full border border-ab-accent/50 bg-black"><AlienbookLogo size={64} /></div>
-        <div className="absolute inset-0 motion-safe:animate-[ab-orbit_60s_linear_infinite]">
-          {ring.map((k, i) => (
-            <div key={k} className="absolute inset-0" style={{ transform: `rotate(${(360 / ring.length) * i}deg)` }}>
-              <div className="absolute left-1/2 top-[-8%] h-16 w-16 -translate-x-1/2 overflow-hidden rounded-full border-2 bg-black motion-safe:animate-[ab-orbit-r_60s_linear_infinite]" style={{ borderColor: SPECIES[k].badgeColor, transform: `translateX(-50%) rotate(${-(360 / ring.length) * i}deg)` }}>
-                <LineagePhoto species={k} />
-              </div>
-            </div>
-          ))}
-        </div>
+        <div className="absolute inset-[-12%] rounded-full border border-dashed border-white/[0.08] motion-safe:animate-[ab-orbit_90s_linear_infinite]" />
       </div>
     </aside>
   );

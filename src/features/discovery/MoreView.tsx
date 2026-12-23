@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AudioLines, UserPlus, ShieldCheck, Gamepad2, Activity, LifeBuoy,
-  History, ScanFace, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon,
+  History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon,
 } from "lucide-react";
 import { NAV_V2 } from "@/components/shell/nav";
 import { AliGlyph } from "@/components/brand/AliGlyph";
@@ -14,7 +14,7 @@ import { LEGAL_DOCS } from "@/features/legal/docs";
 // moreLinks from the design (S:4662), same order, labels and icons.
 const LINKS: [string, string, LucideIcon][] = [
   ["Follow people", "/follow", UserPlus], ["Frequency & karma", "/karma", Activity], ["Breath & Sound", "/sound", AudioLines],
-  ["Games", "/games", Gamepad2], ["Avatar studio", "/avatar", ScanFace], ["History", "/history", History],
+  ["Games", "/games", Gamepad2], ["History", "/history", History],
   ["Invite a friend", "/invite", UserPlus], ["Safety", "/safety", ShieldCheck], ["Help & support", "/support", LifeBuoy],
   ["Settings", "/settings", Settings],
 ];

@@ -4,9 +4,7 @@ import { Camera, X, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
-import Link from "next/link";
-import { AURA_COLORS_LIST, isSpeciesKey } from "@/features/species/species";
-import { SpeciesPicker } from "@/features/species/SpeciesPicker";
+import { AURA_COLORS_LIST } from "@/features/species/species";
 import { updateMyProfile, uploadMedia } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
@@ -32,7 +30,7 @@ export function EditProfileDialog({ profile, onClose, onSaved }: { profile: Prof
   const [location, setLocation] = useState(profile.location ?? "");
   const [link, setLink] = useState(profile.profile_link ?? "");
   const [mission, setMission] = useState(profile.mission ?? "");
-  const [species, setSpecies] = useState<string>(profile.species ?? "starseed");
+  const [species] = useState<string>(profile.species ?? "starseed");
   const [aura, setAura] = useState(profile.aura_color ?? "#20F6D3");
   const [links, setLinks] = useState(profile.links ?? []);
   const [avatar, setAvatar] = useState(profile.avatar_url);
@@ -83,7 +81,7 @@ export function EditProfileDialog({ profile, onClose, onSaved }: { profile: Prof
           <button onClick={() => avRef.current?.click()} aria-label="Change profile picture" className="absolute inset-0 flex items-center justify-center bg-black/40 text-white">{busy === "avatar" ? "…" : <Camera className="h-5 w-5" />}</button>
           <input ref={avRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => upload(e.target.files?.[0], "avatar")} />
         </div>
-        {avatar ? <button onClick={() => setAvatar(null)} className="mt-1 text-[13px] text-ab-ink">Use my species avatar instead</button> : null}
+        {avatar ? <button onClick={() => setAvatar(null)} className="mt-1 text-[13px] text-ab-ink">Remove photo</button> : null}
         <div className="mt-4 space-y-4 pb-4">
           <Labeled label="Name" count={name.length} max={50}><input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} className={field} /></Labeled>
           <Labeled label="Username"><input value={handle} maxLength={20} onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} className={field} /></Labeled>
@@ -101,11 +99,6 @@ export function EditProfileDialog({ profile, onClose, onSaved }: { profile: Prof
               </div>
             ))}
             {links.length < 5 ? <button onClick={() => setLinks([...links, { label: "", url: "" }])} className="flex items-center gap-1 text-[14px] font-semibold text-ab-ink"><Plus className="h-4 w-4" />Add link</button> : null}
-          </div>
-          <div>
-            <p className="mb-2 text-[13px] font-semibold text-ab-muted">Lineage</p>
-            <SpeciesPicker value={isSpeciesKey(species) ? species : null} onChange={setSpecies} aura={aura} compact />
-            <Link href="/avatar" className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-semibold text-ab-ink hover:underline">Transform my photo into my lineage →</Link>
           </div>
           <div>
             <p className="mb-2 text-[13px] font-semibold text-ab-muted">Aura</p>

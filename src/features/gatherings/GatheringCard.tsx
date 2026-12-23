@@ -2,21 +2,18 @@
 import Link from "next/link";
 import { CalendarDays, MapPin, Video } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
-import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { MoonGlyph } from "@/features/sky/SkyNow";
 import { moonPhase } from "@/features/sky/sky";
-import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import { whenLabel, type Gathering } from "./api";
 
 export function GatheringCard({ g, compact = false }: { g: Gathering; compact?: boolean }) {
   const start = new Date(g.starts_at);
   const m = moonPhase(start);
-  const color = g.species ? SPECIES[speciesKeyFromName(g.species)].badgeColor : "#d3f82b";
+  const color = "#d3f82b";
   return (
     <Link href={`/gatherings/${g.id}`} className="group flex min-w-0 overflow-hidden rounded-2xl border border-ab-line bg-ab-surf transition-colors hover:border-ab-accent">
       <div className={`relative shrink-0 overflow-hidden ${compact ? "w-20" : "w-28 sm:w-36"}`} style={{ background: `radial-gradient(circle at 50% 40%, ${color}55, #07080f 70%)` }}>
-        {g.species ? <div className="absolute inset-0 opacity-90 transition-transform duration-700 group-hover:scale-105"><LineagePhoto species={g.species} /></div>
-          : <div className="absolute inset-0 flex items-center justify-center"><MoonGlyph illumination={m.illumination} waxing={m.waxing} size={compact ? 44 : 60} /></div>}
+        <div className="absolute inset-0 flex items-center justify-center"><MoonGlyph illumination={m.illumination} waxing={m.waxing} size={compact ? 44 : 60} /></div>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6 text-center">
           <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">{start.toLocaleDateString(undefined, { month: "short" })}</p>
           <p className="text-[22px] font-extrabold leading-6 text-white">{start.getDate()}</p>
