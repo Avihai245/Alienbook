@@ -1,17 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moonPhase, nextMoon, nextTurning } from "@/features/sky/sky";
+import { moonPhase, nextMoon, nextTurning, phaseJde, seasonJde } from "@/features/sky/sky";
 
-test("moon phase matches known dates within a day", () => {
-  // Full moon 2024-01-25 17:54 UTC; new moon 2024-02-09 22:59 UTC.
-  assert.ok(moonPhase(new Date(Date.UTC(2024, 0, 25, 18))).illumination > 0.97);
-  assert.ok(moonPhase(new Date(Date.UTC(2024, 1, 9, 23))).illumination < 0.03);
-  const nf = nextMoon("full", new Date(Date.UTC(2024, 0, 20)));
-  assert.ok(Math.abs(nf.getTime() - Date.UTC(2024, 0, 25, 18)) < 86_400_000 * 1.2);
+const near = (a: Date, iso: string, minutes: number) => assert.ok(Math.abs(a.getTime() - Date.parse(iso)) <= minutes * 60_000, `${a.toISOString()} vs ${iso}`);
+
+test("Meeus worked examples come out to the digit", () => {
+  assert.equal(phaseJde(-283, false).toFixed(5), "2443192.65118"); // new moon, 1977 Feb 18 (example 49.a)
+  assert.equal(seasonJde(1962, 1).toFixed(5), "2437837.39245"); // June solstice 1962 (example 27.a)
 });
 
-test("next turning point", () => {
-  const t = nextTurning(new Date(Date.UTC(2026, 11, 6)));
-  assert.equal(t.name, "Winter solstice");
-  assert.equal(t.date.getUTCDate(), 21);
+test("published moon and season times", () => {
+  near(nextMoon("full", new Date("2026-12-23T12:00:00Z")), "2026-12-24T01:28:00Z", 2);
+  near(nextMoon("new", new Date("2026-12-23T12:00:00Z")), "2027-01-07T20:24:00Z", 3);
+  const w = nextTurning(new Date("2026-12-01T00:00:00Z"));
+  assert.equal(w.name, "Winter solstice");
+  near(w.date, "2026-12-21T20:50:00Z", 3);
+  assert.equal(nextTurning(new Date("2026-12-01T00:00:00Z"), true).name, "Summer solstice");
+});
+
+test("the moon is nearly full on the night of the full moon", () => {
+  const p = moonPhase(new Date("2026-12-24T01:28:00Z"));
+  assert.equal(p.name, "Full Moon");
+  assert.ok(p.illumination > 0.99);
 });
