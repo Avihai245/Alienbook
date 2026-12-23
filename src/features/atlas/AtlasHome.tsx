@@ -1,7 +1,7 @@
 "use client";
 // The Atlas hub: every lineage, the disclosure record, the archive and the road to 2027 in one place.
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Archive, ArrowRight, BookOpen, Clock3, Hourglass, Search } from "lucide-react";
 import { BackHeader } from "@/features/thread/PostDetail";
 import { SPECIES, SPECIES_FAMILIES, familyOf, type SpeciesFamily } from "@/features/species/species";
@@ -11,16 +11,7 @@ import { ARCHIVE } from "./archive";
 import { LedgerBadge, LedgerLegend } from "./Ledger";
 import { eventDate } from "./format";
 
-function useCountdown(to: number) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
-  if (now === null) return null;
-  const ms = Math.max(0, to - now);
-  return { days: Math.floor(ms / 86_400_000), hours: Math.floor((ms / 3_600_000) % 24), past: ms === 0 };
-}
-
 export function AtlasHome() {
-  const cd = useCountdown(Date.UTC(2027, 0, 1));
   const [q, setQ] = useState("");
   const [fam, setFam] = useState<SpeciesFamily | "all">("all");
   const list = useMemo(() => DOSSIERS.filter((d) => {
@@ -38,16 +29,14 @@ export function AtlasHome() {
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title="The Record" sub="Cases · Timeline · Lineages" />
       <section className="relative overflow-hidden border-b border-ab-line px-5 pb-7 pt-8 md:px-8">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.25),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(16,185,129,0.18),transparent_55%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(211,248,43,0.12),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(211,248,43,0.06),transparent_55%)]" />
         <p className="relative text-[12px] font-bold uppercase tracking-[0.22em] text-ab-ink">Alienbook knowledge base</p>
         <h2 className="relative mt-2 max-w-[22ch] text-[32px] font-black leading-[1.05] text-ab-text md:text-[40px]">Everything we know, and how we know it.</h2>
         <p className="relative mt-3 max-w-[56ch] text-[15px] leading-6 text-ab-muted">The full disclosure record, the files and footage, the ancient sources and the road to 2027. Every line carries a ledger, so you always know if you’re reading a document, testimony, tradition or channelled teaching.</p>
-        {cd ? (
-          <Link href="/atlas/2027" className="relative mt-5 inline-flex items-center gap-4 rounded-2xl border border-ab-line2 bg-ab-bg/60 px-4 py-3 backdrop-blur hover:border-ab-accent">
-            <span className="text-[30px] font-black tabular-nums leading-none text-ab-text">{cd.past ? "2027" : cd.days}</span>
-            <span className="text-[13px] leading-4 text-ab-muted">{cd.past ? <>The year is here.<br />See what’s unfolding</> : <>days {cd.hours}h until 2027<br /><b className="text-ab-text">Prepare with Horizon 2027 →</b></>}</span>
-          </Link>
-        ) : <div className="mt-5 h-[58px]" />}
+        <div className="relative mt-5 flex flex-wrap gap-2">
+          <Link href="/atlas/topics" className="inline-flex h-11 items-center rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Browse by topic</Link>
+          <Link href="/atlas/2027" className="inline-flex h-11 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">2027 Watch</Link>
+        </div>
       </section>
 
       <section className="grid gap-3 border-b border-ab-line p-4 sm:grid-cols-3 md:p-6">

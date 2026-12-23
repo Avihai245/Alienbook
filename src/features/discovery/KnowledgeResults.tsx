@@ -8,15 +8,8 @@ import { RowsSkeleton } from "./ui";
 
 type Hit = { ref: string; kind: string; title: string; summary: string | null };
 
-/** The page a brief lives on, from its ref (wire:<id>, archive:<id>, timeline:<slug>, lesson:<channel>:<n>). */
-export function briefHref(ref: string): string {
-  const [kind, a, b] = ref.split(":");
-  if (kind === "wire") return `/wire/${a}`;
-  if (kind === "archive") return `/atlas/archive/${a}`;
-  if (kind === "timeline") return `/atlas/timeline/${ref.slice("timeline:".length)}`;
-  if (kind === "lesson") return `/channels/${a}/db-${b}`;
-  return "/wire";
-}
+export { briefHref } from "@/features/topics/href";
+import { briefHref } from "@/features/topics/href";
 const KIND: Record<string, string> = { wire: "The Wire", archive: "The Record · Case", timeline: "The Record · Timeline", lesson: "Learn · Lesson" };
 
 export function useKnowledgeSearch(q: string, limit: number) {
