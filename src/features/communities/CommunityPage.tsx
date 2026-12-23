@@ -309,13 +309,13 @@ function CommunityFeed({ c, isMod, onChanged }: { c: CommunityDetail; isMod: boo
   const items = feed.items.filter((p) => !pinnedIds.has(p.id));
 
   const act = async (p: Post, action: "pin_post" | "unpin_post") => {
-    try { await manage(c.id, action, { post: p.id }); toast(action === "pin_post" ? "Pinned to the top of the community" : "Unpinned"); await loadPinned(); feed.setItems((xs) => xs.map((x) => (x.id === p.id ? { ...x, pinned: action === "pin_post" } : x))); }
+    try { await manage(c.id, action, { transmission: p.id }); toast(action === "pin_post" ? "Pinned to the top of the community" : "Unpinned"); await loadPinned(); feed.setItems((xs) => xs.map((x) => (x.id === p.id ? { ...x, pinned: action === "pin_post" } : x))); }
     catch (e) { toast.error("Couldn't update", (e as AppError).message); }
   };
   const remove = async () => {
     if (!removing) return;
     try {
-      await manage(c.id, "remove_post", { post: removing.id, reason: reason.trim() || undefined });
+      await manage(c.id, "remove_post", { transmission: removing.id, reason: reason.trim() || undefined });
       toast("Post removed", "It's hidden from everyone but its author. Restore it from Moderation.");
       const id = removing.id;
       feed.setItems((xs) => xs.filter((x) => x.id !== id)); setPinned((xs) => xs.filter((x) => x.id !== id)); onChanged();

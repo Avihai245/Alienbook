@@ -66,7 +66,7 @@ export function ModTools({ c, onChanged, onPending }: { c: CommunityDetail; onCh
                 <li key={p.id} className="border-t border-ab-line">
                   <div className="flex items-center justify-between gap-3 px-4 pt-3 text-[13px] text-ab-muted">
                     <span className="min-w-0 truncate">{(p.moderation_reason ?? "").replace(/^community:\s*/, "") || "Removed"}{p.moderated_at ? ` · ${formatRelative(p.moderated_at, Date.now())}` : ""}</span>
-                    <button onClick={() => act(() => manage(c.id, "restore_post", { post: p.id }), "Post restored")} className={`${pill} shrink-0 border border-ab-line2 text-ab-text hover:bg-ab-text/[0.06]`}>Restore</button>
+                    <button onClick={() => act(() => manage(c.id, "restore_post", { transmission: p.id }), "Post restored")} className={`${pill} shrink-0 border border-ab-line2 text-ab-text hover:bg-ab-text/[0.06]`}>Restore</button>
                   </div>
                   <TransmissionCard post={p} compactCard />
                 </li>
