@@ -145,7 +145,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
         media.forEach((m) => URL.revokeObjectURL(m.url));
         setText(""); setMedia([]); setSchedule(null); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
         if (dKey) { latest.current = { dKey, text: "" }; clearDraft(dKey); }
-        toast("Scheduled ✦", `It goes out ${at.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. See it under Scheduled.`);
+        toast("Scheduled", `It goes out ${at.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. See it under Scheduled.`);
         onDone?.("");
         return;
       }

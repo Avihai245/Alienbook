@@ -22,7 +22,7 @@ export function CreditsPage() {
   const load = () => supabase().from("credit_ledger").select("id,delta,reason,created_at").order("created_at", { ascending: false }).limit(60).then(({ data }) => setRows((data ?? []) as Row[]));
   useEffect(() => { if (user) { void refreshCredits(); void load(); } }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!user) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="Credits" /><EmptyState title="Sign in to see your credits" body="Every new being starts with 1,000 credits." action="Sign in" href="/auth?next=/credits" /></main>;
-  const claim = async () => { setBusy(true); const b = await claimDaily(); setBusy(false); if (b !== null) { toast(`+${c?.daily ?? 25} credits ✦`, "See you tomorrow."); void load(); } };
+  const claim = async () => { setBusy(true); const b = await claimDaily(); setBusy(false); if (b !== null) { toast(`+${c?.daily ?? 25} credits`, "See you tomorrow."); void load(); } };
   const earn = [
     { icon: Gift, title: "Welcome gift", body: "1,000 credits when you join." },
     { icon: CalendarCheck, title: "Daily check-in", body: `${c?.daily ?? 25} credits every day you come back.` },

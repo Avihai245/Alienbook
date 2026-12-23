@@ -188,7 +188,7 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
         <div className="absolute bottom-4 right-2 flex w-14 flex-col items-center gap-[18px] text-white">
           <button onClick={() => react("resonate")} aria-label={liked ? "Unlike" : "Like"} aria-pressed={liked} className={rail}><Heart className={`${ico} ${liked ? "text-[#ff3b5c]" : ""}`} fill={liked ? "#ff3b5c" : "none"} strokeWidth={1.9} />{n(post.counts.resonate)}</button>
           <Link href={`/post/${post.id}`} aria-label="Comments" className={rail}><MessageCircle className={`${ico} -scale-x-100`} strokeWidth={1.9} />{n(post.counts.replies)}</Link>
-          <button onClick={() => react("transmit")} aria-label={reposted ? "Undo repost" : "Repost"} aria-pressed={reposted} className={rail}><Repeat2 className={`${ico} ${reposted ? "text-[#00ba7c]" : ""}`} strokeWidth={1.9} />{n(post.counts.transmit)}</button>
+          <button onClick={() => react("transmit")} aria-label={reposted ? "Undo repost" : "Repost"} aria-pressed={reposted} className={rail}><Repeat2 className={`${ico} ${reposted ? "text-[var(--ab-repost)]" : ""}`} strokeWidth={1.9} />{n(post.counts.transmit)}</button>
           <button onClick={share} aria-label="Share" className={rail}><Send className={ico} strokeWidth={1.9} /></button>
           <button onClick={() => react("codex")} aria-label={saved ? "Remove bookmark" : "Save"} aria-pressed={saved} className={rail}><Bookmark className={`${ico} ${saved ? "text-[#d3f82b]" : ""}`} fill={saved ? "#d3f82b" : "none"} strokeWidth={1.9} /></button>
           <span aria-label={`${post.counts.views ?? 0} views`} className={rail}><Eye className="h-6 w-6 drop-shadow-[0_1px_3px_rgba(0,0,0,.55)]" strokeWidth={1.9} />{n(post.counts.views)}</span>

@@ -29,7 +29,7 @@ export function GatheringDetail({ id }: { id: string }) {
   const set = async (s: "going" | "interested" | null) => {
     if (!user) { window.location.href = `/auth?next=/gatherings/${g.id}`; return; }
     setBusy(true);
-    try { const next = await rsvp(g.id, s); setG(next); toast(s === "going" ? "You're going ✦" : s === "interested" ? "Marked as interested" : "RSVP removed"); }
+    try { const next = await rsvp(g.id, s); setG(next); toast(s === "going" ? "You're going" : s === "interested" ? "Marked as interested" : "RSVP removed"); }
     catch (e) { toast.error("Couldn't update", (e as AppError).message); } finally { setBusy(false); }
   };
   const ics = () => { const blob = new Blob([icsFor(g, url)], { type: "text/calendar" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "alienbook-gathering.ics"; a.click(); URL.revokeObjectURL(a.href); };

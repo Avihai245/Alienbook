@@ -30,14 +30,14 @@ export function InviteScreen() {
       {body}
     </main>
   );
-  if (!user) return main(<SignInPrompt title="Open the portal for a friend" body="Sign in to get your personal invite link and see who joined with it." next="/invite" />);
+  if (!user) return main(<SignInPrompt title="Invite someone" body="Sign in to get your personal invite link and see who joined with it." next="/invite" />);
   if (code.error) return main(<EmptyState tone="error" title="Your invite link didn't load" body={code.error} action="Try again" onAction={code.reload} />);
 
   const link = code.data && origin ? `${origin}/auth?mode=signup&ref=${encodeURIComponent(code.data)}` : "";
   const shown = link.replace(/^https?:\/\//, "");
-  const text = "You have been chosen to open the portal. Join me on Alienbook";
+  const text = "Join me on Alienbook, where people follow disclosure, the documented record and ancient history, with the sources on the table.";
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); toast("Portal link copied", "Share it with someone you want to awaken."); }
+    try { await navigator.clipboard.writeText(link); toast("Invite link copied"); }
     catch { toast.error("Couldn't copy", "Select the link and copy it manually."); }
   };
   const share = (u: string) => window.open(u, "_blank", "noopener,noreferrer");
@@ -52,8 +52,8 @@ export function InviteScreen() {
   return main(
     <section className="mx-auto flex max-w-[520px] flex-col items-center px-5 py-10 text-center">
       <span className="flex h-20 w-20 items-center justify-center rounded-full bg-ab-accent/15 text-ab-ink"><UserPlus className="h-9 w-9" strokeWidth={1.75} /></span>
-      <h2 className="mt-5 text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-ab-text">You have been chosen to open the portal</h2>
-      <p className="mt-2 text-[15px] leading-6 text-ab-muted">Every being you awaken strengthens the grid. Beings who sign up with your link are counted here.</p>
+      <h2 className="mt-5 text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-ab-text">Invite someone who would add to the conversation</h2>
+      <p className="mt-2 text-[15px] leading-6 text-ab-muted">People who sign up with your link are listed here. Invite the researchers, skywatchers and readers you trust.</p>
       <div className="mt-7 flex w-full min-w-0 items-center gap-2 rounded-full border border-ab-line2 p-1.5 pl-5">
         {link ? <span className="min-w-0 flex-1 truncate text-left text-[14px] text-ab-text" title={link}>{shown}</span> : <span className="ab-skeleton h-4 flex-1 rounded" aria-label="Loading your link" />}
         <button onClick={copy} disabled={!link} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ab-accent px-5 text-[14px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-50"><Copy className="h-4 w-4" strokeWidth={2} />Copy link</button>
@@ -63,7 +63,7 @@ export function InviteScreen() {
       </div>
       <div className="mt-8 w-full rounded-2xl border border-ab-line bg-ab-surf p-5 text-left">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[15px] font-bold text-ab-text">{refs.loading && !refs.data ? "Counting…" : `${n.toLocaleString("en-US")} awakened by you`}</span>
+          <span className="text-[15px] font-bold text-ab-text">{refs.loading && !refs.data ? "Counting…" : `${n.toLocaleString("en-US")} joined with your link`}</span>
           {inviteMission ? <Link href="/games?tab=missions" className="text-[12px] font-semibold text-ab-ink hover:underline">{inviteMission.title}: +{inviteMission.reward_starseeds} ✦ each week{inviteMission.claimed ? " · claimed" : ""}</Link> : null}
         </div>
         {refs.loading && !refs.data ? <Skeleton className="mt-4 h-12" />

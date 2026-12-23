@@ -41,7 +41,7 @@ export function NewGathering() {
     setBusy(true);
     try {
       const id = await createGathering({ title: title.trim(), description, starts_at: s.toISOString(), ends_at: new Date(s.getTime() + hours * 3600000).toISOString(), mode, place: mode === "in_person" ? place : "", link_url: mode === "online" ? link : "", species: species || null, capacity: capacity ? Number(capacity) : null });
-      toast("Gathering created ✦"); router.replace(`/gatherings/${id}`);
+      toast("Gathering created"); router.replace(`/gatherings/${id}`);
     } catch (e) { setErr((e as AppError).message); } finally { setBusy(false); }
   };
   const input = "h-12 w-full rounded-xl border border-ab-line2 bg-transparent px-3 text-[16px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none";

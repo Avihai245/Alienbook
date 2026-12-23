@@ -92,7 +92,7 @@ export function AuthScreen() {
       if (error) return setError(friendly(error.message));
       try { localStorage.setItem("alienbook_last_email", email.trim()); } catch { /* ignore */ }
       if (!data.session) { setSent(email.trim()); return; }
-      toast("Welcome to Alienbook ✦");
+      toast("Welcome to Alienbook");
       return;
     }
     setBusy(true);
@@ -100,7 +100,7 @@ export function AuthScreen() {
     setBusy(false);
     if (error) return setError(friendly(error.message));
     try { localStorage.setItem("alienbook_last_email", email.trim()); } catch { /* ignore */ }
-    toast("Welcome back ✦");
+    toast("Welcome back");
   };
 
   const magicLink = async (addr = email) => {

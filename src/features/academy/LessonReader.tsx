@@ -161,7 +161,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
       await completeLesson(user.id, c.id, L.id);
       setDone(true);
       void recordLearning(`lesson:${c.id}:${L.id}`, "read");
-      toast(next ? "Lesson complete" : "Course complete ✦", next ? `Next: ${next.title}` : `You finished ${c.title}.`);
+      toast(next ? "Lesson complete" : "Course complete", next ? `Next: ${next.title}` : `You finished ${c.title}.`);
       const text = reflection.trim();
       if (text) {
         // The reflection is never posted silently: it opens in the composer for review.

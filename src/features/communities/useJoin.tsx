@@ -38,7 +38,7 @@ export function useJoin(c: { id: string; name: string; visibility: Visibility },
     try {
       const r = await joinCommunity(c.id, msg);
       set(r.state === "member" ? "member" : "requested");
-      toast(r.state === "member" ? `Joined ${c.name} ✦` : "Request sent", r.state === "member" ? undefined : "The moderators will review it.");
+      toast(r.state === "member" ? `Joined ${c.name}` : "Request sent", r.state === "member" ? undefined : "The moderators will review it.");
     } catch (e) { toast.error("Couldn't join", (e as AppError).message); }
     finally { setBusy(false); }
   }

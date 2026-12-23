@@ -35,7 +35,7 @@ export function CreationDock() {
   const label = (j: PortraitJob) => j.kind === "scene" ? (SCENES.find((s) => s.id === j.scene)?.label ?? (() => { const m = j.scene?.match(/^([a-z]+)\.([0-2])$/); const k = m ? KITS.find((x) => x.id === m[1]) : null; return k && m ? `${k.name} photo ${Number(m[2]) + 1}` : "Scene"; })()) : `${SPECIES[j.species]?.name ?? ""} portrait`;
   const setPicture = async (j: PortraitJob) => {
     if (!profile || !j.url) return;
-    try { await updateMyProfile(profile.id, { avatar_url: j.url, species: j.species }); await refreshProfile(); portraitJobs.patch(j.id, { seen: true }); toast(`You are now ${SPECIES[j.species].name} ✦`); }
+    try { await updateMyProfile(profile.id, { avatar_url: j.url, species: j.species }); await refreshProfile(); portraitJobs.patch(j.id, { seen: true }); toast(`You are now ${SPECIES[j.species].name}`); }
     catch { toast.error("Couldn't update your picture"); }
   };
   const post = (j: PortraitJob) => { if (!j.url) return; portraitJobs.patch(j.id, { seen: true }); compose.open({ text: j.kind === "scene" ? `${label(j)} ✦ #${SPECIES[j.species].name.replace(/\s+/g, "")}` : `My ${SPECIES[j.species].name} self ✦`, media: [j.url] }); };

@@ -20,7 +20,7 @@ export function ReadingActions({ r }: { r: Reading }) {
   const [saved, setSaved] = useState<SpeciesKey | null>(null);
   const claim = async (k: SpeciesKey) => {
     if (!user || !profile) return router.push("/auth?next=/reading");
-    try { await updateMyProfile(profile.id, { species: k, ...(r.aura ? { aura_color: r.aura } : {}) }); await refreshProfile(); setSaved(k); toast(`Welcome home, ${SPECIES[k].name} ✦`); }
+    try { await updateMyProfile(profile.id, { species: k, ...(r.aura ? { aura_color: r.aura } : {}) }); await refreshProfile(); setSaved(k); toast(`Welcome home, ${SPECIES[k].name}`); }
     catch (e) { toast.error("Couldn't save", (e as AppError).message); }
   };
   const blend = r.strands.map((x) => `${x.pct}% ${SPECIES[x.key].name}`).join(" · ");

@@ -19,10 +19,10 @@ import { usePaged } from "./usePaged";
 type Filter = "all" | "mentions";
 const ICONS = {
   follow: { I: UserPlus, cls: "text-ab-ink" },
-  like: { I: Heart, cls: "text-[#f91880]" },
-  reply: { I: MessageCircle, cls: "text-[#1d9bf0]" },
-  repost: { I: Repeat2, cls: "text-[#00ba7c]" },
-  mention: { I: AtSign, cls: "text-[#1d9bf0]" },
+  like: { I: Heart, cls: "text-ab-ink" },
+  reply: { I: MessageCircle, cls: "text-[var(--ab-info)]" },
+  repost: { I: Repeat2, cls: "text-[var(--ab-repost)]" },
+  mention: { I: AtSign, cls: "text-[var(--ab-info)]" },
   message: { I: Mail, cls: "text-ab-ink" },
   community: { I: Users, cls: "text-ab-ink" },
   activate: { I: Zap, cls: "text-[#FFD700]" },
