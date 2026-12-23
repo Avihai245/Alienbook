@@ -39,7 +39,8 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   const persist = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
   const kind: FeedKind = tab === "following" && user ? "following" : sort;
-  const feed = useFeed(kind, { enabled: !authLoading, initial: kind === "latest" ? initial : undefined });
+  // The server sends the first page of For you, so Home is never empty while the app starts.
+  const feed = useFeed(kind, { enabled: !authLoading, initial: kind === "best" ? initial : undefined });
   // Knowledge cards join For you every 6 posts (things you have not read yet).
   const knowledge = useFeedKnowledge(useKnowledge());
   // One knowledge card every 10 posts on For you, never above the fold.

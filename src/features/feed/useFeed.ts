@@ -45,8 +45,16 @@ export function useFeed(kind: FeedKind, opts: { tag?: string; target?: string; e
   }, [kind, tag, target, cursor, done, enabled]);
 
   // Reset only when the feed identity changes (loadReset changes with the cursor and would loop).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setItems([]); setCursor(null); setDone(false); inflight.current = false; void loadReset(); }, [kind, tag, target, enabled]);
+  // Switching feeds clears the list; the page the server sent stays on screen until the fresh one arrives (no blank
+  // flash while sign-in loads).
+  const shown = useRef(opts.initial?.length ? `${kind}|${tag ?? ""}|${target ?? ""}` : "");
+  useEffect(() => {
+    const id = `${kind}|${tag ?? ""}|${target ?? ""}`;
+    if (shown.current !== id) setItems([]);
+    shown.current = id;
+    setCursor(null); setDone(false); inflight.current = false; void loadReset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, tag, target, enabled]);
   const loadReset = useCallback(() => load(true), [load]);
 
   useEffect(() => onPostRemoved((id) => setItems((xs) => xs.filter((p) => p.id !== id))), []);
