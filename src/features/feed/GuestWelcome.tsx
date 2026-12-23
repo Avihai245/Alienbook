@@ -5,9 +5,9 @@ import { BookOpenText, Landmark, Flame } from "lucide-react";
 // no cosmic slang: what is here, how it is made and what it costs. Rendered on the server; hidden before paint
 // for anyone with a stored session (see THEME_BOOT), and unmounted once auth confirms a signed-in being.
 const PILLARS = [
-  { icon: BookOpenText, title: "The Wire", href: "/wire", text: "A daily brief on UAP disclosure, hearings, science and sightings. Each story is rewritten in plain words, with the original source linked." },
-  { icon: Landmark, title: "The Record", href: "/atlas/archive", text: "The documented history, from Project Blue Book to the 2023 hearings, and the ancient texts people still argue about. What is shown, what is claimed, what is open." },
-  { icon: Flame, title: "Learn", href: "/learn", text: "Short courses and daily practices on breath, sound and attention. Three-minute lessons, one question each, and a streak that keeps you coming back." },
+  { icon: BookOpenText, title: "The Wire", href: "/wire", text: "Read worldwide every 30 minutes, in eight languages. Each story researched from two to five sources and written up by our newsroom, the evidence kept apart from the claims." },
+  { icon: Landmark, title: "The Record", href: "/atlas", text: "Seventy-five years of cases, files and hearings, from Project Blue Book to the latest releases, and the ancient texts that started the questions. Each entry labelled: documented, testimony or tradition." },
+  { icon: Flame, title: "Learn", href: "/learn", text: "One piece a day: the lead story, an entry from the Record and a short lesson, three questions each, and a streak that counts what you finish." },
 ];
 
 export function GuestWelcome() {
@@ -15,10 +15,10 @@ export function GuestWelcome() {
     <section aria-labelledby="welcome-h" className="guest-only border-b border-ab-line px-5 pb-7 pt-8">
       <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">Alienbook</p>
       <h2 id="welcome-h" className="mt-2 max-w-[560px] font-display text-[30px] font-extrabold leading-[34px] tracking-[-0.02em] text-ab-text sm:text-[36px] sm:leading-[40px]">
-        The open questions about who we are, with the sources on the table.
+        Tomorrow arrives as evidence. <span className="text-ab-ink">We keep the record.</span>
       </h2>
       <p className="mt-3 max-w-[540px] text-[16px] leading-6 text-ab-muted">
-        A community for people who take disclosure, ancient history and inner work seriously. Read, ask, discuss, and keep evidence apart from belief.
+        The social network for disclosure, ancient records and the night sky. The world&apos;s reporting, read every 30 minutes and written in plain words, then the conversation: people who keep evidence apart from belief.
       </p>
       <div className="mt-5 flex flex-wrap gap-2.5">
         <Link href="/auth?mode=signup" className="inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Create a free account</Link>

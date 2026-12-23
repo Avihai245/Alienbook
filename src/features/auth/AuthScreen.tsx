@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, CircleAlert, Mail, BrainCircuit, Fingerprint, MailCheck, X } from "lucide-react";
-import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
 import { supabase } from "@/lib/supabase/client";
 import { isHandleAvailable } from "@/lib/api";
@@ -12,6 +11,7 @@ import { ageOn, MIN_AGE } from "./age";
 import { useTheme } from "./theme";
 import { toast } from "@/components/ui/toast";
 import { safeNext } from "@/lib/safe-next";
+import { AuthHorizon, Telemetry } from "./AuthHorizon";
 import { env } from "@/lib/env";
 
 const inputCls = "h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text placeholder:text-ab-muted transition-colors focus:border-ab-accent focus:outline-none focus:ring-1 focus:ring-ab-accent";
@@ -130,17 +130,19 @@ export function AuthScreen() {
     if (error) setError(/not enabled|unsupported provider/i.test(error.message) ? `Sign-in with ${label} is being connected. Use email for now.` : friendly(error.message));
   };
 
-  const heading = mode === "signup" ? "Join Alienbook" : mode === "reset" ? "Reset your password" : "Welcome back";
-  const sub = mode === "signup" ? "Free account. Read, learn and discuss with sources." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to continue.";
+  const heading = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
+  const sub = mode === "signup" ? "Free. The Wire, the Record and Learn, every story with its sources." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to today's Wire and your reading.";
 
   return (
     <>
       {focusOpen ? <FocusLink email={email} onClose={() => setFocusOpen(false)} send={magicLink} /> : null}
       <main className="relative z-10 grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-        <BrandPanel />
+        <AuthHorizon />
         <div className="flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-[400px]">
           <Link href="/feed" className="flex justify-center lg:hidden" aria-label="Alienbook home"><AlienbookWordmark size={52} /></Link>
+          <p className="mt-5 text-center text-[15px] font-semibold leading-6 text-ab-text lg:hidden">Tomorrow arrives as evidence. <span className="text-ab-ink">We keep the record.</span></p>
+          <div className="mt-4 lg:hidden"><Telemetry compact /></div>
           <h1 className="mt-8 text-center text-[40px] font-extrabold leading-[48px] tracking-[-0.03em] text-ab-text lg:text-left">{sent ? "Check your email" : heading}</h1>
           <p className="mt-2 text-center text-[15px] leading-6 text-ab-muted lg:text-left">{sent ? `We sent a secure link to ${sent}. Open it on this device to continue.` : sub}</p>
           {sent ? (
@@ -221,21 +223,6 @@ export function AuthScreen() {
 }
 
 /** Desktop brand panel: the mark and the promise on deep space, with an orbit ring around the mark. */
-function BrandPanel() {
-  return (
-    <aside aria-hidden className="relative hidden overflow-hidden border-r border-ab-line lg:flex lg:flex-col lg:justify-center lg:px-14" style={{ background: "radial-gradient(ellipse at 30% 20%, rgba(211,248,43,0.16), transparent 55%), radial-gradient(ellipse at 80% 90%, rgba(122,92,255,0.22), transparent 60%), #030405" }}>
-      <AlienbookWordmark size={64} />
-      <h2 className="mt-10 max-w-[520px] text-[54px] font-extrabold leading-[1.02] tracking-[-0.045em] text-white">The open questions, <span className="ab-grad-text-dark">with sources.</span></h2>
-      <p className="mt-5 max-w-[460px] text-[17px] leading-7 text-white/70">Disclosure news, the documented record and ancient texts, discussed by people who read the evidence.</p>
-      <div className="relative mt-12 h-[260px] w-[260px]">
-        <div className="absolute inset-0 rounded-full border border-white/10" />
-        <div className="absolute inset-[22%] flex items-center justify-center rounded-full border border-ab-accent/50 bg-black"><AlienbookLogo size={64} /></div>
-        <div className="absolute inset-[-12%] rounded-full border border-dashed border-white/[0.08] motion-safe:animate-[ab-orbit_90s_linear_infinite]" />
-      </div>
-    </aside>
-  );
-}
-
 /**
  * Brain-interface sign-in. Brain–computer interfaces such as Neuralink's Telepathy reach a computer as a Bluetooth
  * cursor and keyboard, so no special protocol is needed: what helps is a flow with no typing and big, well-spaced
