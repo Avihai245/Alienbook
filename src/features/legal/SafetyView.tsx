@@ -29,7 +29,7 @@ const STEPS = [
 
 const STATUS: Record<MyReport["status"], { label: string; cls: string }> = {
   open: { label: "Received", cls: "bg-ab-text/[0.08] text-ab-text" },
-  reviewing: { label: "In review", cls: "bg-[#1d9bf0]/15 text-[#1d9bf0]" },
+  reviewing: { label: "In review", cls: "bg-[var(--ab-info)]/15 text-[var(--ab-info)]" },
   resolved: { label: "Action taken", cls: "bg-ab-accent/20 text-ab-ink" },
   dismissed: { label: "No violation found", cls: "bg-ab-text/[0.08] text-ab-muted" },
 };

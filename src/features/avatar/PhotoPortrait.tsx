@@ -94,7 +94,7 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
     try {
       await updateMyProfile(profile.id, { avatar_url: result, species, aura_color: aura });
       await refreshProfile();
-      toast(`You are now ${info.name} ✦`);
+      toast(`You are now ${info.name}`);
       onApplied?.(result);
     } catch (e) { toast.error("Couldn't update your picture", (e as AppError).message); }
     finally { setBusy(null); }

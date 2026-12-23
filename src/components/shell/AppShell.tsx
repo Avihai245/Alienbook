@@ -25,7 +25,7 @@ function badgeFor(item: NavItem, unread: { notifications: number; messages: numb
 }
 
 function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; size?: number }) {
-  if (item.icon === "ali") return <AliGlyph size={size} />;
+  if (item.icon === "ali") return <AliGlyph size={size} still />;
   const I = item.icon;
   return <I style={{ width: size, height: size }} strokeWidth={active ? 2.5 : 1.75} />;
 }
@@ -286,7 +286,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
       {!hideFab ? (
         <div className={`fixed bottom-24 right-4 z-40 hidden flex-col gap-2 md:bottom-6 md:flex ${isFeed ? "lg:hidden" : ""}`}>
-          <Link href="/ali" aria-label="Ali" title="Ali" aria-current={pathname === "/ali" ? "page" : undefined} className={fabCircle}><AliGlyph size={24} /></Link>
+          <Link href="/ali" aria-label="Ali" title="Ali" aria-current={pathname === "/ali" ? "page" : undefined} className={fabCircle}><AliGlyph size={24} still /></Link>
           <Link href="/messages" aria-label="Chat" title="Chat" className={fabCircle}><MessageCircle className="h-6 w-6" strokeWidth={1.75} aria-hidden /></Link>
         </div>
       ) : null}

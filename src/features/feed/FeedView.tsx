@@ -1,6 +1,6 @@
 "use client";
 import { DailySignal } from "@/features/daily/DailySignal";
-import { KnowledgeCard, QuestStrip, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
+import { KnowledgeCard, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
 import { useKnowledge } from "@/features/learn/knowledge";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, Flame, Clock, TrendingUp, Trophy, ChevronDown, Check, ArrowUp } from "lucide-react";
@@ -13,7 +13,6 @@ import type { FeedKind, Post } from "@/lib/types";
 import { useFeed, useSentinel } from "./useFeed";
 import { BurstRail } from "./BurstRail";
 import { RightRail } from "./RightRail";
-import { TopicsRow } from "./TopicsRow";
 import { BeingsCarousel, useBeingSuggestions } from "./BeingsCarousel";
 import { onNewPublicPost } from "./publicFeed";
 import { GuestWelcome } from "./GuestWelcome";
@@ -53,7 +52,8 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   const feed = useFeed(kind, { enabled: !authLoading, initial: kind === "latest" ? initial : undefined });
   // Knowledge cards join For you every 6 transmissions (things you have not read yet).
   const knowledge = useFeedKnowledge(useKnowledge());
-  const kAt = (i: number) => (tab === "foryou" && i > 0 && i % 6 === 3 ? knowledge[Math.floor(i / 6) % Math.max(1, knowledge.length)] : undefined);
+  // One knowledge card every 10 posts on For you, never above the fold.
+  const kAt = (i: number) => (tab === "foryou" && i > 0 && i % 10 === 7 ? knowledge[Math.floor(i / 10) % Math.max(1, knowledge.length)] : undefined);
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
 
   // Realtime: the database broadcasts each new top-level public post on "feed:public" ({ id, author_id }).
@@ -92,7 +92,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
     <div className="w-full">
       <div className="flex gap-6">
         <div className="w-full min-w-0 flex-1">
-          <main className="min-h-screen w-full border-ab-line md:border-x">
+          <main className="relative z-[1] min-h-screen w-full border-ab-line bg-ab-bg md:border-x">
             <h1 className="sr-only">Alienbook: disclosure news, ancient records and inner practice, with sources</h1>
             {!user ? <GuestWelcome /> : null}
             <BurstRail />
@@ -129,16 +129,13 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               </div>
             </div>
 
-            <DailySignal />
-            <QuestStrip />
             <Composer variant="inline" />
-            {tab === "foryou" && sort === "best" ? <TopicsRow /> : null}
 
             {fresh > 0 ? (
               <div className="sticky top-[110px] z-10 flex justify-center md:top-[60px]">
                 <button onClick={showFresh}
                   className="mt-2 flex items-center gap-1.5 rounded-full bg-ab-accent px-4 py-2 text-[14px] font-bold text-ab-onaccent shadow-[0_6px_24px_rgba(0,0,0,0.35)]">
-                  <ArrowUp className="h-4 w-4" />See {fresh} new {fresh === 1 ? "transmission" : "transmissions"}
+                  <ArrowUp className="h-4 w-4" />See {fresh} new {fresh === 1 ? "post" : "posts"}
                 </button>
               </div>
             ) : null}
@@ -147,6 +144,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               <Fragment key={p.id + (p.reposted_by?.handle ?? "")}>
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
                 {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
+                {i === 3 && tab === "foryou" ? <DailySignal /> : null}
                 {kAt(i) ? <KnowledgeCard k={kAt(i)!} /> : null}
                 <TransmissionCard post={p} />
               </Fragment>
@@ -159,15 +157,15 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             ) : null}
             {!feed.loading && !feed.error && feed.items.length === 0 ? (
               tab === "following"
-                ? <EmptyState title="Welcome to your Following feed" body="Follow beings to see their transmissions and reposts here. Start with Who to follow." action="Explore beings" href="/explore?tab=beings" />
-                : <EmptyState title="The frequency is open" body="Be the first to broadcast across the galaxy." />
+                ? <EmptyState title="Welcome to your Following feed" body="Follow people to see their posts and reposts here. Start with Who to follow." action="Find people" href="/explore?tab=beings" />
+                : <EmptyState title="Nothing here yet" body="Be the first to post." />
             ) : null}
             {feed.items.length > 0 && !feed.done ? (
               <div ref={sentinel} className="flex items-center justify-center gap-3 py-8 text-sm text-ab-muted">
-                {feed.loading ? <><Spinner size={5} />Loading more transmissions…</> : feed.error ? <button onClick={() => feed.loadMore()} className="font-bold text-ab-ink">Couldn&apos;t load more — retry</button> : null}
+                {feed.loading ? <><Spinner size={5} />Loading more posts…</> : feed.error ? <button onClick={() => feed.loadMore()} className="font-bold text-ab-ink">Couldn&apos;t load more — retry</button> : null}
               </div>
             ) : null}
-            {feed.done && feed.items.length > 0 ? <p className="py-10 text-center text-[13px] text-ab-muted">You&apos;re all caught up ✦</p> : null}
+            {feed.done && feed.items.length > 0 ? <p className="py-10 text-center text-[13px] text-ab-muted">You&apos;re all caught up</p> : null}
           </main>
         </div>
         <RightRail />

@@ -35,7 +35,7 @@ export function useStart(c: Course | null, onStarted: () => void) {
   const run = async () => {
     if (!c) return;
     setBusy(true);
-    try { await startCourse(c.id); onStarted(); if (c.price > 0) void refreshProfile(); toast(c.price > 0 ? `Unlocked ${c.title} ✦` : "You're enrolled", "Your progress is saved to your account."); }
+    try { await startCourse(c.id); onStarted(); if (c.price > 0) void refreshProfile(); toast(c.price > 0 ? `Unlocked ${c.title}` : "You're enrolled", "Your progress is saved to your account."); }
     catch (e) { toast.error("Couldn't start the course", (e as AppError).message); }
     finally { setBusy(false); setConfirm(false); }
   };
@@ -143,7 +143,7 @@ function CourseView({ c, onPatch }: { c: Course; onPatch: Patch }) {
                 <button onClick={s.start} disabled={s.busy} title="Save your progress to your account"
                   className="flex h-10 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06] disabled:opacity-50">{s.busy ? "Enrolling…" : s.label}</button>
               )}
-              <button onClick={() => { downloadCodex(c); toast("Codex downloaded ✦"); }} className="flex h-10 items-center gap-1.5 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Download className="h-4 w-4" strokeWidth={2} />Codex</button>
+              <button onClick={() => { downloadCodex(c); toast("Codex downloaded"); }} className="flex h-10 items-center gap-1.5 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Download className="h-4 w-4" strokeWidth={2} />Codex</button>
               <span className="ml-auto text-[13px] text-ab-muted">{c.doneCount} of {c.lessons.length} complete</span>
             </div>
             <div className="mt-3 h-1 overflow-hidden rounded-full bg-ab-line" role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={c.lessons.length} aria-valuenow={c.doneCount}>
@@ -211,7 +211,7 @@ function CourseCommunity({ c }: { c: Course }) {
     if (!user) { router.push("/auth?next=" + encodeURIComponent(location.pathname)); return; }
     if (member) { compose.open({ communityId: cm.id }); return; }
     if (cm.visibility !== "public") { router.push(`/communities/${cm.slug}`); return; }
-    try { await joinCommunity(cm.id); setCm({ ...cm, viewer: { ...cm.viewer, role: "member" }, member_count: cm.member_count + 1 }); toast(`Joined ${cm.name} ✦`); compose.open({ communityId: cm.id }); }
+    try { await joinCommunity(cm.id); setCm({ ...cm, viewer: { ...cm.viewer, role: "member" }, member_count: cm.member_count + 1 }); toast(`Joined ${cm.name}`); compose.open({ communityId: cm.id }); }
     catch (e) { toast.error("Couldn't join", (e as AppError).message); }
   };
   return (

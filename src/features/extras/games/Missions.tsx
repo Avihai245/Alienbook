@@ -32,7 +32,7 @@ export function Missions() {
     setBusy(id);
     try {
       const r = await claimMission(id);
-      toast(`+${r.reward} ✦ Starseeds`, `Mission complete. Balance ${r.balance.toLocaleString("en-US")} ✦`);
+      toast(`+${r.reward} ✦ Starseeds`, `Mission complete. Balance ${r.balance.toLocaleString("en-US")}`);
       await refreshProfile();
       q.reload();
     } catch (e) { toast.error("Couldn't claim", errMessage(e)); q.reload(); }

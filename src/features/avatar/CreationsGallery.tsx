@@ -27,7 +27,7 @@ export function CreationsGallery() {
   const one = picked.length === 1 ? items?.find((m) => m.image_url === picked[0]) : null;
   const setPic = async () => {
     if (!profile || !one) return;
-    try { await updateMyProfile(profile.id, { avatar_url: one.image_url }); await refreshProfile(); toast("Profile picture updated ✦"); setPicked([]); }
+    try { await updateMyProfile(profile.id, { avatar_url: one.image_url }); await refreshProfile(); toast("Profile picture updated"); setPicked([]); }
     catch { toast.error("Couldn't update your picture"); }
   };
   if (items === null) return <div className="grid grid-cols-3 gap-0.5 p-0.5">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="ab-skeleton aspect-square" />)}</div>;

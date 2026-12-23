@@ -57,7 +57,7 @@ export function Wire({ compact }: { compact?: boolean }) {
   return (
     <section aria-label="The Wire" className={compact ? "rounded-2xl border border-ab-line p-4" : "border-b border-ab-line px-5 py-10 sm:px-8"}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className={`flex items-center gap-2 font-extrabold text-ab-text ${compact ? "text-[17px]" : "text-[24px]"}`}><span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ab-accent opacity-60 motion-reduce:hidden" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-ab-accent" /></span>The Wire</h2>
+        <h2 className={`flex items-center gap-2 font-extrabold text-ab-text ${compact ? "text-[17px]" : "text-[24px]"}`}><span className="relative flex h-2.5 w-2.5"><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-ab-accent" /></span>The Wire</h2>
         {!compact ? <p className="hidden text-[13px] text-ab-muted sm:block">What the world is saying right now</p> : <Radio className="h-4 w-4 text-ab-muted" />}
       </div>
       {!compact ? <div className="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none]">{TOPICS.map((t) => <button key={t.key} onClick={() => setTopic(t.key)} aria-pressed={topic === t.key} className={`h-8 shrink-0 rounded-full px-3.5 text-[13px] font-bold ${topic === t.key ? "bg-ab-text text-ab-bg" : "border border-ab-line2 text-ab-muted"}`}>{t.label}</button>)}</div> : null}

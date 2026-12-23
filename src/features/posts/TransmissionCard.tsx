@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, TrendingUp, Star, Timer, EyeOff, Eye, Share2, Archive, BarChart3 } from "lucide-react";
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3 } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -223,11 +223,11 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     );
   }
 
-  // Design badges (S:3415, 3460): Trending = TrendingUp in the accent (ink keeps it readable in White),
-  // Star message = Star in gold (a darker gold in White for contrast).
+  // Context badges: a Burst, or a post that is really trending (engagement counts come only from real reactions).
+  // The default frequency tag no longer shows a badge on every card.
   const badge = post.is_burst ? { label: "Burst", icon: Timer, cls: "text-ab-ink" }
     : post.counts.resonate > 500 && Date.now() - new Date(post.created_at).getTime() < 3 * 86400_000 ? { label: "Trending", icon: TrendingUp, cls: "text-ab-ink" }
-    : post.frequency_tag === "StarMessage" ? { label: "Star message", icon: Star, cls: "text-[#e8c547] [html[data-theme=light]_&]:text-[#7a5c00]" } : null;
+    : null;
   const visLabel = post.visibility === "followers" ? "Followers" : null;
   const heartGlyph = resonated ? COSMIC_REACTIONS.find((r) => r.key === resonated)?.glyph : null;
   const timeLabel = formatRelative(post.created_at, now);
@@ -263,7 +263,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           <header className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
               {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted being</span>}
-              {a?.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="ml-0.5 inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold leading-4 text-ab-muted">Guide</span> : null}
+              {a?.is_demo ? <span title="Automated account run by Alienbook, not a real person" className="ml-0.5 inline-flex shrink-0 items-center gap-1 rounded border border-ab-line2 px-1.5 font-mono text-[10px] font-medium uppercase leading-4 tracking-[0.08em] text-ab-muted"><Bot className="h-3 w-3" strokeWidth={2} aria-hidden />Guide</span> : null}
               {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
               <span className="text-ab-muted" aria-hidden>·</span>
               <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{timeLabel}</time></Link>
@@ -374,15 +374,15 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               </button>
               <div className="relative">
                 <button onClick={() => setMenu(menu === "repost" ? null : "repost")} aria-label={`Repost, ${post.counts.transmit}`} aria-pressed={reposted}
-                  className={`group flex items-center text-[13px] transition-colors hover:text-[#00ba7c] ${reposted ? "text-[#00ba7c]" : ""}`}>
-                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-[#00ba7c]/10"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
+                  className={`group flex items-center text-[13px] transition-colors hover:text-[var(--ab-repost)] ${reposted ? "text-[var(--ab-repost)]" : ""}`}>
+                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-[var(--ab-repost)]/10"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
                   <span className="min-w-[2ch] tabular-nums">{compact(post.counts.transmit)}</span>
                 </button>
                 {menu === "repost" ? (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
                     <div role="menu" className={`absolute left-0 top-9 z-50 w-48 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
-                      <button role="menuitem" onClick={close(async () => { if (await react("transmit")) toast(reposted ? "Repost removed" : "↩ Transmission reposted to your feed"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} />{reposted ? "Undo repost" : "Repost"}</button>
+                      <button role="menuitem" onClick={close(async () => { if (await react("transmit")) toast(reposted ? "Repost removed" : "Reposted to your feed"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} />{reposted ? "Undo repost" : "Repost"}</button>
                       <button role="menuitem" onClick={close(() => { if (requireAuth()) compose.open({ quote: post }); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><PenLine className="h-[18px] w-[18px]" strokeWidth={1.75} />Quote</button>
                     </div>
                   </>
@@ -398,9 +398,9 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   onPointerUp={() => { cancelPress(); if (longPressed.current) setTimeout(() => { longPressed.current = false; }, 350); /* swallow only the click of this press */ }}
                   onContextMenu={(e) => { e.preventDefault(); cancelPress(); openPicker(false); }} onKeyDown={heartKeyDown}
                   style={{ WebkitTouchCallout: "none", touchAction: "manipulation" }}
-                  className={`group flex select-none items-center text-[13px] transition-colors hover:text-[#f91880] ${resonated ? "text-[#f91880]" : ""}`}>
-                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-[#f91880]/10">
-                    {heartGlyph && resonated !== "resonate" ? <span className="text-[16px] leading-none" aria-hidden>{heartGlyph}</span> : <Heart className="h-[18px] w-[18px]" strokeWidth={1.75} fill={resonated ? "#f91880" : "none"} />}
+                  className={`group flex select-none items-center text-[13px] transition-colors hover:text-ab-ink ${resonated ? "text-ab-ink" : ""}`}>
+                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10">
+                    {heartGlyph && resonated !== "resonate" ? <span className="text-[16px] leading-none" aria-hidden>{heartGlyph}</span> : <Heart className="h-[18px] w-[18px]" strokeWidth={1.75} fill={resonated ? "currentColor" : "none"} />}
                   </span>
                   <span className="min-w-[2ch] tabular-nums">{compact(post.counts.resonate)}</span>
                 </button>
@@ -423,7 +423,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 <span className="min-w-[2ch] tabular-nums">{compact(post.counts.views)}</span>
               </span>
               <div className="flex items-center">
-                <button onClick={async () => { if (await react("codex")) toast(saved ? "Removed from your Codex" : "Saved to your Codex", saved ? undefined : "Find it in Bookmarks."); }} aria-label={saved ? "Remove from Codex (bookmarks)" : "Save to Codex (bookmark)"} aria-pressed={saved}
+                <button onClick={async () => { if (await react("codex")) toast(saved ? "Removed from Bookmarks" : "Saved to Bookmarks"); }} aria-label={saved ? "Remove from Bookmarks" : "Save to Bookmarks"} aria-pressed={saved}
                   className={`group flex items-center text-[13px] transition-colors hover:text-ab-ink ${saved ? "text-ab-ink" : ""}`}>
                   <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10"><Bookmark className="h-[18px] w-[18px]" strokeWidth={1.75} fill={saved ? "currentColor" : "none"} /></span>
                 </button>

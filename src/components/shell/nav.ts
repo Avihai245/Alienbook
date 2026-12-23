@@ -1,6 +1,6 @@
 import {
   Home, Search, Bell, MessageCircle, GraduationCap, Users, Clapperboard,
-  User, CircleEllipsis, Bookmark, CalendarDays, Orbit, ShieldCheck, Flame, type LucideIcon,
+  User, CircleEllipsis, Bookmark, CalendarDays, Orbit, ShieldCheck, BookOpenCheck, type LucideIcon,
 } from "lucide-react";
 
 export type NavGroup = "main" | "discover" | "create" | "grow";
@@ -18,7 +18,7 @@ export const NAV_GROUP_LABEL: Record<NavGroup, string> = { main: "", discover: "
 export const NAV_V2: NavItem[] = [
   { to: "/feed", label: "Home", icon: Home, exact: true, group: "main" },
   { to: "/explore", label: "Explore", icon: Search, group: "main" },
-  { to: "/learn", label: "Learn", icon: Flame, group: "main" },
+  { to: "/learn", label: "Learn", icon: BookOpenCheck, group: "main" },
   { to: "/notifications", label: "Notifications", icon: Bell, badge: "notifications", group: "main" },
   { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages", group: "main" },
   { to: "/ali", label: "Ali", icon: "ali", group: "main" },
@@ -45,7 +45,7 @@ export const isLaunched = (href: string) => !NOT_LAUNCHED.some((r) => href === r
 export const TABS: NavItem[] = [
   { to: "/feed", label: "Home", icon: Home, exact: true },
   { to: "/explore", label: "Explore", icon: Search },
-  { to: "/learn", label: "Learn", icon: Flame },
+  { to: "/learn", label: "Learn", icon: BookOpenCheck },
   { to: "/beams", label: "Beams", icon: Clapperboard },
   { to: "/ali", label: "Ali", icon: "ali" },
   { to: "/messages", label: "Messages", icon: MessageCircle, badge: "messages" },

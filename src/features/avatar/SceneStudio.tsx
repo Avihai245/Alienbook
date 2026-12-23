@@ -50,7 +50,7 @@ export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: stri
     setBusy(true);
     try {
       for (let i = 0; i < 3; i++) await startPortrait({ species, aura, kind: "scene", scene: `${kit.id}.${i}`, vibe, format });
-      toast(`Shooting “${kit.name}” ✦`, "Three photos are on their way. Keep exploring: they appear in the corner and below.");
+      toast(`Shooting “${kit.name}”`, "Three photos are on their way. Keep exploring: they appear in the corner and below.");
       setKit(null);
     } catch (e) { toast.error("Couldn't finish the kit", (e as AppError).message); }
     finally { setBusy(false); }
