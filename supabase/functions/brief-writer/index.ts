@@ -133,7 +133,7 @@ async function retitleOld(n: number) {
   await Promise.all(rows.map(async (b: { ref: string; title: string; summary: string | null }) => {
     const r = await respond({
       instructions: "You write headlines for Alienbook's newsroom. Given a story's original headline and our summary, write Alienbook's own headline: under 90 characters, plain and factual, sentence case, English, no outlet or agency names unless they are the actor, no question marks, no clickbait. Reply with the headline only.",
-      input: `Original headline: ${b.title}\nOur summary: ${b.summary ?? ""}`, max_output_tokens: 60,
+      input: `Original headline: ${b.title}\nOur summary: ${b.summary ?? ""}`, max_output_tokens: 400,
     });
     if (!r.ok) return;
     const h = cleanHeadline(outputText(await r.json()));
