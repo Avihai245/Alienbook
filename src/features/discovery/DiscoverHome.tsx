@@ -1,6 +1,4 @@
 "use client";
-import { WhatsInside } from "./WhatsInside";
-import { ArrivalHero } from "./ArrivalHero";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, HandHeart, Inbox, TrendingUp, Check, Heart, Users, Hash, Radio, MessageCircle } from "lucide-react";
@@ -15,7 +13,6 @@ import type { Post, Profile } from "@/lib/types";
 import { newestCommunities, type CommunityCard } from "./api";
 import { DemoTag, FollowButton, eyebrow, h2cls, useFollowStates } from "./ui";
 import { frequencyLabel } from "./constants";
-import { BeingsStage } from "./BeingsStage";
 import { AtlasPromo } from "@/features/atlas/AtlasPromo";
 import { Wire } from "@/features/wire/Wire";
 import { SkyNow } from "@/features/sky/SkyNow";
@@ -57,12 +54,7 @@ export function DiscoverHome() {
 
   return (
     <div className="w-full">
-      <ArrivalHero signedIn={!!user} />
-
-      <WhatsInside guest={!user} />
-
-      <BeingsStage />
-
+      {/* Explore opens on what is new today: the Wire, tonight's sky, then the Record, people, posts and rooms. */}
       <Wire />
 
       <AtlasPromo />
@@ -72,8 +64,8 @@ export function DiscoverHome() {
         <UpcomingGatherings />
       </section>
 
-      {/* Trending */}
-      <section className={section}>
+      {/* Trending: only when there is something to show (never an empty box). */}
+      {trend && (trend.hashtags.length || trend.frequencies.length) ? <section className={section}>
         <p className={eyebrow}>Right now</p>
         <h2 className={h2cls}>What&apos;s happening</h2>
         <p className="mt-2 max-w-[560px] text-[15px] leading-6 text-ab-muted">Hashtags and frequencies in posts from the last three days.</p>
@@ -84,7 +76,7 @@ export function DiscoverHome() {
                 {trend.hashtags.map((t) => (
                   <Link key={t.tag} href={`/explore?q=${encodeURIComponent("#" + t.tag)}`} className="shrink-0 rounded-2xl border border-ab-line bg-ab-surf px-4 py-2.5 text-left transition-colors hover:border-ab-accent">
                     <span className="flex items-center gap-1 text-[15px] font-bold text-ab-text"><Hash className="h-4 w-4 text-ab-ink" />{t.tag}</span>
-                    <span className="block text-[12px] text-ab-muted">{t.count.toLocaleString()} {t.count === 1 ? "transmission" : "transmissions"}</span>
+                    <span className="block text-[12px] text-ab-muted">{t.count.toLocaleString()} {t.count === 1 ? "post" : "posts"}</span>
                   </Link>
                 ))}
               </div>
@@ -94,15 +86,14 @@ export function DiscoverHome() {
                 {trend.frequencies.map((t) => (
                   <Link key={t.tag} href={`/explore?frequency=${t.tag}`} className="rounded-2xl border border-ab-line px-4 py-2.5 transition-colors hover:border-ab-accent">
                     <span className="flex items-center gap-1.5 text-[15px] font-bold text-ab-text"><Radio className="h-4 w-4 text-ab-ink" />{frequencyLabel(t.tag)}</span>
-                    <span className="block text-[12px] text-ab-muted">{t.count.toLocaleString()} {t.count === 1 ? "transmission" : "transmissions"}</span>
+                    <span className="block text-[12px] text-ab-muted">{t.count.toLocaleString()} {t.count === 1 ? "post" : "posts"}</span>
                   </Link>
                 ))}
               </div>
             ) : null}
-            {!trend.hashtags.length && !trend.frequencies.length ? <p className="mt-6 text-[15px] text-ab-muted">Nothing trending yet. Start a conversation with a #hashtag.</p> : null}
-          </>
+                      </>
         )}
-      </section>
+      </section> : null}
 
       {/* Beings to follow */}
       {beings === null || beings.length > 0 ? (
