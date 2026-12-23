@@ -10,8 +10,6 @@ import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { SPECIES, speciesKeyFromName } from "@/features/species/species";
-import { tribeNameForSpecies } from "@/features/species/tribes";
 import { compact, formatRelative, useNow } from "@/lib/format";
 import { segments } from "@/lib/text";
 import { deleteTransmission, editTransmission, followUser, isVideoUrl, setBlock, setMute, toggleReaction, unfollowUser } from "@/lib/api";
@@ -104,8 +102,6 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const a = post.author;
   const mine = !!user && post.author_id === user.id;
   const url = `${siteUrl()}/post/${post.id}`;
-  const species = speciesKeyFromName(a?.species);
-  const spInfo = SPECIES[species];
   const tags = segments(post.content).filter((s) => s.kind === "hashtag").map((s) => (s as { tag: string }).tag);
   const viewer = post.viewer ?? {};
   const resonated = viewer.resonate as ResonateVariant | undefined;
@@ -246,14 +242,14 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       {post.reposted_by ? (
         <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-bold leading-4 text-ab-muted"><Repeat2 className="h-3.5 w-3.5" strokeWidth={2} /><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.reposted_by.display_name} reposted</Link></div>
       ) : null}
-      {!compactCard ? (
+      {!compactCard && (post.community || badge || visLabel || (why && !post.reposted_by)) ? (
         <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-medium leading-4 text-ab-muted">
-          <Orbit className="h-3.5 w-3.5" strokeWidth={2} />
-          {post.community ? <Link href={`/communities/${post.community.slug}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.community.name}</Link>
-            : <Link href={`/explore?tribe=${species}`} className="!min-h-0 -my-1 py-1 hover:underline">{tribeNameForSpecies(species)}</Link>}
-          {badge ? <><span aria-hidden>·</span><span className={`flex items-center gap-1 ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span></> : null}
-          {visLabel ? <><span aria-hidden>·</span><span className="flex items-center gap-1"><Lock className="h-3 w-3" strokeWidth={2} />{visLabel}</span></> : null}
-          {why && !post.reposted_by ? <><span aria-hidden>·</span><span className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span></> : null}
+          {[
+            post.community ? <Link key="c" href={`/communities/${post.community.slug}`} className="flex items-center gap-1.5 !min-h-0 -my-1 py-1 hover:underline"><Orbit className="h-3.5 w-3.5" strokeWidth={2} />{post.community.name}</Link> : null,
+            badge ? <span key="b" className={`flex items-center gap-1 ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span> : null,
+            visLabel ? <span key="v" className="flex items-center gap-1"><Lock className="h-3 w-3" strokeWidth={2} />{visLabel}</span> : null,
+            why && !post.reposted_by ? <span key="w" className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span> : null,
+          ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`s${i}`} aria-hidden>·</span>, el] : [el]))}
         </div>
       ) : null}
       <div className="flex gap-3">
@@ -269,8 +265,6 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted being</span>}
               {a?.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="ml-0.5 inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold leading-4 text-ab-muted">Guide</span> : null}
               {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
-              <span className="text-ab-muted" aria-hidden>·</span>
-              <span className="flex shrink-0 items-center gap-1 text-ab-muted"><span className="h-1.5 w-1.5 rounded-full" style={{ background: spInfo.badgeColor }} />{spInfo.name}</span>
               <span className="text-ab-muted" aria-hidden>·</span>
               <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{timeLabel}</time></Link>
               {post.edited_at ? <span className="shrink-0 text-ab-muted">· Edited</span> : null}

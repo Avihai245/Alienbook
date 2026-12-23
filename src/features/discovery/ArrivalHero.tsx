@@ -6,7 +6,6 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ArrowRight } from "lucide-react";
-import { LineagePhoto } from "@/features/species/LineagePhoto";
 import type { SpeciesKey } from "@/features/species/species";
 import { arrivalFrame, onRing, FRAG, VERT } from "./arrivalScene";
 
@@ -126,13 +125,13 @@ export function ArrivalHero({ signedIn }: { signedIn: boolean }) {
       <div aria-hidden className="ab-arr-stars absolute inset-0" />
       <canvas ref={canvasRef} aria-hidden className="ab-arr-canvas absolute inset-0 h-full w-full" />
 
-      {/* the beings in orbit */}
+      {/* signals in orbit: small lights circling the Earth */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {BEINGS.map((k, i) => (
           <span key={k} ref={(el) => { faceRefs.current[i] = el; }}
-            className="absolute left-0 top-0 h-10 w-10 overflow-hidden rounded-full ring-1 ring-ab-accent/60 shadow-[0_0_24px_rgba(211,248,43,0.35)] will-change-transform md:h-[54px] md:w-[54px]"
+            className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center will-change-transform md:h-[54px] md:w-[54px]"
             style={{ opacity: 0 }}>
-            <LineagePhoto species={k} />
+            <span className="h-1.5 w-1.5 rounded-full bg-ab-accent shadow-[0_0_14px_rgba(211,248,43,0.8)]" />
           </span>
         ))}
       </div>
