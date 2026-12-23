@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { safeNext } from "@/lib/safe-next";
 import { AuthHorizon, Telemetry } from "./AuthHorizon";
 import { env } from "@/lib/env";
+import { canUseDirectGoogle, startGoogleSignIn } from "./google";
 
 const inputCls = "h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text placeholder:text-ab-muted transition-colors focus:border-ab-accent focus:outline-none focus:ring-1 focus:ring-ab-accent";
 type Provider = "google" | "apple" | "azure" | "facebook" | "twitter";
@@ -126,6 +127,10 @@ export function AuthScreen() {
 
   const oauth = async (provider: Provider, label: string) => {
     setError(null);
+    if (provider === "google" && canUseDirectGoogle(env.googleClientId, window.location.host)) {
+      // Storage or crypto can be unavailable in locked-down browsers: Supabase's own redirect still works there.
+      try { await startGoogleSignIn(env.googleClientId, next); return; } catch { /* fall through */ }
+    }
     const { error } = await supabase().auth.signInWithOAuth({ provider, options: { redirectTo, scopes: provider === "azure" ? "email" : undefined } });
     if (error) setError(/not enabled|unsupported provider/i.test(error.message) ? `Sign-in with ${label} is being connected. Use email for now.` : friendly(error.message));
   };
