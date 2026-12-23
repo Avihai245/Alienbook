@@ -2,6 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { anonServerClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
+import { BRIEF_COLS, type Brief } from "./brief";
 
 // Server-side reads of finished briefs for page metadata, structured data, the Wire index and the sitemap.
 // Anonymous client: RLS returns only briefs with status 'done', the same a signed-out reader sees.
@@ -14,6 +15,23 @@ export async function briefMeta(ref: string): Promise<BriefMeta | null> {
   if (!sb) return null;
   const { data } = await sb.from("briefs").select(META).eq("ref", ref).eq("status", "done").maybeSingle();
   return (data as BriefMeta) ?? null;
+}
+
+/** The whole finished brief, read on the server so the article is in the page's HTML for readers and search engines. */
+export async function briefFull(ref: string): Promise<Brief | null> {
+  const sb = anonServerClient();
+  if (!sb) return null;
+  const { data } = await sb.from("briefs").select(BRIEF_COLS).eq("ref", ref).eq("status", "done").maybeSingle();
+  return (data as Brief) ?? null;
+}
+
+/** A Wire headline (it may be gone while its article stays: then the article stands on its own). */
+export type WireItem = { id: string; url: string; title: string; source: string; topic: string; published_at: string };
+export async function wireItem(id: string): Promise<WireItem | null> {
+  const sb = anonServerClient();
+  if (!sb || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  const { data } = await sb.from("wire_items").select("id,url,title,source,topic,published_at").eq("id", id).maybeSingle();
+  return (data as WireItem) ?? null;
 }
 
 export async function doneBriefs(kind: "wire" | "archive" | "timeline" | "lesson", limit = 1000): Promise<BriefMeta[]> {

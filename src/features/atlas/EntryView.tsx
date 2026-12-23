@@ -11,16 +11,17 @@ import { siteUrl } from "@/lib/site";
 import { LedgerBadge } from "./Ledger";
 import { entries } from "./entries";
 
-export function EntryView({ kind, id }: { kind: "archive" | "timeline"; id: string }) {
+export function EntryView({ kind, id, initialBrief }: { kind: "archive" | "timeline"; id: string; initialBrief?: Brief | null }) {
   const list = entries(kind);
   const i = list.findIndex((e) => e.ref === `${kind}:${id}`);
   const e = list[i];
-  const [brief, setBrief] = useState<Brief | null | undefined>(undefined);
+  // The server renders the write-up into the page; the client fetches only when it was not sent.
+  const [brief, setBrief] = useState<Brief | null | undefined>(initialBrief === undefined ? undefined : initialBrief);
   useEffect(() => {
     let on = true;
-    if (e) fetchBrief(e.ref).then((b) => on && setBrief(b)).catch(() => on && setBrief(null));
+    if (e && initialBrief === undefined) fetchBrief(e.ref).then((b) => on && setBrief(b)).catch(() => on && setBrief(null));
     return () => { on = false; };
-  }, [e]);
+  }, [e, initialBrief]);
   if (!e) return null;
   const prev = list[i - 1], next = list[i + 1];
   const here = `${siteUrl()}${e.href}`;

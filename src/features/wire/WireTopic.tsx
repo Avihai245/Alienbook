@@ -23,26 +23,38 @@ type Item = { id: string; url: string; title: string; source: string; topic: str
 const STOP = new Set(["the", "and", "for", "with", "from", "that", "this", "are", "was", "has", "have", "its", "new", "says", "after", "over", "into", "about", "what", "will", "could"]);
 const keywords = (t: string) => t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w)).slice(0, 3).join(" ");
 
-export function WireTopic({ id }: { id: string }) {
+/** A headline for an article whose Wire item has been pruned: the article carries its own title and section. */
+function fromBrief(id: string, b: Brief): Item {
+  return { id, url: b.source_url ?? "", title: b.title, source: b.source_name ?? "", topic: "", published_at: b.updated_at };
+}
+
+export function WireTopic({ id, initialItem, initialBrief }: { id: string; initialItem?: Item | null; initialBrief?: Brief | null }) {
   const { user } = useAuth();
   const router = useRouter();
-  const [item, setItem] = useState<Item | null | undefined>(undefined);
+  const seeded = initialItem ?? (initialBrief ? fromBrief(id, initialBrief) : undefined);
+  const [item, setItem] = useState<Item | null | undefined>(seeded);
   const [more, setMore] = useState<Item[]>([]);
   const [posts, setPosts] = useState<Post[] | null>(null);
-  const [brief, setBrief] = useState<Brief | null | undefined>(undefined);
+  const [brief, setBrief] = useState<Brief | null | undefined>(initialBrief === undefined ? undefined : initialBrief);
   const [sums, setSums] = useState<Record<string, string>>({});
   useEffect(() => {
     let on = true;
     (async () => {
       if (!/^[0-9a-f-]{36}$/.test(id)) { setItem(null); return; }
-      const { data } = await supabase().from("wire_items").select("id,url,title,source,topic,published_at").eq("id", id).maybeSingle();
-      if (!on) return;
-      setItem((data as Item) ?? null);
+      // The server already rendered the headline and the article; only fetch what it did not send.
+      let data: Item | null = seeded ?? null;
+      if (!data) {
+        const r = await supabase().from("wire_items").select("id,url,title,source,topic,published_at").eq("id", id).maybeSingle();
+        data = (r.data as Item) ?? null;
+        if (!data) { const b = await fetchBrief(`wire:${id}`).catch(() => null); if (b) { data = fromBrief(id, b); setBrief(b); } }
+        if (!on) return;
+        setItem(data);
+      }
       if (!data) return;
       const [rel, found, b] = await Promise.all([
         supabase().from("wire_items").select("id,url,title,source,topic,published_at").eq("topic", data.topic).neq("id", id).order("published_at", { ascending: false }).limit(6),
         search(keywords(data.title) || data.title.slice(0, 40), "posts", 10).catch(() => null),
-        fetchBrief(`wire:${id}`).catch(() => null),
+        initialBrief !== undefined ? Promise.resolve(initialBrief) : fetchBrief(`wire:${id}`).catch(() => null),
       ]);
       if (!on) return;
       setBrief(b);
@@ -51,17 +63,19 @@ export function WireTopic({ id }: { id: string }) {
       setPosts(found?.posts ?? []);
     })();
     return () => { on = false; };
+    // The server's first render is fixed for this id; only the id changes what to load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   if (item === undefined) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><div className="space-y-3 p-4"><div className="ab-skeleton h-24 rounded-2xl" /><div className="ab-skeleton h-40 rounded-2xl" /></div></main>;
-  if (!item) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><EmptyState title="This story has left the Wire" body="Headlines stay for three weeks." action="See what’s on the Wire now" href="/explore" /></main>;
+  if (!item) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><EmptyState title="We couldn’t find this story" body="It may have been removed because it was off-topic." action="See what’s on the Wire now" href="/wire" /></main>;
   const here = `${siteUrl()}/wire/${item.id}`;
   const discuss = () => (user ? compose.open({ text: `${item.title}\n${here}\n\n` }) : router.push(`/auth?next=/wire/${item.id}`));
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title="The Wire" sub="Alienbook Newsroom" />
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
-        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{SECTION[item.topic] ?? item.topic} · {formatRelative(item.published_at)}</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{SECTION[item.topic] ?? (item.topic || "The Wire")} · {formatRelative(item.published_at)}</p>
         <h1 className="mt-2 text-[26px] font-black leading-8 text-ab-text md:text-[30px] md:leading-9">{item.title}</h1>
         <p className="mt-2 text-[14px] text-ab-muted">By the Alienbook Newsroom, from reporting worldwide. Sources at the end.</p>
         <div className="mt-4 flex flex-wrap gap-2">

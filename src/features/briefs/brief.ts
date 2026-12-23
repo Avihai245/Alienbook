@@ -16,7 +16,8 @@ export type Brief = {
   quiz: { q: string; options: string[]; answer: number; why: string }[] | null;
 };
 
-const COLS = "ref,kind,title,summary,body,key_points,question,sources,source_name,source_url,updated_at,quiz";
+export const BRIEF_COLS = "ref,kind,title,summary,body,key_points,question,sources,source_name,source_url,updated_at,quiz";
+const COLS = BRIEF_COLS;
 
 export async function fetchBrief(ref: string): Promise<Brief | null> {
   const { data } = await supabase().from("briefs").select(COLS).eq("ref", ref).maybeSingle();
