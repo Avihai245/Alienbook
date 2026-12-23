@@ -58,7 +58,7 @@ export function HistoryView() {
             <button onClick={() => removeHistory(e.id, uid)} aria-label="Remove from history" className="flex h-7 items-center gap-1 rounded-full px-2 font-semibold hover:bg-ab-text/[0.06] hover:text-ab-text"><X className="h-3.5 w-3.5" />Remove</button>
           </div>
           {post ? <TransmissionCard post={post} /> : (
-            <div className="border-b border-ab-line px-4 pb-4 pt-1 text-[15px] text-ab-muted">This transmission is no longer available. It may have been deleted, or its author limits who can see it.</div>
+            <div className="border-b border-ab-line px-4 pb-4 pt-1 text-[15px] text-ab-muted">This post is no longer available. It may have been deleted, or its author limits who can see it.</div>
           )}
         </div>
       ))}

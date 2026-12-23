@@ -60,8 +60,8 @@ export function AppealView() {
     <div className="px-4 py-5">
       {type === "transmission" && post ? (
         <>
-          <p className="text-[15px] font-bold text-ab-text">The transmission</p>
-          {post.moderation_state !== "visible" ? <p className="mt-1 flex items-center gap-1.5 text-[14px] font-semibold text-ab-danger"><EyeOff className="h-4 w-4" />{post.moderation_state === "removed" ? "Removed by moderators" : "Hidden from others pending review"}</p> : <p className="mt-1 text-[14px] text-ab-muted">This transmission is currently visible. You can still ask us to review a decision about it.</p>}
+          <p className="text-[15px] font-bold text-ab-text">The post</p>
+          {post.moderation_state !== "visible" ? <p className="mt-1 flex items-center gap-1.5 text-[14px] font-semibold text-ab-danger"><EyeOff className="h-4 w-4" />{post.moderation_state === "removed" ? "Removed by moderators" : "Hidden from others pending review"}</p> : <p className="mt-1 text-[14px] text-ab-muted">This post is currently visible. You can still ask us to review a decision about it.</p>}
           <div className="mt-3 overflow-hidden rounded-2xl border border-ab-line"><TransmissionCard post={post} /></div>
         </>
       ) : (

@@ -76,7 +76,7 @@ export function DiscoverHome() {
       <section className={section}>
         <p className={eyebrow}>Right now</p>
         <h2 className={h2cls}>What&apos;s happening</h2>
-        <p className="mt-2 max-w-[560px] text-[15px] leading-6 text-ab-muted">Hashtags and frequencies in transmissions from the last three days.</p>
+        <p className="mt-2 max-w-[560px] text-[15px] leading-6 text-ab-muted">Hashtags and frequencies in posts from the last three days.</p>
         {trend === null ? <div className="mt-6 flex gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="ab-skeleton h-[58px] w-[150px] rounded-2xl" />)}</div> : (
           <>
             {trend.hashtags.length ? (
@@ -134,7 +134,7 @@ export function DiscoverHome() {
           <Link href="/explore?tab=latest" className="text-[15px] font-bold text-ab-ink hover:underline">See the latest</Link>
         </div>
         {posts === null ? <div className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="ab-skeleton h-[180px] rounded-2xl" />)}</div>
-          : posts.length === 0 ? <p className="mt-6 text-[15px] text-ab-muted">No transmissions this week yet. Be the first to share yours.</p> : (
+          : posts.length === 0 ? <p className="mt-6 text-[15px] text-ab-muted">No posts this week yet. Be the first to share yours.</p> : (
           <div className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {posts.map((p) => (
               <Link key={p.id} href={`/post/${p.id}`} className="flex min-w-0 flex-col rounded-2xl border border-ab-line bg-ab-surf p-4 transition-colors hover:border-ab-line2">

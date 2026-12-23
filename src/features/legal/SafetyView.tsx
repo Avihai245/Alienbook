@@ -21,8 +21,8 @@ const RULES = [
 
 // How moderation actually works on the server (reports → auto-hide threshold → human review → appeal).
 const STEPS = [
-  ["Anyone can report", "Every transmission, reply, profile, message and community has a Report option. Serious categories such as violence, child safety and self-harm are reviewed first."],
-  ["Hidden while we look", "When several different beings report the same transmission, it is hidden for everyone except its author until a moderator reviews it."],
+  ["Anyone can report", "Every post, reply, profile, message and community has a Report option. Serious categories such as violence, child safety and self-harm are reviewed first."],
+  ["Hidden while we look", "When several different beings report the same post, it is hidden for everyone except its author until a moderator reviews it."],
   ["A person decides", "Moderators restore, remove or limit content and can suspend accounts. Every staff action is written to an append-only audit log."],
   ["You can appeal", "If we act on your content or account, you can ask for a review. A person reads every appeal and you see the outcome here."],
 ];
@@ -82,7 +82,7 @@ export function SafetyView() {
 
         <section aria-labelledby="appeal-h">
           <h2 id="appeal-h" className="text-[22px] font-extrabold text-ab-text">Appeal a decision</h2>
-          <p className="mt-1 text-[14px] text-ab-muted">If something of yours was hidden or removed by mistake, tell us what happened. For a transmission, use “Request a review” on the notice shown on it. For your account, start here.</p>
+          <p className="mt-1 text-[14px] text-ab-muted">If something of yours was hidden or removed by mistake, tell us what happened. For a post, use “Request a review” on the notice shown on it. For your account, start here.</p>
           {user ? (
             <Link href="/safety/appeal?type=profile" className="mt-3 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Scale className="h-4 w-4" />Appeal an action on my account</Link>
           ) : !loading ? (
@@ -97,7 +97,7 @@ export function SafetyView() {
               <p className="mt-1 text-[14px] text-ab-muted">Reports are confidential: the being you report is never told who reported them.</p>
               <div className="mt-3 overflow-hidden rounded-2xl border border-ab-line">
                 {reports === null ? <RowsSkeleton rows={2} /> : error ? <p className="px-4 py-6 text-[15px] text-ab-danger">{error.message}</p> : reports.length === 0 ? (
-                  <p className="flex items-center gap-3 px-4 py-6 text-[15px] text-ab-muted"><Flag className="h-5 w-5 shrink-0" />You haven&apos;t reported anything. Use the ••• menu on a transmission or profile to report it.</p>
+                  <p className="flex items-center gap-3 px-4 py-6 text-[15px] text-ab-muted"><Flag className="h-5 w-5 shrink-0" />You haven&apos;t reported anything. Use the ••• menu on a post or profile to report it.</p>
                 ) : (
                   <ul>
                     {reports.map((r) => {
@@ -137,7 +137,7 @@ export function SafetyView() {
                         </div>
                         <p className="mt-1 line-clamp-3 whitespace-pre-line text-[14px] text-ab-text2">{a.message}</p>
                         {a.decision_note ? <p className="mt-1 text-[14px] text-ab-text"><span className="font-semibold">Reviewer: </span>{a.decision_note}</p> : null}
-                        <p className="mt-1 text-[13px] text-ab-muted">Sent {formatRelative(a.created_at)}{a.decided_at ? ` · decided ${formatRelative(a.decided_at)}` : ""}{a.target_type === "transmission" ? <> · <Link href={`/post/${a.target_id}`} className="text-ab-ink hover:underline">View transmission</Link></> : null}</p>
+                        <p className="mt-1 text-[13px] text-ab-muted">Sent {formatRelative(a.created_at)}{a.decided_at ? ` · decided ${formatRelative(a.decided_at)}` : ""}{a.target_type === "transmission" ? <> · <Link href={`/post/${a.target_id}`} className="text-ab-ink hover:underline">View post</Link></> : null}</p>
                       </li>
                     ))}
                   </ul>

@@ -111,7 +111,7 @@ export function ExploreView() {
       {mode === "browse" && !showHome && !authLoading ? <BrowseTab tab={tab} media={media} /> : null}
       {mode === "search" ? <SearchTab q={q} tab={tab} media={media} tribe={tribe} /> : null}
       {mode === "hashtag" && hashtag ? <HashtagTab tag={hashtag} q={q} tab={tab} media={media} tribe={tribe} /> : null}
-      {mode === "frequency" && frequency && !authLoading ? <FeedList kind="tag" tag={frequency} media={tab === "media" ? media : null} empty={`No ${frequencyLabel(frequency)} transmissions yet`} /> : null}
+      {mode === "frequency" && frequency && !authLoading ? <FeedList kind="tag" tag={frequency} media={tab === "media" ? media : null} empty={`No ${frequencyLabel(frequency)} posts yet`} /> : null}
       {mode === "tribe" && tribe ? <TribeTab tribe={tribe} tab={tab} media={media} /> : null}
     </main>
   );
@@ -225,7 +225,7 @@ export function TribePicker() {
   return (
     <section className="border-t border-ab-line px-4 py-5">
       <p className="text-[20px] font-extrabold text-ab-text">Browse by tribe</p>
-      <p className="mt-0.5 text-[14px] text-ab-muted">See beings and transmissions from one lineage.</p>
+      <p className="mt-0.5 text-[14px] text-ab-muted">See beings and posts from one lineage.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {TRIBES.filter((t) => t.key !== "all").map((t) => (
           <Link key={t.key} href={`/explore?tribe=${t.key}`} className="inline-flex h-9 items-center gap-2 rounded-full border border-ab-line px-3.5 text-[14px] font-semibold text-ab-text transition-colors hover:border-ab-accent">
@@ -269,7 +269,7 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
             {tags.slice(0, 3).map((t) => (
               <Link key={t.tag} href={`/explore?q=${encodeURIComponent("#" + t.tag)}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
                 <Hash className="h-5 w-5 text-ab-ink" />
-                <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-5 text-ab-text">#{t.tag}</span><span className="block text-[13px] leading-4 text-ab-muted">{t.count.toLocaleString()} {t.count === 1 ? "transmission" : "transmissions"}</span></span>
+                <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-5 text-ab-text">#{t.tag}</span><span className="block text-[13px] leading-4 text-ab-muted">{t.count.toLocaleString()} {t.count === 1 ? "post" : "posts"}</span></span>
               </Link>
             ))}
           </div>
@@ -281,7 +281,7 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
             {beings.length > 3 ? <Link href={`/explore?q=${encodeURIComponent(q)}&tab=beings${tribe ? `&tribe=${tribe}` : ""}`} className="block border-b border-ab-line px-4 py-3 text-[15px] text-ab-ink hover:bg-ab-text/[0.03]">View all</Link> : null}
           </div>
         ) : null}
-        {nothing ? <EmptyState {...noResults} /> : <PostList posts={posts} loading={r.loading} error={r.error} empty={{ title: "No transmissions match", body: "Beings and tags above matched your search." }} />}
+        {nothing ? <EmptyState {...noResults} /> : <PostList posts={posts} loading={r.loading} error={r.error} empty={{ title: "No posts match", body: "Beings and tags above matched your search." }} />}
       </>
     );
   }
@@ -290,7 +290,7 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
 
 function HashtagTab({ tag, q, tab, media, tribe }: { tag: string; q: string; tab: Tab; media: "photos" | "videos"; tribe: string | null }) {
   if (tab === "top" || tab === "beings" || tab === "communities") return <SearchTab q={tab === "top" ? q : tag} tab={tab} media={media} tribe={tribe} />;
-  return <FeedList key={tab + media} kind="hashtag" tag={tag} media={tab === "media" ? media : null} empty={`No transmissions with #${tag} yet`} />;
+  return <FeedList key={tab + media} kind="hashtag" tag={tag} media={tab === "media" ? media : null} empty={`No posts with #${tag} yet`} />;
 }
 
 function TribeTab({ tribe, tab, media }: { tribe: string; tab: Tab; media: "photos" | "videos" }) {
@@ -319,7 +319,7 @@ function TribeTab({ tribe, tab, media }: { tribe: string; tab: Tab; media: "phot
         </>
       ) : (
         <PostList posts={posts.items} loading={posts.loading} error={posts.error} onRetry={posts.reload} media={tab === "media" ? media : null}
-          empty={tab === "media" ? mediaEmpty(media) : { title: `No transmissions from the ${name} yet`, body: "When beings of this lineage transmit, it shows up here." }}
+          empty={tab === "media" ? mediaEmpty(media) : { title: `No posts from the ${name} yet`, body: "When beings of this lineage transmit, it shows up here." }}
           sentinel={posts.items.length > 0 && !posts.done ? <div ref={sentinel} className="flex justify-center py-8">{posts.loading ? <Spinner size={5} /> : null}</div> : null} />
       )}
     </>

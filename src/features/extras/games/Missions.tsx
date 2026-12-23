@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/toast";
 
 const HOW: Record<string, { label: string; href?: string }> = {
-  post_count: { label: "Post a transmission", href: "/feed" },
+  post_count: { label: "Post a post", href: "/feed" },
   reaction_received: { label: "Share something worth resonating with", href: "/feed" },
   login: { label: "Counted when you open Alienbook" },
   follow_count: { label: "Follow beings you resonate with", href: "/explore" },

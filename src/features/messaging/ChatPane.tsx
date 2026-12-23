@@ -19,6 +19,7 @@ import { CallOverlay } from "./CallOverlay";
 import { dayLabel } from "./format";
 import type { ChatMessage, InboxConversation } from "./types";
 import { GuideBadge } from "@/components/ui/GuideBadge";
+import { useFeatureFlag } from "@/features/extras/shared/api";
 
 function ThreadSkeleton() {
   return (
@@ -46,6 +47,8 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
   const [showSafety, setShowSafety] = useState(false);
   const [info, setInfo] = useState(false);
   const [call, setCall] = useState<"audio" | "video" | null>(null);
+  // Calls are not built yet (app_settings features.calls): no buttons that lead nowhere.
+  const callsOn = useFeatureFlag("features.calls", false) === true;
   const [report, setReport] = useState<{ messageId?: string; text: string } | null>(null);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -192,7 +195,7 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
             <p className="flex items-center gap-1 truncate text-[12px] text-ab-muted"><Lock className="h-3 w-3 shrink-0" strokeWidth={2} />Encrypted · {memberHandles(members)}{!multi && peer?.request_state === "pending" ? " · Request sent" : ""}</p>
           )}
         </div>
-        {peer && !multi ? (
+        {peer && !multi && callsOn ? (
           <>
             <button type="button" onClick={() => setCall("audio")} aria-label="Voice call" title="Voice call" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><Phone className="h-5 w-5" strokeWidth={1.75} /></button>
             <button type="button" onClick={() => setCall("video")} aria-label="Video call" title="Video call" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><Video className="h-5 w-5" strokeWidth={1.75} /></button>

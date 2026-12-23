@@ -16,12 +16,12 @@ export function EditPostDialog({ post, onClose, onSaved }: { post: Post; onClose
     try {
       await editTransmission(post.id, { content: text });
       onSaved(text); emitPostPatched({ id: post.id, patch: { content: text, edited_at: new Date().toISOString() } });
-      toast("Transmission updated"); onClose();
+      toast("Post updated"); onClose();
     } catch (e) { toast.error("Couldn't save", (e as AppError).message); }
     finally { setBusy(false); }
   };
   return (
-    <Modal open onClose={onClose} title="Edit transmission" width={540} footer={
+    <Modal open onClose={onClose} title="Edit post" width={540} footer={
       <div className="flex items-center justify-end gap-3">
         <span className={remaining < 0 ? "text-[13px] font-bold text-ab-danger" : "text-[13px] text-ab-muted"}>{remaining}</span>
         <button disabled={busy || remaining < 0 || !text.trim() || text === post.content} onClick={save} className="h-9 rounded-full bg-ab-accent px-4 text-[15px] font-bold text-ab-onaccent disabled:opacity-50">{busy ? "Saving…" : "Save"}</button>

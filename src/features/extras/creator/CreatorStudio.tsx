@@ -40,7 +40,7 @@ export function CreatorStudio() {
         </div>
       </section>
       {user ? <InsightsSummary /> : (
-        <section className="px-4 pt-7"><div className="rounded-2xl border border-ab-line p-5"><p className="text-[17px] font-bold text-ab-text">Your analytics live here</p><p className="mt-1 text-[14px] text-ab-muted">Sign in to see views, reactions, replies and follower growth for your transmissions.</p><Link href="/auth?next=/creator" className="mt-4 inline-flex h-10 items-center rounded-full bg-ab-accent px-5 text-[14px] font-bold text-ab-onaccent">Sign in</Link></div></section>
+        <section className="px-4 pt-7"><div className="rounded-2xl border border-ab-line p-5"><p className="text-[17px] font-bold text-ab-text">Your analytics live here</p><p className="mt-1 text-[14px] text-ab-muted">Sign in to see views, reactions, replies and follower growth for your posts.</p><Link href="/auth?next=/creator" className="mt-4 inline-flex h-10 items-center rounded-full bg-ab-accent px-5 text-[14px] font-bold text-ab-onaccent">Sign in</Link></div></section>
       )}
       <section className="px-4 pt-7" aria-labelledby="cs-programs">
         <p id="cs-programs" className="text-[13px] font-bold uppercase tracking-[0.14em] text-ab-ink">Programs</p>

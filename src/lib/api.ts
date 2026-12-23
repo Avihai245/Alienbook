@@ -169,7 +169,30 @@ export function isVideoUrl(u: string) { return /\.(mp4|webm|mov)(\?|$)/i.test(u)
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
-export async function uploadMedia(userId: string, file: File | Blob, bucket: "post-media" | "profile-images" = "post-media"): Promise<string> {
+/**
+ * Photos are drawn again before upload: this drops EXIF (GPS position, time, device) that a raw file can carry, applies
+ * the camera's rotation, and caps the long side at 2560 px. GIFs (animation) and AVIF go up as they are. If the browser
+ * cannot decode the file, the original is used.
+ */
+const CLEAN_TYPES = ["image/jpeg", "image/png", "image/webp"];
+async function cleanImage(file: File | Blob): Promise<File | Blob> {
+  if (typeof document === "undefined" || typeof createImageBitmap !== "function" || !CLEAN_TYPES.includes(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const k = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d")?.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    const out = await new Promise<Blob | null>((res) => c.toBlob(res, file.type, 0.9));
+    return out && out.size > 0 ? out : file;
+  } catch {
+    return file;
+  }
+}
+
+export async function uploadMedia(userId: string, original: File | Blob, bucket: "post-media" | "profile-images" = "post-media"): Promise<string> {
+  const file = await cleanImage(original);
   const type = file.type || "application/octet-stream";
   const isImage = IMAGE_TYPES.includes(type), isVideo = VIDEO_TYPES.includes(type);
   if (!isImage && !isVideo) throw toAppError({ code: "22023", message: "That file type isn't supported. Use JPG, PNG, WebP, GIF, MP4 or WebM." });

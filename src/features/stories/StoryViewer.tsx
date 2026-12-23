@@ -330,7 +330,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
                   <button type="submit" disabled={sending} aria-label="Send reply" className={btn}><Send className="h-5 w-5" /></button>
                 ) : (
                   <>
-                    <button type="button" onClick={resonate} aria-label={post.viewer?.resonate ? "Remove Resonate" : "Resonate"} aria-pressed={!!post.viewer?.resonate} className={btn} data-testid="story-resonate">
+                    <button type="button" onClick={resonate} aria-label={post.viewer?.resonate ? "Unlike" : "Like"} aria-pressed={!!post.viewer?.resonate} className={btn} data-testid="story-resonate">
                       <Heart className="h-[22px] w-[22px]" fill={post.viewer?.resonate ? "var(--ab-accent)" : "none"} stroke={post.viewer?.resonate ? "var(--ab-accent)" : "currentColor"} />
                     </button>
                     <button type="button" onClick={() => setOverlay("share")} aria-label="Share burst" aria-haspopup="menu" className={btn}><Share className="h-5 w-5" /></button>

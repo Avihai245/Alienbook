@@ -44,14 +44,14 @@ export function describeNotification(n: Notification, myHandle?: string | null):
     case "follow_accept": return by(" accepted your follow request", `/profile/${handle}`, "follow");
     case "resonate": // legacy type written by the previous site
     case "reaction": {
-      if (many) return by(" resonated with your transmission", own, "like");
+      if (many) return by(" liked your post", own, "like");
       const g = ({ ignite: "🔥", awe: "🌌", laugh: "😆" } as Record<string, string>)[p.variant ?? ""] ?? "✦";
-      return by(` resonated ${g} with your transmission`, own, "like");
+      return by(` reacted ${g} to your post`, own, "like");
     }
-    case "activate": return by(" activated your transmission", own, "activate");
-    case "repost": return by(" reposted your transmission", own, "repost");
-    case "quote": return by(" quoted your transmission", `/post/${p.transmission_id ?? n.entity_id}`, "repost");
-    case "comment": return by(p.thread ? " replied in your thread" : " replied to your transmission", `/post/${p.transmission_id ?? n.entity_id}`, "reply");
+    case "activate": return by(" reacted to your post", own, "activate");
+    case "repost": return by(" reposted your post", own, "repost");
+    case "quote": return by(" quoted your post", `/post/${p.transmission_id ?? n.entity_id}`, "repost");
+    case "comment": return by(p.thread ? " replied in your thread" : " replied to your post", `/post/${p.transmission_id ?? n.entity_id}`, "reply");
     case "reply": return by(" replied to your reply", `/post/${p.transmission_id ?? n.entity_id}`, "reply");
     case "mention": return by(" mentioned you", `/post/${p.transmission_id ?? n.entity_id}`, "mention");
     case "message": return by(" sent you a message", `/messages/${p.conversation_id ?? n.entity_id}`, "message");

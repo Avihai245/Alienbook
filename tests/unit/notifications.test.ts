@@ -11,15 +11,15 @@ const base = (over: Partial<Notification>): Notification => ({
 test("single reaction keeps its glyph and links to the post", () => {
   const d = describeNotification(base({ payload: { variant: "ignite", root_id: "r1" } }));
   assert.equal(d.subject, "Ari");
-  assert.equal(d.text, " resonated 🔥 with your transmission");
+  assert.equal(d.text, " reacted 🔥 to your post");
   assert.equal(d.href, "/post/t1");
 });
 
 test("grouped reactions: two beings are both named, more are counted", () => {
   const two = describeNotification(base({ group: { count: 2, actors: [being("ari", "Ari"), being("bo", "Bo")] } }));
-  assert.equal(two.subject + two.text, "Ari and Bo resonated with your transmission");
+  assert.equal(two.subject + two.text, "Ari and Bo liked your post");
   const five = describeNotification(base({ group: { count: 5, actors: [being("ari", "Ari"), being("bo", "Bo"), being("cy", "Cy")] } }));
-  assert.equal(five.subject + five.text, "Ari and 4 others resonated with your transmission");
+  assert.equal(five.subject + five.text, "Ari and 4 others liked your post");
 });
 
 test("grouped followers link to my followers list, a single follower to their profile", () => {
