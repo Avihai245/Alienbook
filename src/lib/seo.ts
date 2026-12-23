@@ -15,4 +15,10 @@ export async function publicProfile(handle: string): Promise<ProfileView | null>
   const { data } = await sb.rpc("get_profile", { _handle: handle });
   return (data as ProfileView | null) ?? null;
 }
+/** The first page of For you as a signed-out reader sees it, rendered into Home's HTML (never an empty page). */
+export async function publicFeed(limit = 12): Promise<Post[]> {
+  const sb = anonServerClient(); if (!sb) return [];
+  const { data } = await sb.rpc("get_feed", { _kind: "best", _limit: limit, _before: null, _before_id: null, _offset: 0, _tag: null, _target: null });
+  return ((data as { items?: Post[] } | null)?.items ?? []).slice(0, limit);
+}
 export function excerpt(s: string, n = 160) { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; }
