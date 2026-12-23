@@ -9,6 +9,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
 import { blocks, hostOf, type Brief } from "./brief";
 import { GoDeeper, Quiz, ReadMarker } from "@/features/learn/LearnBlocks";
+import { topicsFor } from "@/features/topics/topics";
 
 // **bold** and *italic*, the only inline marks the newsroom writes.
 const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((s, i) =>
@@ -20,6 +21,7 @@ export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief
   const router = useRouter();
   const discuss = () => (user ? compose.open({ text: discussText }) : router.push(`/auth?next=${encodeURIComponent(discussNext)}`));
   const bs = brief.body ? blocks(brief.body) : [];
+  const topics = topicsFor(`${brief.title} ${brief.summary ?? ""}`);
   // Google News redirect links are how a story reached us, not a source: readers get the publishers themselves.
   const sources = (brief.sources ?? []).filter((s) => /^https:\/\//.test(s.url) && !/^https:\/\/news\.google\.com\//.test(s.url));
   return (
@@ -29,6 +31,12 @@ export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief
         <ul className="mt-5 space-y-2 rounded-2xl border border-ab-line bg-ab-surf p-4">
           {brief.key_points.map((k, i) => <li key={i} className="flex gap-2.5 text-[15px] leading-6 text-ab-text"><span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-ab-accent" />{k}</li>)}
         </ul>
+      ) : null}
+      {topics.length ? (
+        <p className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-ab-muted">Topics</span>
+          {topics.map((t) => <Link key={t.slug} href={`/atlas/t/${t.slug}`} className="inline-flex h-8 items-center rounded-full border border-ab-line2 px-3 text-[13px] font-semibold text-ab-text hover:bg-ab-text/[0.04]">{t.title}</Link>)}
+        </p>
       ) : null}
       <div className="mt-6 space-y-4">
         {bs.map((b, i) => b.kind === "h"

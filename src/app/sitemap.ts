@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { TOPICS } from "@/features/topics/topics";
 import { anonServerClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { entries } from "@/features/atlas/entries";
@@ -25,6 +26,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     out.push({ url: `${base}/post/${t.id}`, lastModified: t.edited_at ?? t.created_at, changeFrequency: "monthly", priority: 0.4 });
   }
   for (const c of comms ?? []) out.push({ url: `${base}/communities/${c.slug}`, lastModified: c.created_at, changeFrequency: "daily", priority: 0.5 });
+  for (const t of TOPICS) out.push({ url: `${base}/atlas/t/${t.slug}`, changeFrequency: "daily", priority: 0.7 });
+  out.push({ url: `${base}/atlas/topics`, changeFrequency: "daily", priority: 0.7 });
   // The newsroom's own articles: the Wire, every Archive and Record entry, and written lessons.
   const [wire, lessons] = await Promise.all([doneBriefs("wire", 5000), doneBriefs("lesson", 2000)]);
   for (const b of wire) out.push({ url: `${base}/wire/${b.ref.slice(5)}`, lastModified: b.updated_at, changeFrequency: "monthly", priority: 0.7 });
