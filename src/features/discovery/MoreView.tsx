@@ -2,44 +2,63 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AudioLines, UserPlus, ShieldCheck, Gamepad2, Activity, LifeBuoy,
+  AudioLines, UserPlus, ShieldCheck, Gamepad2, Activity, LifeBuoy, Newspaper, Landmark, Telescope, GraduationCap, BookOpen,
+  Users, CalendarDays, Clapperboard, Send, Bookmark, CalendarClock,
   History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon,
 } from "lucide-react";
-import { NAV_V2 } from "@/components/shell/nav";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { ScreenHeader } from "./ui";
 import { LEGAL_DOCS } from "@/features/legal/docs";
 
-// moreLinks from the design (S:4662), same order, labels and icons.
-const LINKS: [string, string, LucideIcon][] = [
-  ["Follow people", "/follow", UserPlus], ["Frequency & karma", "/karma", Activity], ["Breath & Sound", "/sound", AudioLines],
-  ["Games", "/games", Gamepad2], ["History", "/history", History],
-  ["Invite a friend", "/invite", UserPlus], ["Safety", "/safety", ShieldCheck], ["Help & support", "/support", LifeBuoy],
-  ["Settings", "/settings", Settings],
+// The full index of Alienbook, grouped the way people look for things (council, Dec 2026). Short screens keep only
+// the most-used rail entries, so every destination can always be reached from here.
+type Row = { label: string; href: string; icon: LucideIcon | "ali"; member?: boolean };
+const GROUPS: { title: string; rows: Row[] }[] = [
+  { title: "Knowledge", rows: [
+    { label: "The Wire", href: "/wire", icon: Newspaper }, { label: "The Record", href: "/atlas", icon: Landmark },
+    { label: "Timeline", href: "/atlas/timeline", icon: History }, { label: "Cases", href: "/atlas/archive", icon: FileText },
+    { label: "2027 Watch", href: "/atlas/2027", icon: Telescope }, { label: "Learn", href: "/learn", icon: GraduationCap },
+    { label: "Courses", href: "/channels", icon: BookOpen }, { label: "Ask Ali", href: "/ali", icon: "ali" },
+  ] },
+  { title: "Community", rows: [
+    { label: "Communities", href: "/communities", icon: Users }, { label: "Gatherings", href: "/gatherings", icon: CalendarDays },
+    { label: "Beams", href: "/beams", icon: Clapperboard }, { label: "Who to follow", href: "/follow", icon: UserPlus },
+    { label: "Invite a friend", href: "/invite", icon: Send, member: true },
+  ] },
+  { title: "Practice", rows: [
+    { label: "Breath & Sound", href: "/sound", icon: AudioLines }, { label: "Games", href: "/games", icon: Gamepad2 },
+  ] },
+  { title: "You", rows: [
+    { label: "Saved", href: "/bookmarks", icon: Bookmark, member: true }, { label: "Reading history", href: "/history", icon: History },
+    { label: "Karma", href: "/karma", icon: Activity }, { label: "Insights", href: "/insights", icon: BarChart3, member: true },
+    { label: "Scheduled", href: "/scheduled", icon: CalendarClock, member: true },
+  ] },
+  { title: "Settings and help", rows: [
+    { label: "Settings", href: "/settings", icon: Settings }, { label: "Safety and appeals", href: "/safety", icon: ShieldCheck },
+    { label: "Help and support", href: "/support", icon: LifeBuoy },
+  ] },
 ];
-// Everything in the navigation rail is also listed here: on short screens the rail keeps only its most-used
-// entries (see AppShell), so this page is where every destination can always be reached.
-const HERE = new Set(LINKS.map(([, href]) => href));
-const FROM_RAIL = NAV_V2.filter((n) => !HERE.has(n.to) && n.to !== "/more");
-const row = "flex items-center gap-4 border-b border-ab-line px-4 py-4 text-[17px] font-semibold text-ab-text transition-colors hover:bg-ab-text/[0.03]";
+const row = "flex items-center gap-4 border-b border-ab-line px-4 py-3.5 text-[16px] font-semibold text-ab-text transition-colors hover:bg-ab-text/[0.03]";
 
 export function MoreView() {
   const router = useRouter();
-  const { user, profile, signOut, isStaff } = useAuth();
+  const { user, signOut, isStaff } = useAuth();
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <ScreenHeader title="More" />
       <nav aria-label="More">
-        {FROM_RAIL.filter((n) => !n.staff || isStaff).map((n) => (
-          <Link key={n.to} href={n.to === "/profile" && profile ? `/profile/${profile.handle}` : n.to} className={row}>
-            {n.icon === "ali" ? <AliGlyph size={24} /> : <n.icon className="h-6 w-6 shrink-0" strokeWidth={1.75} />}{n.label}<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} />
-          </Link>
+        {GROUPS.map((g) => (
+          <section key={g.title} aria-label={g.title}>
+            <h2 className="px-4 pb-1 pt-5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ab-muted">{g.title}</h2>
+            {g.rows.filter((r) => !r.member || user).map((r) => (
+              <Link key={r.href} href={r.href} className={row}>
+                {r.icon === "ali" ? <AliGlyph size={22} /> : <r.icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.75} />}{r.label}<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} />
+              </Link>
+            ))}
+          </section>
         ))}
-        <Link href="/insights" className={row}><BarChart3 className="h-6 w-6 shrink-0" strokeWidth={1.75} />Insights<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} /></Link>
-        {LINKS.map(([label, href, I]) => (
-          <Link key={href} href={href} className={row}><I className="h-6 w-6 shrink-0" strokeWidth={1.75} />{label}<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} /></Link>
-        ))}
+        {isStaff ? <Link href="/admin" className={row}><ShieldCheck className="h-[22px] w-[22px] shrink-0" strokeWidth={1.75} />Admin<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} /></Link> : null}
       </nav>
       {user ? (
         <button onClick={async () => { await signOut(); router.push("/"); }} className="flex w-full items-center gap-4 border-b border-ab-line px-4 py-4 text-[17px] font-semibold text-ab-danger transition-colors hover:bg-ab-text/[0.03]">
