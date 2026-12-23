@@ -74,7 +74,7 @@ export function AppealView() {
       )}
       <label htmlFor={fieldId} className="mt-6 block text-[15px] font-bold text-ab-text">What should we look at?</label>
       <p className="text-[13px] text-ab-muted">Explain why you think the decision was a mistake. Include any context a reviewer might not see.</p>
-      <textarea id={fieldId} value={text} onChange={(e) => setText(e.target.value.slice(0, MAX))} rows={6} maxLength={MAX} placeholder="What should we look at?"
+      <textarea dir="auto" id={fieldId} value={text} onChange={(e) => setText(e.target.value.slice(0, MAX))} rows={6} maxLength={MAX} placeholder="What should we look at?"
         className="mt-3 w-full resize-y rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
       <div className="mt-1 flex items-center justify-between text-[13px] text-ab-muted"><span>{text.trim().length < MIN ? `At least ${MIN} characters` : "Ready to send"}</span><span className="tabular-nums">{text.length}/{MAX}</span></div>
       <button onClick={send} disabled={busy || text.trim().length < MIN} className="mt-3 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-50">{busy ? "Sending…" : "Send appeal"}</button>

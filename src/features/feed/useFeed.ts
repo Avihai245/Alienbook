@@ -14,7 +14,7 @@ export function useFeed(kind: FeedKind, opts: { tag?: string; target?: string; e
   const [items, setItems] = useState<Post[]>(opts.initial ?? []);
   const [cursor, setCursor] = useState<FeedCursor>(null);
   const [done, setDone] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(enabled && !opts.initial?.length);
   const [error, setError] = useState<AppError | null>(null);
   const [privateTab, setPrivateTab] = useState(false);
   const seen = useRef(new Set<string>());

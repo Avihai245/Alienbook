@@ -5,7 +5,7 @@ import { LineagePhoto } from "@/features/species/LineagePhoto";
 // The design's per-lineage "reference portrait" upload is an admin/CMS tool and is not exposed here.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Palette } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { DB_SPECIES } from "@/features/species/tribes";
 import { speciesPopulation } from "@/lib/api-extra";
 import { pluralize } from "@/lib/format";
@@ -24,7 +24,7 @@ export function SpeciesLibrary() {
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 flex h-[53px] items-center gap-4 bg-ab-bg/80 px-4 backdrop-blur-xl md:top-0">
-        <Link href="/avatar" aria-label="Back to Avatar Studio" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></Link>
+        <Link href="/atlas" aria-label="Back to the Record" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></Link>
         <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Lineage library</h1><p className="truncate text-[13px] leading-4 text-ab-muted">{LINEAGES.length} lineages · every one can be set on your profile</p></div>
       </div>
       <p className="px-5 pb-5 pt-2 text-[15px] leading-5 text-ab-muted">
@@ -37,7 +37,7 @@ export function SpeciesLibrary() {
           const n = counts?.[l.key];
           return (
             <li key={l.key} className="flex flex-col bg-ab-bg">
-              <Link href={`/avatar?species=${l.key}`} aria-label={`Design a ${l.name} avatar`} className="group relative block aspect-[4/5] w-full overflow-hidden bg-ab-surf">
+              <Link href={`/atlas/${l.key}`} aria-label={`${l.name}: the dossier`} className="group relative block aspect-[4/5] w-full overflow-hidden bg-ab-surf">
                 <div className="absolute inset-0" style={{ background: `radial-gradient(circle at 50% 38%, ${l.color}44 0%, transparent 62%), linear-gradient(180deg, #0b0a14 0%, #05040a 100%)` }} />
                 <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-[1.05]"><LineagePhoto species={l.key} alt={`${l.name} portrait`} /></div>
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
@@ -55,7 +55,6 @@ export function SpeciesLibrary() {
                       : failed ? <span className="text-[12px] text-ab-muted">—</span>
                       : <span className="ab-skeleton h-3.5 w-16 rounded" aria-label="Loading member count" />
                   ) : <span className="text-[12px] text-ab-muted">Avatar style</span>}
-                  <Link href={`/avatar?species=${l.key}`} className="inline-flex items-center gap-1 text-[12px] font-bold text-ab-ink hover:underline"><Palette className="h-3.5 w-3.5" strokeWidth={2} />Design</Link>
                   <Link href={`/atlas/${l.key}`} className="inline-flex items-center gap-1 text-[12px] font-bold text-ab-ink hover:underline">Dossier</Link>
                 </div>
               </div>

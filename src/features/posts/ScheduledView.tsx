@@ -32,7 +32,7 @@ export function ScheduledView() {
       <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-ab-ink" />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold text-ab-muted">{new Date(r.publish_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {r.status === "pending" ? "Scheduled" : r.status === "published" ? "Published" : r.status === "failed" ? `Didn't publish: ${r.error ?? "error"}` : "Cancelled"}</p>
-        <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-[15px] text-ab-text">{r.content || (r.media_urls.length ? `${r.media_urls.length} attachment${r.media_urls.length > 1 ? "s" : ""}` : "")}</p>
+        <p dir="auto" className="mt-0.5 line-clamp-3 whitespace-pre-wrap break-words text-[15px] text-ab-text">{r.content || (r.media_urls.length ? `${r.media_urls.length} attachment${r.media_urls.length > 1 ? "s" : ""}` : "")}</p>
         {r.transmission_id ? <Link href={`/post/${r.transmission_id}`} className="text-[13px] font-bold text-ab-ink hover:underline">View post</Link> : null}
       </div>
       {r.status === "pending" ? <button onClick={() => cancel(r.id)} aria-label="Cancel scheduled transmission" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ab-muted hover:bg-ab-text/[0.08]"><X className="h-4 w-4" /></button> : null}

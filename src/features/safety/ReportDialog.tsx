@@ -53,7 +53,7 @@ export function ReportDialog({ open, onClose, targetType, targetId, onReported }
           ))}
         </fieldset>
         <label className="mt-4 block text-[13px] font-semibold text-ab-muted" htmlFor="report-details">Anything else we should know? (optional)</label>
-        <textarea id="report-details" value={details} onChange={(e) => setDetails(e.target.value)} maxLength={2000} rows={3}
+        <textarea dir="auto" id="report-details" value={details} onChange={(e) => setDetails(e.target.value)} maxLength={2000} rows={3}
           className="mt-1 w-full rounded-md border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text focus:border-ab-accent focus:outline-none" />
       </div>
     </Modal>

@@ -184,7 +184,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
               </div>
               <div className="mt-4">
                 <label className={label} htmlFor="cc-desc">Describe it</label>
-                <textarea id="cc-desc" value={f.desc} maxLength={500} rows={3} onChange={(e) => set({ desc: e.target.value })} placeholder="Who is it for and what do you share?"
+                <textarea dir="auto" id="cc-desc" value={f.desc} maxLength={500} rows={3} onChange={(e) => set({ desc: e.target.value })} placeholder="Who is it for and what do you share?"
                   className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
                 <p className="text-right text-[12px] text-ab-muted">{f.desc.trim().length < 10 ? "At least 10 characters · " : ""}{f.desc.length}/500</p>
               </div>
@@ -250,7 +250,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
                   </button>); })}
               </div>
               <label className={`${label} mt-5`} htmlFor="cc-welcome">Welcome message</label>
-              <textarea id="cc-welcome" value={welcome} maxLength={400} rows={3} onChange={(e) => set({ welcome: e.target.value })}
+              <textarea dir="auto" id="cc-welcome" value={welcome} maxLength={400} rows={3} onChange={(e) => set({ welcome: e.target.value })}
                 className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none focus:border-ab-accent" />
               <p className="mb-2 mt-5 text-[13px] font-semibold text-ab-text">Who can join</p>
               <div role="radiogroup" aria-label="Who can join" className="grid gap-2 sm:grid-cols-3">

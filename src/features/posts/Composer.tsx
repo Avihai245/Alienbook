@@ -214,7 +214,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></div>
         <div className="min-w-0 flex-1">
           <label className="sr-only" htmlFor={`composer-${variant}`}>{placeholder}</label>
-          <textarea id={`composer-${variant}`} ref={taRef} autoFocus={autoFocus} value={text} onFocus={() => setFocused(true)}
+          <textarea dir="auto" id={`composer-${variant}`} ref={taRef} autoFocus={autoFocus} value={text} onFocus={() => setFocused(true)}
             onChange={(e) => { setText(e.target.value); mention.sync(e.target.value); }}
             onClick={() => mention.sync()} onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) mention.sync(); }}
             onBlur={() => setTimeout(mention.close, 150)}
@@ -249,7 +249,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
           {altOpen !== null && media[altOpen]?.kind === "image" ? (
             <div id={`alt-${variant}-${altOpen}`} className="mt-2 rounded-2xl border border-ab-line p-3">
               <label htmlFor={`alt-input-${variant}`} className="block text-[13px] font-bold text-ab-text">Description of photo {altOpen + 1} (alt text)</label>
-              <textarea id={`alt-input-${variant}`} autoFocus rows={2} maxLength={ALT_MAX} value={media[altOpen].alt}
+              <textarea dir="auto" id={`alt-input-${variant}`} autoFocus rows={2} maxLength={ALT_MAX} value={media[altOpen].alt}
                 onChange={(e) => setMedia(media.map((x, j) => (j === altOpen ? { ...x, alt: e.target.value } : x)))}
                 placeholder="Describe this photo for beings who can't see it"
                 className="mt-1 w-full resize-none rounded-md border border-ab-line2 bg-transparent px-3 py-2 text-[15px] leading-5 text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none" />

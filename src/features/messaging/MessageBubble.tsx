@@ -133,7 +133,7 @@ export const MessageBubble = memo(function MessageBubble({
             <>
               {m.media ? <Attachment conversationId={conversationId} m={m} /> : null}
               {text ? (
-                <span className={`whitespace-pre-wrap break-words ${big ? "text-[52px] leading-[58px]" : ""}`}>
+                <span dir="auto" className={`whitespace-pre-wrap break-words ${big ? "text-[52px] leading-[58px]" : ""}`}>
                   {segments(text).map((s, i) =>
                     s.kind === "text" ? <span key={i}>{s.text}</span>
                     : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className={linkCls}>{s.text}</Link>

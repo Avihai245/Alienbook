@@ -45,7 +45,7 @@ export function CosmicNotes({ postId, authorId }: { postId: string; authorId?: s
       {shown.map((n) => { const K = KIND[n.kind]; return (
         <div key={n.id} className="rounded-2xl border border-ab-accent/40 bg-ab-accent/[0.06] p-4">
           <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-ink"><K.icon className="h-4 w-4" />Cosmic Note · {K.label}</p>
-          <p className="mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-6 text-ab-text">{n.body}</p>
+          <p dir="auto" className="mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-6 text-ab-text">{n.body}</p>
           {n.source_url ? <a href={n.source_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-ab-ink hover:underline"><ExternalLink className="h-3.5 w-3.5" />Source</a> : null}
           <p className="mt-2 text-[12px] text-ab-muted">Beings from different lineages found this helpful.</p>
         </div>
@@ -56,7 +56,7 @@ export function CosmicNotes({ postId, authorId }: { postId: string; authorId?: s
           <div className="mt-3 space-y-3">{pending.map((n) => (
             <div key={n.id} className="rounded-xl bg-ab-surf p-3">
               <p className="text-[12px] font-bold uppercase tracking-wide text-ab-muted">{KIND[n.kind].label}{n.mine ? " · your note" : ""}</p>
-              <p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-5 text-ab-text">{n.body}</p>
+              <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-5 text-ab-text">{n.body}</p>
               {n.source_url ? <a href={n.source_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-ab-ink"><ExternalLink className="h-3 w-3" />Source</a> : null}
               {!n.mine ? (
                 <div className="mt-2 flex gap-2">
@@ -71,7 +71,7 @@ export function CosmicNotes({ postId, authorId }: { postId: string; authorId?: s
       {canAdd ? (open ? (
         <div className="rounded-2xl border border-ab-line p-3">
           <div role="radiogroup" aria-label="Type of note" className="flex gap-1.5">{(Object.keys(KIND) as Note["kind"][]).map((k) => <button key={k} role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={`h-8 rounded-full px-3 text-[13px] font-bold ${kind === k ? "bg-ab-text text-ab-bg" : "border border-ab-line2 text-ab-muted"}`}>{KIND[k].label}</button>)}</div>
-          <textarea value={body} onChange={(e) => setBody(e.target.value.slice(0, 500))} rows={3} placeholder={kind === "lore" ? "Which tradition is this from, and how is it usually told?" : kind === "evidence" ? "What does the evidence say? Link a source." : "What context would help readers?"} className="mt-2 w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text focus:border-ab-accent focus:outline-none" />
+          <textarea dir="auto" value={body} onChange={(e) => setBody(e.target.value.slice(0, 500))} rows={3} placeholder={kind === "lore" ? "Which tradition is this from, and how is it usually told?" : kind === "evidence" ? "What does the evidence say? Link a source." : "What context would help readers?"} className="mt-2 w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text focus:border-ab-accent focus:outline-none" />
           <input value={src} onChange={(e) => setSrc(e.target.value.trim())} placeholder="Source link (https://…, optional)" inputMode="url" className="mt-2 h-10 w-full rounded-xl border border-ab-line2 bg-transparent px-3 text-[14px] text-ab-text focus:border-ab-accent focus:outline-none" />
           <div className="mt-2 flex justify-end gap-2"><button onClick={() => setOpen(false)} className="h-9 rounded-full px-4 text-[14px] font-bold text-ab-muted">Cancel</button><button disabled={busy} onClick={add} className="h-9 rounded-full bg-ab-accent px-4 text-[14px] font-bold text-ab-onaccent disabled:opacity-60">{busy ? "Adding…" : "Add note"}</button></div>
         </div>

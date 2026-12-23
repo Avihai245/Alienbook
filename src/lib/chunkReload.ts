@@ -5,7 +5,7 @@ const KEY = "ab_chunk_reload_at";
 export function isChunkError(message: unknown): boolean {
   const e = message as Partial<Error> | null | undefined;
   const m = typeof message === "string" ? message : `${e?.name ?? ""} ${e?.message ?? ""}`;
-  return /ChunkLoadError|Loading chunk [\w-]+ failed|Loading CSS chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(m);
+  return /ChunkLoadError|Loading chunk [\w-]+ failed|Loading CSS chunk|Failed to fetch dynamically imported module|Importing a module script failed|\b\w{1,2}\[\w{1,3}\] is not a function/i.test(m);
 }
 
 /** Reloads the page if it has not done so in the last minute. Returns true when a reload was started. */

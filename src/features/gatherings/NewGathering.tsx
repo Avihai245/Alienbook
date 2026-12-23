@@ -51,7 +51,7 @@ export function NewGathering() {
       <BackHeader title="Host a gathering" />
       <div className="mx-auto max-w-[620px] space-y-5 px-5 pb-12 pt-3">
         <div><label htmlFor="g-title" className={label}>Name</label><input id="g-title" value={title} maxLength={90} onChange={(e) => setTitle(e.target.value)} placeholder="Full Moon Circle, Pleiadian meditation, Tel Aviv meetup…" className={input} /></div>
-        <div><label htmlFor="g-desc" className={label}>What will happen</label><textarea id="g-desc" value={description} maxLength={2000} rows={4} onChange={(e) => setDescription(e.target.value)} placeholder="Intention, flow, what to bring…" className={`${input} h-auto py-3`} /></div>
+        <div><label htmlFor="g-desc" className={label}>What will happen</label><textarea dir="auto" id="g-desc" value={description} maxLength={2000} rows={4} onChange={(e) => setDescription(e.target.value)} placeholder="Intention, flow, what to bring…" className={`${input} h-auto py-3`} /></div>
         <div>
           <label htmlFor="g-start" className={label}>Starts</label>
           <input id="g-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className={input} />

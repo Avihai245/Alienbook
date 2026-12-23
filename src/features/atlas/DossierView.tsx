@@ -71,7 +71,6 @@ export function DossierView({ speciesKey }: { speciesKey: SpeciesKey }) {
         <p className="mt-1 text-[20px] font-bold leading-7 text-ab-text">{d.question}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={() => user ? compose.open({ text: `${d.question}\n\n#${s.name.replace(/\s+/g, "")} via the Atlas` }) : router.push(`/auth?next=/atlas/${d.key}`)} className="h-10 rounded-full bg-ab-accent px-5 text-[14px] font-bold text-ab-onaccent">Answer in a transmission</button>
-          <Link href={`/avatar?species=${d.key}`} className="flex h-10 items-center rounded-full border border-ab-line2 px-5 text-[14px] font-bold text-ab-text">Become {s.name}</Link>
         </div>
       </section>
       {kin.length ? (
