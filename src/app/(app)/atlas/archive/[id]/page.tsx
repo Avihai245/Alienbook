@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { articleJsonLd, briefMeta } from "@/features/briefs/server";
+import { articleJsonLd, briefFull, briefMeta } from "@/features/briefs/server";
 import { JsonLd } from "@/features/briefs/JsonLd";
 import { EntryView } from "@/features/atlas/EntryView";
 import { archiveIds, entryFor } from "@/features/atlas/entries";
+
+export const revalidate = 3600;
 
 export function generateStaticParams() { return archiveIds().map((id) => ({ id })); }
 
@@ -18,6 +20,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const e = entryFor("archive", id);
   if (!e) notFound();
-  const b = await briefMeta(e.ref);
-  return <>{b ? <JsonLd json={articleJsonLd(b, e.href)} /> : null}<EntryView kind="archive" id={id} /></>;
+  const [b, full] = await Promise.all([briefMeta(e.ref), briefFull(e.ref)]);
+  return <>{b ? <JsonLd json={articleJsonLd(b, e.href)} /> : null}<EntryView kind="archive" id={id} initialBrief={full} /></>;
 }
