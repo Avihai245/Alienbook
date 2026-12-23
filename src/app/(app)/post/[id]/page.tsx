@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Post", robots: { index: false, follow: false } };
   }
   const who = post.author ? `${post.author.display_name} (@${post.author.handle})` : "Alienbook";
-  const text = excerpt(post.content || "Shared a transmission");
+  const text = excerpt(post.content || "Shared a post");
   const img = post.media_urls?.find((u) => !/\.(mp4|webm|mov)(\?|$)/i.test(u));
   return {
     title: `${who} on Alienbook: “${excerpt(post.content, 70)}”`,

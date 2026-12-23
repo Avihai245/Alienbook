@@ -10,10 +10,10 @@ import { Help, SectionTitle, SettingsPage, ToggleRow } from "./ui";
 const DEFAULTS: NotificationPreferences = { follows: true, reactions: true, replies: true, mentions: true, reposts: true, messages: true, communities: true };
 const ROWS: { key: keyof NotificationPreferences; label: string; sub: string }[] = [
   { key: "follows", label: "New followers", sub: "Someone follows you, asks to follow you, or approves your request" },
-  { key: "reactions", label: "Resonance and activations", sub: "Someone resonates with or activates your transmission" },
-  { key: "replies", label: "Replies", sub: "Someone replies to your transmission or your reply" },
+  { key: "reactions", label: "Resonance and activations", sub: "Someone resonates with or activates your post" },
+  { key: "replies", label: "Replies", sub: "Someone replies to your post or your reply" },
   { key: "mentions", label: "Mentions", sub: "Someone mentions your @handle" },
-  { key: "reposts", label: "Reposts and quotes", sub: "Someone reposts or quotes your transmission" },
+  { key: "reposts", label: "Reposts and quotes", sub: "Someone reposts or quotes your post" },
   { key: "messages", label: "Direct messages", sub: "New messages in your conversations" },
   { key: "communities", label: "Communities", sub: "Join requests approved and other community updates" },
 ];

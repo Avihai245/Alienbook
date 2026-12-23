@@ -34,7 +34,7 @@ export function SettingsHome() {
               <div className="min-w-0"><p className="truncate text-[15px] text-ab-text">@{profile.handle}</p><p className="truncate text-[13px] text-ab-muted">{user.email}</p></div>
             </div>
             <LinkRow href={`/profile/${profile.handle}?edit=1`} icon={PenLine} label="Edit your profile" sub="Name, handle, bio, picture, cover, lineage and links" />
-            <LinkRow href="/insights" icon={BarChart3} label="Insights" sub="Views, reach, engagement and follower growth for your transmissions" />
+            <LinkRow href="/insights" icon={BarChart3} label="Insights" sub="Views, reach, engagement and follower growth for your posts" />
             <LinkRow href="/bookmarks" icon={Bookmark} label="Saved" sub="Posts you saved and what you read. Only you can see them" />
             <button onClick={async () => { await signOut(); router.push("/feed"); }} className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-ab-text/[0.03]">
               <LogOut className="h-5 w-5 text-ab-danger" strokeWidth={1.75} /><span className="text-[15px] text-ab-danger">Sign out</span>

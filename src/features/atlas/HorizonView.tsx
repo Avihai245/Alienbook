@@ -12,12 +12,12 @@ export function HorizonView() {
   useEffect(() => { setDays(Math.max(0, Math.ceil((Date.UTC(2027, 0, 1) - Date.now()) / 86_400_000))); }, []);
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <BackHeader title="Horizon 2027" sub="The Atlas" />
+      <BackHeader title="2027 Watch" sub="The Record" />
       <section className="relative overflow-hidden border-b border-ab-line px-5 py-10 text-center md:px-8">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(139,92,246,0.35),transparent_60%)]" />
-        <p className="relative mt-14 text-[13px] font-bold uppercase tracking-[0.24em] text-ab-ink">{days === null ? " " : days > 0 ? `${days} days to go` : "Now"}</p>
+        <p className="relative mt-14 text-[13px] font-bold uppercase tracking-[0.24em] text-ab-ink">{days === null ? " " : days > 0 ? `Starts in ${days} days` : "Scored as the dates pass"}</p>
         <h1 className="relative mt-2 text-[52px] font-black leading-none text-ab-text md:text-[72px]">2027</h1>
-        <p className="relative mx-auto mt-4 max-w-[52ch] text-[16px] leading-7 text-ab-muted">Many people in our community feel 2027 is the year everything comes into the open. Here’s what’s actually on the calendar, what’s being predicted and by whom, and how to be ready, whatever happens.</p>
+        <p className="relative mx-auto mt-4 max-w-[52ch] text-[16px] leading-7 text-ab-muted">What is actually scheduled for 2027, set apart from what people predict. We mark each claim when its date arrives: kept, missed or still open.</p>
       </section>
 
       <section className="border-b border-ab-line px-5 py-6 md:px-8">

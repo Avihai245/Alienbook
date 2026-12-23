@@ -1,5 +1,5 @@
 "use client";
-// Cosmic Notes: context the community adds to a transmission. A note is shown to everyone once beings from at
+// Cosmic Notes: context the community adds to a post. A note is shown to everyone once beings from at
 // least two different lineages rated it helpful (rules in get_cosmic_notes); signed-in beings can rate notes that
 // still need ratings and add their own.
 import { useEffect, useState } from "react";

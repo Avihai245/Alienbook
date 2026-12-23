@@ -25,7 +25,7 @@ const section = "border-b border-ab-line px-5 py-12 sm:px-8";
 
 /**
  * The design's Discover home (M:707-891), rebuilt on real data only: trending hashtags and frequencies,
- * suggested beings, newest communities and top transmissions. Simulated counters, local "light" totals,
+ * suggested beings, newest communities and top posts. Simulated counters, local "light" totals,
  * invented circles/events and static course stats from the prototype are intentionally not carried over.
  */
 export function DiscoverHome() {
@@ -51,7 +51,7 @@ export function DiscoverHome() {
   const steps = profile ? [
     { title: "Make your profile yours", body: "Add a bio and a picture, or keep your species avatar.", cta: "Edit profile", href: `/profile/${profile.handle}`, done: !!profile.bio && (!!profile.avatar_url || !!profile.species) },
     { title: "Follow a few beings", body: "Follow three beings and your Following feed comes alive.", cta: "Who to follow", href: "/follow", done: profile.following_count >= 3 },
-    { title: "Share your first transmission", body: "Say hello to the network. Giving is how karma begins.", cta: "Write a post", href: "/feed", done: profile.posts_count >= 1 },
+    { title: "Share your first post", body: "Say hello to the network. Giving is how karma begins.", cta: "Write a post", href: "/feed", done: profile.posts_count >= 1 },
     { title: "Reach 4D Awakening", body: `Earn ${LEVELS[1].min} karma by posting, replying and resonating.`, cta: "See your frequency", href: "/karma", done: (freq?.karma ?? 0) >= LEVELS[1].min },
   ] : null;
 

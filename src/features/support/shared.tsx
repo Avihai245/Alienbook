@@ -3,7 +3,7 @@ import type { TicketCategory, TicketStatus } from "./types";
 export const CATEGORIES: { key: TicketCategory; label: string; hint: string }[] = [
   { key: "account", label: "Account and sign-in", hint: "Email, password, two-factor authentication, handle, a suspended account" },
   { key: "safety", label: "Safety", hint: "Harassment, threats, impersonation, or a report you want to follow up on" },
-  { key: "content", label: "Content", hint: "A transmission, reply, community or media that was hidden, removed or looks wrong" },
+  { key: "content", label: "Content", hint: "A post, reply, community or media that was hidden, removed or looks wrong" },
   { key: "billing_ads", label: "Ads and billing", hint: "Your business, campaigns, ad review or charges" },
   { key: "bug", label: "Something is broken", hint: "A page that fails to load, an error, something that behaves unexpectedly" },
   { key: "other", label: "Something else", hint: "Anything that doesn't fit the topics above" },

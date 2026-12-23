@@ -52,7 +52,7 @@ export function BlockedSettings() {
       {error && !data ? <EmptyState tone="error" title="The signal dropped" body={error.message} action="Try again" onAction={load} />
         : !data ? <RowsSkeleton rows={3} />
         : tab === "words" ? (
-          data.muted_keywords.length === 0 ? <EmptyState title="No muted words" body="Mute words and phrases to hide transmissions that contain them." action="Add muted words" href="/settings/privacy#muted-words" /> : (
+          data.muted_keywords.length === 0 ? <EmptyState title="No muted words" body="Mute words and phrases to hide posts that contain them." action="Add muted words" href="/settings/privacy#muted-words" /> : (
             <ul>
               {data.muted_keywords.map((w) => (
                 <li key={w} className="flex items-center gap-3 border-b border-ab-line px-4 py-3">
@@ -64,7 +64,7 @@ export function BlockedSettings() {
           )
         ) : !people?.length ? (
           <EmptyState title={tab === "blocked" ? "You haven't blocked anyone" : "You haven't muted anyone"}
-            body={tab === "blocked" ? "Blocked beings can't follow you, message you or see your transmissions, and you won't see theirs. Block from a profile's ••• menu." : "Muted beings' transmissions are hidden from your feeds and they won't notify you. They aren't told. Mute from a profile's ••• menu."} />
+            body={tab === "blocked" ? "Blocked beings can't follow you, message you or see your posts, and you won't see theirs. Block from a profile's ••• menu." : "Muted beings' posts are hidden from your feeds and they won't notify you. They aren't told. Mute from a profile's ••• menu."} />
         ) : (
           <ul>
             {people.map((p) => (
