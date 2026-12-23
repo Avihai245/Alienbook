@@ -334,7 +334,13 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   <video src={video} controls playsInline preload="metadata" muted aria-label={altOf(video) || (a ? `Video by ${a.display_name}` : "Video")} className="absolute inset-0 h-full w-full object-contain" />
                 </div>
               ) : null}
-              {post.link_url && !post.media_urls?.length ? (
+              {post.link_url && !post.media_urls?.length && ownPath(post.link_url) ? (
+                <Link href={ownPath(post.link_url)!} onClick={(e) => e.stopPropagation()} className="mt-3 block rounded-2xl border border-ab-line2 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ab-muted">{ownSection(ownPath(post.link_url)!)}</p>
+                  {post.link_preview?.title ? <p className="mt-1 text-[17px] font-bold leading-[22px] text-ab-text">{post.link_preview.title}</p> : null}
+                  <p className="mt-1.5 text-[13px] font-semibold text-ab-ink">Read on Alienbook</p>
+                </Link>
+              ) : post.link_url && !post.media_urls?.length ? (
                 pathname === `/post/${post.id}` ? (
                 <a href={post.link_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-3 block overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
                   {post.link_preview?.image_url ? <div className="aspect-[1.91/1] w-full bg-cover bg-center" style={{ backgroundImage: `url("${encodeURI(post.link_preview.image_url)}")` }} /> : null}
@@ -486,3 +492,14 @@ function AltBadge({ open, onToggle, n }: { open: boolean; onToggle: () => void; 
 }
 
 function safeHost(u: string) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } }
+
+/** The path of a link to one of our own pages (alienbook.io), so it opens in place; null for any other site. */
+function ownPath(url: string): string | null {
+  try {
+    const u = new URL(url);
+    return /^(www\.)?alienbook\.io$/i.test(u.hostname) ? u.pathname + u.search : null;
+  } catch {
+    return null;
+  }
+}
+const ownSection = (path: string) => (path.startsWith("/wire") ? "The Wire · Alienbook Newsroom" : path.startsWith("/atlas") ? "The Record · Alienbook" : path.startsWith("/channels") ? "Learn · Alienbook Academy" : "Alienbook");
