@@ -2,8 +2,8 @@
 import { DailySignal } from "@/features/daily/DailySignal";
 import { KnowledgeCard, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
 import { useKnowledge } from "@/features/learn/knowledge";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Sparkles, Flame, Clock, TrendingUp, Trophy, ChevronDown, Check, ArrowUp } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { ArrowUp } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Composer } from "@/features/posts/Composer";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
@@ -23,15 +23,6 @@ import { getFeedAds, type FeedAd } from "@/features/business/api";
 // They come from their own RPC (never from get_feed) and are empty unless features.ads is on.
 const AD_FIRST = 3, AD_EVERY = 12, AD_MAX = 3;
 
-// SORTS_V2 from the design (S:2969).
-const SORTS: { key: FeedKind; label: string; icon: typeof Sparkles }[] = [
-  { key: "best", label: "Best", icon: Sparkles },
-  { key: "hot", label: "Hot", icon: Flame },
-  { key: "latest", label: "New", icon: Clock },
-  { key: "rising", label: "Rising", icon: TrendingUp },
-  { key: "top", label: "Top", icon: Trophy },
-];
-
 function readPref<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
   try { const v = localStorage.getItem(key) as T | null; return v && allowed.includes(v) ? v : fallback; } catch { return fallback; }
 }
@@ -40,11 +31,10 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   const { user, loading: authLoading } = useAuth();
   const [tab, setTab] = useState<"foryou" | "following">("foryou");
   const [sort, setSort] = useState<FeedKind>("best");
-  const [sortOpen, setSortOpen] = useState(false);
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
     setTab(readPref("ab_feed_tab", "foryou", ["foryou", "following"] as const));
-    setSort(readPref("ab_feed_sort", "best", ["best", "hot", "latest", "rising", "top"] as const));
+    setSort(readPref("ab_feed_sort", "best", ["best", "latest"] as const));
   }, []);
   const persist = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
@@ -85,7 +75,6 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   }, [user?.id]);  // eslint-disable-line react-hooks/exhaustive-deps
   const adAt = (i: number) => (i >= AD_FIRST && (i - AD_FIRST) % AD_EVERY === 0 ? ads[(i - AD_FIRST) / AD_EVERY] ?? null : null);
 
-  const sortMeta = useMemo(() => SORTS.find((s) => s.key === sort) ?? SORTS[0], [sort]);
   const tabCls = (on: boolean) => `relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${on ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`;
 
   return (
@@ -106,24 +95,6 @@ export function FeedView({ initial }: { initial?: Post[] }) {
                     </button>
                   ))}
                 </div>
-                {tab === "foryou" ? (
-                  <div className="relative pr-2">
-                    <button onClick={() => setSortOpen((v) => !v)} aria-haspopup="menu" aria-expanded={sortOpen} className="flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-ab-text hover:bg-ab-text/[0.06]">
-                      <sortMeta.icon className="h-4 w-4 text-ab-ink" strokeWidth={2} />{sortMeta.label}<ChevronDown className="h-4 w-4 text-ab-muted" />
-                    </button>
-                    {sortOpen ? (
-                      <>
-                        <div className="fixed inset-0 z-40" onClick={() => setSortOpen(false)} />
-                        <div role="menu" className="absolute right-2 top-11 z-50 w-56 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
-                          {SORTS.map((s) => (
-                            <button key={s.key} role="menuitemradio" aria-checked={sort === s.key} onClick={() => { setSort(s.key); persist("ab_feed_sort", s.key); setSortOpen(false); }}
-                              className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]">
-                              <s.icon className="h-[18px] w-[18px] text-ab-ink" strokeWidth={1.75} /><span className="flex-1">{s.label}</span>{sort === s.key ? <Check className="h-4 w-4 text-ab-ink" /> : null}
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    ) : null}
                   </div>
                 ) : null}
               </div>

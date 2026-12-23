@@ -4,13 +4,13 @@ import { SkyNow } from "@/features/sky/SkyNow";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Search, Bell } from "lucide-react";
+import { Search } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { followUser, getTrending, suggestBeings } from "@/lib/api";
 import { emitFollowChanged } from "@/features/posts/events";
 import { reasonFor } from "./BeingsCarousel";
-import { NotificationsDropdown } from "@/components/shell/NotificationsDropdown";
+import { AliGlyph } from "@/components/brand/AliGlyph";
 import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
@@ -21,9 +21,8 @@ const title = "text-[20px] font-extrabold leading-6 text-ab-text";
 
 export function RightRail() {
   const router = useRouter();
-  const { user, profile, unread } = useAuth();
+  const { user, profile } = useAuth();
   const [q, setQ] = useState("");
-  const [notif, setNotif] = useState(false);
   const [trends, setTrends] = useState<{ tag: string; count: number }[]>([]);
   const [freqs, setFreqs] = useState<{ tag: string; count: number }[]>([]);
   const [who, setWho] = useState<Profile[]>([]);
@@ -48,14 +47,10 @@ export function RightRail() {
             <Search className="h-[18px] w-[18px] shrink-0 text-ab-muted group-focus-within:text-ab-ink" strokeWidth={2} />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Alienbook" aria-label="Search Alienbook" className="w-full bg-transparent text-[15px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
           </form>
-          <button aria-label="Notifications" onClick={() => setNotif((v) => !v)} className="relative flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]">
-            <Bell className="h-[22px] w-[22px]" strokeWidth={1.75} />
-            {user && unread.notifications > 0 ? <span className="absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{unread.notifications}</span> : null}
-          </button>
+          <Link href="/ali" aria-label="Ask Ali, the AI assistant" title="Ask Ali" className="flex h-[42px] shrink-0 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[14px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]"><AliGlyph size={20} still />Ask</Link>
         </div>
         <Wire compact />
         <SkyNow compact />
-        <NotificationsDropdown open={notif} onClose={() => setNotif(false)} />
 
         {!user ? (
           <section className={`${box} p-4`}>
@@ -67,7 +62,7 @@ export function RightRail() {
         ) : null}
 
 
-        <section className={`${box} overflow-hidden`}>
+        {trends.length || freqs.length ? <section className={`${box} overflow-hidden`}>
           <h2 className={`${title} px-4 pb-1 pt-3 tracking-[-0.01em]`}>What&apos;s happening</h2>
           <ul>
             {(trends.length ? trends.map((t) => ({ k: "#" + t.tag, href: `/explore?q=${encodeURIComponent("#" + t.tag)}`, n: t.count, sub: "Trending" }))
@@ -78,10 +73,9 @@ export function RightRail() {
                 <span className="mt-0.5 block text-[13px] leading-4 text-ab-muted">{t.n.toLocaleString("en-US")} {t.n === 1 ? "post" : "posts"} · last 3 days</span>
               </Link></li>
             ))}
-            {trends.length === 0 && freqs.length === 0 ? <li className="px-4 pb-4 pt-2 text-[15px] text-ab-muted">No trending topics yet. Tag a post with #topics and it will surface here.</li> : null}
           </ul>
           <Link href="/explore" className="block px-4 py-3 text-[15px] text-ab-ink transition-colors hover:bg-ab-text/[0.03]">Show more</Link>
-        </section>
+        </section> : null}
 
         {who.length > 0 ? (
           <section className={`${box} overflow-hidden`}>
