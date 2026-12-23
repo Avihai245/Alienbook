@@ -20,6 +20,7 @@ export default async function WireIndex() {
         <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">The Wire</p>
         <h1 className="mt-1 font-display text-[28px] font-extrabold leading-8 tracking-[-0.02em] text-ab-text">The daily disclosure brief</h1>
         <p className="mt-2 max-w-[560px] text-[15px] leading-[22px] text-ab-muted">News on UAP, hearings, science and sightings, rewritten in our own words. Each brief separates what is documented from what is claimed and links the original source. <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link></p>
+        <Link href="/wire/today" className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Read today&apos;s edition</Link>
       </header>
       {items.length === 0 ? <p className="px-5 py-10 text-[15px] text-ab-muted">The newsroom is writing today’s briefs. Check back shortly.</p> : (
         <ol>

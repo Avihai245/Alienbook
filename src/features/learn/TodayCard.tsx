@@ -20,9 +20,10 @@ export function TodayCard() {
         <span className="flex-1" />
         <span className="flex items-center gap-1 text-[13px] font-bold text-ab-text" title="Days in a row you finished something"><Flame className={`h-4 w-4 ${learning.streak ? "text-orange-500" : "text-ab-muted"}`} />{learning.streak}</span>
         <span className="text-[13px] font-bold text-ab-muted">{done}/{quest.length || 3}</span>
+        <Link href="/wire/today" className="text-[13px] font-semibold text-ab-ink hover:underline">Today&apos;s edition</Link>
       </div>
       {finished ? (
-        <p className="mt-2 text-[15px] text-ab-text">Done for today. A new edition comes tomorrow morning. <Link href="/wire" className="font-semibold text-ab-ink hover:underline">More on the Wire</Link></p>
+        <p className="mt-2 text-[15px] text-ab-text">Done for today. A new edition comes tomorrow morning. <Link href="/wire/today" className="font-semibold text-ab-ink hover:underline">Today&apos;s edition</Link></p>
       ) : (
         <ol className="mt-3 grid gap-2 sm:grid-cols-3">
           {loading ? [0, 1, 2].map((k) => <li key={k} className="ab-skeleton h-[84px] rounded-2xl" />) : quest.map((q) => {

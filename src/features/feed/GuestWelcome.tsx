@@ -22,7 +22,7 @@ export function GuestWelcome() {
       </p>
       <div className="mt-5 flex flex-wrap gap-2.5">
         <Link href="/auth?mode=signup" className="inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Create a free account</Link>
-        <Link href="/wire" className="inline-flex h-11 items-center rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Read today’s brief</Link>
+        <Link href="/wire/today" className="inline-flex h-11 items-center rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Read today’s edition</Link>
       </div>
       <ul className="mt-7 grid gap-3 sm:grid-cols-3">
         {PILLARS.map(({ icon: I, title, href, text }) => (

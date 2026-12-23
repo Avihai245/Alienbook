@@ -1,0 +1,84 @@
+import "server-only";
+// The Daily Brief: one finite edition a day, made from the newsroom's own work (council seat 3). It is computed from
+// finished briefs, so it needs no table: the lead (the newest well-sourced Wire story, disclosure first), one story
+// from each other section, one entry from the Record, one lesson, what happened on this day in the record, tonight's
+// moon, and the question of the day.
+import { anonServerClient } from "@/lib/supabase/server";
+import { entries } from "@/features/atlas/entries";
+import { TIMELINE } from "@/features/atlas/timeline";
+import { moonPhase, nextMoon } from "@/features/sky/sky";
+import { SECTION } from "@/features/wire/sections";
+import { onThisDay as nearestInRecord } from "@/features/daily/daily";
+
+const DAY = 86_400_000;
+/** Edition No. 1 is 23 December 2026. */
+const FIRST = Date.UTC(2026, 11, 23);
+
+export type EditionStory = { ref: string; href: string; title: string; summary: string | null; section: string; sources: number; question: string | null };
+export type Edition = {
+  number: number; date: Date;
+  lead: EditionStory | null; also: EditionStory[];
+  record: { href: string; title: string; meta: string; lead: string } | null;
+  lesson: { href: string; title: string; summary: string | null } | null;
+  onThisDay: { year: number; title: string; body: string; href: string; yearsAgo: number }[];
+  moon: { name: string; illumination: number; nextFull: Date };
+  question: string | null;
+};
+
+type Row = { ref: string; title: string; summary: string | null; question: string | null; sources: { url: string }[] | null; created_at: string };
+const realSources = (r: Row) => (r.sources ?? []).filter((s) => !/news\.google\.com/.test(s.url)).length;
+
+export async function todaysEdition(now = new Date()): Promise<Edition> {
+  const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const number = Math.max(1, Math.floor((day - FIRST) / DAY) + 1);
+  const sb = anonServerClient();
+  let lead: EditionStory | null = null;
+  const also: EditionStory[] = [];
+  let lesson: Edition["lesson"] = null;
+  if (sb) {
+    const since = new Date(now.getTime() - 36 * 3_600_000).toISOString();
+    const { data: rows } = await sb.from("briefs").select("ref,title,summary,question,sources,created_at").eq("kind", "wire").eq("status", "done").gte("created_at", since).order("created_at", { ascending: false }).limit(80);
+    const list = (rows ?? []) as Row[];
+    const ids = list.map((r) => r.ref.slice(5));
+    const { data: items } = ids.length ? await sb.from("wire_items").select("id,topic").in("id", ids) : { data: [] };
+    const topic = new Map(((items ?? []) as { id: string; topic: string }[]).map((i) => [i.id, i.topic]));
+    const story = (r: Row): EditionStory => ({ ref: r.ref, href: `/wire/${r.ref.slice(5)}`, title: r.title, summary: r.summary, section: SECTION[topic.get(r.ref.slice(5)) ?? ""] ?? "The Wire", sources: realSources(r), question: r.question });
+    const solid = list.filter((r) => realSources(r) >= 2);
+    const first = solid.find((r) => topic.get(r.ref.slice(5)) === "disclosure") ?? solid[0] ?? list[0];
+    if (first) {
+      lead = story(first);
+      const seen = new Set([topic.get(first.ref.slice(5))]);
+      for (const r of solid) {
+        const t = topic.get(r.ref.slice(5));
+        if (r.ref === first.ref || !t || seen.has(t)) continue;
+        seen.add(t); also.push(story(r));
+      }
+      for (const r of solid) { if (also.length >= 4) break; if (r.ref !== first.ref && !also.some((a) => a.ref === r.ref)) also.push(story(r)); }
+    }
+    const { data: lessons } = await sb.from("briefs").select("ref,title,summary").eq("kind", "lesson").eq("status", "done").order("ref").limit(200);
+    const ls = (lessons ?? []) as { ref: string; title: string; summary: string | null }[];
+    if (ls.length) {
+      const l = ls[number % ls.length];
+      const [, ch, n] = l.ref.split(":");
+      lesson = { href: `/channels/${ch}/db-${n}`, title: l.title, summary: l.summary };
+    }
+  }
+  const rec = [...entries("archive"), ...entries("timeline")];
+  const r = rec.length ? rec[(number * 7) % rec.length] : null;
+  const md = `${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
+  const tl = entries("timeline");
+  const hrefOf = (title: string) => tl.find((x) => x.title === title)?.href ?? "/atlas/timeline";
+  let onThisDay = TIMELINE.filter((e) => e.date.slice(5, 10) === md).map((e) => ({ year: e.year, title: e.title, body: e.body, href: hrefOf(e.title), yearsAgo: now.getUTCFullYear() - e.year }));
+  if (!onThisDay.length) {
+    // Nothing on this exact day: the nearest anniversary within a week.
+    const n = nearestInRecord(now);
+    if (n.days <= 7) onThisDay = [{ year: n.event.year, title: n.event.title, body: n.event.body, href: hrefOf(n.event.title), yearsAgo: n.years }];
+  }
+  const m = moonPhase(now);
+  return {
+    number, date: new Date(day), lead, also, lesson,
+    record: r ? { href: r.href, title: r.title, meta: r.meta, lead: r.lead } : null,
+    onThisDay, moon: { name: m.name, illumination: m.illumination, nextFull: nextMoon("full", now) },
+    question: lead?.question ?? null,
+  };
+}
