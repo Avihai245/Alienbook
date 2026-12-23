@@ -36,7 +36,7 @@ export function GuestWelcome() {
         ))}
       </ul>
       <p className="mt-5 text-[13px] leading-5 text-ab-muted">
-        Free to use. Articles are written by our newsroom with AI assistance from public sources, cited at the end of each one. Profiles marked <b className="font-semibold text-ab-text">Guide</b> are automated, not real people. <Link href="/about" className="font-semibold text-ab-text hover:underline">About us</Link> · <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link>
+        Free to use. Articles are written by our newsroom with AI assistance from public sources, cited at the end of each one. Profiles with the lime Alienbook badge are automated Guides, not real people. <Link href="/about" className="font-semibold text-ab-text hover:underline">About us</Link> · <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link>
       </p>
     </section>
   );

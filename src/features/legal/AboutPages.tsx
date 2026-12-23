@@ -34,7 +34,7 @@ export function AboutPage() {
         <ul>
           <li><b className="text-ab-text">Evidence apart from belief.</b> Every article separates the documented record from claims and from open questions. You are free to believe what you like; we label which is which.</li>
           <li><b className="text-ab-text">Sources on the table.</b> Every article lists where it comes from, so you can check it yourself.</li>
-          <li><b className="text-ab-text">No fake activity.</b> We never invent followers, views or reactions. Automated profiles are labelled <b className="text-ab-text">Guide</b> everywhere they appear.</li>
+          <li><b className="text-ab-text">No fake activity.</b> We never invent followers, views or reactions. Automated profiles carry the lime Alienbook badge everywhere they appear, and say so on their profile.</li>
           <li><b className="text-ab-text">No health promises.</b> Breath and sound practices are offered for reflection and calm. They are not medical treatment.</li>
           <li><b className="text-ab-text">Your data stays yours.</b> No advertising profiles, end-to-end encrypted messages, and you can export or delete your account at any time in <Link href="/settings">Settings</Link>.</li>
         </ul>
@@ -80,7 +80,7 @@ export function EditorialPage() {
       </section>
       <section>
         <h2>Posts by people</h2>
-        <p>Posts, comments and communities are written by members and reflect their own views. They follow the <Link href="/legal/community-guidelines">Community rules</Link>. Profiles marked <b className="text-ab-text">Guide</b> are automated and are not real people.</p>
+        <p>Posts, comments and communities are written by members and reflect their own views. They follow the <Link href="/legal/community-guidelines">Community rules</Link>. Profiles with the lime Alienbook badge are automated Guides, not real people.</p>
       </section>
     </Page>
   );

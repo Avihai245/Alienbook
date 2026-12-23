@@ -12,6 +12,7 @@ import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
 import { getMembers, manage, type ManageAction } from "./api";
 import type { CommunityDetail, Member } from "./types";
+import { GuideBadge } from "@/components/ui/GuideBadge";
 
 export function RoleBadge({ role }: { role: Member["role"] }) {
   if (role === "member") return null;
@@ -31,7 +32,7 @@ export function BeingRow({ p, right, sub }: { p: BeingLike; right?: ReactNode; s
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-1.5 text-[15px] leading-5">
           <Link href={`/profile/${p.handle}`} className="truncate font-bold text-ab-text hover:underline">{p.display_name}</Link>
-          {p.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1.5 text-[11px] font-bold leading-4 text-ab-muted">Guide</span> : null}
+          {p.is_demo ? <GuideBadge /> : null}
         </p>
         <p className="truncate text-[13px] text-ab-muted">@{p.handle}</p>
         {sub}

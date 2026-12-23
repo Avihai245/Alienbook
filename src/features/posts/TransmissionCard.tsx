@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, Bot, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3 } from "lucide-react";
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3 } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -27,6 +27,7 @@ import { siteUrl, timeUntil } from "@/lib/site";
 import { canNativeShare, copyLink, nativeShare } from "./share";
 import { markStorySeen } from "@/features/stories/api";
 import { StoryViewersSheet } from "@/features/stories/StoryViewersSheet";
+import { GuideBadge } from "@/components/ui/GuideBadge";
 
 export const COSMIC_REACTIONS: { key: ResonateVariant; glyph: string; label: string }[] = [
   { key: "resonate", glyph: "✦", label: "Resonate" },
@@ -263,7 +264,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           <header className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
               {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted being</span>}
-              {a?.is_demo ? <span title="Automated account run by Alienbook, not a real person" className="ml-0.5 inline-flex shrink-0 items-center gap-1 rounded border border-ab-line2 px-1.5 font-mono text-[10px] font-medium uppercase leading-4 tracking-[0.08em] text-ab-muted"><Bot className="h-3 w-3" strokeWidth={2} aria-hidden />Guide</span> : null}
+              {a?.is_demo ? <GuideBadge /> : null}
               {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
               <span className="text-ab-muted" aria-hidden>·</span>
               <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{timeLabel}</time></Link>

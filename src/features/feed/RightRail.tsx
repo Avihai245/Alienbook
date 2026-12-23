@@ -14,6 +14,7 @@ import { NotificationsDropdown } from "@/components/shell/NotificationsDropdown"
 import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
+import { GuideBadge } from "@/components/ui/GuideBadge";
 
 const box = "rounded-2xl border border-ab-line";
 const title = "text-[20px] font-extrabold leading-6 text-ab-text";
@@ -90,7 +91,7 @@ export function RightRail() {
                 <li key={p.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
                   <Link href={`/profile/${p.handle}`} tabIndex={-1} aria-hidden className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></Link>
                   <Link href={`/profile/${p.handle}`} className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1 text-[15px] font-bold leading-5 text-ab-text hover:underline"><span className="truncate">{p.display_name}</span>{p.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="shrink-0 rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">Guide</span> : null}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-[15px] font-bold leading-5 text-ab-text hover:underline"><span className="truncate">{p.display_name}</span>{p.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</span>
                     <span className="block truncate text-[15px] leading-5 text-ab-muted">@{p.handle}</span>
                     <span className="block truncate text-[13px] leading-4 text-ab-ink">{reasonFor(p, profile?.species)}</span>
                   </Link>
