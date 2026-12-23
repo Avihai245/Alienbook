@@ -5,14 +5,26 @@
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://alienbook.io,https://www.alienbook.io,http://localhost:3000").split(",").map((s) => s.trim());
-const g = (q: string) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+// Google News search, in many languages and regions, so the newsroom reads the world and not one agency.
+const g = (q: string, hl = "en-US", gl = "US", ceid = "US:en") => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=${hl}&gl=${gl}&ceid=${ceid}`;
 const FEEDS: { url: string; topic: "disclosure" | "space" | "frontier"; source?: string }[] = [
+  // Disclosure: hearings, files, programs and sightings, worldwide.
   { url: g("UAP OR UFO disclosure when:7d"), topic: "disclosure" },
   { url: g("Pentagon UAP files OR AARO OR \"non-human intelligence\" when:7d"), topic: "disclosure" },
-  { url: "https://www.nasa.gov/news-release/feed/", topic: "space", source: "NASA" },
-  { url: g("exoplanet OR \"James Webb\" OR SETI OR \"signs of life\" when:7d"), topic: "space" },
-  { url: g("archaeology discovery ancient civilization when:7d"), topic: "frontier" },
-  { url: g("consciousness research OR \"quantum\" breakthrough when:7d"), topic: "frontier" },
+  { url: g("UAP OR UFO when:7d", "en-GB", "GB", "GB:en"), topic: "disclosure" },
+  { url: g("UAP OR UFO when:7d", "en-AU", "AU", "AU:en"), topic: "disclosure" },
+  { url: g("OVNI OR \"fenómenos anómalos\" when:7d", "es-419", "MX", "MX:es-419"), topic: "disclosure" },
+  { url: g("OVNI OR \"fenômenos anômalos\" when:7d", "pt-BR", "BR", "BR:pt-419"), topic: "disclosure" },
+  { url: g("OVNI OR PAN GEIPAN when:7d", "fr", "FR", "FR:fr"), topic: "disclosure" },
+  { url: g("UFO OR UAP Sichtung when:7d", "de", "DE", "DE:de"), topic: "disclosure" },
+  { url: g("UFO 目撃 OR 未確認 when:7d", "ja", "JP", "JP:ja"), topic: "disclosure" },
+  // The sky and the search for life: findings, not agency press releases.
+  { url: g("technosignature OR SETI OR \"signs of life\" OR exoplanet atmosphere when:7d"), topic: "space" },
+  { url: g("interstellar object OR fireball meteor OR \"unexplained lights\" sky when:7d"), topic: "space" },
+  // Ancient records: archaeology, early writing, astronomy of the ancients.
+  { url: g("Sumer OR Mesopotamia OR cuneiform discovery when:14d"), topic: "frontier" },
+  { url: g("ancient Egypt OR pyramid OR tomb discovery when:7d"), topic: "frontier" },
+  { url: g("archaeoastronomy OR \"ancient astronomy\" OR Göbekli Tepe when:14d"), topic: "frontier" },
 ];
 
 function cors(origin: string | null) {
@@ -28,7 +40,7 @@ async function read(feed: (typeof FEEDS)[number]) {
   if (!r || !r.ok) return [];
   const xml = (await r.text()).slice(0, 1_500_000);
   const out: { url: string; title: string; source: string; topic: string; published_at: string }[] = [];
-  for (const item of xml.split(/<item[\s>]/i).slice(1, 13)) {
+  for (const item of xml.split(/<item[\s>]/i).slice(1, 9)) {
     let title = tag(item, "title");
     const url = tag(item, "link");
     const src = feed.source ?? tag(item, "source");

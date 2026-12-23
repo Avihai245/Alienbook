@@ -2,6 +2,8 @@
 // Claims a few 'pending' rows from public.briefs, researches each with web search, and stores an original
 // write-up (summary, body, key points, a discussion question, citations). Never copies the source's text.
 // Called by pg_cron every 2 minutes while anything is pending; safe to call by anyone (it only drains the queue).
+// Everything reads as Alienbook's own: our headline, our words, the newsroom as the byline. Sources are credited
+// only in the list at the end. When the queue is empty it gives older Wire briefs our own headline.
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const OPENAI_KEY = Deno.env.get("OPENAI_API_KEY") ?? Deno.env.get("OPEN AI") ?? Deno.env.get("OPEN_AI") ?? Deno.env.get("OPENAI_KEY") ?? "";
@@ -24,12 +26,13 @@ const RULES = `Rules you never break:
 - Keep claims and evidence apart. Mark tradition, testimony and speculation as such.
 - Neutral, clear, curious tone. Short paragraphs. No hype, no clickbait, no emojis.
 - Do not put links or citations inside the body text; list them only in sources.
-- English.`;
+- English, whatever the language of the original report.
+- Never lead with the name of an outlet or agency. Say what happened, not who published it.`;
 
 function prompt(b: Brief) {
   if (b.kind === "wire") {
     return {
-      instructions: `You are the newsroom of Alienbook, a social network about space, disclosure, ancient history, consciousness and frontier science. You write short original briefs about news stories so readers can understand a story fully without leaving Alienbook. Research the story with web search first: find the original report and, where possible, one or two other reputable reports.\n${RULES}\nBody: 220 to 380 words, with these section headings each on its own line starting with "## ": "What happened", "Background", "What we know and don't", "Why it matters". Summary: one or two sentences, under 260 characters. Key points: exactly 3, each under 120 characters. Question: one open question to start a respectful discussion. Sources: 1 to 4 items with title and https url, the original report first.\n${QUIZ}\n${TOPIC}`,
+      instructions: `You are the newsroom of Alienbook, a social network about space, disclosure, ancient history, consciousness and frontier science. You write short original briefs about news stories so readers can understand a story fully without leaving Alienbook. Research the story with web search first, worldwide: find the original report, at least two other independent reports (from different countries or languages where they exist), and any primary document (official release, filing, paper, transcript). Build the brief from all of them, not from one outlet.\nHeadline: write Alienbook's own headline, under 90 characters, plain and factual, sentence case, no outlet or agency names unless they are the actor in the story, no question marks, no clickbait.\n${RULES}\nBody: 220 to 380 words, with these section headings each on its own line starting with "## ": "What happened", "Background", "What we know and don't", "Why it matters". Summary: one or two sentences, under 260 characters. Key points: exactly 3, each under 120 characters. Question: one open question to start a respectful discussion. Sources: 2 to 5 items with title and https url: the original report first, then the independent reports and primary documents you used.\n${QUIZ}\n${TOPIC}`,
       input: `Headline: ${b.title}\nReported by: ${b.source_name ?? "unknown"}\nLink: ${b.source_url ?? "none"}\n${b.context ?? ""}`,
     };
   }
@@ -48,9 +51,10 @@ function prompt(b: Brief) {
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["on_topic", "summary", "body", "key_points", "question", "sources", "quiz"],
+  required: ["on_topic", "headline", "summary", "body", "key_points", "question", "sources", "quiz"],
   properties: {
     on_topic: { type: "boolean" },
+    headline: { type: "string" },
     summary: { type: "string" },
     body: { type: "string" },
     key_points: { type: "array", items: { type: "string" } },
@@ -111,8 +115,34 @@ async function write(b: Brief) {
     quiz: (Array.isArray(d.quiz) ? d.quiz : []).filter((x: any) => Array.isArray(x?.options) && x.options.length === 4 && Number.isInteger(x.answer) && x.answer >= 0 && x.answer < 4).slice(0, 3)
       .map((x: any) => ({ q: clip(x.q, 240), options: x.options.map((o: unknown) => clip(o, 140)), answer: x.answer, why: clip(x.why, 300) })),
   };
-  const u = await sb(`/rest/v1/briefs?ref=eq.${encodeURIComponent(b.ref)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+  const headline = b.kind === "wire" ? cleanHeadline(d.headline) : "";
+  const u = await sb(`/rest/v1/briefs?ref=eq.${encodeURIComponent(b.ref)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(headline ? { ...patch, title: headline, headline_ours: true } : patch) });
   if (!u.ok) throw new Error(`save ${u.status}: ${await u.text()}`);
+  if (headline) await retitleWire(b.ref, headline);
+}
+
+const cleanHeadline = (h: unknown) => clip(String(h ?? "").replace(/^["'“]+|["'”]+$/g, "").replace(/\s+/g, " "), 120);
+const retitleWire = (ref: string, title: string) =>
+  sb(`/rest/v1/wire_items?id=eq.${encodeURIComponent(ref.slice(5))}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ title }) });
+
+// Older Wire briefs were titled with the source's own headline. Give them ours, a few at a time, without web search.
+async function retitleOld(n: number) {
+  const rows = await sb(`/rest/v1/briefs?kind=eq.wire&status=eq.done&headline_ours=eq.false&select=ref,title,summary&limit=${n}`).then((r) => r.json()).catch(() => []);
+  if (!Array.isArray(rows) || !rows.length) return 0;
+  let done = 0;
+  await Promise.all(rows.map(async (b: { ref: string; title: string; summary: string | null }) => {
+    const r = await respond({
+      instructions: "You write headlines for Alienbook's newsroom. Given a story's original headline and our summary, write Alienbook's own headline: under 90 characters, plain and factual, sentence case, English, no outlet or agency names unless they are the actor, no question marks, no clickbait. Reply with the headline only.",
+      input: `Original headline: ${b.title}\nOur summary: ${b.summary ?? ""}`, max_output_tokens: 60,
+    });
+    if (!r.ok) return;
+    const h = cleanHeadline(outputText(await r.json()));
+    if (h.length < 12) return;
+    await sb(`/rest/v1/briefs?ref=eq.${encodeURIComponent(b.ref)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ title: h, headline_ours: true }) });
+    await retitleWire(b.ref, h);
+    done++;
+  }));
+  return done;
 }
 
 Deno.serve(async (req) => {
@@ -120,6 +150,10 @@ Deno.serve(async (req) => {
   if (!OPENAI_KEY) return new Response(JSON.stringify({ error: "no key" }), { status: 500 });
   const claimed = await sb("/rest/v1/rpc/claim_briefs", { method: "POST", body: JSON.stringify({ _n: 6 }) }).then((r) => r.json()).catch(() => []);
   const rows: Brief[] = Array.isArray(claimed) ? claimed : [];
+  if (!rows.length) {
+    const retitled = await retitleOld(12);
+    return new Response(JSON.stringify({ claimed: 0, retitled }), { headers: { "Content-Type": "application/json" } });
+  }
   const results = await Promise.allSettled(rows.map((b) => write(b)));
   const failed: string[] = [];
   await Promise.all(results.map(async (res, i) => {

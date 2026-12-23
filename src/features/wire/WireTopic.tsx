@@ -16,6 +16,7 @@ import { compose } from "@/components/shell/compose-store";
 import { supabase } from "@/lib/supabase/client";
 import { search } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
+import { SECTION } from "./sections";
 import type { Post } from "@/lib/types";
 
 type Item = { id: string; url: string; title: string; source: string; topic: string; published_at: string };
@@ -58,11 +59,11 @@ export function WireTopic({ id }: { id: string }) {
   const discuss = () => (user ? compose.open({ text: `${item.title}\n${here}\n\n` }) : router.push(`/auth?next=/wire/${item.id}`));
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <BackHeader title="On the Wire" sub={item.source} />
+      <BackHeader title="The Wire" sub="Alienbook Newsroom" />
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
-        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{item.topic} · {formatRelative(item.published_at)}</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{SECTION[item.topic] ?? item.topic} · {formatRelative(item.published_at)}</p>
         <h1 className="mt-2 text-[26px] font-black leading-8 text-ab-text md:text-[30px] md:leading-9">{item.title}</h1>
-        <p className="mt-2 text-[14px] text-ab-muted">Alienbook brief · based on reporting by {item.source}</p>
+        <p className="mt-2 text-[14px] text-ab-muted">By the Alienbook Newsroom, from reporting worldwide. Sources at the end.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={discuss} className="inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><MessageSquarePlus className="h-5 w-5" />Discuss on Alienbook</button>
         </div>
@@ -82,7 +83,7 @@ export function WireTopic({ id }: { id: string }) {
         <section className="border-t border-ab-line px-5 py-5 md:px-8">
           <h2 className="text-[18px] font-extrabold text-ab-text">More on the Wire</h2>
           <ul className="mt-2 divide-y divide-ab-line">{more.map((m) => (
-            <li key={m.id}><Link href={`/wire/${m.id}`} className="block py-3 hover:bg-ab-text/[0.03]"><span className="block text-[12px] text-ab-muted">{m.source} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span>{sums[`wire:${m.id}`] ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{sums[`wire:${m.id}`]}</span> : null}</Link></li>
+            <li key={m.id}><Link href={`/wire/${m.id}`} className="block py-3 hover:bg-ab-text/[0.03]"><span className="block text-[12px] text-ab-muted">{SECTION[m.topic] ?? "Newsroom"} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span>{sums[`wire:${m.id}`] ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{sums[`wire:${m.id}`]}</span> : null}</Link></li>
           ))}</ul>
         </section>
       ) : null}
