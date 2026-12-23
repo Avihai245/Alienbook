@@ -2,6 +2,7 @@
 import { DailySignal } from "@/features/daily/DailySignal";
 import { KnowledgeCard, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
 import { useKnowledge } from "@/features/learn/knowledge";
+import { TodayCard } from "@/features/learn/TodayCard";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -83,7 +84,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
         <div className="w-full min-w-0 flex-1">
           <main className="relative z-[1] min-h-screen w-full border-ab-line bg-ab-bg md:border-x">
             <h1 className="sr-only">Alienbook: disclosure news, ancient records and inner practice, with sources</h1>
-            {!user ? <GuestWelcome /> : null}
+            {!user ? <GuestWelcome /> : <TodayCard />}
             <BurstRail />
             <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
               <div className="flex items-center">

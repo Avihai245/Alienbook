@@ -1,24 +1,20 @@
 "use client";
 // Daily Signal card at the top of the feed: the question of the day to answer, this day in the record,
-// tonight's moon, and the being's visit streak.
+// and tonight's moon. The streak lives on the server (the Today card), not here.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Flame, PenLine } from "lucide-react";
+import { PenLine } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
-import { lineageOfDay, nextStreak, onThisDay, type Streak } from "./daily";
-
-const KEY = "alienbook_streak";
+import { lineageOfDay, onThisDay } from "./daily";
 
 export function DailySignal() {
   const { user } = useAuth();
   const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
-  const [streak, setStreak] = useState<Streak | null>(null);
   useEffect(() => {
-    const d = new Date(); setNow(d);
-    try { const s = nextStreak(JSON.parse(localStorage.getItem(KEY) ?? "null"), d); localStorage.setItem(KEY, JSON.stringify(s)); setStreak(s); } catch { /* storage unavailable */ }
+    setNow(new Date());
   }, []);
   if (!now) return <div className="h-[168px] border-b border-ab-line" />;
   const d = lineageOfDay(now), otd = onThisDay(now);
@@ -28,7 +24,6 @@ export function DailySignal() {
         <div className="relative p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-ab-ink">Daily Signal</p>
-            {streak ? <span title={`Best: ${streak.best} days`} className="flex items-center gap-1 rounded-full bg-ab-accent/15 px-2 py-0.5 text-[12px] font-bold text-ab-ink"><Flame className="h-3.5 w-3.5" />{streak.count} day{streak.count > 1 ? "s" : ""}</span> : null}
           </div>
           <p className="mt-2 max-w-[30ch] text-[18px] font-extrabold leading-6 text-ab-text">{d.question}</p>
           <div className="mt-3 flex flex-wrap gap-2">
