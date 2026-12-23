@@ -32,6 +32,11 @@ function cors(origin: string | null) {
   return { "Access-Control-Allow-Origin": allow, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin", "Content-Type": "application/json" };
 }
 const sb = (path: string, init: RequestInit = {}) => fetch(`${SB_URL}${path}`, { ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+// Sources we never carry: agency press offices (we report the finding, not the release) and social networks.
+const SKIP_SOURCE = /^(nasa|esa|facebook|instagram|youtube|tiktok|x|twitter|reddit|linkedin|threads|pinterest|us muslims)\b/i;
+// Two headlines about the same story usually share most of their longer words.
+const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9\u00c0-\uffff ]/g, " ").split(/\s+/).filter((w) => w.length > 3));
+const similar = (a: Set<string>, b: Set<string>) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.max(1, Math.min(a.size, b.size)) >= 0.6; };
 const decode = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, " ").trim();
 const tag = (xml: string, t: string) => { const m = xml.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i")); return m ? decode(m[1]) : ""; };
 
@@ -47,6 +52,7 @@ async function read(feed: (typeof FEEDS)[number]) {
     const at = new Date(tag(item, "pubDate"));
     if (src && title.endsWith(` - ${src}`)) title = title.slice(0, -(src.length + 3));
     if (!/^https:\/\//.test(url) || url.length > 1000 || title.length < 5 || !src || isNaN(at.getTime())) continue;
+    if (SKIP_SOURCE.test(src.trim())) continue;
     if (Date.now() - at.getTime() > 14 * 86_400_000) continue;
     out.push({ url, title: title.slice(0, 300), source: src.slice(0, 80), topic: feed.topic, published_at: at.toISOString() });
   }
@@ -61,7 +67,14 @@ Deno.serve(async (req) => {
   if (Array.isArray(last) && last[0] && Date.now() - new Date(last[0].fetched_at).getTime() < 20 * 60_000) return new Response(JSON.stringify({ fresh: true }), { status: 200, headers });
   const items = (await Promise.all(FEEDS.map(read))).flat();
   const seen = new Set<string>();
-  const rows = items.filter((i) => { const k = i.title.toLowerCase(); if (seen.has(k) || seen.has(i.url)) return false; seen.add(k); seen.add(i.url); return true; });
+  const kept: Set<string>[] = [];
+  const rows = items.filter((i) => {
+    const k = i.title.toLowerCase();
+    if (seen.has(k) || seen.has(i.url)) return false;
+    const w = words(i.title);
+    if (kept.some((x) => similar(w, x))) return false;
+    seen.add(k); seen.add(i.url); kept.push(w); return true;
+  });
   if (rows.length) await sb("/rest/v1/wire_items?on_conflict=url", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows) });
   // Mark the check even when nothing new arrived, so the throttle holds.
   await sb(`/rest/v1/wire_items?published_at=gte.${new Date(Date.now() - 3 * 86_400_000).toISOString()}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ fetched_at: new Date().toISOString() }) });
