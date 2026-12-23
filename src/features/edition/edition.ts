@@ -27,6 +27,9 @@ export type Edition = {
 
 type Row = { ref: string; title: string; summary: string | null; question: string | null; sources: { url: string }[] | null; created_at: string };
 const realSources = (r: Row) => (r.sources ?? []).filter((s) => !/news\.google\.com/.test(s.url)).length;
+// The edition carries news and findings, not opinion, entertainment or listings.
+const SOFT = /\b(essay|opinion|op-ed|column|review|film|movie|series|episode|documentary|podcast|tv|television|streaming|trailer|premiere|celebrity|spielberg|horoscope|astrology|tickets?|festival|book)\b/i;
+const newsworthy = (r: Row) => !SOFT.test(`${r.title} ${r.summary ?? ""}`);
 
 export async function todaysEdition(now = new Date()): Promise<Edition> {
   const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -43,7 +46,7 @@ export async function todaysEdition(now = new Date()): Promise<Edition> {
     const { data: items } = ids.length ? await sb.from("wire_items").select("id,topic").in("id", ids) : { data: [] };
     const topic = new Map(((items ?? []) as { id: string; topic: string }[]).map((i) => [i.id, i.topic]));
     const story = (r: Row): EditionStory => ({ ref: r.ref, href: `/wire/${r.ref.slice(5)}`, title: r.title, summary: r.summary, section: SECTION[topic.get(r.ref.slice(5)) ?? ""] ?? "The Wire", sources: realSources(r), question: r.question });
-    const solid = list.filter((r) => realSources(r) >= 2);
+    const solid = list.filter((r) => realSources(r) >= 2 && newsworthy(r));
     const first = solid.find((r) => topic.get(r.ref.slice(5)) === "disclosure") ?? solid[0] ?? list[0];
     if (first) {
       lead = story(first);

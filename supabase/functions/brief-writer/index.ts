@@ -18,7 +18,7 @@ type Brief = { ref: string; kind: "wire" | "archive" | "timeline" | "lesson"; ti
 
 const QUIZ = `Quiz: exactly 3 multiple-choice questions that test understanding of what you wrote (not trivia from elsewhere), each with exactly 4 short options, the index (0-3) of the one correct option, and a one-sentence "why" explaining the answer. Make wrong options plausible. Vary the position of the correct answer.`;
 
-const TOPIC = `on_topic: true only if the piece is really about space, astronomy, UFOs/UAP, disclosure, ancient history or archaeology, myth and religion, consciousness, or frontier science. false if it only shares a word with those topics (for example a trade union or company named UFO). When false, still fill the other fields briefly.`;
+const TOPIC = `on_topic: true only if the piece is really about space, astronomy, UFOs/UAP, disclosure, ancient history or archaeology, myth and religion, consciousness, or frontier science. false if it only shares a word with those topics (for example a trade union or company named UFO), and false for entertainment and soft items: films, TV, streaming, celebrities, opinion essays and columns, book or product promotions, horoscopes and event or ticket listings. When false, still fill the other fields briefly.`;
 
 const RULES = `Rules you never break:
 - Write everything in your own words. Never copy a sentence from any source. At most one short quote (under 12 words), in quotation marks, credited.
