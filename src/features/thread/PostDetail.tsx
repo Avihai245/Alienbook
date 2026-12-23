@@ -93,7 +93,7 @@ export function PostDetail({ id }: { id: string }) {
       <BackHeader title="Post" />
       {state === "loading" ? <CenterSpinner /> : null}
       {state === "missing" ? <EmptyState title="This post is unavailable" body="It may have been deleted, or its author limits who can see it." action="Back to feed" href="/feed" /> : null}
-      {state === "error" ? <EmptyState tone="error" title="The signal dropped" body="We couldn't load this transmission. Check your connection and try again." action="Retry" onAction={() => location.reload()} /> : null}
+      {state === "error" ? <EmptyState tone="error" title="The signal dropped" body="We couldn't load this post. Check your connection and try again." action="Retry" onAction={() => location.reload()} /> : null}
       {state === "ok" && post ? (
         <>
           {ancestors.map((a) => <TransmissionCard key={a.id} post={a} showThreadLine />)}

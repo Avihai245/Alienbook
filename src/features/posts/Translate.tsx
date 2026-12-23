@@ -1,5 +1,5 @@
 "use client";
-// "Translate" under a transmission written in another script than the reader's language (like X). Shown only to
+// "Translate" under a post written in another script than the reader's language (like X). Shown only to
 // signed-in beings while features.translate is on; the translation is cached server-side per post and language.
 import { useState } from "react";
 import { Languages } from "lucide-react";

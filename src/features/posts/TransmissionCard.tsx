@@ -466,10 +466,10 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
 
       <ReportDialog open={dialog === "report"} onClose={() => setDialog(null)} targetType={post.parent_id ? "comment" : "transmission"} targetId={post.id} onReported={() => setHidden(true)} />
       <ConfirmDialog open={dialog === "block"} onClose={() => setDialog(null)} title={`Block @${a?.handle}?`} confirmLabel="Block" danger
-        body="They won't be able to follow you or see your transmissions, and you won't see theirs. Existing follows between you are removed."
+        body="They won't be able to follow you or see your posts, and you won't see theirs. Existing follows between you are removed."
         onConfirm={async () => { if (!a) return; try { await setBlock(a.id, true); setHidden(true); toast(`@${a.handle} blocked`); } catch (e) { toast.error("Couldn't block", (e as AppError).message); } }} />
-      <ConfirmDialog open={dialog === "delete"} onClose={() => setDialog(null)} title="Delete transmission?" confirmLabel="Delete" danger
-        body="This can't be undone. If others have replied, their replies stay and your transmission is shown as deleted."
+      <ConfirmDialog open={dialog === "delete"} onClose={() => setDialog(null)} title="Delete post?" confirmLabel="Delete" danger
+        body="This can't be undone. If others have replied, their replies stay and your post is shown as deleted."
         onConfirm={async () => {
           try { const r = await deleteTransmission(post.id); toast("Your post was deleted");
             if (r.result === "tombstoned") setPost((p) => ({ ...p, deleted: true, content: "", media_urls: [] }));

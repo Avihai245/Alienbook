@@ -1,7 +1,7 @@
 "use client";
 // /beams/create — Beam Studio (design M:1492-1534, S:5147-5226). Record with the camera or upload a
 // video (≤50 MB, MP4/WebM/MOV), or start from an animated template; edit on-device (filters, FX, text,
-// captions, synthesized music, trim, speed) and post as a real `beam` transmission.
+// captions, synthesized music, trim, speed) and post as a real `beam` post.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

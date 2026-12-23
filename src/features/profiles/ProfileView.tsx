@@ -210,9 +210,9 @@ export function ProfileScreen({ handle }: { handle: string }) {
         ))}
       </div>}
       {blockedBy ? <EmptyState title="You're blocked" body={`@${p.handle} has blocked you. You can't follow or message them, or see their posts.`} />
-        : restricted && !me ? <EmptyState title={p.account_status === "deactivated" ? "Account deactivated" : `Account ${p.account_status}`} body="Transmissions from this account aren't available." />
-        : p.viewer.blocked ? <EmptyState title={`You blocked @${p.handle}`} body="Unblock to see their transmissions." />
-        : !canView ? <EmptyState title="These transmissions are protected" body={p.viewer.requested ? `Your follow request is waiting for @${p.handle}'s approval.` : `Only approved followers can see @${p.handle}'s posts. Send a follow request to ask.`} />
+        : restricted && !me ? <EmptyState title={p.account_status === "deactivated" ? "Account deactivated" : `Account ${p.account_status}`} body="Posts from this account aren't available." />
+        : p.viewer.blocked ? <EmptyState title={`You blocked @${p.handle}`} body="Unblock to see their posts." />
+        : !canView ? <EmptyState title="These posts are protected" body={p.viewer.requested ? `Your follow request is waiting for @${p.handle}'s approval.` : `Only approved followers can see @${p.handle}'s posts. Send a follow request to ask.`} />
         : tab === "creations" && me ? <CreationsGallery />
         : (
           <>
@@ -220,7 +220,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
             {feed.loading && feed.items.length === 0 ? <CenterSpinner /> : null}
             {!feed.loading && feed.items.length === 0 && !feed.error ? (
               <EmptyState title={tab === "profile_posts" ? (me ? "You haven't posted yet" : `@${p.handle} hasn't posted`) : tab === "profile_replies" ? "No replies yet" : tab === "profile_media" ? "No photos or videos yet" : "No likes yet"}
-                body={tab === "profile_likes" ? "Only you can see what you've resonated with." : me ? "When you send a transmission, it'll show up here." : "When they do, their transmissions will show up here."} />
+                body={tab === "profile_likes" ? "Only you can see what you've resonated with." : me ? "When you send a post, it'll show up here." : "When they do, their posts will show up here."} />
             ) : null}
             {feed.error && feed.items.length === 0 ? <EmptyState tone="error" title="The signal dropped" body={feed.error.message} action="Retry" onAction={feed.reload} /> : null}
             {feed.items.length > 0 && !feed.done ? <div ref={sentinel} className="flex justify-center py-8">{feed.loading ? <Spinner size={5} /> : null}</div> : null}
@@ -228,7 +228,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         )}
       <ReportDialog open={dialog === "report"} onClose={() => setDialog(null)} targetType="profile" targetId={p.id} />
       <ConfirmDialog open={dialog === "block"} onClose={() => setDialog(null)} title={`Block @${p.handle}?`} confirmLabel="Block" danger
-        body="They won't be able to follow you, message you or see your transmissions, and you won't see theirs."
+        body="They won't be able to follow you, message you or see your posts, and you won't see theirs."
         onConfirm={async () => { try { await setBlock(p.id, true); toast(`@${p.handle} blocked`); await load(); } catch (e) { toast.error("Couldn't block", (e as AppError).message); } }} />
       {dialog === "edit" ? <EditProfileDialog profile={p} onClose={() => setDialog(null)} onSaved={async (h) => { await refreshProfile(); if (h !== p.handle) router.replace(`/profile/${h}`); else await load(); }} /> : null}
     </main>

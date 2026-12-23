@@ -55,7 +55,7 @@ export function PrivacySettings() {
     if (!w) return;
     if (w.length > 100) { toast.error("Keep muted words under 100 characters"); return; }
     if (words?.includes(w)) { toast("Already muted"); setWord(""); return; }
-    try { await setMute("keyword", w, true); setWords((x) => [...(x ?? []), w]); setWord(""); toast(`Muted “${w}”`, "Transmissions containing it are hidden from your feeds and search."); }
+    try { await setMute("keyword", w, true); setWords((x) => [...(x ?? []), w]); setWord(""); toast(`Muted “${w}”`, "Posts containing it are hidden from your feeds and search."); }
     catch (err) { toast.error("Couldn't mute word", (err as AppError).message); }
   };
   const removeWord = async (w: string) => {
@@ -68,9 +68,9 @@ export function PrivacySettings() {
     <SettingsPage title="Privacy and safety" sub="Settings">
       <SectionTitle first>Audience</SectionTitle>
       <ToggleRow label="Protect your account" checked={s.protected_account} disabled={busy("protected_account")}
-        sub="Only approved followers see your transmissions and follow lists. New followers must send a request, which you approve in Notifications. Your profile (name, bio, picture) stays visible."
+        sub="Only approved followers see your posts and follow lists. New followers must send a request, which you approve in Notifications. Your profile (name, bio, picture) stays visible."
         onChange={(v) => (v ? save("protected_account", true, "Your account is protected") : setConfirmUnprotect(true))} />
-      <RadioRows label="Default audience for new transmissions" value={(s.default_post_audience === "followers" ? "followers" : "everyone") as "everyone" | "followers"} disabled={busy("default_post_audience")}
+      <RadioRows label="Default audience for new posts" value={(s.default_post_audience === "followers" ? "followers" : "everyone") as "everyone" | "followers"} disabled={busy("default_post_audience")}
         onChange={(v) => save("default_post_audience", v)}
         options={[{ value: "everyone", label: "Everyone", sub: "Anyone on or off Alienbook (protected accounts: approved followers)" }, { value: "followers", label: "Followers only" }]} />
       <Help>You can change the audience on each post in the composer. Photos and videos are served from links that anyone holding the link can open.</Help>
@@ -94,7 +94,7 @@ export function PrivacySettings() {
       <SectionTitle id="ads">Ads</SectionTitle>
       <ToggleRow label="Personalized ads" checked={s.personalized_ads} disabled={busy("personalized_ads")}
         onChange={(v) => save("personalized_ads", v, v ? "Personalized ads are on" : "Personalized ads are off")}
-        sub="Lets advertisers reach you by your lineage, your communities, hashtags in your public transmissions and the location on your profile. When off, you can still see Sponsored cards, but only ones shown to everyone on Alienbook." />
+        sub="Lets advertisers reach you by your lineage, your communities, hashtags in your public posts and the location on your profile. When off, you can still see Sponsored cards, but only ones shown to everyone on Alienbook." />
 
       <SectionTitle id="muted-words">Muted words</SectionTitle>
       <Help>Posts containing a muted word or phrase are hidden from your feeds, search and Explore. Matching ignores upper and lower case.</Help>

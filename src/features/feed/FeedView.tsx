@@ -40,7 +40,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
 
   const kind: FeedKind = tab === "following" && user ? "following" : sort;
   const feed = useFeed(kind, { enabled: !authLoading, initial: kind === "latest" ? initial : undefined });
-  // Knowledge cards join For you every 6 transmissions (things you have not read yet).
+  // Knowledge cards join For you every 6 posts (things you have not read yet).
   const knowledge = useFeedKnowledge(useKnowledge());
   // One knowledge card every 10 posts on For you, never above the fold.
   const kAt = (i: number) => (tab === "foryou" && i > 0 && i % 10 === 7 ? knowledge[Math.floor(i / 10) % Math.max(1, knowledge.length)] : undefined);

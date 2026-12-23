@@ -36,7 +36,7 @@ export function AtlasHome() {
   ];
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <BackHeader title="The Atlas" sub="Lineages · Disclosure · 2027" />
+      <BackHeader title="The Record" sub="Cases · Timeline · Lineages" />
       <section className="relative overflow-hidden border-b border-ab-line px-5 pb-7 pt-8 md:px-8">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.25),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(16,185,129,0.18),transparent_55%)]" />
         <p className="relative text-[12px] font-bold uppercase tracking-[0.22em] text-ab-ink">Alienbook knowledge base</p>
@@ -94,7 +94,7 @@ export function AtlasHome() {
           ))}
         </ul>
         {!list.length ? <p className="py-10 text-center text-[15px] text-ab-muted">No lineage matches that search.</p> : null}
-        <div className="mt-8 rounded-2xl border border-ab-line p-4"><p className="mb-3 text-[14px] font-bold text-ab-text">How to read the Atlas</p><LedgerLegend /></div>
+        <div className="mt-8 rounded-2xl border border-ab-line p-4"><p className="mb-3 text-[14px] font-bold text-ab-text">How to read the Record</p><LedgerLegend /></div>
       </section>
     </main>
   );

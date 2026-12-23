@@ -44,7 +44,7 @@ function TopPosts({ posts, basis }: { posts: TopPost[]; basis: CreatorAnalytics[
         <li key={p.id}>
           <Link href={`/insights/post/${p.id}`} aria-label={`View insights for: ${p.excerpt || "post"}`} className="flex items-center gap-3 px-4 py-3 hover:bg-ab-text/[0.04]">
             <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 text-[15px] leading-5 text-ab-text">{p.excerpt || (p.media ? "Media transmission" : "Transmission")}</span>
+              <span className="line-clamp-2 text-[15px] leading-5 text-ab-text">{p.excerpt || (p.media ? "Media post" : "Transmission")}</span>
               <span className="mt-1 block text-[12px] text-ab-muted">{p.is_reply ? "Reply · " : ""}{formatRelative(p.created_at)} · {n(p.views)} {basis === "views_in_period" ? "views in period" : "views"} · {n(p.reactions)} reactions · {n(p.replies)} replies · {n(p.saves)} saves</span>
             </span>
             <ChevronRight className="h-5 w-5 shrink-0 text-ab-muted" aria-hidden />
@@ -76,7 +76,7 @@ function Dashboard({ compact }: { compact?: boolean }) {
             ) : null}
             <div className="mt-3 grid grid-cols-2 gap-3 @lg:grid-cols-4" data-testid="insight-tiles">
               <Tile label="Views" value={n(w.views)} sub={<Delta now={w.views} before={a.previous.views} days={a.days} />} />
-              <Tile label="Reach" value={w.reach == null ? "—" : n(w.reach)} sub={w.reach == null ? "Too many views in this period to count unique beings exactly" : "unique beings who saw your transmissions"} />
+              <Tile label="Reach" value={w.reach == null ? "—" : n(w.reach)} sub={w.reach == null ? "Too many views in this period to count unique beings exactly" : "unique beings who saw your posts"} />
               <Tile label="Engagements" value={n(w.engagements)} sub={w.engagement_rate == null ? "reactions, saves, replies and quotes" : `${w.engagement_rate.toLocaleString("en-US")}% of views`} />
               <Tile label="Followers" value={n(a.totals.followers)} sub={`+${n(w.new_followers)} new · −${n(w.lost_followers)} lost in ${a.days} days`} />
             </div>
@@ -86,7 +86,7 @@ function Dashboard({ compact }: { compact?: boolean }) {
               </Link>
             ) : (
               <>
-                <p className="mt-2 text-[12px] leading-4 text-ab-muted">Last {a.days} days (UTC). A view counts each signed-in being once per transmission per day. Your own views, reactions and replies are never counted. Updated {formatRelative(a.generated_at)}.</p>
+                <p className="mt-2 text-[12px] leading-4 text-ab-muted">Last {a.days} days (UTC). A view counts each signed-in being once per post per day. Your own views, reactions and replies are never counted. Updated {formatRelative(a.generated_at)}.</p>
                 <div className="mt-4 grid gap-3 @2xl:grid-cols-2">
                   <BarSeries title="Views by day" unit="views" data={a.series.map((s) => ({ day: s.day, value: s.views }))} />
                   <BarSeries title="New followers by day" unit="new followers" data={a.series.map((s) => ({ day: s.day, value: s.new_followers }))} />
@@ -102,7 +102,7 @@ function Dashboard({ compact }: { compact?: boolean }) {
                 </div>
                 <div className="mt-4 rounded-2xl border border-ab-line p-4">
                   <p className="text-[15px] font-extrabold text-ab-text">Engagement by type</p>
-                  <p className="text-[13px] text-ab-muted">What other beings did with your transmissions in the last {a.days} days</p>
+                  <p className="text-[13px] text-ab-muted">What other beings did with your posts in the last {a.days} days</p>
                   <dl className="mt-3 grid grid-cols-2 gap-3 @lg:grid-cols-3" data-testid="engagement-types">
                     {([["Likes", w.reactions.resonate], ["Reposts", w.reactions.transmit], ["Saves", w.reactions.codex], ["Replies", w.replies], ["Quotes", w.quotes]] as [string, number][]).map(([l, v]) => (
                       <div key={l} className="rounded-xl bg-ab-surf p-3"><dt className="text-[12px] text-ab-muted">{l}</dt><dd className="text-[20px] font-extrabold tabular-nums text-ab-text">{n(v)}</dd></div>
@@ -139,13 +139,13 @@ export function InsightsView() {
     <main className="@container min-h-screen w-full pb-24 md:border-x md:border-ab-line">
       <BackHeader title="Insights" sub="Only you can see this" />
       {loading ? <div className="grid grid-cols-2 gap-3 px-4 pt-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div>
-        : !user ? <EmptyState title="Sign in to see your insights" body="Views, reach, engagement and follower growth for your own transmissions." action="Sign in" href="/auth?next=/insights" />
+        : !user ? <EmptyState title="Sign in to see your insights" body="Views, reach, engagement and follower growth for your own posts." action="Sign in" href="/auth?next=/insights" />
         : <section className="px-4 pt-5"><Dashboard /></section>}
     </main>
   );
 }
 
-/** /insights/post/[id] — one of the author's own transmissions. */
+/** /insights/post/[id] — one of the author's own posts. */
 export function PostInsightsView({ id }: { id: string }) {
   const { user, loading } = useAuth();
   const q = useAsync(() => (user ? postInsights(id) : Promise.resolve(null)), [id, user?.id]);
@@ -154,12 +154,12 @@ export function PostInsightsView({ id }: { id: string }) {
     <main className="@container min-h-screen w-full pb-24 md:border-x md:border-ab-line">
       <BackHeader title="Post insights" sub="Only you can see this" />
       {loading || (user && q.loading && !p) ? <div className="grid grid-cols-2 gap-3 px-4 pt-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div>
-        : !user ? <EmptyState title="Sign in to see insights" body="Insights are available for your own transmissions." action="Sign in" href={`/auth?next=/insights/post/${id}`} />
+        : !user ? <EmptyState title="Sign in to see insights" body="Insights are available for your own posts." action="Sign in" href={`/auth?next=/insights/post/${id}`} />
         : q.error ? <EmptyState tone="error" title="Insights aren't available" body={q.error} action="All insights" href="/insights" />
         : p ? (
           <section className="px-4 pt-5">
             <Link href={p.deleted ? "/insights" : `/post/${p.id}`} className="block rounded-2xl border border-ab-line p-4 hover:bg-ab-text/[0.04]">
-              <p className="line-clamp-4 whitespace-pre-line break-words text-[15px] leading-5 text-ab-text">{p.excerpt || (p.media ? "Media transmission" : "Transmission")}</p>
+              <p className="line-clamp-4 whitespace-pre-line break-words text-[15px] leading-5 text-ab-text">{p.excerpt || (p.media ? "Media post" : "Transmission")}</p>
               <p className="mt-1.5 text-[13px] text-ab-muted">{p.is_reply ? "Reply" : p.is_burst ? "Burst" : "Transmission"} · {p.visibility === "followers" ? "Followers only" : p.visibility === "channel" ? "Channel" : "Public"} · posted {formatRelative(p.created_at)}{p.deleted ? " · deleted" : ""}</p>
             </Link>
             <div className="mt-3 grid grid-cols-2 gap-3 @lg:grid-cols-4" data-testid="post-insight-tiles">

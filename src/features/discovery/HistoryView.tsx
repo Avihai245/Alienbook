@@ -14,7 +14,7 @@ import { ScreenHeader } from "./ui";
 
 const REFRESH = 30;
 
-/** /history — transmissions opened on THIS device (localStorage), refreshed from the server when shown. */
+/** /history — posts opened on THIS device (localStorage), refreshed from the server when shown. */
 export function HistoryView() {
   const { user, loading } = useAuth();
   const uid = user?.id ?? "guest";

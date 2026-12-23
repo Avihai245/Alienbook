@@ -55,7 +55,7 @@ export function AppealView() {
     </div>
   );
   else if (type === "transmission" && post === undefined) body = <CenterSpinner />;
-  else if (type === "transmission" && (!post || post.author_id !== user.id)) body = <EmptyState title="Can't appeal this" body="You can only appeal decisions about your own transmissions or your own account. If you want us to look at someone else's content, report it instead." action="Back to Safety" href="/safety" />;
+  else if (type === "transmission" && (!post || post.author_id !== user.id)) body = <EmptyState title="Can't appeal this" body="You can only appeal decisions about your own posts or your own account. If you want us to look at someone else's content, report it instead." action="Back to Safety" href="/safety" />;
   else body = (
     <div className="px-4 py-5">
       {type === "transmission" && post ? (
@@ -84,7 +84,7 @@ export function AppealView() {
 
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <ScreenHeader title="Appeal a decision" sub={type === "profile" ? "About your account" : "About your transmission"} back />
+      <ScreenHeader title="Appeal a decision" sub={type === "profile" ? "About your account" : "About your post"} back />
       {body}
     </main>
   );

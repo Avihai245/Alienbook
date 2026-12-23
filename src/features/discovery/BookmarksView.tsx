@@ -12,7 +12,7 @@ import type { AppError } from "@/lib/errors";
 import { clearBookmarks, countBookmarks } from "./api";
 import { ScreenHeader } from "./ui";
 
-/** /bookmarks — "the Codex": transmissions the being saved, newest save first (server-backed). */
+/** /bookmarks — "the Codex": posts the being saved, newest save first (server-backed). */
 export function BookmarksView() {
   const { user, profile, loading: authLoading } = useAuth();
   const feed = useFeed("bookmarks", { enabled: !authLoading && !!user });

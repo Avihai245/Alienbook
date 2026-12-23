@@ -1,5 +1,5 @@
 "use client";
-// /beams — vertical short-video feed (design M:1455-1490, S:5239-5271) over REAL video transmissions.
+// /beams — vertical short-video feed (design M:1455-1490, S:5239-5271) over REAL video posts.
 // The design's generated "kin" scene beams, fake counts and canned insights are intentionally gone.
 import { queueView } from "@/lib/api-extra";
 import { compose } from "@/components/shell/compose-store";

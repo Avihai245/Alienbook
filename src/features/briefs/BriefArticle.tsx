@@ -10,14 +10,18 @@ import { compose } from "@/components/shell/compose-store";
 import { blocks, hostOf, type Brief } from "./brief";
 import { GoDeeper, Quiz, ReadMarker } from "@/features/learn/LearnBlocks";
 
-const inline = (t: string) => t.split(/(\*[^*]+\*)/g).map((s, i) => (s.startsWith("*") && s.endsWith("*") && s.length > 2 ? <em key={i}>{s.slice(1, -1)}</em> : s));
+// **bold** and *italic*, the only inline marks the newsroom writes.
+const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((s, i) =>
+  s.startsWith("**") && s.endsWith("**") && s.length > 4 ? <strong key={i} className="font-semibold text-ab-text">{s.slice(2, -2)}</strong>
+  : s.startsWith("*") && s.endsWith("*") && s.length > 2 ? <em key={i}>{s.slice(1, -1)}</em> : s);
 
 export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief; discussText: string; discussNext: string }) {
   const { user } = useAuth();
   const router = useRouter();
   const discuss = () => (user ? compose.open({ text: discussText }) : router.push(`/auth?next=${encodeURIComponent(discussNext)}`));
   const bs = brief.body ? blocks(brief.body) : [];
-  const sources = (brief.sources ?? []).filter((s) => /^https:\/\//.test(s.url));
+  // Google News redirect links are how a story reached us, not a source: readers get the publishers themselves.
+  const sources = (brief.sources ?? []).filter((s) => /^https:\/\//.test(s.url) && !/^https:\/\/news\.google\.com\//.test(s.url));
   return (
     <article className="px-5 pb-8 md:px-8">
       {brief.summary ? <p className="text-[19px] font-semibold leading-7 text-ab-text">{brief.summary}</p> : null}

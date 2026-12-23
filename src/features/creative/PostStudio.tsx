@@ -15,7 +15,7 @@ import { LazyOverlayEditor, OverlayLayer, chip } from "./OverlayLayer";
 import { drawOverlays, type Overlay } from "./overlays";
 import { canvasFilterSupported, canvasToBlob, publishCreation } from "./publish";
 
-const MAX_ITEMS = 4; // transmissions accept at most 4 media items
+const MAX_ITEMS = 4; // posts accept at most 4 media items
 const MAX_IMAGE = 10 * 1024 * 1024, MAX_VIDEO = 50 * 1024 * 1024;
 const FIL: Record<string, [string, string]> = {
   none: ["Original", ""], clarendon: ["Clarendon", "contrast(1.2) saturate(1.35)"], gingham: ["Gingham", "brightness(1.05) hue-rotate(-10deg)"],

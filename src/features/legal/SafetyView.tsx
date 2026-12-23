@@ -132,7 +132,7 @@ export function SafetyView() {
                     {appeals.map((a) => (
                       <li key={a.id} className="border-b border-ab-line px-4 py-3 last:border-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[15px] font-bold text-ab-text">{a.target_type === "profile" ? "Your account" : "Your transmission"}</span>
+                          <span className="text-[15px] font-bold text-ab-text">{a.target_type === "profile" ? "Your account" : "Your post"}</span>
                           <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${APPEAL[a.status].cls}`}>{APPEAL[a.status].label}</span>
                         </div>
                         <p className="mt-1 line-clamp-3 whitespace-pre-line text-[14px] text-ab-text2">{a.message}</p>

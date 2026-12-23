@@ -118,8 +118,8 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
     for (const f of list) {
       const kind = f.type.startsWith("video/") ? "video" : f.type.startsWith("image/") ? "image" : null;
       if (!kind) { toast.error("Unsupported file", "Use a photo (JPG, PNG, WebP, GIF) or a video (MP4, WebM)."); continue; }
-      if (kind === "video" && (next.length > 0)) { toast.error("One video per transmission", "Remove other media to attach a video."); continue; }
-      if (next.some((m) => m.kind === "video")) { toast.error("One video per transmission"); continue; }
+      if (kind === "video" && (next.length > 0)) { toast.error("One video per post", "Remove other media to attach a video."); continue; }
+      if (next.some((m) => m.kind === "video")) { toast.error("One video per post"); continue; }
       if (next.length >= 4) { toast.error("Up to 4 photos"); break; }
       if (kind === "video" && !["video/mp4", "video/webm", "video/quicktime"].includes(f.type)) { toast.error("Unsupported video", "Use MP4, WebM or MOV."); continue; }
       if (kind === "image" && !["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(f.type)) { toast.error("Unsupported photo", "Use JPG, PNG, WebP or GIF."); continue; }
@@ -199,7 +199,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   // (only the audience pill waits for focus). Replies keep their compact collapsed state.
   const showTools = expanded || variant === "inline";
   // Editor (/create) and Beam (/beams/create) start a new post elsewhere, so they are offered only
-  // for a plain new transmission.
+  // for a plain new post.
   const studioLinks = !replyTo && !quote && !communityId;
   const leaveForStudio = () => { if (variant === "modal") compose.close(); };
   const AudIcon = audience === "followers" ? Users : Globe;

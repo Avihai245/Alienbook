@@ -29,7 +29,7 @@ function group(rows: Post[], me: string | null): Group[] {
   return [...list.filter((g) => g.author.id === me), ...list.filter((g) => g.author.id !== me && !g.seen), ...list.filter((g) => g.author.id !== me && g.seen)];
 }
 
-/** Stories rail backed by real Burst transmissions (is_burst, 24h expiry). Seen state comes from the server. */
+/** Stories rail backed by real Burst posts (is_burst, 24h expiry). Seen state comes from the server. */
 export function BurstRail() {
   const { user, profile } = useAuth();
   const [groups, setGroups] = useState<Group[]>([]);

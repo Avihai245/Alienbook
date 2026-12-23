@@ -17,15 +17,16 @@ import { hashtagOf } from "@/lib/text";
 import type { FeedKind, Post, Profile } from "@/lib/types";
 import { discoverBeings, getTribeFeed, listCommunities, type CommunityCard } from "./api";
 import { SearchBox } from "./SearchBox";
+import { KnowledgePreview, KnowledgeResults } from "./KnowledgeResults";
 import { BeingRow, RowsSkeleton, TabBar, useFollowStates } from "./ui";
 import { PhotoGrid, VideoGrid, hasPhoto, hasVideo } from "./MediaGrid";
 import { DiscoverHome } from "./DiscoverHome";
 import { usePaged } from "./usePaged";
 import { FREQUENCIES, frequencyLabel } from "./constants";
 
-type Tab = "top" | "latest" | "beings" | "media" | "communities";
+type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities";
 const ALL_TABS: { key: Tab; label: string }[] = [
-  { key: "top", label: "Top" }, { key: "latest", label: "Latest" }, { key: "beings", label: "Beings" },
+  { key: "top", label: "Top" }, { key: "articles", label: "Articles" }, { key: "latest", label: "Latest" }, { key: "beings", label: "People" },
   { key: "media", label: "Media" }, { key: "communities", label: "Communities" },
 ];
 const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", trending: "top", foryou: "top" };
@@ -203,7 +204,8 @@ function BrowseTab({ tab, media }: { tab: Tab; media: "photos" | "videos" }) {
     listCommunities(40).then((l) => on && setComms({ list: l, error: null, loading: false })).catch((e) => on && setComms({ list: [], error: toAppError(e), loading: false }));
     return () => { on = false; };
   }, [tab]);
-  if (tab === "latest") return <FeedList kind="latest" media={null} empty="No transmissions yet" />;
+  if (tab === "articles") return <KnowledgeResults q="" />;
+  if (tab === "latest") return <FeedList kind="latest" media={null} empty="No posts yet" />;
   if (tab === "media") return <FeedList key={media} kind="latest" media={media} empty="" />;
   if (tab === "beings") return (
     <>
@@ -251,6 +253,7 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
   const beings = useMemo(() => bySpecies(r.data?.beings ?? [], tribe), [r.data, tribe]);
   const noResults = { title: `No results for “${q}”`, body: "Try searching for something else, or check your spelling." };
 
+  if (tab === "articles") return <KnowledgeResults q={q} />;
   if (tab === "beings") return <BeingList beings={beings} loading={r.loading} error={r.error} empty={noResults} />;
   if (tab === "communities") {
     if (r.loading) return <RowsSkeleton />;
@@ -264,6 +267,7 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
     const nothing = !r.loading && !r.error && !tags.length && !top.length && !posts.length;
     return (
       <>
+        <KnowledgePreview q={q} />
         {tags.length ? (
           <div className="border-b border-ab-line">
             {tags.slice(0, 3).map((t) => (
@@ -289,7 +293,7 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
 }
 
 function HashtagTab({ tag, q, tab, media, tribe }: { tag: string; q: string; tab: Tab; media: "photos" | "videos"; tribe: string | null }) {
-  if (tab === "top" || tab === "beings" || tab === "communities") return <SearchTab q={tab === "top" ? q : tag} tab={tab} media={media} tribe={tribe} />;
+  if (tab === "top" || tab === "articles" || tab === "beings" || tab === "communities") return <SearchTab q={tab === "top" || tab === "articles" ? q : tag} tab={tab} media={media} tribe={tribe} />;
   return <FeedList key={tab + media} kind="hashtag" tag={tag} media={tab === "media" ? media : null} empty={`No posts with #${tag} yet`} />;
 }
 
