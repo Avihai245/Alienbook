@@ -48,7 +48,8 @@ export function BurstRail() {
     return { ...g, posts, seen: posts.every((p) => p.story?.seen) };
   }))), []);
 
-  if (!user && groups.length === 0) return null;
+  // A lone "Your burst" tile reads as an empty room: show the rail only when someone else has a live burst.
+  if (!groups.some((g) => g.author.id !== me)) return null;
   const own = groups.find((g) => g.author.id === me);
   const tile = "flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ab-accent";
   return (

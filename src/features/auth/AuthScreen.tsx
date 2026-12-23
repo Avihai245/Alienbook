@@ -12,6 +12,7 @@ import { ageOn, MIN_AGE } from "./age";
 import { useTheme } from "./theme";
 import { toast } from "@/components/ui/toast";
 import { safeNext } from "@/lib/safe-next";
+import { env } from "@/lib/env";
 
 const inputCls = "h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text placeholder:text-ab-muted transition-colors focus:border-ab-accent focus:outline-none focus:ring-1 focus:ring-ab-accent";
 type Provider = "google" | "apple" | "azure" | "facebook" | "twitter";
@@ -39,6 +40,13 @@ export function AuthScreen() {
   const params = useSearchParams();
   // An invite link (/auth?mode=signup&ref=<code>) credits the member who shared it; the signup trigger checks the code.
   const inviteRef = (params.get("ref") ?? "").trim().slice(0, 40);
+  // Only the social sign-ins that are switched on in Supabase Auth (its public settings say which).
+  const [social, setSocial] = useState<typeof PROVIDERS>([]);
+  useEffect(() => {
+    if (!env.supabaseUrl) return;
+    fetch(`${env.supabaseUrl}/auth/v1/settings`, { headers: { apikey: env.supabaseAnonKey } }).then((r) => (r.ok ? r.json() : null))
+      .then((j: { external?: Record<string, boolean> } | null) => setSocial(PROVIDERS.filter((p) => j?.external?.[p.id] === true))).catch(() => setSocial([]));
+  }, []);
   const next = safeNext(params.get("next"));
   const { user, profile, loading } = useAuth();
   useTheme(); // applies the saved theme; the switch itself lives inside the app
@@ -184,16 +192,16 @@ export function AuthScreen() {
                 {mode === "signup" ? "Already have an account?" : mode === "reset" ? "Remembered it?" : "New to Alienbook?"}{" "}
                 <button type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(null); }} className="text-ab-ink hover:underline">{mode === "login" ? "Create an account" : "Sign in"}</button>
               </p>
-              <div className="my-6 flex items-center gap-3"><span className="h-px flex-1 bg-ab-line" /><span className="text-[14px] text-ab-muted">or continue with</span><span className="h-px flex-1 bg-ab-line" /></div>
+              {social.length ? <div className="my-6 flex items-center gap-3"><span className="h-px flex-1 bg-ab-line" /><span className="text-[14px] text-ab-muted">or continue with</span><span className="h-px flex-1 bg-ab-line" /></div> : <div className="my-6" />}
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-2.5">
-                  {PROVIDERS.map((p, i) => (
+                {social.length ? <div className="grid grid-cols-2 gap-2.5">
+                  {social.map((p, i) => (
                     <button key={p.id} type="button" onClick={() => void oauth(p.id, p.label)}
-                      className={`flex h-11 items-center justify-center gap-2 rounded-full border border-ab-line2 bg-ab-text/[0.03] text-[15px] font-semibold text-ab-text transition-colors hover:bg-ab-text/[0.08] ${i === PROVIDERS.length - 1 && PROVIDERS.length % 2 ? "col-span-2" : ""}`}>
+                      className={`flex h-11 items-center justify-center gap-2 rounded-full border border-ab-line2 bg-ab-text/[0.03] text-[15px] font-semibold text-ab-text transition-colors hover:bg-ab-text/[0.08] ${i === social.length - 1 && social.length % 2 ? "col-span-2" : ""}`}>
                       <span aria-hidden className="w-5 text-center text-[17px] font-bold">{p.mark}</span>{p.label}
                     </button>
                   ))}
-                </div>
+                </div> : null}
                 <button type="button" onClick={() => setFocusOpen(true)} className="group flex min-h-14 w-full items-center gap-3 rounded-2xl border border-ab-accent bg-ab-accent/10 px-4 py-3 text-left transition-colors hover:bg-ab-accent/20">
                   <BrainCircuit className="h-7 w-7 shrink-0 text-ab-ink" strokeWidth={1.75} />
                   <span className="min-w-0">

@@ -12,7 +12,7 @@ import { DeviceKeyProvider } from "@/features/messaging/useDeviceKey";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
-import { NAV_GROUP_LABEL, NAV_V2, TABS, isActive, type NavGroup, type NavItem } from "./nav";
+import { NAV_GROUP_LABEL, NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, type NavGroup, type NavItem } from "./nav";
 import { createSheet } from "./compose-store";
 import { NotificationsDropdown } from "./NotificationsDropdown";
 import { ComposeModal } from "@/features/posts/ComposeModal";
@@ -33,8 +33,8 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // The desktop rail must fit the screen without a hidden scroll area (1440×900, 1280×720 …). Frequently used
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
-const RAIL_ALWAYS = new Set(["/feed", "/explore", "/learn", "/notifications", "/messages", "/ali", "/communities", "/beams", "/profile", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/atlas", "/channels", "/gatherings", "/bookmarks"];
+const RAIL_ALWAYS = new Set(["/feed", "/explore", "/wire", "/atlas", "/learn", "/notifications", "/messages", "/communities", "/profile", "/more", "/admin"]);
+const RAIL_BY_PRIORITY = ["/ali", "/bookmarks"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
 const SHOW_FROM: Record<number, string> = {
@@ -46,9 +46,10 @@ const SHOW_FROM: Record<number, string> = {
 };
 /** Class for a rail entry: always shown, shown from a given height, or (beyond the table) only via "More". */
 function railClass(item: NavItem, nav: NavItem[]): string {
+  if (item.offRail) return "hidden";
   if (RAIL_ALWAYS.has(item.to)) return "";
   const always = nav.filter((n) => RAIL_ALWAYS.has(n.to)).length;
-  const rest = nav.filter((n) => !RAIL_ALWAYS.has(n.to))
+  const rest = nav.filter((n) => !RAIL_ALWAYS.has(n.to) && !n.offRail)
     .sort((x, y) => (RAIL_BY_PRIORITY.indexOf(x.to) + 1 || 99) - (RAIL_BY_PRIORITY.indexOf(y.to) + 1 || 99));
   return SHOW_FROM[always + rest.indexOf(item) + 1] ?? "hidden";
 }
@@ -58,7 +59,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
   return [
     { href: `/profile/${handle}`, label: "Profile", icon: User },
     { href: `/profile/${handle}?edit=1`, label: "Edit profile", icon: PenLine },
-    { href: "/bookmarks", label: "Saved (Codex)", icon: Bookmark },
+    { href: "/bookmarks", label: "Saved", icon: Bookmark },
     { href: "/stories/archive", label: "Your bursts", icon: Timer },
     { href: "/scheduled", label: "Scheduled", icon: CalendarClock },
     { href: "/notifications", label: "Notifications", icon: Bell },
@@ -78,7 +79,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [chipMenu, setChipMenu] = useState(false);
-  const nav = NAV_V2.filter((n) => !n.staff || isStaff);
+  const nav = NAV_V2.filter((n) => (!n.staff || isStaff) && (!n.member || !!user));
+  const tabs = user ? TABS_MEMBER : TABS_GUEST;
 
   useEffect(() => { setDrawer(false); setNotifOpen(false); setChipMenu(false); }, [pathname]);
   useEffect(() => {
@@ -94,6 +96,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     `flex h-9 w-9 items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors xl:w-auto xl:flex-1 ${on ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:text-ab-text"}`;
   // Full-screen creation surfaces and chat have their own primary actions.
   const hideFab = ["/messages", "/beams", "/create", "/studio"].some((p) => pathname === p || pathname.startsWith(p + "/"));
+  // Reading surfaces have their own "Discuss" actions; the floating Create button would sit on the text (mobile).
+  const readingPage = ["/wire", "/atlas", "/learn", "/channels", "/post", "/explore", "/ali", "/messages"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. On the feed the right rail
   // takes over from lg, so the stack shows only between md and lg there.
   const isFeed = pathname === "/" || pathname === "/feed";
@@ -133,7 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               })}
             </ul>
             <button onClick={openCompose} className="mt-4 flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full ab-grad text-[17px] font-bold text-white transition-colors hover:bg-ab-accent-hover active:bg-ab-accent-press xl:w-[90%]">
-              <Feather className="h-6 w-6 xl:hidden" strokeWidth={2} /><span className="hidden xl:inline">Post</span>
+              <Feather className="h-6 w-6 xl:hidden" strokeWidth={2} /><span className="hidden xl:inline">{user ? "Post" : "Join Alienbook"}</span>
             </button>
             <div className="mt-auto shrink-0 pb-3 pt-3">
               <div role="group" aria-label="Feed theme" className="mb-2 flex w-fit items-center border border-ab-line xl:w-full">
@@ -188,7 +192,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button onClick={() => setDrawer(true)} aria-label={profile ? `Open menu for @${profile.handle}` : "Open menu"} className="-ml-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
               <span className="h-8 w-8 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></span>
             </button>
-            <Link href="/feed" aria-label="Alienbook home" className="mx-auto flex shrink-0 items-center"><AlienbookLogo size={28} className="shrink-0" /></Link>
+            <Link href="/feed" aria-label="Alienbook home" className="mx-auto flex shrink-0 items-center pl-11"><AlienbookLogo size={28} className="shrink-0" /></Link>
+            <Link href="/ali" aria-label="Ali, the AI assistant" className="flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]"><AliGlyph size={22} still /></Link>
             <button aria-label="Notifications" onClick={() => setNotifOpen((v) => !v)} className="relative -mr-1.5 flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]">
               <Bell className="h-[22px] w-[22px]" strokeWidth={1.75} />
               {user && unread.notifications > 0 ? <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{unread.notifications > 99 ? "99+" : unread.notifications}</span> : null}
@@ -261,10 +266,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {/* Bottom nav (mobile): Home · Explore · Beams · Games · Ali · Messages, icons only */}
+      {/* Bottom nav (mobile): Home · Explore · The Wire · Learn · Messages (guests: The Record), icons only */}
       <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-ab-line bg-ab-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-        <div className="mx-auto grid h-[54px] max-w-md grid-cols-6 items-stretch">
-          {TABS.map((t) => {
+        <div className="mx-auto grid h-[54px] max-w-md grid-cols-5 items-stretch">
+          {tabs.map((t) => {
             const active = isActive(pathname, t);
             const b = user ? badgeFor(t, unread) : 0;
             return (
@@ -279,7 +284,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
       {/* Create (mobile): floating button above the tabs, as on X */}
-      {!hideFab && pathname !== "/ali" && pathname !== "/explore" ? (
+      {!hideFab && !readingPage ? (
         <button onClick={openCompose} aria-label="Create" className="fixed bottom-[calc(70px+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-[0_6px_24px_rgba(211,248,43,0.4)] transition-transform active:scale-95 md:hidden">
           <Plus className="h-7 w-7" strokeWidth={2.5} />
         </button>
