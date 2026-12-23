@@ -175,7 +175,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
       setText(""); setMedia([]); setPoll(null); setBurst(false); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
       if (dKey) { latest.current = { dKey, text: "" }; clearDraft(dKey); }
       emitPostCreated({ id, parentId: replyTo?.id ?? null });
-      toast(replyTo ? "Your reply was sent" : burst ? "Burst shared for 24 hours" : "Your transmission was sent");
+      toast(replyTo ? "Your reply was sent" : burst ? "Burst shared for 24 hours" : "Your post was sent");
       onDone?.(id);
     } catch (e) {
       toast.error("Couldn't send", (e as AppError).message);
@@ -351,7 +351,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
                       <>
                         <div className="fixed inset-0 z-[55]" onClick={() => setSchedOpen(false)} />
                         <div className="absolute left-0 top-10 z-[60] w-72 rounded-xl border border-ab-line bg-ab-bg p-3 shadow-[0_0_15px_rgba(255,255,255,0.2)]">
-                          <p className="text-[14px] font-bold text-ab-text">Schedule this transmission</p>
+                          <p className="text-[14px] font-bold text-ab-text">Schedule this post</p>
                           <input type="datetime-local" aria-label="Publish at" value={schedule ?? ""} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + 120000).toISOString().slice(0, 16)} onChange={(e) => setSchedule(e.target.value || null)} className="mt-2 h-10 w-full rounded-lg border border-ab-line2 bg-transparent px-2 text-[14px] text-ab-text" />
                           <button type="button" onClick={() => { const d = nextMoon("full"); d.setHours(20, 0, 0, 0); setSchedule(new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)); }} className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[12px] font-bold text-ab-text"><Moon className="h-3.5 w-3.5" />Next full moon, 8 pm</button>
                           <div className="mt-3 flex justify-between">

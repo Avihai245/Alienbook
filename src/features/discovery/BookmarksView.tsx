@@ -38,7 +38,7 @@ export function BookmarksView() {
         </>
       )}
       <ConfirmDialog open={confirm} onClose={() => setConfirm(false)} danger confirmLabel="Clear all" title="Clear all bookmarks?"
-        body="This removes every transmission from your Codex. It can't be undone."
+        body="This removes every post from your Codex. It can't be undone."
         onConfirm={async () => {
           if (!user) return;
           try { await clearBookmarks(user.id); feed.setItems([]); setCount(0); toast("Bookmarks cleared"); }

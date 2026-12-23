@@ -26,12 +26,12 @@ const TOPICS: { q: string; a: string; links: { href: string; label: string }[] }
   },
   {
     q: "Report something, or check a report I filed",
-    a: "Use the ••• menu on a transmission, reply, profile, message or community and choose Report. Reports are confidential — the being you report is never told who reported them. The Safety page lists your reports and their status.",
+    a: "Use the ••• menu on a post, reply, profile, message or community and choose Report. Reports are confidential — the being you report is never told who reported them. The Safety page lists your reports and their status.",
     links: [{ href: "/safety", label: "Safety, reports and appeals" }],
   },
   {
     q: "Something of mine was hidden or removed, or my account was limited",
-    a: "You can ask for a review. For a transmission, use “Request a review” on the notice shown on it. For an action on your account, start an appeal from the Safety page. A person reads every appeal.",
+    a: "You can ask for a review. For a post, use “Request a review” on the notice shown on it. For an action on your account, start an appeal from the Safety page. A person reads every appeal.",
     links: [{ href: "/safety/appeal?type=profile", label: "Appeal an action on my account" }],
   },
   {
@@ -57,7 +57,7 @@ const TOPIC_PARAM: Record<string, TicketCategory> = {
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CONTEXT_LABEL: Record<keyof TicketContext, string> = {
-  business_id: "Your business", campaign_id: "An ad campaign", transmission_id: "A transmission", report_id: "A report you filed", page: "Page",
+  business_id: "Your business", campaign_id: "An ad campaign", transmission_id: "A post", report_id: "A report you filed", page: "Page",
 };
 
 function contextFromParams(sp: URLSearchParams): TicketContext {

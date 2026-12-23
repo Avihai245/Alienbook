@@ -148,10 +148,10 @@ function Browse({ courses, signedIn, balance, onTag }: { courses: Course[]; sign
       </div>
 
       {dc && dl ? (
-        <section className="px-4 pt-6" aria-label="Today's transmission">
+        <section className="px-4 pt-6" aria-label="Today's post">
           <Link href={`/channels/${dc.id}/${dl.id}`} className="group grid overflow-hidden rounded-3xl border border-ab-line bg-ab-surf transition-colors hover:border-ab-accent sm:grid-cols-[minmax(0,1fr)_220px]">
             <div className="flex flex-col p-5">
-              <p className="flex items-center gap-2 text-[12px] font-extrabold uppercase tracking-[0.16em] text-ab-ink"><Sunrise className="h-4 w-4" strokeWidth={2} />Today&apos;s transmission</p>
+              <p className="flex items-center gap-2 text-[12px] font-extrabold uppercase tracking-[0.16em] text-ab-ink"><Sunrise className="h-4 w-4" strokeWidth={2} />Today&apos;s post</p>
               <p className="mt-2 text-[22px] font-extrabold leading-[27px] tracking-[-0.02em] text-ab-text">{dl.title}</p>
               <p className="mt-1 text-[13px] font-semibold text-ab-muted">{dc.title} · {readMinutes(dl.body)} min read</p>
               <p className="mt-3 line-clamp-4 text-[15px] leading-[23px] text-ab-text2">{paragraphs(cleanText(dl.body))[0]}</p>

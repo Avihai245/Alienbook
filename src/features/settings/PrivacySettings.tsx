@@ -73,10 +73,10 @@ export function PrivacySettings() {
       <RadioRows label="Default audience for new transmissions" value={(s.default_post_audience === "followers" ? "followers" : "everyone") as "everyone" | "followers"} disabled={busy("default_post_audience")}
         onChange={(v) => save("default_post_audience", v)}
         options={[{ value: "everyone", label: "Everyone", sub: "Anyone on or off Alienbook (protected accounts: approved followers)" }, { value: "followers", label: "Followers only" }]} />
-      <Help>You can change the audience on each transmission in the composer. Photos and videos are served from links that anyone holding the link can open.</Help>
+      <Help>You can change the audience on each post in the composer. Photos and videos are served from links that anyone holding the link can open.</Help>
 
       <SectionTitle>Interactions</SectionTitle>
-      <RadioRows label="Who can reply to your transmissions" value={s.who_can_reply as Who} disabled={busy("who_can_reply")} onChange={(v) => save("who_can_reply", v)} options={who("reply", "Only you")} />
+      <RadioRows label="Who can reply to your posts" value={s.who_can_reply as Who} disabled={busy("who_can_reply")} onChange={(v) => save("who_can_reply", v)} options={who("reply", "Only you")} />
       <RadioRows label="Who can mention you" value={s.who_can_mention as Who} disabled={busy("who_can_mention")} onChange={(v) => save("who_can_mention", v)} options={who("notify you with a mention", "No one")} />
       <RadioRows label="Who can message you" value={s.who_can_dm as Who} disabled={busy("who_can_dm")} onChange={(v) => save("who_can_dm", v)} options={who("start a conversation with you", "No one")} />
       <Help>Messages from beings outside this setting are refused. Messages from beings you don&apos;t follow arrive as requests you can accept or decline.</Help>
@@ -97,7 +97,7 @@ export function PrivacySettings() {
         sub="Lets advertisers reach you by your lineage, your communities, hashtags in your public transmissions and the location on your profile. When off, you can still see Sponsored cards, but only ones shown to everyone on Alienbook." />
 
       <SectionTitle id="muted-words">Muted words</SectionTitle>
-      <Help>Transmissions containing a muted word or phrase are hidden from your feeds, search and Explore. Matching ignores upper and lower case.</Help>
+      <Help>Posts containing a muted word or phrase are hidden from your feeds, search and Explore. Matching ignores upper and lower case.</Help>
       <form onSubmit={addWord} className="flex flex-col gap-2 px-4 pb-2 sm:flex-row">
         <label className="sr-only" htmlFor="mute-word">Word or phrase to mute</label>
         <input id="mute-word" value={word} onChange={(e) => setWord(e.target.value.slice(0, 100))} placeholder="Word, phrase or #hashtag" className={input} />
@@ -119,7 +119,7 @@ export function PrivacySettings() {
       </Link>
 
       <ConfirmDialog open={confirmUnprotect} onClose={() => setConfirmUnprotect(false)} title="Make your account public?" confirmLabel="Make public"
-        body="Anyone will be able to see your transmissions and follow you without approval. Pending follow requests will be approved automatically."
+        body="Anyone will be able to see your posts and follow you without approval. Pending follow requests will be approved automatically."
         onConfirm={() => save("protected_account", false, "Your account is public")} />
     </SettingsPage>
   );

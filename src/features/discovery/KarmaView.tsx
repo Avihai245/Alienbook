@@ -12,7 +12,7 @@ import { ScreenHeader } from "./ui";
 // The real server weights (private.frequency_karma). Lessons, practices, shares and games from the
 // prototype are not tracked server-side, so they are not listed and add nothing.
 const ACTIONS = [
-  { label: "Publish a transmission", pts: "+4", icon: Feather },
+  { label: "Publish a post", pts: "+4", icon: Feather },
   { label: "Reply in a conversation", pts: "+2", icon: MessageCircle },
   { label: "Resonate, activate or repost", pts: "+1", icon: Heart },
   { label: "Receive resonance, an activation or a repost", pts: "+0.5", icon: Waves },
@@ -139,7 +139,7 @@ export function KarmaView() {
             </ul>
             <p className="mx-4 mb-8 mt-2 flex gap-2 rounded-xl border border-ab-line px-3 py-2.5 text-[13px] leading-[18px] text-ab-muted">
               <Info className="mt-px h-4 w-4 shrink-0 text-ab-ink" />
-              <span>Karma is counted on the server from real activity only. Deleted transmissions stop counting, bookmarks and dissonance never count, and reactions to your own posts never count as received. Finished lessons and practices count too.</span>
+              <span>Karma is counted on the server from real activity only. Deleted posts stop counting, bookmarks and dissonance never count, and reactions to your own posts never count as received. Finished lessons and practices count too.</span>
             </p>
           </section>
         </>

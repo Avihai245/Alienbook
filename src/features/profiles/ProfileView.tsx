@@ -32,7 +32,6 @@ const TABS: { key: FeedKind | "creations"; label: string }[] = [
   { key: "profile_replies", label: "Replies" },
   { key: "profile_media", label: "Media" },
   { key: "profile_likes", label: "Likes" },
-  { key: "creations", label: "Creations" },
 ];
 
 export function ProfileScreen({ handle }: { handle: string }) {
@@ -210,10 +209,10 @@ export function ProfileScreen({ handle }: { handle: string }) {
           </button>
         ))}
       </div>}
-      {blockedBy ? <EmptyState title="You're blocked" body={`@${p.handle} has blocked you. You can't follow or message them, or see their transmissions.`} />
+      {blockedBy ? <EmptyState title="You're blocked" body={`@${p.handle} has blocked you. You can't follow or message them, or see their posts.`} />
         : restricted && !me ? <EmptyState title={p.account_status === "deactivated" ? "Account deactivated" : `Account ${p.account_status}`} body="Transmissions from this account aren't available." />
         : p.viewer.blocked ? <EmptyState title={`You blocked @${p.handle}`} body="Unblock to see their transmissions." />
-        : !canView ? <EmptyState title="These transmissions are protected" body={p.viewer.requested ? `Your follow request is waiting for @${p.handle}'s approval.` : `Only approved followers can see @${p.handle}'s transmissions. Send a follow request to ask.`} />
+        : !canView ? <EmptyState title="These transmissions are protected" body={p.viewer.requested ? `Your follow request is waiting for @${p.handle}'s approval.` : `Only approved followers can see @${p.handle}'s posts. Send a follow request to ask.`} />
         : tab === "creations" && me ? <CreationsGallery />
         : (
           <>

@@ -47,7 +47,7 @@ export function DataSettings() {
   return (
     <SettingsPage title="Your data" sub="Settings">
       <SectionTitle first>Download your data</SectionTitle>
-      <Help>Get a copy of everything Alienbook stores about your account as a JSON file: your account details, profile, settings, transmissions and replies, reactions, follows, blocks and mutes, communities, reports you filed and your direct messages (as encrypted data — only your devices can decrypt them).</Help>
+      <Help>Get a copy of everything Alienbook stores about your account as a JSON file: your account details, profile, settings, posts and replies, reactions, follows, blocks and mutes, communities, reports you filed and your direct messages (as encrypted data — only your devices can decrypt them).</Help>
       <div className="px-4 pb-2"><button onClick={doExport} disabled={exporting} className={primaryBtn}><Download className="mr-2 h-4 w-4" />{exporting ? "Preparing…" : "Download my data"}</button></div>
 
       <SectionTitle>Delete your account</SectionTitle>
@@ -55,7 +55,7 @@ export function DataSettings() {
         <p className="flex items-center gap-2 text-[17px] font-extrabold text-ab-text"><AlertTriangle className="h-5 w-5 text-ab-danger" />This is permanent</p>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] leading-5 text-ab-text2">
           <li>Your profile, @handle, followers and following, reactions, bookmarks, settings and notifications are deleted immediately.</li>
-          <li>Your transmissions and replies are deleted. Where other beings replied under one of yours, it stays as an empty “deleted” placeholder so their replies keep their place — your words and media are removed.</li>
+          <li>Your posts and replies are deleted. Where other beings replied under one of yours, it stays as an empty “deleted” placeholder so their replies keep their place — your words and media are removed.</li>
           <li>Your photos, videos, avatar, banner and chat attachments are removed from storage.</li>
           <li>Direct messages you sent are deleted for everyone in the conversation.</li>
           <li>Communities you own pass to their longest-standing moderator or member.</li>

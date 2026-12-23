@@ -38,7 +38,7 @@ async function askAli(message: string): Promise<string> {
 }
 
 const STARTERS: { icon: typeof Sparkles; label: string; prompt: string }[] = [
-  { icon: PenLine, label: "Draft a transmission", prompt: "Help me write an uplifting transmission about what I learned today:" },
+  { icon: PenLine, label: "Draft a post", prompt: "Help me write an uplifting post about what I learned today:" },
   { icon: BookOpen, label: "Explain a lesson", prompt: "Explain the precession of the equinoxes simply, and what the ancients may have known about it." },
   { icon: Wand2, label: "A 3-minute practice", prompt: "Give me a 3-minute grounding practice I can do right now." },
   { icon: Sparkles, label: "Which lineage am I?", prompt: "Ask me a few playful questions to help me find which Alienbook lineage fits me best." },

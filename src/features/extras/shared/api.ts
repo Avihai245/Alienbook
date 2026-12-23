@@ -11,7 +11,7 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
   return data as T;
 }
 
-export type FeatureFlag = "features.ads" | "features.ali" | "features.dating" | "features.games" | "features.translate" | "features.portraits";
+export type FeatureFlag = "features.ads" | "features.ali" | "features.calls" | "features.dating" | "features.games" | "features.translate" | "features.portraits";
 
 // One request per flag per page load, however many components ask (e.g. every post card).
 const flagCache = new Map<string, Promise<unknown>>();

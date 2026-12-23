@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, Zap, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3 } from "lucide-react";
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3 } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -30,7 +30,7 @@ import { StoryViewersSheet } from "@/features/stories/StoryViewersSheet";
 import { GuideBadge } from "@/components/ui/GuideBadge";
 
 export const COSMIC_REACTIONS: { key: ResonateVariant; glyph: string; label: string }[] = [
-  { key: "resonate", glyph: "✦", label: "Resonate" },
+  { key: "resonate", glyph: "✦", label: "Like" },
   { key: "ignite", glyph: "🔥", label: "Ignite" },
   { key: "awe", glyph: "🌌", label: "Awe" },
   { key: "laugh", glyph: "😆", label: "Laugh" },
@@ -106,7 +106,10 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const tags = segments(post.content).filter((s) => s.kind === "hashtag").map((s) => (s as { tag: string }).tag);
   const viewer = post.viewer ?? {};
   const resonated = viewer.resonate as ResonateVariant | undefined;
-  const reposted = !!viewer.transmit, saved = !!viewer.codex, activated = !!viewer.activate;
+  const reposted = !!viewer.transmit, saved = !!viewer.codex;
+  // Long posts fold at ten lines in lists and open in place; the post's own page always shows everything.
+  const [expanded, setExpanded] = useState(false);
+  const clamped = !expanded && pathname !== `/post/${post.id}` && ((post.content?.length ?? 0) > 560 || (post.content?.split("\n").length ?? 0) > 10);
   const showFollow = !!user && !mine && !!a && following === false;
   const showFollowing = !!user && !mine && !!a && following === true;
   const images = (post.media_urls ?? []).filter((u) => !isVideoUrl(u));
@@ -189,7 +192,8 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const openPost = () => router.push(`/post/${post.id}`);
 
   const menuItems: { icon: typeof User; label: string; cls: string; click: () => void; divider?: boolean }[] = mine ? [
-    ...(!post.parent_id && !post.deleted ? [{ icon: PenLine, label: "Edit post", cls: item, click: close(() => setDialog("edit")) }] : []),
+    // The server allows edits for 24 hours (content.edit_window_hours); after that the item is gone.
+    ...(!post.parent_id && !post.deleted && Date.now() - new Date(post.created_at).getTime() < 24 * 3_600_000 ? [{ icon: PenLine, label: "Edit post", cls: item, click: close(() => setDialog("edit")) }] : []),
     ...(!post.parent_id ? [{ icon: Pin, label: post.pinned ? "Unpin from your profile" : "Pin to your profile", cls: item, click: close(async () => {
       try { await editTransmission(post.id, { pinned: !post.pinned }); setPost((p) => ({ ...p, pinned: !p.pinned })); toast(post.pinned ? "Unpinned from your profile" : "Pinned to your profile"); }
       catch (e) { toast.error("Couldn't pin", (e as AppError).message); }
@@ -203,7 +207,6 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     { icon: LinkIcon, label: "Copy link", cls: item, divider: true, click: close(copy) },
   ] : [
     ...(a ? [{ icon: User, label: `View @${a.handle}`, cls: item, click: close(() => router.push(`/profile/${a.handle}`)) }] : []),
-    { icon: Zap, label: activated ? "Remove activation" : "Activate this transmission", cls: item, click: close(() => react("activate")) },
     { icon: Frown, label: "Not interested in this post", cls: item, click: close(async () => { if (await react("dissonance", undefined, true)) { setHidden(true); toast("Thanks — you'll see fewer posts like this"); } }) },
     ...(tags[0] ? [{ icon: Hash, label: `Mute #${tags[0]}`, cls: item, click: close(async () => { if (!requireAuth()) return; try { await setMute("keyword", "#" + tags[0], true); toast(`#${tags[0]} muted`); } catch (e) { toast.error("Couldn't mute", (e as AppError).message); } }) }] : []),
     ...(a ? [{ icon: muted ? Volume2 : VolumeX, label: muted ? `Unmute @${a.handle}` : `Mute @${a.handle}`, cls: item, click: close(async () => {
@@ -218,7 +221,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   if (hidden) {
     return (
       <div className="flex items-center justify-between border-b border-ab-line px-4 py-3 text-[15px] text-ab-muted">
-        <span>This transmission is hidden for you.</span>
+        <span>This post is hidden for you.</span>
         <button onClick={async () => { if (post.viewer?.dissonance && !(await react("dissonance", undefined, false))) return; setHidden(false); }} className="font-bold text-ab-ink hover:underline">Undo</button>
       </div>
     );
@@ -239,7 +242,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const altOf = (src: string) => (alts[(post.media_urls ?? []).indexOf(src)] ?? "").trim();
 
   return (
-    <article ref={ref} aria-label={`Transmission by ${a?.display_name ?? "a deleted being"}`} className="relative border-b border-ab-line px-4 pt-3 transition-colors duration-150 hover:bg-ab-text/[0.02]">
+    <article ref={ref} aria-label={`Post by ${a?.display_name ?? "a deleted being"}`} className="relative border-b border-ab-line px-4 pt-3 transition-colors duration-150 hover:bg-ab-text/[0.02]">
       {post.reposted_by ? (
         <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-bold leading-4 text-ab-muted"><Repeat2 className="h-3.5 w-3.5" strokeWidth={2} /><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.reposted_by.display_name} reposted</Link></div>
       ) : null}
@@ -295,21 +298,24 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           </header>
 
           {mine && post.moderation_state !== "visible" ? (
-            <p className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md bg-ab-danger/10 px-2 py-1 text-[13px] font-semibold text-ab-danger"><EyeOff className="h-3.5 w-3.5" />{post.moderation_state === "hidden" ? "Hidden from others while moderators review it." : post.community ? `Removed by the moderators of ${post.community.name}.` : "Removed by moderators for breaking the Community Guidelines."} <Link href={`/safety/appeal?type=transmission&id=${post.id}`} className="underline">Request a review</Link></p>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md bg-ab-danger/10 px-2 py-1 text-[13px] font-semibold text-ab-danger"><EyeOff className="h-3.5 w-3.5" />{post.moderation_state === "hidden" ? "Hidden from others while moderators review it." : post.community ? `Removed by the moderators of ${post.community.name}.` : "Removed by moderators for breaking the Community Guidelines."} <Link href={`/safety/appeal?type=post&id=${post.id}`} className="underline">Request a review</Link></p>
           ) : null}
 
           {post.deleted ? (
-            <p className="mt-0.5 text-[15px] leading-5 text-ab-muted">This transmission was deleted by its author.</p>
+            <p className="mt-0.5 text-[15px] leading-5 text-ab-muted">This post was deleted by its author.</p>
           ) : (
             <>
               {post.content ? (
-                <p dir="auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className="mt-0.5 cursor-pointer whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">
+                <p dir="auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className={`mt-0.5 cursor-pointer whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text ${clamped ? "line-clamp-[10]" : ""}`}>
                   {segments(post.content).map((s, i) =>
                     s.kind === "text" ? <span key={i}>{s.text}</span>
                     : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className={textLink}>{s.text}</Link>
                     : s.kind === "mention" ? <Link key={i} href={`/profile/${s.handle}`} className={textLink}>{s.text}</Link>
                     : <a key={i} href={s.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={textLink}>{s.text}</a>)}
                 </p>
+              ) : null}
+              {post.content && clamped ? (
+                <button type="button" onClick={(e) => { e.stopPropagation(); setExpanded(true); }} className="mt-1 text-[15px] font-semibold text-ab-ink hover:underline">Show more</button>
               ) : null}
               {post.content ? <TranslateLink id={post.id} content={post.content} /> : null}
               {images.length > 1 ? (
@@ -398,7 +404,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               <div className="relative"
                 onMouseEnter={() => { if (pop === "sticky") return; if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop((p) => p || "hover"), 450); }}
                 onMouseLeave={() => { if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop((p) => (p === "hover" ? false : p)), 250); }}>
-                <button ref={heartRef} aria-label={`${resonated ? `Resonated with ${COSMIC_REACTIONS.find((r) => r.key === resonated)?.label ?? "Resonate"}` : "Resonate"}, ${post.counts.resonate}. Hold, or press the up arrow, for more reactions`}
+                <button ref={heartRef} aria-label={`${resonated ? `Reacted: ${COSMIC_REACTIONS.find((r) => r.key === resonated)?.label ?? "Like"}` : "Like"}, ${post.counts.resonate}. Hold, or press the up arrow, for more reactions`}
                   aria-pressed={!!resonated} aria-haspopup="menu" aria-expanded={!!pop} aria-controls={pop ? `glyphs-${post.id}` : undefined}
                   onClick={() => { if (longPressed.current) { longPressed.current = false; return; } void react("resonate", resonated ?? "resonate"); }}
                   onPointerDown={heartPointerDown} onPointerLeave={cancelPress} onPointerCancel={cancelPress}
@@ -465,7 +471,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       <ConfirmDialog open={dialog === "delete"} onClose={() => setDialog(null)} title="Delete transmission?" confirmLabel="Delete" danger
         body="This can't be undone. If others have replied, their replies stay and your transmission is shown as deleted."
         onConfirm={async () => {
-          try { const r = await deleteTransmission(post.id); toast("Your transmission was deleted");
+          try { const r = await deleteTransmission(post.id); toast("Your post was deleted");
             if (r.result === "tombstoned") setPost((p) => ({ ...p, deleted: true, content: "", media_urls: [] }));
             else { emitPostRemoved(post.id); onRemoved?.(post.id); setHidden(true); }
           } catch (e) { toast.error("Couldn't delete", (e as AppError).message); }

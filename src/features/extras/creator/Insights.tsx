@@ -37,12 +37,12 @@ function Period({ days, onPick }: { days: number; onPick: (d: number) => void })
 }
 
 function TopPosts({ posts, basis }: { posts: TopPost[]; basis: CreatorAnalytics["top_basis"] }) {
-  if (posts.length === 0) return <p className="mt-2 rounded-2xl border border-ab-line px-4 py-6 text-center text-[14px] text-ab-muted">No transmission of yours was viewed in this period.</p>;
+  if (posts.length === 0) return <p className="mt-2 rounded-2xl border border-ab-line px-4 py-6 text-center text-[14px] text-ab-muted">No post of yours was viewed in this period.</p>;
   return (
     <ol className="mt-2 divide-y divide-ab-line overflow-hidden rounded-2xl border border-ab-line">
       {posts.map((p) => (
         <li key={p.id}>
-          <Link href={`/insights/post/${p.id}`} aria-label={`View insights for: ${p.excerpt || "transmission"}`} className="flex items-center gap-3 px-4 py-3 hover:bg-ab-text/[0.04]">
+          <Link href={`/insights/post/${p.id}`} aria-label={`View insights for: ${p.excerpt || "post"}`} className="flex items-center gap-3 px-4 py-3 hover:bg-ab-text/[0.04]">
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 text-[15px] leading-5 text-ab-text">{p.excerpt || (p.media ? "Media transmission" : "Transmission")}</span>
               <span className="mt-1 block text-[12px] text-ab-muted">{p.is_reply ? "Reply · " : ""}{formatRelative(p.created_at)} · {n(p.views)} {basis === "views_in_period" ? "views in period" : "views"} · {n(p.reactions)} reactions · {n(p.replies)} replies · {n(p.saves)} saves</span>
@@ -82,7 +82,7 @@ function Dashboard({ compact }: { compact?: boolean }) {
             </div>
             {compact ? (
               <Link href="/insights" className="mt-3 flex items-center justify-between rounded-2xl border border-ab-line px-4 py-3 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]">
-                <span>Open Insights<span className="block text-[13px] font-normal text-ab-muted">Views by day, follower growth, engagement by type and your top transmissions</span></span><ChevronRight className="h-5 w-5 shrink-0 text-ab-muted" aria-hidden />
+                <span>Open Insights<span className="block text-[13px] font-normal text-ab-muted">Views by day, follower growth, engagement by type and your top posts</span></span><ChevronRight className="h-5 w-5 shrink-0 text-ab-muted" aria-hidden />
               </Link>
             ) : (
               <>
@@ -104,7 +104,7 @@ function Dashboard({ compact }: { compact?: boolean }) {
                   <p className="text-[15px] font-extrabold text-ab-text">Engagement by type</p>
                   <p className="text-[13px] text-ab-muted">What other beings did with your transmissions in the last {a.days} days</p>
                   <dl className="mt-3 grid grid-cols-2 gap-3 @lg:grid-cols-3" data-testid="engagement-types">
-                    {([["Resonate", w.reactions.resonate], ["Activate", w.reactions.activate], ["Reposts", w.reactions.transmit], ["Saves (Codex)", w.reactions.codex], ["Replies", w.replies], ["Quotes", w.quotes]] as [string, number][]).map(([l, v]) => (
+                    {([["Likes", w.reactions.resonate], ["Reposts", w.reactions.transmit], ["Saves", w.reactions.codex], ["Replies", w.replies], ["Quotes", w.quotes]] as [string, number][]).map(([l, v]) => (
                       <div key={l} className="rounded-xl bg-ab-surf p-3"><dt className="text-[12px] text-ab-muted">{l}</dt><dd className="text-[20px] font-extrabold tabular-nums text-ab-text">{n(v)}</dd></div>
                     ))}
                   </dl>
@@ -115,7 +115,7 @@ function Dashboard({ compact }: { compact?: boolean }) {
                   <p className="text-[13px] leading-5 text-ab-muted">Signed-in beings who opened your profile in the last {a.days} days, counted once per being per day. Alienbook never records or shows <b className="font-semibold text-ab-text2">who</b> visited — not to you, and not to anyone else.</p>
                 </div>
                 <div className="mt-5">
-                  <p className="text-[15px] font-extrabold text-ab-text">Top transmissions</p>
+                  <p className="text-[15px] font-extrabold text-ab-text">Top posts</p>
                   <p className="text-[13px] text-ab-muted">{a.top_basis === "views_in_period" ? `Most viewed in the last ${a.days} days` : `Published in the last ${a.days} days, by all-time views`} · open one for its own insights</p>
                   <TopPosts posts={a.top_posts} basis={a.top_basis} />
                 </div>
@@ -152,7 +152,7 @@ export function PostInsightsView({ id }: { id: string }) {
   const p = q.data;
   return (
     <main className="@container min-h-screen w-full pb-24 md:border-x md:border-ab-line">
-      <BackHeader title="Transmission insights" sub="Only you can see this" />
+      <BackHeader title="Post insights" sub="Only you can see this" />
       {loading || (user && q.loading && !p) ? <div className="grid grid-cols-2 gap-3 px-4 pt-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div>
         : !user ? <EmptyState title="Sign in to see insights" body="Insights are available for your own transmissions." action="Sign in" href={`/auth?next=/insights/post/${id}`} />
         : q.error ? <EmptyState tone="error" title="Insights aren't available" body={q.error} action="All insights" href="/insights" />
@@ -168,17 +168,17 @@ export function PostInsightsView({ id }: { id: string }) {
               <Tile label="Engagements" value={n(p.engagements)} sub={p.engagement_rate == null ? "no views yet" : `${p.engagement_rate.toLocaleString("en-US")}% of views`} />
               <Tile label="Replies" value={n(p.replies)} sub={`${n(p.quotes)} quotes`} />
             </div>
-            {p.views === 0 ? <p role="note" className="mt-3 rounded-2xl border border-ab-line bg-ab-surf px-4 py-3 text-[14px] text-ab-text2">No other being has viewed this transmission yet.</p> : null}
+            {p.views === 0 ? <p role="note" className="mt-3 rounded-2xl border border-ab-line bg-ab-surf px-4 py-3 text-[14px] text-ab-text2">No other being has viewed this post yet.</p> : null}
             <div className="mt-4"><BarSeries title="Views by day" unit="views" data={p.series.map((s) => ({ day: s.day, value: s.views }))} /></div>
             <div className="mt-4 rounded-2xl border border-ab-line p-4">
               <p className="text-[15px] font-extrabold text-ab-text">Engagement by type</p>
               <dl className="mt-3 grid grid-cols-2 gap-3 @lg:grid-cols-4">
-                {([["✦ Resonate", p.reactions.variants.resonate], ["🔥 Ignite", p.reactions.variants.ignite], ["🌌 Awe", p.reactions.variants.awe], ["😆 Laugh", p.reactions.variants.laugh],
-                  ["Activate", p.reactions.activate], ["Reposts", p.reactions.transmit], ["Saves (Codex)", p.reactions.codex], ["Not interested", p.reactions.dissonance]] as [string, number][]).map(([l, v]) => (
+                {([["✦ Like", p.reactions.variants.resonate], ["🔥 Ignite", p.reactions.variants.ignite], ["🌌 Awe", p.reactions.variants.awe], ["😆 Laugh", p.reactions.variants.laugh],
+                  ["Reposts", p.reactions.transmit], ["Saves", p.reactions.codex], ["Not interested", p.reactions.dissonance]] as [string, number][]).map(([l, v]) => (
                   <div key={l} className="rounded-xl bg-ab-surf p-3"><dt className="text-[12px] text-ab-muted">{l}</dt><dd className="text-[20px] font-extrabold tabular-nums text-ab-text">{n(v)}</dd></div>
                 ))}
               </dl>
-              <p className="mt-3 text-[12px] leading-4 text-ab-muted">Counts only. Saves and “not interested” are private: you never see who. Your own activity on this transmission is not counted.</p>
+              <p className="mt-3 text-[12px] leading-4 text-ab-muted">Counts only. Saves and “not interested” are private: you never see who. Your own activity on this post is not counted.</p>
             </div>
             <Link href="/insights" className="mt-4 inline-flex h-10 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">All insights</Link>
           </section>

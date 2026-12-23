@@ -91,7 +91,7 @@ export function TicketThread({ id }: { id: string }) {
             </p>
             {Object.keys(t.context).length ? (
               <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
-                {t.context.transmission_id ? <Link href={`/post/${t.context.transmission_id}`} className="font-bold text-ab-ink hover:underline">Related transmission</Link> : null}
+                {t.context.transmission_id ? <Link href={`/post/${t.context.transmission_id}`} className="font-bold text-ab-ink hover:underline">Related post</Link> : null}
                 {t.context.report_id ? <Link href="/safety" className="font-bold text-ab-ink hover:underline">Related report</Link> : null}
                 {t.context.business_id ? <span className="text-ab-muted">About your business{t.context.campaign_id ? " campaign" : ""}</span> : t.context.campaign_id ? <span className="text-ab-muted">About an ad campaign</span> : null}
               </p>
