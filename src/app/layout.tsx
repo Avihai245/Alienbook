@@ -7,15 +7,15 @@ import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
-  title: { default: "Alienbook — Disclosure, ancient records and inner practice, with sources", template: "%s | Alienbook" },
-  description: "A community and reading room for UAP disclosure, the ancient record and the inner work of breath and attention. Daily briefs, short courses and open discussion, every article with its sources.",
+  title: { default: "Alienbook — Tomorrow arrives as evidence", template: "%s | Alienbook" },
+  description: "The social network for UAP disclosure, ancient records and the night sky. The world's reporting read every 30 minutes in eight languages, written in plain words with its sources, and the conversation around it.",
   applicationName: "Alienbook",
   // Installed web app (manifest: src/app/manifest.ts). No service worker: nothing signed-in is cached offline.
   appleWebApp: { capable: true, title: "Alienbook", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
-  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook — the open questions, with the sources on the table", description: "Daily disclosure briefs, the documented record and short courses on breath and attention. Free to join.", images: [{ url: "/og.png", width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", title: "Alienbook — the open questions, with the sources on the table", description: "Daily disclosure briefs, the documented record and short courses on breath and attention. Free to join." },
+  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook — Tomorrow arrives as evidence", description: "Disclosure, ancient records and the night sky, read worldwide every 30 minutes and written in plain words. Every source open. Free to join.", images: [{ url: "/og.png", width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", title: "Alienbook — Tomorrow arrives as evidence", description: "Disclosure, ancient records and the night sky, read worldwide every 30 minutes and written in plain words. Every source open. Free to join." },
   robots: { index: true, follow: true },
 };
 
