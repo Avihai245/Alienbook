@@ -85,3 +85,7 @@ select cron.schedule('alienbook-wire', '11,41 * * * *', $$
     headers := '{"Content-Type":"application/json","Authorization":"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVia3BneWxweWtlamplc2Vya2V2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5MTM2NzksImV4cCI6MjA5ODQ4OTY3OX0.3O5NrSuX55eibwK8v2LG73sMTUIwFWugK7gf1fSRxTA"}'::jsonb,
     body := '{}'::jsonb, timeout_milliseconds := 60000);
 $$);
+
+-- 2026-12-23 (applied as guide_desk_quality_gate): the desk shares a Wire brief only when it has at least two real
+-- sources (Google News redirects do not count) and is not a TV, streaming or event listing; human-faced Guides are
+-- no longer on any desk. See the live definition with \sf private.guide_desk_post.
