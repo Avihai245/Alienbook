@@ -18,7 +18,7 @@ const DEFAULTS: PS = {
 type Who = "everyone" | "following" | "nobody";
 const who = (noun: string, nobody: string): { value: Who; label: string; sub?: string }[] => [
   { value: "everyone", label: "Everyone" },
-  { value: "following", label: "Only beings you follow", sub: `Anyone you don't follow can't ${noun}.` },
+  { value: "following", label: "Only people you follow", sub: `Anyone you don't follow can't ${noun}.` },
   { value: "nobody", label: nobody },
 ];
 
@@ -85,7 +85,7 @@ export function PrivacySettings() {
       <ToggleRow label="Show me in search results" checked={s.show_in_search} disabled={busy("show_in_search")} onChange={(v) => save("show_in_search", v)}
         sub="When off, your profile doesn't appear when others search names, @handles or browse tribes. People with a direct link can still open your profile." />
       <ToggleRow label="Suggest my account to others" checked={s.show_in_suggestions} disabled={busy("show_in_suggestions")} onChange={(v) => save("show_in_suggestions", v)}
-        sub="Include you in “Who to follow” and “Beings to follow”." />
+        sub="Include you in “Who to follow” and “People to follow”." />
 
       <SectionTitle>Content you see</SectionTitle>
       <ToggleRow label="Hide sensitive media" checked={s.hide_sensitive} disabled={busy("hide_sensitive")} onChange={(v) => save("hide_sensitive", v)}
@@ -113,7 +113,7 @@ export function PrivacySettings() {
         </ul>
       )}
 
-      <SectionTitle>Blocked and muted beings</SectionTitle>
+      <SectionTitle>Blocked and muted people</SectionTitle>
       <Link href="/settings/blocked" className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
         <Ban className="h-5 w-5 text-ab-muted" strokeWidth={1.75} /><span className="flex-1 text-[15px] text-ab-text">Manage blocked and muted accounts</span><ChevronRight className="h-5 w-5 text-ab-muted" />
       </Link>

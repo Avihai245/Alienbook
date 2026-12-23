@@ -29,7 +29,7 @@ export function FollowView() {
 
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <ScreenHeader title="Follow" sub="Beings on Alienbook" back border={!user} />
+      <ScreenHeader title="Follow" sub="People on Alienbook" back border={!user} />
       {user ? (
         <div className="border-b border-ab-line">
           <TabBar label="Follow" active={tab} onPick={(k) => router.replace(k === "requests" ? "/follow?tab=requests" : "/follow", { scroll: false })}
@@ -39,7 +39,7 @@ export function FollowView() {
       {tab === "requests" ? <Requests messageRequests={unread.message_requests} standalone /> : (
         <>
           {list.loading ? <RowsSkeleton rows={8} /> : list.error ? <EmptyState tone="error" title="The signal dropped" body={list.error.message} action="Try again" onAction={load} />
-            : list.items.length === 0 ? <EmptyState title="You're following everyone we'd suggest" body="Search for beings by name or @handle to find more." action="Search" href="/explore?tab=beings" />
+            : list.items.length === 0 ? <EmptyState title="You're following everyone we'd suggest" body="Search for people by name or @handle to find more." action="Search" href="/explore?tab=beings" />
             : list.items.map((p) => <BeingRow key={p.id} being={p} state={states[p.id]} />)}
           {!list.loading ? <TribePicker /> : null}
         </>

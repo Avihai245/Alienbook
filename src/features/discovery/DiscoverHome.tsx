@@ -47,7 +47,7 @@ export function DiscoverHome() {
   const cta = user ? { href: "/feed", label: "Go to my feed" } : { href: "/auth?mode=signup", label: "Join free" };
   const steps = profile ? [
     { title: "Make your profile yours", body: "Add a bio and a picture, or keep your species avatar.", cta: "Edit profile", href: `/profile/${profile.handle}`, done: !!profile.bio && (!!profile.avatar_url || !!profile.species) },
-    { title: "Follow a few beings", body: "Follow three beings and your Following feed comes alive.", cta: "Who to follow", href: "/follow", done: profile.following_count >= 3 },
+    { title: "Follow a few people", body: "Follow three people and your Following feed comes alive.", cta: "Who to follow", href: "/follow", done: profile.following_count >= 3 },
     { title: "Share your first post", body: "Say hello to the network. Giving is how karma begins.", cta: "Write a post", href: "/feed", done: profile.posts_count >= 1 },
     { title: "Reach 4D Awakening", body: `Earn ${LEVELS[1].min} karma by posting, replying and resonating.`, cta: "See your frequency", href: "/karma", done: (freq?.karma ?? 0) >= LEVELS[1].min },
   ] : null;
@@ -99,7 +99,7 @@ export function DiscoverHome() {
       {beings === null || beings.length > 0 ? (
         <section className="border-b border-ab-line py-12">
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 sm:px-8">
-            <div><p className={eyebrow}>Connect</p><h2 className={h2cls}>Beings to follow</h2></div>
+            <div><p className={eyebrow}>Connect</p><h2 className={h2cls}>People to follow</h2></div>
             <Link href="/follow" className="text-[15px] font-bold text-ab-ink hover:underline">See all</Link>
           </div>
           <div className="ab-noscroll mt-6 flex gap-3 overflow-x-auto px-5 pb-1 sm:px-8">
@@ -121,7 +121,7 @@ export function DiscoverHome() {
       {/* Community posts */}
       <section className={section}>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><p className={eyebrow}>The community</p><h2 className={h2cls}>What beings are sharing</h2></div>
+          <div><p className={eyebrow}>The community</p><h2 className={h2cls}>What people are sharing</h2></div>
           <Link href="/explore?tab=latest" className="text-[15px] font-bold text-ab-ink hover:underline">See the latest</Link>
         </div>
         {posts === null ? <div className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="ab-skeleton h-[180px] rounded-2xl" />)}</div>
@@ -132,7 +132,7 @@ export function DiscoverHome() {
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p.author} /></span>
                   <span className="min-w-0">
-                    <span className="flex min-w-0 items-center text-[14px] font-bold text-ab-text"><span className="truncate">{p.author?.display_name ?? "Unknown being"}</span>{p.author?.is_demo ? <DemoTag /> : null}</span>
+                    <span className="flex min-w-0 items-center text-[14px] font-bold text-ab-text"><span className="truncate">{p.author?.display_name ?? "Unknown account"}</span>{p.author?.is_demo ? <DemoTag /> : null}</span>
                     <span className="block truncate text-[12px] text-ab-muted">@{p.author?.handle}</span>
                   </span>
                 </div>
@@ -172,14 +172,14 @@ export function DiscoverHome() {
       {/* Karma */}
       <section className={section}>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><p className={eyebrow}>How it works</p><h2 className={h2cls}>Karma is the engine</h2></div>
-          <Link href="/karma" className="inline-flex h-10 items-center rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]">See your frequency</Link>
+          <div><p className={eyebrow}>How it works</p><h2 className={h2cls}>How karma works</h2></div>
+          <Link href="/karma" className="inline-flex h-10 items-center rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]">See your karma</Link>
         </div>
         <div className="mt-7 grid gap-3 md:grid-cols-3">
           {[
-            { icon: HandHeart, title: "Give", body: "Post, reply and resonate. What you give to others is what builds your karma.", meta: "Posts +4 · Replies +2 · Resonance +1" },
-            { icon: Inbox, title: "Receive", body: "When beings resonate with you, reply to you or follow you, the field answers back.", meta: "Resonance +0.5 · Replies +1 · Followers +2" },
-            { icon: TrendingUp, title: "Rise", body: `Karma lifts your frequency from ${LEVELS[0].dim} ${LEVELS[0].name} to ${LEVELS[LEVELS.length - 1].dim} ${LEVELS[LEVELS.length - 1].name}.`, meta: `${LEVELS.length} levels · ${LEVELS[0].hz} Hz to ${LEVELS[LEVELS.length - 1].hz} Hz` },
+            { icon: HandHeart, title: "Give", body: "Post, reply and like. What you add for others builds your karma.", meta: "Posts +4 · Replies +2 · Likes +1" },
+            { icon: Inbox, title: "Receive", body: "Likes, replies and new followers on what you post add to it as well.", meta: "Likes +0.5 · Replies +1 · Followers +2" },
+            { icon: TrendingUp, title: "Rise", body: `Karma lifts your frequency from ${LEVELS[0].dim} ${LEVELS[0].name} to ${LEVELS[LEVELS.length - 1].dim} ${LEVELS[LEVELS.length - 1].name}.`, meta: `${LEVELS.length} levels` },
           ].map((p) => (
             <div key={p.title} className="rounded-2xl border border-ab-line bg-ab-surf p-5">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ab-accent/15 text-ab-ink"><p.icon className="h-5 w-5" strokeWidth={2} /></span>
@@ -230,7 +230,7 @@ export function DiscoverHome() {
         <h2 className="mx-auto max-w-[680px] text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em] text-ab-text sm:text-[46px]">Raise your energy. Raise the world&apos;s.</h2>
         <div className="mt-7 flex flex-wrap justify-center gap-2.5">
           <Link href={cta.href} className="inline-flex h-12 items-center rounded-full bg-ab-accent px-6 text-[16px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">{cta.label}</Link>
-          <Link href="/explore?tab=beings" className="inline-flex h-12 items-center rounded-full border border-ab-line2 px-6 text-[16px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Find beings</Link>
+          <Link href="/explore?tab=beings" className="inline-flex h-12 items-center rounded-full border border-ab-line2 px-6 text-[16px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Find people</Link>
         </div>
       </section>
     </div>

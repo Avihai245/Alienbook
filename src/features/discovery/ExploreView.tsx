@@ -158,7 +158,7 @@ function FeedList({ kind, tag, media, empty }: { kind: FeedKind; tag?: string; m
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
   return (
     <PostList posts={feed.items} loading={feed.loading} error={feed.error} onRetry={feed.reload} media={media}
-      empty={media ? mediaEmpty(media) : { title: empty, body: "When beings transmit, it shows up here." }}
+      empty={media ? mediaEmpty(media) : { title: empty, body: "When people post, it shows up here." }}
       sentinel={feed.items.length > 0 && !feed.done ? <div ref={sentinel} className="flex justify-center py-8">{feed.loading ? <Spinner size={5} /> : feed.error ? <button onClick={feed.loadMore} className="font-bold text-ab-ink">Couldn&apos;t load more — retry</button> : null}</div> : null} />
   );
 }
@@ -227,7 +227,7 @@ export function TribePicker() {
   return (
     <section className="border-t border-ab-line px-4 py-5">
       <p className="text-[20px] font-extrabold text-ab-text">Browse by tribe</p>
-      <p className="mt-0.5 text-[14px] text-ab-muted">See beings and posts from one lineage.</p>
+      <p className="mt-0.5 text-[14px] text-ab-muted">See people and posts from one lineage.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {TRIBES.filter((t) => t.key !== "all").map((t) => (
           <Link key={t.key} href={`/explore?tribe=${t.key}`} className="inline-flex h-9 items-center gap-2 rounded-full border border-ab-line px-3.5 text-[14px] font-semibold text-ab-text transition-colors hover:border-ab-accent">
@@ -282,10 +282,10 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
           <div>
             <p className="px-4 pb-1 pt-3 text-[20px] font-extrabold text-ab-text">Beings</p>
             <BeingList beings={top} loading={false} error={null} empty={noResults} />
-            {beings.length > 3 ? <Link href={`/explore?q=${encodeURIComponent(q)}&tab=beings${tribe ? `&tribe=${tribe}` : ""}`} className="block border-b border-ab-line px-4 py-3 text-[15px] text-ab-ink hover:bg-ab-text/[0.03]">View all</Link> : null}
+            {beings.length > 3 ? <Link href={`/explore?q=${encodeURIComponent(q)}&tab=people${tribe ? `&tribe=${tribe}` : ""}`} className="block border-b border-ab-line px-4 py-3 text-[15px] text-ab-ink hover:bg-ab-text/[0.03]">View all</Link> : null}
           </div>
         ) : null}
-        {nothing ? <EmptyState {...noResults} /> : <PostList posts={posts} loading={r.loading} error={r.error} empty={{ title: "No posts match", body: "Beings and tags above matched your search." }} />}
+        {nothing ? <EmptyState {...noResults} /> : <PostList posts={posts} loading={r.loading} error={r.error} empty={{ title: "No posts match", body: "People and tags above matched your search." }} />}
       </>
     );
   }
@@ -318,12 +318,12 @@ function TribeTab({ tribe, tab, media }: { tribe: string; tab: Tab; media: "phot
       </div>
       {tab === "beings" ? (
         <>
-          <BeingList beings={beings.list} loading={beings.loading} error={beings.error} onRetry={() => loadBeings(0)} empty={{ title: `No ${sp.name} beings to show`, body: "Beings can choose not to appear in search." }} />
+          <BeingList beings={beings.list} loading={beings.loading} error={beings.error} onRetry={() => loadBeings(0)} empty={{ title: `No ${sp.name} people to show`, body: "People can choose not to appear in search." }} />
           {beings.more ? <button onClick={() => loadBeings(beings.list.length)} disabled={beings.loading} className="w-full py-4 text-[15px] font-semibold text-ab-ink">{beings.loading ? "Loading…" : "Show more"}</button> : null}
         </>
       ) : (
         <PostList posts={posts.items} loading={posts.loading} error={posts.error} onRetry={posts.reload} media={tab === "media" ? media : null}
-          empty={tab === "media" ? mediaEmpty(media) : { title: `No posts from the ${name} yet`, body: "When beings of this lineage transmit, it shows up here." }}
+          empty={tab === "media" ? mediaEmpty(media) : { title: `No posts from the ${name} yet`, body: "When people of this lineage post, it shows up here." }}
           sentinel={posts.items.length > 0 && !posts.done ? <div ref={sentinel} className="flex justify-center py-8">{posts.loading ? <Spinner size={5} /> : null}</div> : null} />
       )}
     </>

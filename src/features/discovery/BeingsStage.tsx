@@ -47,7 +47,7 @@ export function BeingsStage() {
       `}</style>
       <div className="relative z-10 px-5 pt-10 sm:px-8">
         <p className="text-[12px] font-bold uppercase tracking-[0.25em] text-ab-accent">The Gathering</p>
-        <h2 id="gathering-h" className="mt-1 text-[28px] font-extrabold leading-8 tracking-[-0.02em] text-white">Beings moving through Alienbook</h2>
+        <h2 id="gathering-h" className="mt-1 text-[28px] font-extrabold leading-8 tracking-[-0.02em] text-white">People moving through Alienbook</h2>
         <p className="mt-1.5 max-w-[520px] text-[15px] text-white/65">Every figure is a real profile in their lineage form. Tap one to meet them.</p>
       </div>
       <div className="relative h-[340px] sm:h-[380px]">

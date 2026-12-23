@@ -5,7 +5,7 @@ import { CenterSpinner } from "@/components/ui/Spinner";
 
 export const metadata: Metadata = {
   title: "Explore",
-  description: "Search Alienbook for beings, posts, #topics and communities, and see what's happening now.",
+  description: "Search Alienbook for people, posts, #topics and communities, and see what's happening now.",
   alternates: { canonical: "/explore" },
 };
 

@@ -35,7 +35,7 @@ export function CosmicNotes({ postId, authorId }: { postId: string; authorId?: s
     if (body.trim().length < 10) return toast.error("Add a little more context", "At least 10 characters.");
     if (src && !/^https:\/\//.test(src)) return toast.error("Sources must start with https://");
     setBusy(true);
-    try { const n = await rpc<Note>("add_cosmic_note", { _transmission: postId, _kind: kind, _body: body.trim(), _source_url: src || null }); setNotes((x) => [...x, n]); setOpen(false); setBody(""); setSrc(""); toast("Note added — it appears for everyone once beings of different lineages find it helpful"); }
+    try { const n = await rpc<Note>("add_cosmic_note", { _transmission: postId, _kind: kind, _body: body.trim(), _source_url: src || null }); setNotes((x) => [...x, n]); setOpen(false); setBody(""); setSrc(""); toast("Note added — it appears for everyone once people of different lineages find it helpful"); }
     catch (e) { toast.error("Couldn't add note", (e as AppError).message); } finally { setBusy(false); }
   };
 
@@ -47,7 +47,7 @@ export function CosmicNotes({ postId, authorId }: { postId: string; authorId?: s
           <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-ink"><K.icon className="h-4 w-4" />Cosmic Note · {K.label}</p>
           <p dir="auto" className="mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-6 text-ab-text">{n.body}</p>
           {n.source_url ? <a href={n.source_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-ab-ink hover:underline"><ExternalLink className="h-3.5 w-3.5" />Source</a> : null}
-          <p className="mt-2 text-[12px] text-ab-muted">Beings from different lineages found this helpful.</p>
+          <p className="mt-2 text-[12px] text-ab-muted">People from different lineages found this helpful.</p>
         </div>
       ); })}
       {user && pending.length ? (

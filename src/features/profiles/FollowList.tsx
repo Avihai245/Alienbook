@@ -46,7 +46,7 @@ export function FollowList({ handle, kind }: { handle: string; kind: "followers"
         : hidden === "protected" ? <EmptyState title="This list is protected" body={`Only approved followers can see who @${handle} follows and who follows them.`} action="Back to profile" href={`/profile/${handle}`} />
         : hidden === "blocked" ? <EmptyState title="This list isn't available" body={`You can't see @${handle}'s followers or following.`} />
         : hidden === "unavailable" ? <EmptyState title="This list isn't available" body="This account is not active." />
-        : rows.length === 0 ? <EmptyState title={kind === "followers" ? "No followers yet" : "Not following anyone yet"} body={kind === "followers" ? "When someone follows this being, they'll show up here." : "Beings this account follows will show up here."} /> : (
+        : rows.length === 0 ? <EmptyState title={kind === "followers" ? "No followers yet" : "Not following anyone yet"} body={kind === "followers" ? "When someone follows this being, they'll show up here." : "People this account follows will show up here."} /> : (
         <ul>
           {rows.map((r) => (
             <li key={r.id} className="flex items-start gap-3 border-b border-ab-line px-4 py-3">

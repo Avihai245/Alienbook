@@ -94,7 +94,7 @@ export function NotificationsView() {
           {list.error && list.items.length === 0 ? <EmptyState tone="error" title="The signal dropped" body={list.error.message} action="Try again" onAction={list.reload} /> : null}
           {!list.loading && !list.error && list.items.length === 0 ? (
             filter === "mentions"
-              ? <EmptyState title="Nothing to see here — yet" body="When another being mentions you or replies to you, you'll find it here." />
+              ? <EmptyState title="Nothing to see here — yet" body="When another person mentions you or replies to you, you'll find it here." />
               : <EmptyState title="Nothing to see here — yet" body="From likes to follows and replies, this is where all the action happens." />
           ) : null}
           {list.items.length > 0 && !list.done ? (
@@ -158,7 +158,7 @@ export function Requests({ messageRequests, standalone }: { messageRequests: num
     finally { setBusy(null); }
   };
   if (reqs === null) return standalone ? <RowsSkeleton rows={2} /> : null;
-  if (!reqs.length && !messageRequests) return standalone ? <EmptyState title="No pending requests" body="When your account is protected, beings who want to follow you appear here for approval." action="Privacy settings" href="/settings/privacy" /> : null;
+  if (!reqs.length && !messageRequests) return standalone ? <EmptyState title="No pending requests" body="When your account is protected, people who want to follow you appear here for approval." action="Privacy settings" href="/settings/privacy" /> : null;
   return (
     <section aria-label="Requests" className="border-b border-ab-line">
       {reqs.length ? (

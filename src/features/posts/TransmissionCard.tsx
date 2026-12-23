@@ -242,7 +242,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const altOf = (src: string) => (alts[(post.media_urls ?? []).indexOf(src)] ?? "").trim();
 
   return (
-    <article ref={ref} aria-label={`Post by ${a?.display_name ?? "a deleted being"}`} className="relative border-b border-ab-line px-4 pt-3 transition-colors duration-150 hover:bg-ab-text/[0.02]">
+    <article ref={ref} aria-label={`Post by ${a?.display_name ?? "a deleted account"}`} className="relative border-b border-ab-line px-4 pt-3 transition-colors duration-150 hover:bg-ab-text/[0.02]">
       {post.reposted_by ? (
         <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-bold leading-4 text-ab-muted"><Repeat2 className="h-3.5 w-3.5" strokeWidth={2} /><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.reposted_by.display_name} reposted</Link></div>
       ) : null}
@@ -266,7 +266,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
         <div className="min-w-0 max-w-[720px] flex-1 pb-1">
           <header className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
-              {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted being</span>}
+              {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted account</span>}
               {a?.is_demo ? <GuideBadge /> : null}
               {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
               <span className="text-ab-muted" aria-hidden>·</span>

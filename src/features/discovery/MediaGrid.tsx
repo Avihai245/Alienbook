@@ -41,7 +41,7 @@ export function VideoGrid({ posts }: { posts: Post[] }) {
             <Play className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-white/80" aria-hidden />
           </div>
           <Link href={`/post/${p.id}`} className="block px-3 py-2.5">
-            <span className="block truncate text-[14px] font-bold text-ab-text">{p.author?.display_name ?? "Unknown being"} <span className="font-normal text-ab-muted">@{p.author?.handle}</span>{p.author?.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</span>
+            <span className="block truncate text-[14px] font-bold text-ab-text">{p.author?.display_name ?? "Unknown account"} <span className="font-normal text-ab-muted">@{p.author?.handle}</span>{p.author?.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</span>
             {p.content ? <span className="block truncate text-[13px] text-ab-muted">{p.content.slice(0, 90)}</span> : null}
           </Link>
         </div>

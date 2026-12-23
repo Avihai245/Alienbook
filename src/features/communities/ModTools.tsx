@@ -47,7 +47,7 @@ export function ModTools({ c, onChanged, onPending }: { c: CommunityDetail; onCh
       {!q && !err ? <CenterSpinner /> : null}
       {q ? (
         <>
-          <Section title="Join requests" sub={c.visibility === "public" ? "This community is public, so beings join without approval." : "Beings waiting for approval."}>
+          <Section title="Join requests" sub={c.visibility === "public" ? "This community is public, so people join without approval." : "People waiting for approval."}>
             {q.requests.length === 0 ? <p className="px-4 pb-4 text-[14px] text-ab-muted">No pending requests.</p> : (
               <ul>{q.requests.map((r) => r.user ? (
                 <li key={r.user.id} className="border-t border-ab-line">
@@ -74,7 +74,7 @@ export function ModTools({ c, onChanged, onPending }: { c: CommunityDetail; onCh
             )}
           </Section>
 
-          <Section title="Banned" sub="Banned beings can't join, request to join or post here.">
+          <Section title="Banned" sub="Banned people can't join, request to join or post here.">
             {q.bans.length === 0 ? <p className="px-4 pb-4 text-[14px] text-ab-muted">No one is banned.</p> : (
               <ul>{q.bans.map((b) => b.user ? (
                 <li key={b.user.id} className="border-t border-ab-line">

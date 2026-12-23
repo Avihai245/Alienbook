@@ -275,7 +275,7 @@ export function BeamsFeed() {
       {needsSignIn ? (
         <div className="flex h-full flex-col items-center justify-center px-8 text-center">
           <p className="text-[22px] font-extrabold text-white">Beams from people you follow</p>
-          <p className="mt-1 max-w-[320px] text-[14px] leading-5 text-white/70">Sign in to see videos from beings you follow.</p>
+          <p className="mt-1 max-w-[320px] text-[14px] leading-5 text-white/70">Sign in to see videos from people you follow.</p>
           <Link href="/auth?next=/beams" className="mt-5 inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Sign in</Link>
         </div>
       ) : src.error && !items.length ? (

@@ -25,7 +25,7 @@ export function ShareToFriendDialog({ url, onClose }: { url: string; onClose: ()
   return (
     <Modal open onClose={onClose} title="Send to a friend" width={480}>
       <div className="px-4 pb-4">
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search beings" aria-label="Search beings"
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" aria-label="Search people"
           className="h-11 w-full rounded-full border border-ab-line2 bg-transparent px-4 text-[15px] text-ab-text focus:border-ab-accent focus:outline-none" />
         <ul className="mt-2">
           {res.map((b) => (
@@ -34,7 +34,7 @@ export function ShareToFriendDialog({ url, onClose }: { url: string; onClose: ()
               <span className="min-w-0"><span className="block truncate text-[15px] font-bold text-ab-text">{b.display_name}</span><span className="block truncate text-[13px] text-ab-muted">@{b.handle}</span></span>
             </button></li>
           ))}
-          {q && res.length === 0 ? <li className="px-2 py-4 text-[15px] text-ab-muted">No beings found. Guide profiles can’t receive messages.</li> : null}
+          {q && res.length === 0 ? <li className="px-2 py-4 text-[15px] text-ab-muted">No people found. Guide profiles can’t receive messages.</li> : null}
         </ul>
       </div>
     </Modal>

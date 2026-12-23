@@ -59,11 +59,11 @@ export function NewChatDialog({ myId, myHandle, onClose, onStarted }: { myId: st
           <p className="text-[18px] font-extrabold text-ab-text">New chat</p>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><X className="h-5 w-5" strokeWidth={2} /></button>
         </div>
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search beings" aria-label="Search beings"
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" aria-label="Search people"
           className="m-3 h-11 rounded-full border border-ab-line2 bg-transparent px-4 text-[15px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none" />
         <div className="min-h-[120px] flex-1 overflow-y-auto">
           {people === null ? <div className="flex justify-center py-8"><Spinner size={5} /></div> : null}
-          {people && !q.trim() && people.length ? <p className="px-4 pb-1 text-[13px] font-semibold uppercase tracking-wider text-ab-muted">Beings you follow</p> : null}
+          {people && !q.trim() && people.length ? <p className="px-4 pb-1 text-[13px] font-semibold uppercase tracking-wider text-ab-muted">People you follow</p> : null}
           {people?.map((p) => {
             const on = sel?.id === p.id;
             const ready = isUsableKey(keys[p.id]);
@@ -81,7 +81,7 @@ export function NewChatDialog({ myId, myHandle, onClose, onStarted }: { myId: st
           })}
           {people && people.length === 0 ? (
             <p className="px-4 py-4 text-[15px] text-ab-muted">
-              {err ?? (q.trim() ? "No beings found." : "Search for a being to start an encrypted chat.")} Guide profiles can&apos;t receive messages.
+              {err ?? (q.trim() ? "No people found." : "Search for a being to start an encrypted chat.")} Guide profiles can&apos;t receive messages.
             </p>
           ) : null}
         </div>
