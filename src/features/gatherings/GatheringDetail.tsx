@@ -66,7 +66,7 @@ export function GatheringDetail({ id }: { id: string }) {
           {g.has_link ? <div className="flex gap-3"><dt className="sr-only">Join link</dt><Link2 className="h-5 w-5 shrink-0 text-ab-ink" /><dd>{g.link_url ? <a href={g.link_url} target="_blank" rel="noreferrer" className="font-bold text-ab-ink hover:underline">Join link</a> : <span className="text-ab-muted">The join link appears once you&apos;re going.</span>}</dd></div> : null}
           <div className="flex gap-3"><dt className="sr-only">Who</dt><Users className="h-5 w-5 shrink-0 text-ab-ink" /><dd className="text-ab-text">{g.going} going{g.interested ? ` · ${g.interested} interested` : ""}{g.capacity ? ` · ${g.capacity} spots` : ""}</dd></div>
         </dl>
-        {g.description ? <p className="whitespace-pre-wrap break-words text-[16px] leading-7 text-ab-text2">{g.description}</p> : null}
+        {g.description ? <p dir="auto" className="whitespace-pre-wrap break-words text-[16px] leading-7 text-ab-text2">{g.description}</p> : null}
         <section>
           <h2 className="mb-2 text-[13px] font-bold uppercase tracking-[0.14em] text-ab-muted">Host</h2>
           <Link href={`/profile/${g.host.handle}`} className="flex items-center gap-3"><span className="h-11 w-11 overflow-hidden rounded-full"><BeingAvatar being={g.host} /></span><span><span className="block font-bold text-ab-text">{g.host.display_name}{g.host.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</span><span className="text-[13px] text-ab-muted">@{g.host.handle}</span></span></Link>

@@ -139,7 +139,7 @@ export function KarmaView() {
             </ul>
             <p className="mx-4 mb-8 mt-2 flex gap-2 rounded-xl border border-ab-line px-3 py-2.5 text-[13px] leading-[18px] text-ab-muted">
               <Info className="mt-px h-4 w-4 shrink-0 text-ab-ink" />
-              <span>Karma is counted on the server from real activity only. Deleted transmissions stop counting, bookmarks and dissonance never count, and reactions to your own posts never count as received. Lessons, practices and games don&apos;t add karma yet.</span>
+              <span>Karma is counted on the server from real activity only. Deleted transmissions stop counting, bookmarks and dissonance never count, and reactions to your own posts never count as received. Finished lessons and practices count too.</span>
             </p>
           </section>
         </>

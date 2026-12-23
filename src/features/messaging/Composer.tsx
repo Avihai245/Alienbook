@@ -125,7 +125,7 @@ export function Composer({ initialText, disabled, disabledReason, onSend, onTypi
         <input ref={fileRef} type="file" className="hidden" aria-hidden tabIndex={-1} onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" onClick={() => fileRef.current?.click()} disabled={disabled || !!rec} aria-label="Attach a file" className={iconBtn}><Paperclip className="h-5 w-5" strokeWidth={1.75} /></button>
         <button type="button" onClick={() => setPanel((v) => !v)} disabled={disabled || !!rec} aria-label="Emoji" aria-expanded={panel} title="Emoji" className={iconBtn}><Smile className="h-5 w-5" strokeWidth={1.75} /></button>
-        <textarea ref={ta} value={text} rows={1} disabled={disabled || !!rec} placeholder="Encrypted message" aria-label="Encrypted message"
+        <textarea dir="auto" ref={ta} value={text} rows={1} disabled={disabled || !!rec} placeholder="Encrypted message" aria-label="Encrypted message"
           onChange={(e) => { setText(e.target.value.slice(0, 4000)); if (e.target.value) onTyping(); }}
           onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f) { e.preventDefault(); pickFile(f); } }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }}

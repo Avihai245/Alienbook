@@ -37,6 +37,8 @@ function friendly(msg: string) {
 export function AuthScreen() {
   const router = useRouter();
   const params = useSearchParams();
+  // An invite link (/auth?mode=signup&ref=<code>) credits the member who shared it; the signup trigger checks the code.
+  const inviteRef = (params.get("ref") ?? "").trim().slice(0, 40);
   const next = safeNext(params.get("next"));
   const { user, profile, loading } = useAuth();
   useTheme(); // applies the saved theme; the switch itself lives inside the app
@@ -87,7 +89,7 @@ export function AuthScreen() {
       if (!agree) return setError("Please accept the Terms, Privacy Policy and Community Guidelines.");
       setBusy(true);
       try { if (!(await isHandleAvailable(h))) { setBusy(false); return setError(`@${h} is taken. Try another.`); } } catch { /* the database also enforces uniqueness */ }
-      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: h, display_name: fullName.trim(), birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString() }, emailRedirectTo: redirectTo } });
+      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: h, display_name: fullName.trim(), birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString(), ...(inviteRef ? { ref: inviteRef } : {}) }, emailRedirectTo: redirectTo } });
       setBusy(false);
       if (error) return setError(friendly(error.message));
       try { localStorage.setItem("alienbook_last_email", email.trim()); } catch { /* ignore */ }

@@ -262,7 +262,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
               <img key={slide.media} src={slide.media} alt={slide.alt || `Photo by ${a.display_name}`} draggable={false} onError={() => setMediaError(true)} className="h-full w-full object-contain" />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(120%_90%_at_20%_10%,#3a1d6e_0%,#141a3a_55%,#0b0b12_100%)] px-8">
-                <p className="max-h-[70%] overflow-hidden whitespace-pre-wrap break-words text-center text-[24px] font-bold leading-8 text-white">{post.content}</p>
+                <p dir="auto" className="max-h-[70%] overflow-hidden whitespace-pre-wrap break-words text-center text-[24px] font-bold leading-8 text-white">{post.content}</p>
               </div>
             )}
           </div>
@@ -309,7 +309,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
 
           {/* caption + actions */}
           <div className="relative z-10 mt-auto px-3 pb-3">
-            {slide.media && post.content ? <p className="mb-3 line-clamp-4 whitespace-pre-wrap break-words px-1 text-[15px] leading-5 text-white [text-shadow:0_1px_8px_rgba(0,0,0,.9)]">{post.content}</p> : null}
+            {slide.media && post.content ? <p dir="auto" className="mb-3 line-clamp-4 whitespace-pre-wrap break-words px-1 text-[15px] leading-5 text-white [text-shadow:0_1px_8px_rgba(0,0,0,.9)]">{post.content}</p> : null}
             {mine ? (
               <div className="flex items-center gap-2">
                 <button onClick={() => setOverlay("viewers")} aria-haspopup="dialog" className="flex h-11 min-w-0 items-center gap-2 rounded-full bg-white/15 px-4 text-[14px] font-bold text-white hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" data-testid="story-seen-by">

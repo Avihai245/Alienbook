@@ -303,7 +303,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           ) : (
             <>
               {post.content ? (
-                <p onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className="mt-0.5 cursor-pointer whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">
+                <p dir="auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className="mt-0.5 cursor-pointer whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">
                   {segments(post.content).map((s, i) =>
                     s.kind === "text" ? <span key={i}>{s.text}</span>
                     : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className={textLink}>{s.text}</Link>

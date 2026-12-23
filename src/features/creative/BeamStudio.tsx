@@ -399,7 +399,7 @@ export function BeamStudio() {
                 {tab === "captions" ? (
                   <>
                     <label className="block"><span className="sr-only">Script</span>
-                      <textarea value={script} onChange={(e) => setScript(e.target.value)} rows={3} placeholder="Paste or type your script. Captions are timed across your clip." className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" /></label>
+                      <textarea dir="auto" value={script} onChange={(e) => setScript(e.target.value)} rows={3} placeholder="Paste or type your script. Captions are timed across your clip." className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" /></label>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <button onClick={() => {
                         const words = script.trim().split(/\s+/).filter(Boolean); if (!words.length) return setErr("Paste your script first.");
@@ -461,7 +461,7 @@ export function BeamStudio() {
                 {tab === "post" ? (
                   <>
                     <label className="block"><span className="sr-only">Caption</span>
-                      <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 300))} rows={3} placeholder="Write a caption. Add #tags to be found." className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" /></label>
+                      <textarea dir="auto" value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 300))} rows={3} placeholder="Write a caption. Add #tags to be found." className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" /></label>
                     <p className="mt-1 text-right text-[12px] tabular-nums text-ab-muted">{300 - caption.length}</p>
                     <p className="text-[13px] font-semibold text-ab-text">Audience</p>
                     <div className="mt-1 flex flex-wrap gap-2">{([["public", "Everyone"], ["followers", "Followers"]] as [Visibility, string][]).map(([k, l]) => <button key={k} aria-pressed={audience === k} onClick={() => setAudience(k)} className={chip(audience === k)}>{l}</button>)}</div>

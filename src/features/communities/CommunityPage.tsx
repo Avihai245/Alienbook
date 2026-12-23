@@ -125,7 +125,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
         <div className="relative px-5 pb-6 pt-16">
           <CommunityBadge name={c.name} accent={c.accent} avatarUrl={c.avatar_url} size={64} className="mb-3 rounded-2xl" />
           <h1 className="text-[32px] font-extrabold leading-9 tracking-[-0.025em] text-white @xl:text-[40px] @xl:leading-[44px]">{c.name}</h1>
-          {c.description ? <p className="mt-2 max-w-[520px] whitespace-pre-line text-[15px] leading-6 text-white/80">{c.description}</p> : null}
+          {c.description ? <p dir="auto" className="mt-2 max-w-[520px] whitespace-pre-line text-[15px] leading-6 text-white/80">{c.description}</p> : null}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {c.topic ? <span className="rounded-full border border-white/25 px-2.5 py-0.5 text-[12px] font-semibold text-white/85">{c.topic}</span> : null}
             {c.visibility !== "public" ? <span className="flex items-center gap-1 rounded-full border border-white/25 px-2.5 py-0.5 text-[12px] font-semibold text-white/85"><Lock className="h-3 w-3" />{c.visibility === "private" ? "Private" : "Approval to join"}</span> : null}
@@ -273,7 +273,7 @@ function AboutCards({ c, hideMembers }: { c: CommunityDetail; members: Member[] 
       {!hideMembers ? (
         <div className="rounded-2xl border border-ab-line p-4">
           <p className="text-[16px] font-extrabold text-ab-text">About</p>
-          {c.description ? <p className="mt-2 whitespace-pre-line text-[14px] leading-5 text-ab-text2">{c.description}</p> : null}
+          {c.description ? <p dir="auto" className="mt-2 whitespace-pre-line text-[14px] leading-5 text-ab-text2">{c.description}</p> : null}
           <p className="mt-2 text-[13px] text-ab-muted">Created {new Date(c.created_at).toLocaleDateString("en-US", { month: "long", year: "numeric" })} · {pluralize(c.member_count, "member")} · {pluralize(c.mod_count, "moderator")}</p>
         </div>
       ) : null}

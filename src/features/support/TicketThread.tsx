@@ -123,7 +123,7 @@ export function TicketThread({ id }: { id: string }) {
                 <label htmlFor={`${ids}-reply`} className="mb-1 block text-[14px] font-bold text-ab-text">
                   {data.can.reply ? "Your reply" : "Still need help? Tell us what's left and we'll reopen this request"}
                 </label>
-                <textarea id={`${ids}-reply`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} rows={3} maxLength={5000} aria-describedby={`${ids}-reply-h`}
+                <textarea dir="auto" id={`${ids}-reply`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} rows={3} maxLength={5000} aria-describedby={`${ids}-reply-h`}
                   placeholder={data.can.reply ? "Write a message to support" : "What still needs attention?"} className={`${fieldCls} min-h-[96px] resize-y`} />
                 <p id={`${ids}-reply-h`} className="mt-1 text-[13px] leading-[18px] text-ab-muted">
                   Plain text. Ctrl/⌘ + Enter sends.{!data.can.reply && t.reopen_until ? ` You can reopen this request until ${fullDateTime(t.reopen_until)}.` : ""}
@@ -175,7 +175,7 @@ function Rating({ current, comment, busy, onRate }: { current: number | null; co
         <>
           <p className="mt-1 text-[13px] text-ab-muted" aria-live="polite">{labels[value - 1]}</p>
           <label htmlFor={`${ids}-c`} className="mb-1 mt-3 block text-[14px] font-bold text-ab-text">Anything to add? <span className="font-normal text-ab-muted">(optional)</span></label>
-          <textarea id={`${ids}-c`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className={`${fieldCls} resize-y`} />
+          <textarea dir="auto" id={`${ids}-c`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className={`${fieldCls} resize-y`} />
           <button onClick={() => void onRate(value, note.trim() || null)} disabled={busy || !dirty} className={`${ghostBtn} mt-3`}>{current ? "Update rating" : "Send rating"}</button>
         </>
       ) : null}

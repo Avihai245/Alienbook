@@ -36,3 +36,15 @@ test("isChunkError recognises stale-build chunk failures only", () => {
   assert.ok(!isChunkError(new Error("crypto.randomUUID is not a function")));
   assert.ok(!isChunkError(undefined));
 });
+
+test("every unlaunched route answers 404 in the middleware", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { NOT_LAUNCHED } = await import("@/components/shell/nav");
+  const mw = readFileSync(new URL("../../src/middleware.ts", import.meta.url), "utf8");
+  for (const r of NOT_LAUNCHED) assert.ok(mw.includes(`"${r}/:path*"`), `${r} is not gated`);
+});
+
+test("a missing module factory after a deploy counts as a stale build", () => {
+  assert.equal(isChunkError({ name: "TypeError", message: "e[o] is not a function" }), true);
+  assert.equal(isChunkError({ name: "TypeError", message: "post.map is not a function" }), false);
+});

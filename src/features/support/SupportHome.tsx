@@ -213,7 +213,7 @@ function ContactForm() {
       </div>
       <div>
         <label htmlFor={`${ids}-body`} className="mb-1 block text-[14px] font-bold text-ab-text">What happened?</label>
-        <textarea id={`${ids}-body`} value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} required rows={6} aria-describedby={`${ids}-body-h`}
+        <textarea dir="auto" id={`${ids}-body`} value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} required rows={6} aria-describedby={`${ids}-body-h`}
           placeholder="What you were doing, what you expected and what happened instead" className={`${fieldCls} min-h-[140px] resize-y`} />
         <p id={`${ids}-body-h`} className="mt-1 flex justify-between gap-3 text-[13px] leading-[18px] text-ab-muted">
           <span>Plain text. Never include your password or a sign-in code — support will not ask for them.</span><span className="shrink-0 tabular-nums">{body.length}/5000</span>

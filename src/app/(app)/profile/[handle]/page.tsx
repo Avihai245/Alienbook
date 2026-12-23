@@ -24,7 +24,7 @@ export default async function ProfilePage({ params }: Props) {
   const { handle } = await params;
   const h = decodeURIComponent(handle).replace(/^@/, "");
   const p = await publicProfile(h);
-  const ld = p && !p.is_protected ? { "@context": "https://schema.org", "@type": "ProfilePage", mainEntity: { "@type": "Person", name: p.display_name, alternateName: "@" + p.handle, description: p.bio ?? undefined, url: `${env.siteUrl}/profile/${p.handle}`,
+  const ld = p && !p.is_protected ? { "@context": "https://schema.org", "@type": "ProfilePage", mainEntity: { "@type": p.is_demo ? "Organization" : "Person", name: p.display_name, alternateName: "@" + p.handle, description: p.bio ?? undefined, url: `${env.siteUrl}/profile/${p.handle}`,
     interactionStatistic: [{ "@type": "InteractionCounter", interactionType: "https://schema.org/FollowAction", userInteractionCount: p.followers_count }] } } : null;
   return (<>{ld ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} /> : null}<ProfileScreen handle={h} /></>);
 }
