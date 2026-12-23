@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase/client";
 import { env } from "@/lib/env";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
+import { SECTION } from "./sections";
 import { formatRelative } from "@/lib/format";
 
 type Item = { id: string; url: string; title: string; source: string; topic: "disclosure" | "space" | "frontier"; published_at: string; fetched_at: string };
@@ -63,7 +64,7 @@ export function Wire({ compact }: { compact?: boolean }) {
       <ol className={`mt-3 ${compact ? "space-y-3" : "grid gap-3 md:grid-cols-2"}`}>
         {items === null ? [0, 1, 2].map((k) => <li key={k} className="ab-skeleton h-16 rounded-xl" />) : list.map((i, n) => (
           <li key={i.id} className={compact ? "" : "rounded-2xl border border-ab-line p-4"}>
-            <p className="text-[12px] text-ab-muted">{compact ? `${n + 1} · ` : ""}{i.source} · {formatRelative(i.published_at)}</p>
+            <p className="text-[12px] text-ab-muted">{compact ? `${n + 1} · ` : ""}{SECTION[i.topic] ?? "Newsroom"} · {formatRelative(i.published_at)}</p>
             <Link href={`/wire/${i.id}`} className={`mt-0.5 block font-bold text-ab-text hover:underline ${compact ? "line-clamp-2 text-[14px] leading-5" : "text-[16px] leading-6"}`}>{i.title}</Link>
             {!compact && sums[`wire:${i.id}`] ? <p className="mt-1 line-clamp-3 text-[14px] leading-5 text-ab-muted">{sums[`wire:${i.id}`]}</p> : null}
             <div className="mt-1.5 flex items-center gap-3">

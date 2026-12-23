@@ -26,7 +26,7 @@ export default async function WireIndex() {
           {items.map((b) => (
             <li key={b.ref} className="border-b border-ab-line">
               <Link href={`/wire/${b.ref.slice(5)}`} className="block px-5 py-4 transition-colors hover:bg-ab-text/[0.02]">
-                <p className="text-[12px] text-ab-muted">{day(b.created_at)}{b.source_name ? ` · via ${b.source_name}` : ""}</p>
+                <p className="text-[12px] text-ab-muted">Alienbook Newsroom · {day(b.created_at)}</p>
                 <h2 className="mt-1 text-[17px] font-bold leading-[22px] text-ab-text">{b.title}</h2>
                 {b.summary ? <p className="mt-1 line-clamp-2 text-[15px] leading-5 text-ab-muted">{b.summary}</p> : null}
               </Link>
