@@ -95,8 +95,6 @@ export function FeedView({ initial }: { initial?: Post[] }) {
                     </button>
                   ))}
                 </div>
-                  </div>
-                ) : null}
               </div>
             </div>
 
