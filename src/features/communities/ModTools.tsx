@@ -117,7 +117,7 @@ function RulesEditor({ c, onChanged }: { c: CommunityDetail; onChanged: () => vo
   const form = (
     <div className="space-y-2 px-4 pb-4 pt-2">
       <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Rule, e.g. Be kind and respectful" aria-label="Rule title" className={input} autoFocus />
-      <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={600} rows={2} placeholder="Details (optional)" aria-label="Rule details"
+      <textarea dir="auto" value={body} onChange={(e) => setBody(e.target.value)} maxLength={600} rows={2} placeholder="Details (optional)" aria-label="Rule details"
         className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[14px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
       <div className="flex justify-end gap-2">
         <button onClick={() => setEditing(null)} className={`${pill} text-ab-muted hover:text-ab-text`}>Cancel</button>
@@ -229,7 +229,7 @@ function SettingsForm({ c, onChanged }: { c: CommunityDetail; onChanged: () => v
         <div><label className="mb-1.5 block text-[13px] font-semibold text-ab-text" htmlFor="cs-name">Name</label>
           <input id="cs-name" value={f.name} maxLength={60} onChange={(e) => setF({ ...f, name: e.target.value })} className={input} /></div>
         <div><label className="mb-1.5 block text-[13px] font-semibold text-ab-text" htmlFor="cs-desc">Description</label>
-          <textarea id="cs-desc" value={f.description} maxLength={1000} rows={3} onChange={(e) => setF({ ...f, description: e.target.value })}
+          <textarea dir="auto" id="cs-desc" value={f.description} maxLength={1000} rows={3} onChange={(e) => setF({ ...f, description: e.target.value })}
             className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none focus:border-ab-accent" /></div>
         <div><label className="mb-1.5 block text-[13px] font-semibold text-ab-text" htmlFor="cs-topic">Topic</label>
           <input id="cs-topic" value={f.topic} maxLength={40} onChange={(e) => setF({ ...f, topic: e.target.value })} className={input} /></div>

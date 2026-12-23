@@ -257,7 +257,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
         <div className="mt-12 rounded-2xl border border-ab-line p-5">
           <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ab-muted">Integration</p>
           <label htmlFor="reflection" className="mt-2 block text-[17px] font-bold text-ab-text">What shifted in you while reading?</label>
-          <textarea id="reflection" value={reflection} onChange={(e) => setReflection(e.target.value.slice(0, 600))} rows={3} disabled={done}
+          <textarea dir="auto" id="reflection" value={reflection} onChange={(e) => setReflection(e.target.value.slice(0, 600))} rows={3} disabled={done}
             placeholder={done ? "You've completed this lesson." : `Write a reflection (optional). When you complete the lesson it opens in the composer${cm?.viewer.role ? ` for ${cm.name}` : ""}, so you can review it before sharing.`}
             className="mt-3 w-full resize-none rounded-lg border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none disabled:opacity-60" />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

@@ -85,7 +85,7 @@ export function EditProfileDialog({ profile, onClose, onSaved }: { profile: Prof
         <div className="mt-4 space-y-4 pb-4">
           <Labeled label="Name" count={name.length} max={50}><input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} className={field} /></Labeled>
           <Labeled label="Username"><input value={handle} maxLength={20} onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} className={field} /></Labeled>
-          <Labeled label="Bio" count={bio.length} max={280}><textarea value={bio} maxLength={280} rows={3} onChange={(e) => setBio(e.target.value)} className={`${field} resize-none`} /></Labeled>
+          <Labeled label="Bio" count={bio.length} max={280}><textarea dir="auto" value={bio} maxLength={280} rows={3} onChange={(e) => setBio(e.target.value)} className={`${field} resize-none`} /></Labeled>
           <Labeled label="Mission" count={mission.length} max={120}><input value={mission} maxLength={120} onChange={(e) => setMission(e.target.value)} className={field} /></Labeled>
           <Labeled label="Location" count={location.length} max={40}><input value={location} maxLength={40} onChange={(e) => setLocation(e.target.value)} className={field} /></Labeled>
           <Labeled label="Website"><input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" className={field} /></Labeled>

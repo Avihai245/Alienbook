@@ -62,7 +62,7 @@ export function useJoin(c: { id: string; name: string; visibility: Visibility },
         <div className="px-4 pb-4">
           <p className="text-[15px] leading-5 text-ab-muted">{c.visibility === "private" ? "This community is private. " : ""}The moderators of {c.name} approve new members. Add a short note if you like.</p>
           <label className="mt-4 block text-[13px] font-semibold text-ab-text" htmlFor="join-note">Note to the moderators (optional)</label>
-          <textarea id="join-note" value={message} maxLength={500} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder="Why would you like to join?"
+          <textarea dir="auto" id="join-note" value={message} maxLength={500} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder="Why would you like to join?"
             className="mt-1.5 w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
           <p className="mt-1 text-right text-[12px] text-ab-muted">{message.length}/500</p>
         </div>

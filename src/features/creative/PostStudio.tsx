@@ -260,7 +260,7 @@ export function PostStudio() {
 
             <div className={`${items.length ? "mt-4" : ""} space-y-3 rounded-2xl border border-ab-line p-4`}>
               <label className="block"><span className="sr-only">Caption</span>
-                <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 2200))} rows={4} placeholder="Write a caption" className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
+                <textarea dir="auto" value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 2200))} rows={4} placeholder="Write a caption" className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
               </label>
               <div className="flex items-center justify-between gap-2">
                 <div className="ab-noscroll flex gap-1 overflow-x-auto">{EMOJIS.map((e) => <button key={e} aria-label={`Add ${e}`} onClick={() => setCaption((c) => (c + e).slice(0, 2200))} className="h-9 w-9 shrink-0 rounded-lg text-[20px] hover:bg-ab-text/[0.08]">{e}</button>)}</div>

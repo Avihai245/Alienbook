@@ -28,7 +28,7 @@ export function EditPostDialog({ post, onClose, onSaved }: { post: Post; onClose
       </div>
     }>
       <div className="px-4 pb-4">
-        <textarea autoFocus aria-label="Transmission text" value={text} onChange={(e) => setText(e.target.value)} rows={6}
+        <textarea dir="auto" autoFocus aria-label="Transmission text" value={text} onChange={(e) => setText(e.target.value)} rows={6}
           className="w-full resize-none bg-transparent py-2 text-[20px] leading-7 text-ab-text focus:outline-none" />
         <p className="text-[13px] text-ab-muted">Edits are shown as “Edited” and the previous version is kept for moderation. You can edit within 24 hours of posting.</p>
       </div>

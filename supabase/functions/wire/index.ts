@@ -1,7 +1,8 @@
 // wire — keeps public.wire_items fresh with headlines from a fixed list of public RSS feeds (disclosure, space,
 // frontier science). Stores only the title, link, source name and date; readers open the original article.
 // Self-throttled: does nothing if the last fetch was under 20 minutes ago, so any client may nudge it safely.
-// The feed list is fixed here (no caller-supplied URLs). Items older than 21 days are removed.
+// The feed list is fixed here (no caller-supplied URLs). Headlines with a finished article are kept for good; the
+// rest are pruned after 21 days by the alienbook-wire-prune cron job.
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://alienbook.io,https://www.alienbook.io,http://localhost:3000").split(",").map((s) => s.trim());
@@ -78,6 +79,5 @@ Deno.serve(async (req) => {
   if (rows.length) await sb("/rest/v1/wire_items?on_conflict=url", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows) });
   // Mark the check even when nothing new arrived, so the throttle holds.
   await sb(`/rest/v1/wire_items?published_at=gte.${new Date(Date.now() - 3 * 86_400_000).toISOString()}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ fetched_at: new Date().toISOString() }) });
-  await sb(`/rest/v1/wire_items?published_at=lt.${new Date(Date.now() - 21 * 86_400_000).toISOString()}`, { method: "DELETE" });
   return new Response(JSON.stringify({ added: rows.length }), { status: 200, headers });
 });

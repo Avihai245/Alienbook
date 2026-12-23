@@ -10,7 +10,8 @@ frontend:
         - node -v && npm -v
         # Values from the Amplify console (if any) for the build and the SSR runtime; they override .env.production.
         - env | grep -E '^NEXT_PUBLIC_' > .env.production.local || true
-        # Canonical site URL: the console value, else this branch's Amplify domain (https://<branch>.<app-id>.amplifyapp.com).
+        # Canonical site URL: the console value; on main, https://alienbook.io; else this branch's Amplify domain.
+        - if ! grep -q '^NEXT_PUBLIC_SITE_URL=' .env.production.local && [ "${AWS_BRANCH:-}" = "main" ]; then echo "NEXT_PUBLIC_SITE_URL=https://alienbook.io" >> .env.production.local; fi
         - if ! grep -q '^NEXT_PUBLIC_SITE_URL=' .env.production.local && [ -n "${AWS_APP_ID:-}" ] && [ -n "${AWS_BRANCH:-}" ]; then echo "NEXT_PUBLIC_SITE_URL=https://$(echo "$AWS_BRANCH" | tr '/_' '--').$AWS_APP_ID.amplifyapp.com" >> .env.production.local; fi
         # Stops the build if the configuration is missing, not https, or a secret key was pasted anywhere.
         - bash scripts/amplify-check-env.sh

@@ -301,7 +301,7 @@ export function BeingStudio() {
               <button onClick={download} disabled={!!busy || !cfg || (mode === "video" && !clip)} className="flex h-11 items-center justify-center gap-1.5 rounded-full border border-ab-line2 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06] disabled:opacity-50"><Download className="h-4 w-4" strokeWidth={2} />Download</button>
             </div>
             <label className="mt-3 block"><span className="sr-only">Caption</span>
-              <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 2200))} rows={2} placeholder="Add a caption (optional)" className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
+              <textarea dir="auto" value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 2200))} rows={2} placeholder="Add a caption (optional)" className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
             </label>
           </div>
           <div className="min-w-0 rounded-2xl border border-ab-line p-4">

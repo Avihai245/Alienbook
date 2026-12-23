@@ -82,7 +82,7 @@ export function AliScreen() {
   return (
     <main className="flex min-h-screen flex-col border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 flex min-h-[53px] items-center justify-between border-b border-ab-line bg-ab-bg/80 px-4 py-2 backdrop-blur-xl md:top-0">
-        <div className="flex items-center gap-2.5"><AliGlyph size={38} /><div><h1 className="text-[18px] font-bold leading-5 text-ab-text">Ali</h1><p className="text-[12px] text-ab-muted">{live ? "Your cosmic guide · AI" : "Your Alienbook assistant"}</p></div></div>
+        <div className="flex items-center gap-2.5"><AliGlyph size={38} /><div><h1 className="text-[18px] font-bold leading-5 text-ab-text">Ali</h1><p className="text-[12px] text-ab-muted">{live ? "AI assistant · can be wrong" : "AI assistant"}</p></div></div>
         {msgs.length ? <button onClick={() => setConfirm(true)} className="flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><SquarePen className="h-4 w-4" strokeWidth={2} /><span className="hidden sm:inline">New chat</span></button> : null}
       </div>
 
@@ -94,7 +94,7 @@ export function AliScreen() {
               <span className="relative flex h-28 w-28 items-center justify-center"><AliGlyph size={104} /></span>
             </div>
             <h2 className="mt-5 text-[30px] font-extrabold tracking-[-0.02em] text-ab-text">What&apos;s on your frequency?</h2>
-            <p className="mt-1.5 max-w-[460px] text-[15px] leading-6 text-ab-text2">Ask Ali to draft a post, explain a lesson, guide a practice or just talk. Ali loves lore and always tells you what&apos;s tradition and what&apos;s proven.</p>
+            <p className="mt-1.5 max-w-[460px] text-[15px] leading-6 text-ab-text2">Ask Ali to draft a post, explain a lesson or guide a practice. Ali is an AI: it tries to separate tradition from evidence, but it can be wrong, so check the sources.</p>
             {flag === false ? <p role="status" className="mt-5 rounded-2xl border border-ab-line bg-ab-surf px-4 py-3 text-[14px] text-ab-muted">Ali is switched off right now. Nothing you type is sent.</p> : null}
             {!user ? <Link href="/auth?next=/ali" className="mt-5 inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent">Sign in to talk with Ali</Link> : null}
             <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">

@@ -10,7 +10,12 @@ import { NextResponse, type NextRequest } from "next/server";
 // The `ab_staff` cookie is written by <StaffPass /> for signed-in staff only: Path=/admin,
 // SameSite=Strict, Secure on https, short Max-Age. It holds the caller's own Supabase access token
 // (the same one the browser already keeps for API calls). The token is never logged here.
-export const config = { matcher: ["/admin", "/admin/:path*"] };
+//
+// Features that have not launched (NOT_LAUNCHED in src/components/shell/nav.ts) answer 404 to everyone, so a direct
+// link can never reach a half-built page or a paid tool.
+export const config = {
+  matcher: ["/admin", "/admin/:path*", "/membership/:path*", "/creator/:path*", "/creators/:path*", "/business/:path*", "/ads/:path*", "/shop/:path*", "/dating/:path*", "/spaces/:path*", "/calls/:path*", "/avatar/:path*", "/reading/:path*"],
+};
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
@@ -49,6 +54,8 @@ async function isStaff(token: string): Promise<boolean> {
 }
 
 export async function middleware(req: NextRequest) {
+  const path = req.nextUrl.pathname;
+  if (path !== "/admin" && !path.startsWith("/admin/")) return notFound(req);
   const token = req.cookies.get("ab_staff")?.value ?? "";
   if (!JWT.test(token) || token.length > 4096) return notFound(req);
   if (!(await isStaff(token))) return notFound(req);

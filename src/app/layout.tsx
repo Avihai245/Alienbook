@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* Root App Router layout: this stylesheet loads on every page (the rule targets pages/_document). */}
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Saira:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
       </head>
       <body>
         <div aria-hidden className="pointer-events-none fixed inset-0 z-0 bg-ab-bg" />

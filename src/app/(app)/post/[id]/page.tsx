@@ -31,7 +31,7 @@ export default async function PostPage({ params }: Props) {
   const ld = post && post.visibility === "public" && !post.deleted ? {
     "@context": "https://schema.org", "@type": "SocialMediaPosting", headline: excerpt(post.content, 110), articleBody: post.content,
     datePublished: post.created_at, dateModified: post.edited_at ?? post.created_at, url: `${env.siteUrl}/post/${post.id}`,
-    author: post.author ? { "@type": "Person", name: post.author.display_name, alternateName: "@" + post.author.handle, url: `${env.siteUrl}/profile/${post.author.handle}` } : undefined,
+    author: post.author ? { "@type": post.author.is_demo ? "Organization" : "Person", name: post.author.display_name, alternateName: "@" + post.author.handle, url: `${env.siteUrl}/profile/${post.author.handle}` } : undefined,
     interactionStatistic: [
       { "@type": "InteractionCounter", interactionType: "https://schema.org/LikeAction", userInteractionCount: post.counts.resonate },
       { "@type": "InteractionCounter", interactionType: "https://schema.org/ShareAction", userInteractionCount: post.counts.transmit },
