@@ -52,7 +52,7 @@ export function MoreView() {
         <h2 id="about-h" className="text-[20px] font-extrabold text-ab-text">About Alienbook</h2>
         <p className="mt-1.5 max-w-[560px] text-[15px] leading-[22px] text-ab-muted">
           Alienbook is a place to learn and talk about what is documented, what is claimed and what is still open: disclosure, ancient records and the inner work of attention. Every article cites its sources.
-          Profiles marked <b className="font-semibold text-ab-text">Guide</b> are automated and are not real people.
+          Profiles with the lime Alienbook badge are Guides: automated accounts run by Alienbook, not real people.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
           {LEGAL_DOCS.map((d) => (

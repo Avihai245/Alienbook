@@ -23,6 +23,7 @@ import type { AppError } from "@/lib/errors";
 import type { Post, ReactionType } from "@/lib/types";
 import { useKnowledge, type Knowledge } from "@/features/learn/knowledge";
 import { KnowledgeReel } from "@/features/learn/KnowledgeReel";
+import { GuideBadge } from "@/components/ui/GuideBadge";
 
 const viewed = new Set<string>();
 
@@ -168,7 +169,7 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
           <div className="flex items-center gap-2.5">
             <Link href={a ? `/profile/${a.handle}` : "#"} className="block h-8 w-8 shrink-0 overflow-hidden rounded-full ring-2" style={{ ["--tw-ring-color" as string]: color }} aria-label={a ? `@${a.handle}` : "Author"}><BeingAvatar being={a} /></Link>
             <Link href={a ? `/profile/${a.handle}` : "#"} className="min-w-0 truncate text-[14px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">{a?.handle ?? "unknown"}</Link>
-            {a?.is_demo ? <span className="shrink-0 rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">Guide</span> : null}
+            {a?.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}
             {showFollow && a && !isMe ? (
               <button onClick={follow} disabled={followed} className="shrink-0 rounded-lg border border-white/70 px-2.5 py-1 text-[13px] font-semibold text-white backdrop-blur-sm transition-colors enabled:hover:bg-white/15 disabled:border-white/30 disabled:text-white/60">{followed ? "Following" : "Follow"}</button>
             ) : null}

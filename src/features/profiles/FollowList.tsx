@@ -11,6 +11,7 @@ import { emitFollowChanged } from "@/features/posts/events";
 import { toast } from "@/components/ui/toast";
 import { toAppError, type AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
+import { GuideBadge } from "@/components/ui/GuideBadge";
 
 type Row = Profile & { viewer_following: boolean };
 
@@ -51,7 +52,7 @@ export function FollowList({ handle, kind }: { handle: string; kind: "followers"
             <li key={r.id} className="flex items-start gap-3 border-b border-ab-line px-4 py-3">
               <Link href={`/profile/${r.handle}`} aria-label={`@${r.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><BeingAvatar being={r} /></Link>
               <Link href={`/profile/${r.handle}`} className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-bold text-ab-text">{r.display_name}{r.is_demo ? <span className="ml-1 rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">Guide</span> : null}</p>
+                <p className="truncate text-[15px] font-bold text-ab-text">{r.display_name}{r.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</p>
                 <p className="truncate text-[15px] text-ab-muted">@{r.handle}</p>
                 {r.bio ? <p className="mt-1 line-clamp-2 text-[15px] text-ab-text">{r.bio}</p> : null}
               </Link>

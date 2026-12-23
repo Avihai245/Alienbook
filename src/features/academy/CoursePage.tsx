@@ -23,6 +23,7 @@ import { downloadCodex } from "./codex";
 import { leaveCourse, startCourse } from "./api";
 import { useAcademy, type Course } from "./useAcademy";
 import { CourseArt } from "./ui";
+import { GuideBadge } from "@/components/ui/GuideBadge";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -117,7 +118,7 @@ function CourseView({ c, onPatch }: { c: Course; onPatch: Patch }) {
           <h1 className="mt-1 text-[34px] font-extrabold leading-[38px] tracking-[-0.03em] text-white">{c.title}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[14px] text-white/70">
             {c.holder ? <>Guided by <Link href={`/profile/${c.holder.handle}`} className="inline-flex items-center gap-1.5 font-semibold text-white hover:underline"><span className="inline-block h-5 w-5 overflow-hidden rounded-full"><BeingAvatar being={c.holder} /></span>@{c.holder.handle}</Link>
-              {c.holder.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="inline-flex items-center gap-0.5 rounded bg-white/15 px-1.5 text-[11px] font-bold leading-4 text-white/80">Guide</span> : null}</> : null}
+              {c.holder.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</> : null}
             {c.learners > 0 ? <span>· {c.learners.toLocaleString("en-US")} {c.learners === 1 ? "learner" : "learners"}</span> : null}
           </div>
         </div>

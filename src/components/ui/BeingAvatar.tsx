@@ -1,5 +1,6 @@
 "use client";
 import { memo } from "react";
+import { LineagePhoto } from "@/features/species/LineagePhoto";
 
 type Being = { handle?: string | null; species?: string | null; aura_color?: string | null; avatar_url?: string | null; display_name?: string | null; is_demo?: boolean | null } | null | undefined;
 
@@ -12,27 +13,22 @@ export function initialsOf(being: Being): string {
   return two.toUpperCase();
 }
 
-/** Alienbook's own mark, used as the picture of every Guide account so automated profiles never pass for people. */
-function GuideMark() {
+/** A Guide's picture: its own species portrait, or the lineage photo, inside a thin lime ring that marks Alienbook's accounts. */
+function GuidePortrait({ being }: { being: NonNullable<Being> }) {
   return (
-    <div className="flex h-full w-full items-center justify-center rounded-full bg-[#0b1018] ring-1 ring-inset ring-white/10" title="Guide account run by Alienbook">
-      <svg viewBox="0 0 64 64" className="h-[62%] w-[62%]" aria-hidden>
-        <circle cx="30" cy="28" r="25" fill="#d3f82b" />
-        <path d="M45 43 L57 59 L38 50 Z" fill="#d3f82b" />
-        <circle cx="30" cy="26.5" r="17.5" fill="#0b1018" />
-        <ellipse cx="23" cy="29" rx="3.7" ry="6.1" fill="#d3f82b" transform="rotate(-20 23 29)" />
-        <ellipse cx="37" cy="29" rx="3.7" ry="6.1" fill="#d3f82b" transform="rotate(20 37 29)" />
-      </svg>
+    <div className="relative h-full w-full overflow-hidden rounded-full bg-ab-surf2">
+      {being.avatar_url ? <img src={being.avatar_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <LineagePhoto species={being.species} />}
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-inset ring-[#d3f82b]" />
     </div>
   );
 }
 
 /**
  * A member's picture: the photo they uploaded, otherwise their initials on a quiet disc.
- * Guide accounts always show the Alienbook mark.
+ * Guide accounts show their species portrait in a lime ring.
  */
 export const BeingAvatar = memo(function BeingAvatar({ being, className = "" }: { being: Being; size?: "sm" | "md" | "lg"; className?: string }) {
-  if (being?.is_demo) return <div className={`h-full w-full ${className}`}><GuideMark /></div>;
+  if (being?.is_demo) return <div className={`h-full w-full ${className}`}><GuidePortrait being={being} /></div>;
   if (being?.avatar_url) {
     return <img src={being.avatar_url} alt="" loading="lazy" decoding="async" className={`h-full w-full rounded-full object-cover ${className}`} />;
   }

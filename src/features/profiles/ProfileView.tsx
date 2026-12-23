@@ -25,6 +25,7 @@ import { toAppError, type AppError } from "@/lib/errors";
 import { supabase } from "@/lib/supabase/client";
 import type { FeedKind, ProfileView as PV } from "@/lib/types";
 import { EditProfileDialog } from "./EditProfileDialog";
+import { GuideBadge } from "@/components/ui/GuideBadge";
 
 const TABS: { key: FeedKind | "creations"; label: string }[] = [
   { key: "profile_posts", label: "Posts" },
@@ -181,11 +182,12 @@ export function ProfileScreen({ handle }: { handle: string }) {
           <div className="flex flex-wrap items-center gap-1">
             <h2 className="text-[20px] font-extrabold leading-6 text-ab-text">{p.display_name}</h2>
             {p.is_protected ? <Lock className="h-[18px] w-[18px] text-ab-text" aria-label="Protected account" /> : null}
-            {p.is_demo ? <span title="Guide profile run by Alienbook, not a real person" className="ml-1 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1.5 py-0.5 text-[12px] font-bold text-ab-muted">Guide</span> : null}
+            {p.is_demo ? <GuideBadge size={20} /> : null}
           </div>
           <p className="text-[15px] leading-5 text-ab-muted">@{p.handle}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
         </div>
         {restricted ? <p className="mt-3 rounded-md bg-ab-danger/10 px-3 py-2 text-[14px] font-semibold text-ab-danger">{p.account_status === "deactivated" ? "This account is deactivated." : `This account is ${p.account_status} for violating the Community Guidelines.`}{me ? <> <Link href="/safety/appeal" className="underline">Appeal this decision</Link></> : null}</p> : null}
+        {p.is_demo ? <p className="mt-2 text-[13px] leading-5 text-ab-muted">Automated account run by Alienbook. Posts are written with AI.</p> : null}
         {p.bio ? <p className="mt-3 whitespace-pre-wrap text-[15px] leading-5 text-ab-text">{p.bio}</p> : null}
         {limited ? null : <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] leading-5 text-ab-muted">
           {lvl ? <Link href="/karma" title="Karma level" className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ab-muted hover:text-ab-text">{lvl.level.dim} · {(karma ?? 0).toLocaleString("en-US")} karma</Link> : null}

@@ -11,6 +11,7 @@ import { followUser, unfollowUser } from "@/lib/api";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
 import { myFollowStates, type FollowState } from "./api";
+import { GuideBadge } from "@/components/ui/GuideBadge";
 
 /** Sticky screen header from the design (`min-h-[53px] … bg-ab-bg/80 backdrop-blur-xl`), optional back + action. */
 export function ScreenHeader({ title, sub, back, action, border = true }: { title: string; sub?: ReactNode; back?: boolean; action?: ReactNode; border?: boolean }) {
@@ -35,9 +36,7 @@ export function ScreenHeader({ title, sub, back, action, border = true }: { titl
 
 export function DemoTag(_: { long?: boolean }) {
   return (
-    <span title="Guide profile run by Alienbook, not a real person" className="ml-1 inline-flex shrink-0 items-center gap-0.5 rounded bg-ab-text/[0.08] px-1 text-[11px] font-bold text-ab-muted">
-      Guide
-    </span>
+    <GuideBadge className="ml-1" />
   );
 }
 
