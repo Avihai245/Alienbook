@@ -2,55 +2,22 @@
 // /learn — the learning hub: your streak and karma from learning, today's three-part quest, and paths that take you
 // through Alienbook's knowledge step by step. Everything here opens inside Alienbook.
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { Award, BookOpen, Check, Flame, Newspaper, Orbit, Sparkles } from "lucide-react";
+import { Award, Check, Flame, Sparkles } from "lucide-react";
 import { BackHeader } from "@/features/thread/PostDetail";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { supabase } from "@/lib/supabase/client";
 import { DAILY_CAP, hrefFor, isDone, useLearning } from "./learning";
-import { PATHS, dayIndex } from "./paths";
+import { PATHS } from "./paths";
+import { useTodayQuest } from "./today";
 import { LineageLeague } from "./LineageLeague";
-
-type Pick = { ref: string; title: string; summary: string | null };
 
 export function LearnHome() {
   const { user } = useAuth();
   const l = useLearning();
-  const [wire, setWire] = useState<Pick[] | null>(null);
-  const [atlas, setAtlas] = useState<Pick[] | null>(null);
-  useEffect(() => {
-    let on = true;
-    (async () => {
-      const [w, a] = await Promise.all([
-        supabase().from("briefs").select("ref,title,summary").eq("kind", "wire").order("updated_at", { ascending: false }).limit(40),
-        supabase().from("briefs").select("ref,title,summary").in("kind", ["archive", "timeline"]).order("ref").limit(80),
-      ]);
-      if (!on) return;
-      setWire((w.data ?? []) as Pick[]);
-      setAtlas((a.data ?? []) as Pick[]);
-    })().catch(() => { if (on) { setWire([]); setAtlas([]); } });
-    return () => { on = false; };
-  }, []);
-
-  const quest = useMemo(() => {
-    const d = dayIndex();
-    const unread = (xs: Pick[] | null) => (xs ?? []).filter((x) => !isDone(l, x.ref));
-    const w = unread(wire)[0] ?? (wire ?? [])[0];
-    const atl = unread(atlas);
-    const a = atl.length ? atl[d % atl.length] : (atlas ?? [])[d % Math.max(1, (atlas ?? []).length)];
-    const steps = PATHS.flatMap((p) => p.steps.filter((s) => s.ref.startsWith("lesson:")));
-    const nextLesson = steps.find((s) => !isDone(l, s.ref)) ?? steps[d % steps.length];
-    return [
-      w ? { icon: Newspaper, label: "Today on the Wire", ref: w.ref, title: w.title, summary: w.summary } : null,
-      a ? { icon: Orbit, label: "From the Record", ref: a.ref, title: a.title, summary: a.summary } : null,
-      nextLesson ? { icon: BookOpen, label: "Your next lesson", ref: nextLesson.ref, title: nextLesson.title, summary: null } : null,
-    ].filter(Boolean) as { icon: typeof Newspaper; label: string; ref: string; title: string; summary: string | null }[];
-  }, [wire, atlas, l]);
-  const questDone = quest.filter((q) => isDone(l, q.ref)).length;
+  const { quest, done: questDone, loading: questLoading } = useTodayQuest();
 
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <BackHeader title="Learn" sub="Raise your frequency, one piece at a time" />
+      <BackHeader title="Learn" sub="One piece a day, with its sources" />
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
         <div className="grid grid-cols-3 gap-3">
           <Stat icon={<Flame className={`h-5 w-5 ${l.streak ? "text-orange-500" : "text-ab-muted"}`} />} value={user ? String(l.streak) : "–"} label="day streak" />
@@ -70,7 +37,7 @@ export function LearnHome() {
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ab-surf"><div className="h-full rounded-full bg-ab-accent transition-all" style={{ width: `${(questDone / Math.max(1, quest.length)) * 100}%` }} /></div>
         <ul className="mt-4 grid gap-2">
-          {wire === null ? [0, 1, 2].map((k) => <li key={k} className="ab-skeleton h-20 rounded-2xl" />) : quest.map((q) => {
+          {questLoading ? [0, 1, 2].map((k) => <li key={k} className="ab-skeleton h-20 rounded-2xl" />) : quest.map((q) => {
             const done = isDone(l, q.ref);
             return (
               <li key={q.ref}>
