@@ -174,7 +174,7 @@ function Browse({ courses, signedIn, balance, onTag }: { courses: Course[]; sign
       ) : null}
 
       {started.length ? <Rail title="Continue learning">{started.map((c) => <PosterCard key={c.id} c={c} sub={`${c.doneCount} of ${c.lessons.length} done`} />)}</Rail> : null}
-      {popular.length >= 3 ? <Rail title="Most learners" sub="Courses with the most beings enrolled.">{popular.slice(0, 10).map((c) => <PosterCard key={c.id} c={c} sub={`${c.learners.toLocaleString("en-US")} ${c.learners === 1 ? "learner" : "learners"}`} />)}</Rail> : null}
+      {popular.length >= 3 ? <Rail title="Most learners" sub="Courses with the most people enrolled.">{popular.slice(0, 10).map((c) => <PosterCard key={c.id} c={c} sub={`${c.learners.toLocaleString("en-US")} ${c.learners === 1 ? "learner" : "learners"}`} />)}</Rail> : null}
       {free.length ? <Rail title="Start free" sub="No Starseeds needed. Start reading right away.">{free.map((c) => <PosterCard key={c.id} c={c} />)}</Rail> : null}
       {rails.map(([tag, a]) => (
         <Rail key={tag} title={tag} sub={`${a.length} courses`} action={<button onClick={() => onTag(tag)} className="h-9 rounded-full px-3 text-[14px] font-bold text-ab-ink hover:bg-ab-text/[0.06]">See all</button>}>

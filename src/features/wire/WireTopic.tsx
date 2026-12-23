@@ -88,7 +88,7 @@ export function WireTopic({ id, initialItem, initialBrief }: { id: string; initi
           : <BriefPending />}
       </section>
       <section>
-        <h2 className="px-5 pb-1 pt-5 text-[18px] font-extrabold text-ab-text md:px-8">What beings are saying</h2>
+        <h2 className="px-5 pb-1 pt-5 text-[18px] font-extrabold text-ab-text md:px-8">What people are saying</h2>
         {posts === null ? <div className="p-4"><div className="ab-skeleton h-24 rounded-2xl" /></div>
           : posts.length ? posts.map((p) => <TransmissionCard key={p.id} post={p} />)
           : <p className="px-5 pb-6 pt-2 text-[15px] text-ab-muted md:px-8">No one has posted about this yet. Start the conversation.</p>}

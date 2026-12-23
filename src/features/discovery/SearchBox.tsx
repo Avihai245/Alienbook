@@ -39,7 +39,7 @@ export function rememberSearch(q: string) {
 }
 
 /** The design's search pill (M:1066) with a debounced suggestions dropdown (combobox pattern). */
-export function SearchBox({ value, onSubmit, placeholder = "Search posts, beings and #topics", autoFocus }: {
+export function SearchBox({ value, onSubmit, placeholder = "Search posts, people and #topics", autoFocus }: {
   value: string; onSubmit: (q: string) => void; placeholder?: string; autoFocus?: boolean;
 }) {
   const router = useRouter();

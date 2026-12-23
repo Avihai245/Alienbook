@@ -91,7 +91,7 @@ function Messages({ uid }: { uid: string }) {
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
 
-  useEffect(() => { if (keyState.status === "ready" && keyState.firstSetup) toast("Encryption is set up on this device", "Only you and the beings you talk to can read your messages."); }, [keyState]);
+  useEffect(() => { if (keyState.status === "ready" && keyState.firstSetup) toast("Encryption is set up on this device", "Only you and the people you talk to can read your messages."); }, [keyState]);
 
   // Deep link to a conversation that isn't in the list yet (new or empty chat).
   useEffect(() => {
@@ -183,7 +183,7 @@ function Messages({ uid }: { uid: string }) {
         draft={draft?.id === conv.id ? draft.text : null}
         onToggleMute={() => { toggle("muted", conv.id); toast(prefs.muted.includes(conv.id) ? "Notifications on" : "Muted on this device"); }}
         onTogglePin={() => { toggle("pinned", conv.id); toast(prefs.pinned.includes(conv.id) ? "Unpinned" : "Pinned to top"); }}
-        onHide={(mid) => { hideMessage(conv.id, mid); toast("Deleted for you", "It's still visible to the other being."); }}
+        onHide={(mid) => { hideMessage(conv.id, mid); toast("Deleted for you", "It's still visible to the other person."); }}
         onRefresh={onRefresh} onRead={onRead} onLeave={onLeave} onBack={() => router.push("/messages")} />
     );
   }

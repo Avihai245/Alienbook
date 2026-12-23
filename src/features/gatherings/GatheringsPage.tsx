@@ -24,7 +24,7 @@ export function GatheringsPage() {
         <div className="relative overflow-hidden rounded-3xl border border-ab-line p-6" style={{ background: "radial-gradient(ellipse at 90% 10%, rgba(211,248,43,0.18), transparent 50%), radial-gradient(ellipse at 0% 100%, rgba(122,92,255,0.25), transparent 55%), #05060b" }}>
           <p className="text-[12px] font-bold uppercase tracking-[0.22em] text-ab-accent">Gather</p>
           <h1 className="mt-1 text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-white">Meet your tribe in real time</h1>
-          <p className="mt-1.5 max-w-[460px] text-[15px] leading-6 text-white/70">Host a meditation circle, a full-moon call or a meetup in your city. The join link is shared only with beings who are going.</p>
+          <p className="mt-1.5 max-w-[460px] text-[15px] leading-6 text-white/70">Host a meditation circle, a full-moon call or a meetup in your city. The join link is shared only with people who are going.</p>
           <Link href={user ? "/gatherings/new" : "/auth?next=/gatherings/new"} className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><CalendarPlus className="h-5 w-5" />Host a gathering</Link>
         </div>
         <SkyNow compact />

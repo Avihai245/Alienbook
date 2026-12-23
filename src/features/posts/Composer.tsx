@@ -30,7 +30,7 @@ export const FREQUENCIES: { key: FrequencyTag; label: string }[] = [
 ];
 const AUDIENCES: { key: Visibility; label: string; sub: string; icon: typeof Globe }[] = [
   { key: "public", label: "Public", sub: "Anyone across the galaxy", icon: Globe },
-  { key: "followers", label: "Followers only", sub: "Only beings who follow you", icon: Users },
+  { key: "followers", label: "Followers only", sub: "Only people who follow you", icon: Users },
 ];
 
 type Media = { file: File; url: string; kind: "image" | "video"; alt: string; uploaded?: string };
@@ -251,7 +251,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
               <label htmlFor={`alt-input-${variant}`} className="block text-[13px] font-bold text-ab-text">Description of photo {altOpen + 1} (alt text)</label>
               <textarea dir="auto" id={`alt-input-${variant}`} autoFocus rows={2} maxLength={ALT_MAX} value={media[altOpen].alt}
                 onChange={(e) => setMedia(media.map((x, j) => (j === altOpen ? { ...x, alt: e.target.value } : x)))}
-                placeholder="Describe this photo for beings who can't see it"
+                placeholder="Describe this photo for people who can't see it"
                 className="mt-1 w-full resize-none rounded-md border border-ab-line2 bg-transparent px-3 py-2 text-[15px] leading-5 text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none" />
               <div className="mt-1 flex items-center justify-between text-[13px] text-ab-muted">
                 <span>Read aloud by screen readers and shown if the photo can&apos;t load.</span>

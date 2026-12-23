@@ -55,7 +55,7 @@ export function useBeingSuggestions(limit = 9) {
   return railVisible ? beings.slice(RAIL_SHOWS) : beings;
 }
 
-/** "Beings tuned to your frequency" (design M:1025, S:5670): a horizontal rail of 168px cards in the feed. */
+/** "People tuned to your frequency" (design M:1025, S:5670): a horizontal rail of 168px cards in the feed. */
 export function BeingsCarousel({ beings }: { beings: Profile[] }) {
   const { user, profile } = useAuth();
   const [states, setStates] = useState<Record<string, FollowState>>({});
@@ -79,7 +79,7 @@ export function BeingsCarousel({ beings }: { beings: Profile[] }) {
 
   return (
     <section aria-labelledby="beings-tuned" className="border-b border-ab-line py-4">
-      <h2 id="beings-tuned" className="px-4 text-[18px] font-extrabold text-ab-text">Beings tuned to your frequency</h2>
+      <h2 id="beings-tuned" className="px-4 text-[18px] font-extrabold text-ab-text">People tuned to your frequency</h2>
       <p className="px-4 pb-3 text-[13px] text-ab-muted">Beings you don&apos;t follow yet, starting with your lineage.</p>
       <ul className="ab-noscroll flex gap-3 overflow-x-auto px-4 pb-1">
         {beings.map((p) => {

@@ -64,7 +64,7 @@ export function BlockedSettings() {
           )
         ) : !people?.length ? (
           <EmptyState title={tab === "blocked" ? "You haven't blocked anyone" : "You haven't muted anyone"}
-            body={tab === "blocked" ? "Blocked beings can't follow you, message you or see your posts, and you won't see theirs. Block from a profile's ••• menu." : "Muted beings' posts are hidden from your feeds and they won't notify you. They aren't told. Mute from a profile's ••• menu."} />
+            body={tab === "blocked" ? "Blocked people can't follow you, message you or see your posts, and you won't see theirs. Block from a profile's ••• menu." : "Posts from muted people are hidden from your feeds and they won't notify you. They aren't told. Mute from a profile's ••• menu."} />
         ) : (
           <ul>
             {people.map((p) => (

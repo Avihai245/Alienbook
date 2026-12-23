@@ -44,7 +44,7 @@ export function BeingRow({ p, right, sub }: { p: BeingLike; right?: ReactNode; s
 
 type Pending = { action: ManageAction; member: Member } | null;
 const COPY: Partial<Record<ManageAction, { title: (n: string) => string; body: string; label: string; danger?: boolean }>> = {
-  promote: { title: (n) => `Make ${n} a moderator?`, body: "Moderators can approve members, remove posts, ban beings and edit rules and flair.", label: "Make moderator" },
+  promote: { title: (n) => `Make ${n} a moderator?`, body: "Moderators can approve members, remove posts, ban people and edit rules and flair.", label: "Make moderator" },
   demote: { title: (n) => `Remove ${n} as moderator?`, body: "They stay a member of the community.", label: "Remove moderator", danger: true },
   kick: { title: (n) => `Remove ${n} from the community?`, body: "They can join again (or request to) later.", label: "Remove", danger: true },
   ban: { title: (n) => `Ban ${n}?`, body: "They are removed and can't join or post here until a moderator unbans them.", label: "Ban", danger: true },

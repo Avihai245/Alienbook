@@ -22,7 +22,7 @@ const RULES = [
 // How moderation actually works on the server (reports → auto-hide threshold → human review → appeal).
 const STEPS = [
   ["Anyone can report", "Every post, reply, profile, message and community has a Report option. Serious categories such as violence, child safety and self-harm are reviewed first."],
-  ["Hidden while we look", "When several different beings report the same post, it is hidden for everyone except its author until a moderator reviews it."],
+  ["Hidden while we look", "When several different people report the same post, it is hidden for everyone except its author until a moderator reviews it."],
   ["A person decides", "Moderators restore, remove or limit content and can suspend accounts. Every staff action is written to an append-only audit log."],
   ["You can appeal", "If we act on your content or account, you can ask for a review. A person reads every appeal and you see the outcome here."],
 ];
@@ -94,7 +94,7 @@ export function SafetyView() {
           <>
             <section aria-labelledby="reports-h">
               <h2 id="reports-h" className="text-[22px] font-extrabold text-ab-text">Your reports</h2>
-              <p className="mt-1 text-[14px] text-ab-muted">Reports are confidential: the being you report is never told who reported them.</p>
+              <p className="mt-1 text-[14px] text-ab-muted">Reports are confidential: the person you report is never told who reported them.</p>
               <div className="mt-3 overflow-hidden rounded-2xl border border-ab-line">
                 {reports === null ? <RowsSkeleton rows={2} /> : error ? <p className="px-4 py-6 text-[15px] text-ab-danger">{error.message}</p> : reports.length === 0 ? (
                   <p className="flex items-center gap-3 px-4 py-6 text-[15px] text-ab-muted"><Flag className="h-5 w-5 shrink-0" />You haven&apos;t reported anything. Use the ••• menu on a post or profile to report it.</p>

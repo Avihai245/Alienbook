@@ -93,7 +93,7 @@ export function EncryptionPanel({ open, onClose }: { open: boolean; onClose: () 
         <ul className="mt-3 space-y-2 text-[14px] leading-5 text-ab-text2">
           <li>• A new key is created here and you save a recovery code for it.</li>
           <li>• This device keeps the old key, so your history stays readable here, and it copies the keys of your older messages so devices you restore later can read them too.</li>
-          <li>• The beings you chat with see <b>one</b> safety-number change. Restoring on other devices afterwards changes nothing for them.</li>
+          <li>• The people you chat with see <b>one</b> safety-number change. Restoring on other devices afterwards changes nothing for them.</li>
         </ul>
         <label htmlFor={upId} className="mt-4 flex min-h-6 cursor-pointer items-start gap-3 text-[15px] text-ab-text">
           <input id={upId} type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-ab-accent" />

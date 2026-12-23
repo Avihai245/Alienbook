@@ -54,7 +54,7 @@ export function SettingsHome() {
             <LinkRow href="/settings/privacy" icon={Lock} label="Privacy and safety"
               sub={p ? `${p.protected_account ? "Protected account" : "Public account"} · Replies: ${({ everyone: "everyone", following: "people you follow", nobody: "only you" } as Record<string, string>)[p.who_can_reply] ?? p.who_can_reply}` : "Protected account, replies, mentions, messages, muted words"} />
             <LinkRow href="/settings/blocked" icon={Ban} label="Mute and block"
-              sub={safety ? `${safety.muted} muted · ${safety.blocked} blocked · ${safety.words} ${safety.words === 1 ? "word" : "words"}` : "Beings and words you muted or blocked"} />
+              sub={safety ? `${safety.muted} muted · ${safety.blocked} blocked · ${safety.words} ${safety.words === 1 ? "word" : "words"}` : "People and words you muted or blocked"} />
             <LinkRow href="/safety" icon={Shield} label="Safety center" sub="Community rules and your reports" />
             <LinkRow href="/safety/appeal" icon={Scale} label="Appeals" sub="Ask for a second look at a moderation decision" />
 

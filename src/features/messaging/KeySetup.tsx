@@ -244,7 +244,7 @@ export function KeyGate({ onBack }: { onBack: () => void }) {
       <ol className="mt-4 list-decimal space-y-2 pl-5 text-[14px] leading-5 text-ab-text2">
         <li>On the device where Chat works, open <b>Chat → Encryption and devices</b>.</li>
         <li>Choose <b>Create a recovery code</b> and save it.</li>
-        <li>Come back here and enter the code. Your full history is restored and nothing changes for the beings you chat with.</li>
+        <li>Come back here and enter the code. Your full history is restored and nothing changes for the people you chat with.</li>
       </ol>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <button type="button" onClick={retry} className={PRIMARY}><span className="inline-flex items-center gap-2"><Check className="h-4 w-4" strokeWidth={2.5} />I&apos;ve created a code — check again</span></button>

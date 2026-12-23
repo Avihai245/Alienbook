@@ -26,7 +26,7 @@ const TOPICS: { q: string; a: string; links: { href: string; label: string }[] }
   },
   {
     q: "Report something, or check a report I filed",
-    a: "Use the ••• menu on a post, reply, profile, message or community and choose Report. Reports are confidential — the being you report is never told who reported them. The Safety page lists your reports and their status.",
+    a: "Use the ••• menu on a post, reply, profile, message or community and choose Report. Reports are confidential — the person you report is never told who reported them. The Safety page lists your reports and their status.",
     links: [{ href: "/safety", label: "Safety, reports and appeals" }],
   },
   {

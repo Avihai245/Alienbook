@@ -55,7 +55,7 @@ export function DataSettings() {
         <p className="flex items-center gap-2 text-[17px] font-extrabold text-ab-text"><AlertTriangle className="h-5 w-5 text-ab-danger" />This is permanent</p>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] leading-5 text-ab-text2">
           <li>Your profile, @handle, followers and following, reactions, bookmarks, settings and notifications are deleted immediately.</li>
-          <li>Your posts and replies are deleted. Where other beings replied under one of yours, it stays as an empty “deleted” placeholder so their replies keep their place — your words and media are removed.</li>
+          <li>Your posts and replies are deleted. Where other people replied under one of yours, it stays as an empty “deleted” placeholder so their replies keep their place — your words and media are removed.</li>
           <li>Your photos, videos, avatar, banner and chat attachments are removed from storage.</li>
           <li>Direct messages you sent are deleted for everyone in the conversation.</li>
           <li>Communities you own pass to their longest-standing moderator or member.</li>

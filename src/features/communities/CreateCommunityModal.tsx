@@ -24,7 +24,7 @@ const CATS: Record<string, [string, string, string[]]> = {
   "Love and dating": ["Love and dating", "Real talk about connection, dating and building loving relationships.", ["Open Hearts", "The Love Lounge", "Soul Meets"]],
   Business: ["Business", "Creators and founders sharing wins, lessons and honest numbers.", ["Builders Circle", "The Founder Room", "Make It Real"]],
   Humor: ["Humor", "Memes and good laughs for people who take the path lightly.", ["Cosmic Comedy", "Light Relief", "The Laugh Track"]],
-  Local: ["Local", "Meet people nearby. Plan walks, circles and gatherings.", ["Nearby Beings", "The Local Circle", "City Lights"]],
+  Local: ["Local", "Meet people nearby. Plan walks, circles and gatherings.", ["Nearby People", "The Local Circle", "City Lights"]],
 };
 const RULES = ["Be kind and respectful", "No spam or self-promotion without context", "Share from your own experience", "No medical or financial advice",
   "Stay on topic", "Keep personal stories private", "Credit the source", "No hate or harassment"];

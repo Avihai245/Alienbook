@@ -16,7 +16,7 @@ const ACTIONS = [
   { label: "Reply in a conversation", pts: "+2", icon: MessageCircle },
   { label: "Resonate, activate or repost", pts: "+1", icon: Heart },
   { label: "Receive resonance, an activation or a repost", pts: "+0.5", icon: Waves },
-  { label: "Receive a reply from another being", pts: "+1", icon: MessageSquare },
+  { label: "Receive a reply from another person", pts: "+1", icon: MessageSquare },
   { label: "Gain a follower", pts: "+2", icon: UserPlus },
 ];
 const STATE = {
