@@ -20,13 +20,19 @@ const sb = (path: string, init: RequestInit & { key?: string; jwt?: string } = {
   return fetch(`${SB_URL}${path}`, { ...rest, headers: { apikey: key, Authorization: `Bearer ${jwt ?? key}`, "Content-Type": "application/json", ...(rest.headers ?? {}) } });
 };
 const json = (b: unknown, status: number, headers: Record<string, string>) => new Response(JSON.stringify(b), { status, headers });
-const claims = (jwt: string): Record<string, unknown> => { try { return JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return {}; } };
 async function sha256(s: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 /** What the voice reads for one block: headings without their marker, emphasis without asterisks. */
 const spoken = (p: string) => p.replace(/^## /, "").replace(/\*([^*]+)\*/g, "$1").trim();
+
+// Same rule as the admin console: an admin role, MFA, and only authenticators another admin approved (admin_session()).
+async function isAdmin(jwt: string): Promise<boolean> {
+  const r = await sb("/rest/v1/rpc/admin_session", { key: ANON, jwt, method: "POST", body: "{}" }).catch(() => null);
+  const s = r?.ok ? await r.json().catch(() => null) : null;
+  return s?.mfa_ok === true && Array.isArray(s.roles) && s.roles.some((x: string) => x === "super_admin" || x === "admin");
+}
 
 Deno.serve(async (req) => {
   const headers = { ...cors(req.headers.get("origin")), "Content-Type": "application/json" };
@@ -37,12 +43,7 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const who = jwt ? await sb("/auth/v1/user", { key: ANON, jwt }) : null;
   if (!who || !who.ok) return json({ error: "auth" }, 401, headers);
-  const uid = String((await who.json()).id ?? "");
-  const roles = await sb(`/rest/v1/user_roles?user_id=eq.${uid}&select=role`).then((r) => r.json()).catch(() => []);
-  const isAdmin = Array.isArray(roles) && roles.some((r: { role: string }) => r.role === "super_admin" || r.role === "admin");
-  const mfa = await sb("/rest/v1/app_settings?key=eq.security.require_staff_mfa&select=value").then((r) => r.json()).catch(() => []);
-  const needAal2 = !Array.isArray(mfa) || !mfa.length || mfa[0].value === true || mfa[0].value === "true";
-  if (!isAdmin || (needAal2 && claims(jwt).aal !== "aal2")) return json({ error: "forbidden" }, 403, headers);
+  if (!(await isAdmin(jwt))) return json({ error: "forbidden" }, 403, headers);
 
   let key = "", paras: string[] = [];
   try { const b = await req.json(); key = String(b.lesson_key ?? ""); paras = Array.isArray(b.paragraphs) ? b.paragraphs.map(String) : []; } catch { /* fallthrough */ }

@@ -90,6 +90,13 @@ const VOICE = (b: { display_name: string; species: string | null; bio: string | 
 
 const STYLE = "Photorealistic, cinematic photograph shot on a full-frame camera, natural light and real textures, beings rendered as believable living creatures (never cartoon, never illustration), with a cosmic Alienbook mood: deep night blues, subtle lime (#d3f82b) and violet light accents, awe and warmth. No text, no letters, no logos, no watermark.";
 
+// Same rule as the admin console: an admin role, MFA, and only authenticators another admin approved (admin_session()).
+async function isAdmin(jwt: string): Promise<boolean> {
+  const r = await sb("/rest/v1/rpc/admin_session", { key: ANON, jwt, method: "POST", body: "{}" }).catch(() => null);
+  const s = r?.ok ? await r.json().catch(() => null) : null;
+  return s?.mfa_ok === true && Array.isArray(s.roles) && s.roles.some((x: string) => x === "super_admin" || x === "admin");
+}
+
 Deno.serve(async (req) => {
   const headers = { ...cors(req.headers.get("origin")), "Content-Type": "application/json" };
   if (req.method === "OPTIONS") return new Response("ok", { headers });
@@ -99,12 +106,7 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const who = jwt ? await sb("/auth/v1/user", { key: ANON, jwt }) : null;
   if (!who || !who.ok) return json({ error: "auth" }, 401, headers);
-  const uid = String((await who.json()).id ?? "");
-  const roles = await sb(`/rest/v1/user_roles?user_id=eq.${uid}&select=role`).then((r) => r.json()).catch(() => []);
-  const isAdmin = Array.isArray(roles) && roles.some((r: { role: string }) => r.role === "super_admin" || r.role === "admin");
-  const mfa = await sb("/rest/v1/app_settings?key=eq.security.require_staff_mfa&select=value").then((r) => r.json()).catch(() => []);
-  const needAal2 = !Array.isArray(mfa) || !mfa.length || mfa[0].value === true || mfa[0].value === "true";
-  if (!isAdmin || (needAal2 && claims(jwt).aal !== "aal2")) return json({ error: "forbidden" }, 403, headers);
+  if (!(await isAdmin(jwt))) return json({ error: "forbidden" }, 403, headers);
 
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* empty */ }
