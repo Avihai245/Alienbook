@@ -8,11 +8,10 @@ import { entries } from "@/features/atlas/entries";
 import { TIMELINE } from "@/features/atlas/timeline";
 import { moonPhase, nextMoon } from "@/features/sky/sky";
 import { SECTION } from "@/features/wire/sections";
+import { isSoft } from "@/features/wire/soft";
+import { editionNumber } from "./number";
 import { onThisDay as nearestInRecord } from "@/features/daily/daily";
 
-const DAY = 86_400_000;
-/** Edition No. 1 is 23 December 2026. */
-const FIRST = Date.UTC(2026, 11, 23);
 
 export type EditionStory = { ref: string; href: string; title: string; summary: string | null; section: string; sources: number; question: string | null };
 export type Edition = {
@@ -28,12 +27,13 @@ export type Edition = {
 type Row = { ref: string; title: string; summary: string | null; question: string | null; sources: { url: string }[] | null; created_at: string };
 const realSources = (r: Row) => (r.sources ?? []).filter((s) => !/news\.google\.com/.test(s.url)).length;
 // The edition carries news and findings, not opinion, entertainment or listings.
-const SOFT = /\b(essay|opinion|op-ed|column|review|film|movie|series|episode|documentary|podcast|tv|television|streaming|trailer|premiere|celebrity|spielberg|horoscope|astrology|tickets?|festival|book)\b/i;
-const newsworthy = (r: Row) => !SOFT.test(`${r.title} ${r.summary ?? ""}`);
+// (the summary too: a lead story's summary that is about a film or a listing is not the day's news either).
+const SOFT_SUMMARY = /\b(film|movie|thriller|episode|documentary|trailer|premiere|box office|streaming|celebrity|horoscope|astrology|tickets?)\b/i;
+const newsworthy = (r: Row) => !isSoft(r.title) && !SOFT_SUMMARY.test(r.summary ?? "");
 
 export async function todaysEdition(now = new Date()): Promise<Edition> {
   const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const number = Math.max(1, Math.floor((day - FIRST) / DAY) + 1);
+  const number = editionNumber(now);
   const sb = anonServerClient();
   let lead: EditionStory | null = null;
   const also: EditionStory[] = [];

@@ -13,7 +13,6 @@ import { Spinner, CenterSpinner } from "@/components/ui/Spinner";
 import type { FeedKind, Post } from "@/lib/types";
 import { useFeed, useSentinel } from "./useFeed";
 import { BurstRail } from "./BurstRail";
-import { RightRail } from "./RightRail";
 import { BeingsCarousel, useBeingSuggestions } from "./BeingsCarousel";
 import { onNewPublicPost } from "./publicFeed";
 import { GuestWelcome } from "./GuestWelcome";
@@ -81,13 +80,11 @@ export function FeedView({ initial }: { initial?: Post[] }) {
 
   return (
     <div className="w-full">
-      <div className="flex gap-6">
-        <div className="w-full min-w-0 flex-1">
           <main className="relative z-[1] min-h-screen w-full border-ab-line bg-ab-bg md:border-x">
             <h1 className="sr-only">Alienbook: disclosure news, ancient records and inner practice, with sources</h1>
-            {!user ? <GuestWelcome /> : <TodayCard />}
-            <BurstRail />
+            {!user ? <GuestWelcome /> : null}
             <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
+              <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="hidden h-[53px] w-full items-center px-4 text-left text-[20px] font-extrabold tracking-[-0.01em] text-ab-text md:flex" aria-label="Home, back to top">Home</button>
               <div className="flex items-center">
                 <div role="tablist" aria-label="Feed" className="flex flex-1">
                   {(["foryou", "following"] as const).map((t) => (
@@ -101,9 +98,11 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             </div>
 
             <Composer variant="inline" />
+            {user ? <TodayCard /> : null}
+            <BurstRail />
 
             {fresh > 0 ? (
-              <div className="sticky top-[110px] z-10 flex justify-center md:top-[60px]">
+              <div className="sticky top-[110px] z-10 flex justify-center md:top-[113px]">
                 <button onClick={showFresh}
                   className="mt-2 flex items-center gap-1.5 rounded-full bg-ab-accent px-4 py-2 text-[14px] font-bold text-ab-onaccent shadow-[0_6px_24px_rgba(0,0,0,0.35)]">
                   <ArrowUp className="h-4 w-4" />See {fresh} new {fresh === 1 ? "post" : "posts"}
@@ -138,9 +137,6 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             ) : null}
             {feed.done && feed.items.length > 0 ? <p className="py-10 text-center text-[13px] text-ab-muted">You&apos;re all caught up</p> : null}
           </main>
-        </div>
-        <RightRail />
-      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { anonServerClient } from "@/lib/supabase/server";
 import { topicsFor } from "@/features/topics/topics";
 import { SECTION } from "./sections";
+import { isSoft } from "./soft";
 
 // The Wire's front page, rendered on the server: every finished brief, newest first, with its section and topics.
 // One page per section too (/wire/s/disclosure, /wire/s/space, /wire/s/frontier).
@@ -23,7 +24,7 @@ async function load(section?: SectionSlug) {
     const { data: items } = await sb.from("wire_items").select("id,topic").in("id", ids);
     for (const it of (items ?? []) as { id: string; topic: string }[]) topic.set(it.id, it.topic);
   }
-  const out = rows.map((r) => ({ ...r, topic: topic.get(r.ref.slice(5)) ?? "" }));
+  const out = rows.filter((r) => !isSoft(r.title)).map((r) => ({ ...r, topic: topic.get(r.ref.slice(5)) ?? "" }));
   return section ? out.filter((r) => r.topic === section) : out;
 }
 
