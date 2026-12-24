@@ -1,6 +1,7 @@
 "use client";
 // The right column, in the classic order: search, (for guests) the sign-up box, What's happening, Who to follow,
-// tonight's sky, and the footer. On Explore the centre column already is What's happening, so the rail leaves it out.
+// tonight's sky, and the footer. On Explore the centre column already has What's happening and Who to follow, so the
+// rail leaves them out.
 import { SkyNow } from "@/features/sky/SkyNow";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -47,7 +48,9 @@ export function RightRail({ explore = false }: { explore?: boolean }) {
             </form>
             <Link href="/ali" aria-label="Ask Ali, the AI assistant" title="Ask Ali" className="flex h-[42px] shrink-0 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[14px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]"><AliGlyph size={20} still />Ask</Link>
           </div>
-        ) : <div className="h-1.5" />}
+        ) : (
+          <div className="flex justify-end pt-1.5"><Link href="/ali" aria-label="Ask Ali, the AI assistant" title="Ask Ali" className="flex h-[42px] shrink-0 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[14px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]"><AliGlyph size={20} still />Ask Ali</Link></div>
+        )}
 
         {!user ? (
           <section className={`${box} p-4`}>
@@ -61,7 +64,7 @@ export function RightRail({ explore = false }: { explore?: boolean }) {
 
         {!explore ? <WhatsHappening /> : null}
 
-        {who.length > 0 ? (
+        {who.length > 0 && !explore ? (
           <section className={`${box} overflow-hidden`}>
             <h2 className={`${title} px-4 pb-1 pt-3`}>Who to follow</h2>
             <ul>
