@@ -19,19 +19,17 @@ test("new being signs up and completes onboarding", async ({ page }) => {
   await page.getByLabel("Username").fill(handle);
   await page.getByLabel("Email").fill(`${handle}@test.local`);
   await page.getByLabel("Password", { exact: true }).fill("E2e-password-123");
+  await page.getByLabel("Date of birth").fill("1990-05-17");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/onboarding/);
-  await page.getByRole("button", { name: /Arcturian/ }).click();
+  await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("Tune in to a few beings")).toBeVisible();
+  await expect(page.getByText("Follow a few people")).toBeVisible();
   await page.getByRole("button", { name: "Enter Alienbook" }).click();
   await page.waitForURL(/\/feed/);
   await page.goto(`/profile/${handle}`);
   await expect(page.getByRole("heading", { level: 2, name: "E2E Being" })).toBeVisible();
-  await expect(page.getByText("Arcturian").first()).toBeVisible();
 });
 
 test("post, see it as another being, reply, react, follow, notify", async ({ browser }) => {
@@ -45,18 +43,18 @@ test("post, see it as another being, reply, react, follow, notify", async ({ bro
   await pa.getByLabel("Share something you learned today").click();
   await pa.getByLabel("Share something you learned today").fill(text);
   await pa.getByRole("button", { name: "Post", exact: true }).last().click();
-  await expect(pa.getByText("Your transmission was sent")).toBeVisible();
+  await expect(pa.getByText("Your post was sent")).toBeVisible();
   // bob sees it on alice's profile and on the New sort
   await pb.goto(`/profile/${users.alice.handle}`);
   const card = pb.locator("article", { hasText: text });
   await expect(card).toBeVisible();
   // react (resonate) and undo, then resonate again
-  const like = card.getByRole("button", { name: /^Resonate/ });
+  const like = card.getByRole("button", { name: /^(Like|Reacted)/ });
   await like.click(); await expect(like).toHaveAttribute("aria-pressed", "true");
   await like.click(); await expect(like).toHaveAttribute("aria-pressed", "false");
   await like.click(); await expect(like).toHaveAttribute("aria-pressed", "true");
   // bookmark into Codex
-  await card.getByRole("button", { name: /Save to Codex/ }).click();
+  await card.getByRole("button", { name: /Save to Bookmarks/ }).click();
   await pb.goto("/bookmarks");
   await expect(pb.locator("article", { hasText: text })).toBeVisible();
   // reply from the post page
@@ -70,8 +68,8 @@ test("post, see it as another being, reply, react, follow, notify", async ({ bro
   await expect(pb.locator("article", { hasText: `Reply ${stamp}` })).toBeVisible();
   // alice is notified
   await pa.goto("/notifications");
-  await expect(pa.getByText(/replied to your transmission/).first()).toBeVisible();
-  await expect(pa.getByText(/resonated/).first()).toBeVisible();
+  await expect(pa.getByText(/replied to your post/).first()).toBeVisible();
+  await expect(pa.getByText(/reacted .* to your post/).first()).toBeVisible();
   expect(errs).toEqual([]);
   await a.close(); await b.close();
 });

@@ -10,7 +10,8 @@ import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { compact, formatRelative, useNow } from "@/lib/format";
+import { Ago } from "@/components/ui/Ago";
+import { compact, useNow } from "@/lib/format";
 import { segments } from "@/lib/text";
 import { deleteTransmission, editTransmission, followUser, isVideoUrl, setBlock, setMute, toggleReaction, unfollowUser } from "@/lib/api";
 import { queueView } from "@/lib/api-extra";
@@ -232,7 +233,6 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     : null;
   const visLabel = post.visibility === "followers" ? "Followers" : null;
   const heartGlyph = resonated ? COSMIC_REACTIONS.find((r) => r.key === resonated)?.glyph : null;
-  const timeLabel = formatRelative(post.created_at, now);
   const why = post.rank_reason ? RANK_REASONS[post.rank_reason] ?? null : null;
   const expired = post.is_burst && !!post.expires_at && new Date(post.expires_at).getTime() <= now;
   const alts = post.media_alt ?? [];
@@ -267,7 +267,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               {a?.is_demo ? <GuideBadge /> : null}
               {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
               <span className="text-ab-muted" aria-hidden>·</span>
-              <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{timeLabel}</time></Link>
+              <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><Ago iso={post.created_at} title /></Link>
               {post.edited_at ? <span className="shrink-0 text-ab-muted">· Edited</span> : null}
             </div>
             <div className="-mt-1 flex shrink-0 items-center gap-1">

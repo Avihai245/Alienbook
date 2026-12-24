@@ -1,6 +1,6 @@
 // Route + click crawl of every screen (LOCAL STACK ONLY — creates throwaway beings and deletes them).
 //   node scripts/e2e/crawl.cjs            (needs the local Supabase stack and `npm run dev` on :3000)
-// For each persona (guest, being, advertiser) and width (1440, 390): visit every route, record HTTP status,
+// For each persona (guest, being) and width (1440, 390): visit every route, record HTTP status,
 // page errors, console errors, failed API calls (>= 500) and horizontal overflow; then click every visible,
 // enabled, non-destructive button/tab on the page and record anything that throws or errors.
 // Admin pages are covered by the admin browser pass (staff + MFA); here they must answer 404 to non-staff.
@@ -26,8 +26,15 @@ const api = async (p, jwt, body) => {
   const r = await fetch(API + p, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${jwt || ANON}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return { status: r.status, body: await r.json().catch(() => null) };
 };
-const stamp = Date.now().toString(36);
+const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const DESTRUCTIVE = /delete|remove|block|sign ?out|log ?out|leave|report|ban|suspend|deactivate|reset|revoke|unfollow|mute|archive|end campaign|pause|reject|discard|clear|lost my code|disconnect|cancel request|decline/i;
+
+// Features that have not launched answer 404 to everyone (NOT_LAUNCHED in src/components/shell/nav.ts).
+const NOT_LAUNCHED = ["/membership", "/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls", "/avatar", "/reading"];
+// PERSONAS=guest WIDTHS=390 runs one part, so the parts can run side by side.
+const ONLY = (process.env.PERSONAS || "guest,being").split(",");
+const WIDTHS = (process.env.WIDTHS || "1440,390").split(",").map(Number);
+const ROUTE_RE = process.env.ROUTES ? new RegExp(process.env.ROUTES) : null;   // e.g. ROUTES="^/atlas"
 
 async function newBeing(tag) {
   const handle = `crawl${tag}${stamp}`.slice(0, 20);
@@ -38,39 +45,36 @@ async function newBeing(tag) {
 }
 
 async function main() {
-  const being = await newBeing("u"); const adv = await newBeing("a");
-  const created = [being.id, adv.id];
+  const being = await newBeing("u");
+  const created = [being.id];
   const post = sql(`insert into transmissions (author_id, content) values ('${being.id}', 'crawl post ${stamp} #crawl') returning id`).split("\n")[0];
-  const biz = (await api("/rest/v1/rpc/business_create", adv.session.access_token, { _name: `Crawl Biz ${stamp}`, _details: {} })).body?.id;
   const ids = {
     handle: sql("select handle from profiles where is_demo order by followers_count desc limit 1"),
     slug: sql("select slug from communities where visibility = 'public' order by created_at limit 1"),
     channel: sql("select id from channels order by id limit 1"),
+    gathering: sql("select id from gatherings order by starts_at desc limit 1"),
     legal: "terms", section: "privacy", post,
   };
-  const lesson = sql(`select coalesce((select id::text from channels limit 0), '')`);
   const routes = ["/", "/feed", "/explore", "/notifications", "/messages", "/communities", `/communities/${ids.slug}`, "/channels", `/channels/${ids.channel}`,
     "/profile", `/profile/${ids.handle}`, `/profile/${ids.handle}/followers`, `/profile/${ids.handle}/following`, `/post/${post}`, "/bookmarks", "/history",
     "/follow", "/insights", `/insights/post/${post}`, "/stories/archive", "/settings", "/settings/account", "/settings/security", "/settings/privacy",
-    "/settings/notifications", "/safety", "/safety/appeal", "/support", "/support/tickets", "/business", "/ads", "/more", "/karma", "/species",
-    "/invite", "/creator", "/creators", "/create", "/studio", "/beams", "/beams/create", "/avatar", "/sound", "/games", "/shop", "/membership",
-    "/dating", "/calls", "/spaces", "/ali", `/legal/${ids.legal}`, "/legal/privacy", "/auth", "/auth/reset", "/onboarding", "/this-route-does-not-exist"];
-  const advRoutes = biz ? [`/business/${biz}`, `/business/${biz}/campaigns`, `/business/${biz}/campaigns/new`, `/business/${biz}/audiences`,
-    `/business/${biz}/billing`, `/business/${biz}/team`] : [];
-  void lesson;
+    "/settings/notifications", "/safety", "/safety/appeal", "/support", "/support/tickets", "/more", "/karma", "/species",
+    "/invite", "/create", "/studio", "/beams", "/beams/create", "/sound", "/games",
+    "/atlas", "/atlas/2027", "/atlas/tracker", "/atlas/timeline", "/atlas/topics", "/atlas/t/roswell", "/atlas/archive", "/atlas/pleiadian",
+    "/wire", "/wire/today", "/learn", "/gatherings", "/gatherings/new", `/gatherings/${ids.gathering}`, "/credits", "/scheduled", "/about", "/about/editorial",
+    "/settings/blocked", "/settings/data", ...NOT_LAUNCHED, "/ali", `/legal/${ids.legal}`, "/legal/privacy", "/auth", "/auth/reset", "/onboarding", "/this-route-does-not-exist"];
   const personas = [
     { name: "guest", session: null, routes: routes.concat(["/admin", "/admin/users"]) },
     { name: "being", session: being.session, routes: routes.concat(["/admin", "/admin/users"]) },
-    { name: "advertiser", session: adv.session, routes: advRoutes.concat(["/business", "/feed"]) },
-  ];
+  ].filter((p) => ONLY.includes(p.name));
   const results = [];
   const browser = await chromium.launch();
   try {
-    for (const p of personas) for (const width of [1440, 390]) {
+    for (const p of personas) for (const width of WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height: width > 500 ? 900 : 844 }, ...(width < 500 ? { isMobile: true, hasTouch: true } : {}) });
       if (p.session) await ctx.addInitScript((s) => { localStorage.setItem("alienbook-auth", JSON.stringify(s)); }, p.session);
       const page = await ctx.newPage();
-      for (const route of p.routes) {
+      for (const route of p.routes.filter((r) => !ROUTE_RE || ROUTE_RE.test(r))) {
         const rec = { persona: p.name, width, route, status: 0, errors: [], overflow: 0, clicked: 0, clickErrors: [] };
         const onErr = (e) => rec.errors.push("pageerror: " + String(e.message || e).slice(0, 160));
         const onCon = (m) => { if (m.type() === "error" && !/Failed to load resource: the server responded with a status of 404/.test(m.text())) rec.errors.push("console: " + m.text().slice(0, 160)); };
@@ -80,7 +84,7 @@ async function main() {
           let resp = null;
           for (let i = 0; i < 3 && !resp; i++) resp = await page.goto(BASE + route, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null);
           rec.status = resp ? resp.status() : -1;
-          await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => undefined);
+          await page.waitForLoadState("networkidle", { timeout: 2500 }).catch(() => undefined);
           await page.waitForTimeout(600);
           rec.overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           // click crawl: every visible, enabled, non-destructive button / tab once (state restored by reloading)
@@ -111,11 +115,10 @@ async function main() {
     }
   } finally {
     await browser.close();
-    if (biz) sql(`delete from business_members where business_id = '${biz}'`);
     for (const id of created) { try { sql(`delete from auth.users where id = '${id}'`); } catch (e) { console.error("cleanup", id, String(e).slice(0, 120)); } }
     fs.writeFileSync(path.join(OUT, "crawl-results.json"), JSON.stringify(results, null, 1));
   }
-  const expected404 = (r) => r.route === "/this-route-does-not-exist" || (r.route.startsWith("/admin") && r.persona !== "staff");
+  const expected404 = (r) => r.route === "/this-route-does-not-exist" || NOT_LAUNCHED.includes(r.route) || (r.route.startsWith("/admin") && r.persona !== "staff");
   const bad = results.filter((r) => (expected404(r) ? r.status !== 404 : r.status !== 200) || r.overflow > 1 || r.errors.length || r.clickErrors.length);
   console.log(`\nroutes visited: ${results.length}, buttons clicked: ${results.reduce((a, r) => a + r.clicked, 0)}, problems: ${bad.length}`);
   for (const r of bad) console.log(`PROBLEM ${r.persona} ${r.width} ${r.route} status=${r.status} overflow=${r.overflow}\n   ${[...r.errors, ...r.clickErrors].slice(0, 6).join("\n   ")}`);

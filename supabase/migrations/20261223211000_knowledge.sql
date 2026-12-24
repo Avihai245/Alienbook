@@ -133,3 +133,8 @@ create table if not exists public.saved_items (
 alter table public.saved_items enable row level security;
 drop policy if exists saved_items_own on public.saved_items;
 create policy saved_items_own on public.saved_items for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- Grants: explicit and minimal (Supabase's defaults give API roles write privileges on every new table).
+revoke all on public.topics, public.topic_links, public.editions, public.saved_items from anon, authenticated;
+grant select on public.topics, public.topic_links, public.editions to anon, authenticated;
+grant select, insert, delete on public.saved_items to authenticated;

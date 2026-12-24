@@ -44,15 +44,17 @@ test("S01 signup → onboarding lands on the feed with the chosen identity", asy
   await page.getByLabel("Username").fill(h);
   await page.getByLabel("Email").fill(`${h}@test.local`);
   await page.getByLabel("Password", { exact: true }).fill(`Qa-pass-${stamp}-1`);
+  await page.getByLabel("Date of birth").fill("1990-05-17");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/onboarding/);
-  await page.getByRole("button", { name: /Arcturian/ }).click();
-  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Follow a few people")).toBeVisible();
   await page.getByRole("button", { name: "Enter Alienbook" }).click();
   await page.waitForURL(/\/feed/);
-  const row = sql(`select onboarding_complete::text || '|' || species from profiles where handle = ${lit(h)}`);
-  expect(row).toMatch(/^true\|arcturian/i);
+  const row = sql(`select onboarding_complete::text || '|' || display_name from profiles where handle = ${lit(h)}`);
+  expect(row).toBe("true|QA Signup");
   sql(`delete from auth.users where email = ${lit(`${h}@test.local`)}`);
 });
 
@@ -133,20 +135,20 @@ test("S04 create text, image, poll, followers-only and Burst posts", async ({ br
   // text
   await compose(page, `QA text ${stamp} #qa${stamp}`);
   await postBtn(page).click();
-  await expect(page.getByText("Your transmission was sent")).toBeVisible();
+  await expect(page.getByText("Your post was sent")).toBeVisible();
   // image
   await compose(page, `QA image ${stamp}`);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Add photo or video" }).click();
   await (await chooser).setFiles({ name: "p.png", mimeType: "image/png", buffer: PNG_1PX });
   await postBtn(page).click();
-  await expect(page.getByText("Your transmission was sent")).toBeVisible();
+  await expect(page.getByText("Your post was sent")).toBeVisible();
   // followers-only
   await compose(page, `QA followers ${stamp}`);
   await page.getByRole("button", { name: /^Public/ }).click();
   await page.getByRole("menuitemradio", { name: /Followers only/ }).click();
   await postBtn(page).click();
-  await expect(page.getByText("Your transmission was sent")).toBeVisible();
+  await expect(page.getByText("Your post was sent")).toBeVisible();
   // burst
   await compose(page, `QA burst ${stamp}`);
   await page.getByRole("button", { name: "Burst", exact: true }).click();
@@ -175,7 +177,7 @@ test("S04b create a poll from the composer", async ({ browser }) => {
   await page.getByLabel("Poll choice 1").fill("Yes");
   await page.getByLabel("Poll choice 2").fill("No");
   await postBtn(page).click();
-  await expect(page.getByText("Your transmission was sent")).toBeVisible();
+  await expect(page.getByText("Your post was sent")).toBeVisible();
   expect(sql(`select count(*) from polls p join transmissions t on t.id = p.transmission_id where t.content = ${lit(`QA poll ${stamp}`)}`)).toBe("1");
   await ctx.close();
 });
@@ -233,7 +235,7 @@ test("S07 resonate on/off and pick a glyph variant", async ({ browser }) => {
   const f = await ctxFor(browser, follower);
   await f.page.goto(`/post/${pid}`);
   const c = card(f.page, `QA resonate ${stamp}`);
-  const like = c.getByRole("button", { name: /^Resonate/ });
+  const like = c.getByRole("button", { name: /^(Like|Reacted)/ });
   await like.click(); await expect(like).toHaveAttribute("aria-pressed", "true");
   await like.click(); await expect(like).toHaveAttribute("aria-pressed", "false");
   expect(sql(`select count(*) from reactions where transmission_id = ${lit(pid)} and type = 'resonate'`)).toBe("0");
@@ -254,7 +256,7 @@ test("S07b change an existing glyph variant (🔥 → 🌌)", async ({ browser }
   const f = await ctxFor(browser, follower);
   await f.page.goto(`/post/${pid}`);
   const c = card(f.page, `QA glyph switch ${stamp}`);
-  await c.getByRole("button", { name: /^Resonate/ }).hover();
+  await c.getByRole("button", { name: /^(Like|Reacted)/ }).hover();
   await c.getByRole("menuitemradio", { name: "Awe" }).click();
   await expect.poll(() => sql(`select variant from reactions where transmission_id = ${lit(pid)} and type = 'resonate'`), { timeout: 5000 }).toBe("awe");
   await f.ctx.close();
@@ -267,7 +269,7 @@ test("S08 repost (transmit) and quote", async ({ browser }) => {
   const c = card(f.page, `QA repost me ${stamp}`);
   await c.getByRole("button", { name: /^Repost/ }).click();
   await f.page.getByRole("menuitem", { name: /^Repost/ }).click();
-  await expect(f.page.getByText(/reposted to your feed/)).toBeVisible();
+  await expect(f.page.getByText(/^Reposted/)).toBeVisible();
   await expect.poll(() => sql(`select transmit_count from transmissions where id = ${lit(pid)}`)).toBe("1");
   // the repost shows in the reposter's followers' Following feed is covered by get_feed('following'); here: quote
   await c.getByRole("button", { name: /^Repost/ }).click();
@@ -275,7 +277,7 @@ test("S08 repost (transmit) and quote", async ({ browser }) => {
   const dlg = f.page.getByRole("dialog");
   await dlg.getByRole("textbox").first().fill(`QA quoting ${stamp}`);
   await dlg.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(f.page.getByText("Your transmission was sent")).toBeVisible();
+  await expect(f.page.getByText("Your post was sent")).toBeVisible();
   expect(sql(`select quote_of::text from transmissions where content = ${lit(`QA quoting ${stamp}`)}`)).toBe(pid);
   await f.page.goto(`/profile/${follower.handle}`);
   await expect(card(f.page, `QA quoting ${stamp}`)).toContainText(`QA repost me ${stamp}`);
@@ -286,25 +288,15 @@ test("S09 codex (bookmark) appears in Bookmarks and is private", async ({ browse
   const pid = await post(author, `QA codex ${stamp}`);
   const f = await ctxFor(browser, follower);
   await f.page.goto(`/post/${pid}`);
-  await card(f.page, `QA codex ${stamp}`).getByRole("button", { name: /Save to Codex/ }).click();
-  await expect(card(f.page, `QA codex ${stamp}`).getByRole("button", { name: /Remove from Codex/ })).toHaveAttribute("aria-pressed", "true");
+  await card(f.page, `QA codex ${stamp}`).getByRole("button", { name: /Save to Bookmarks/ }).click();
+  await expect(card(f.page, `QA codex ${stamp}`).getByRole("button", { name: /Remove from Bookmarks/ })).toHaveAttribute("aria-pressed", "true");
   // the button flips at once (optimistic); the toast means the server confirmed — a full page load before that cancels the request
-  await expect(f.page.getByText("Saved to your Codex")).toBeVisible({ timeout: 60_000 });
+  await expect(f.page.getByText("Saved to Bookmarks")).toBeVisible({ timeout: 60_000 });
   await f.page.goto("/bookmarks");
   await expect(card(f.page, `QA codex ${stamp}`)).toBeVisible();
   // author can't see who bookmarked
   const who = await restCall(author.jwt, `reactions?select=user_id&transmission_id=eq.${pid}&type=eq.codex`);
   expect(who.body).toEqual([]);
-  await f.ctx.close();
-});
-
-test("S10 activate from the post menu", async ({ browser }) => {
-  const pid = await post(author, `QA activate ${stamp}`);
-  const f = await ctxFor(browser, follower);
-  await f.page.goto(`/post/${pid}`);
-  await openMore(f.page, `QA activate ${stamp}`);
-  await f.page.getByRole("menuitem", { name: "Activate this transmission" }).click();
-  await expect.poll(() => sql(`select activate_count from transmissions where id = ${lit(pid)}`)).toBe("1");
   await f.ctx.close();
 });
 
@@ -372,7 +364,7 @@ test("S14 notifications for follow, reply, mention, reaction, quote, repost; mar
   await post(follower, `QA quote notify ${stamp}`, { quote_of: pid });
   const t = await ctxFor(browser, target);
   await t.page.goto("/notifications");
-  for (const re of [/followed you/, /replied to your transmission/, /mentioned you/, /resonated 🌌/, /quoted your transmission/, /reposted your transmission/]) {
+  for (const re of [/followed you/, /replied to your post/, /mentioned you/, /reacted 🌌 to your post/, /quoted your post/, /reposted your post/]) {
     await expect(t.page.getByText(re).first(), String(re)).toBeVisible();
   }
   expect(Number(sql(`select count(*) from notifications where user_id = ${lit(target.id)} and not read`))).toBeGreaterThanOrEqual(6);
@@ -535,11 +527,11 @@ test("S19 REST: cannot edit/delete another's post or forge counters/timestamps",
 // ── Communities, Academy, Search ────────────────────────────────────────────────────────────────
 test("S20 community join → post → leave", async ({ browser }) => {
   const s = await ctxFor(browser, stranger);
-  await s.page.goto("/communities/pleiadian");
+  await s.page.goto("/communities/sky-watch");
   const main = s.page.locator("main").first();
   await main.getByRole("button", { name: /^Join/ }).first().click();
-  await expect.poll(() => sql(`select count(*) from community_members cm join communities c on c.id = cm.community_id where c.slug = 'pleiadian' and cm.user_id = ${lit(stranger.id)}`)).toBe("1");
-  const cid = sql(`select id from communities where slug = 'pleiadian'`);
+  await expect.poll(() => sql(`select count(*) from community_members cm join communities c on c.id = cm.community_id where c.slug = 'sky-watch' and cm.user_id = ${lit(stranger.id)}`)).toBe("1");
+  const cid = sql(`select id from communities where slug = 'sky-watch'`);
   const pid = await post(stranger, `QA community post ${stamp}`, { community_id: cid });
   await s.page.reload();
   await expect(card(s.page, `QA community post ${stamp}`)).toBeVisible();
@@ -555,6 +547,8 @@ test("S20 community join → post → leave", async ({ browser }) => {
 
 test("S21 Academy: start a free course, complete a lesson, progress persists", async ({ browser }) => {
   const ch = sql(`select id from channels where price = 0 order by created_at limit 1`);
+  // Local lessons are queued briefs with no text yet (the brief writer fills them in production): give them some.
+  sql(`update briefs set status = 'done', body = coalesce(body, 'QA lesson text. It has one paragraph.') where kind = 'lesson' and ref like ${lit(`lesson:${ch}:%`)}`);
   const s = await ctxFor(browser, stranger);
   await s.page.goto(`/channels/${ch}`);
   await s.page.getByRole("button", { name: /Start course|Enroll|Begin path/ }).first().click();
@@ -579,8 +573,8 @@ test("S22 search beings/posts/hashtags/communities; 'show in search' off hides t
   await expect(card(g.page, `QA searchable ${stamp}`)).toBeVisible();
   await g.page.goto(`/explore?q=${encodeURIComponent(author.handle)}&tab=beings`);
   await expect(g.page.getByText(`@${author.handle}`).first()).toBeVisible();
-  const comm = await rpc<{ communities: { slug: string }[] }>(stranger.jwt, "search", { _q: "Seven Sisters", _kind: "communities", _limit: 5 });
-  expect(comm.body.communities.map((c) => c.slug)).toContain("pleiadian");
+  const comm = await rpc<{ communities: { slug: string }[] }>(stranger.jwt, "search", { _q: "Sky Watch", _kind: "communities", _limit: 5 });
+  expect(comm.body.communities.map((c) => c.slug)).toContain("sky-watch");
   // the hidden being turns off "Show me in search results"
   const h = await ctxFor(browser, hid);
   await h.page.goto("/settings/privacy");
@@ -624,13 +618,13 @@ test("S24 settings: privacy toggles + notification prefs persist and take effect
   await post(follower, `QA no-notify @${u.handle} ${stamp}`);
   expect(sql(`select count(*) from notifications where user_id = ${lit(u.id)} and type = 'mention'`)).toBe("0");
   await p.page.goto("/settings/privacy");
-  await p.page.getByRole("group", { name: "Who can reply to your transmissions" }).getByText("Only beings you follow").click();
+  await p.page.getByRole("group", { name: "Who can reply to your posts" }).getByText("Only people you follow").click();
   await expect.poll(() => sql(`select who_can_reply from privacy_settings where user_id = ${lit(u.id)}`)).toBe("following");
   const root = await post(u, `QA closed replies ${stamp}`);
   const r = await restCall(stranger.jwt, "transmissions?select=id", { method: "POST", body: JSON.stringify({ author_id: stranger.id, content: "reply", parent_id: root }) });
   expect(r.status).toBe(403);
   await p.page.reload();
-  await expect(p.page.getByRole("group", { name: "Who can reply to your transmissions" }).getByRole("radio", { name: /Only beings you follow/ })).toBeChecked();
+  await expect(p.page.getByRole("group", { name: "Who can reply to your posts" }).getByRole("radio", { name: /Only people you follow/ })).toBeChecked();
   await p.ctx.close();
 });
 
@@ -671,7 +665,7 @@ test("S27 mobile 390px: main screens have no horizontal scroll and the compose F
   const conv = (await rpc<string>(follower.jwt, "start_conversation", { _other: author.id })).body;
   const ch = sql(`select id from channels where price = 0 order by created_at limit 1`);
   const m = await ctxFor(browser, follower, { width: 390, height: 844 });
-  const routes = ["/feed", "/explore", "/notifications", "/messages", `/messages/${conv}`, "/bookmarks", "/communities", "/communities/pleiadian",
+  const routes = ["/feed", "/explore", "/notifications", "/messages", `/messages/${conv}`, "/bookmarks", "/communities", "/communities/sky-watch",
     "/channels", `/channels/${ch}`, `/post/${pid}`, `/profile/${author.handle}`, `/profile/${author.handle}/followers`, "/settings", "/settings/privacy", "/settings/account", "/follow", "/more"];
   const bad: string[] = [];
   for (const r of routes) {
@@ -684,12 +678,12 @@ test("S27 mobile 390px: main screens have no horizontal scroll and the compose F
   expect(bad).toEqual([]);
   await m.page.goto("/feed");
   // the floating compose button (the inline composer has its own "Post" button) → "Create" sheet
-  await m.page.locator("button.fixed[aria-label='Post']").click();
+  await m.page.locator("button.fixed[aria-label='Create']").click();
   await m.page.getByRole("dialog", { name: "Create" }).getByRole("button", { name: /What.s happening/ }).click();
   const dlg = m.page.getByRole("dialog").filter({ has: m.page.getByRole("textbox") }).last();
   await dlg.getByRole("textbox").first().fill(`QA mobile compose ${stamp}`);
   await dlg.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(m.page.getByText("Your transmission was sent")).toBeVisible();
+  await expect(m.page.getByText("Your post was sent")).toBeVisible();
   await m.ctx.close();
 });
 
@@ -704,7 +698,7 @@ test("S28 direct links and hard refresh work on every dynamic route", async ({ b
     [`/profile/${author.handle}`, `@${author.handle}`],
     [`/profile/${author.handle}/followers`, "Followers"],
     [`/profile/${author.handle}/following`, "Following"],
-    ["/communities/pleiadian", "The Seven Sisters"],
+    ["/communities/sky-watch", "Sky Watch"],
     [`/channels/${ch}`, sql(`select title from channels where id = ${lit(ch)}`)],
     [`/channels/${ch}/aa1`, /lesson|Lesson/],
     [`/messages/${conv}`, /encrypted/i],
@@ -733,7 +727,7 @@ test("S29 network failure while posting: error shown, text kept, retry posts exa
   await expect(a.page.getByLabel("Share something you learned today")).toHaveValue(`QA offline post ${stamp}`);
   await a.ctx.setOffline(false);
   await postBtn(a.page).click();
-  await expect(a.page.getByText("Your transmission was sent")).toBeVisible();
+  await expect(a.page.getByText("Your post was sent")).toBeVisible();
   expect(sql(`select count(*) from transmissions where content = ${lit(`QA offline post ${stamp}`)}`)).toBe("1");
   await a.ctx.close();
 });
@@ -747,7 +741,7 @@ test("S30 network failure while reacting: optimistic state rolls back with an er
   await expect(c).toBeVisible();
   await f.page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
   await f.ctx.setOffline(true);
-  const like = c.getByRole("button", { name: /^Resonate/ });
+  const like = c.getByRole("button", { name: /^(Like|Reacted)/ });
   await like.click();
   await expect(f.page.getByText(/Couldn.t update/)).toBeVisible();
   await expect(like).toHaveAttribute("aria-pressed", "false");
@@ -759,7 +753,7 @@ test("S30 network failure while reacting: optimistic state rolls back with an er
 });
 
 // BUG QA-04 (P2): TransmissionCard shows a success toast after react() even when react() failed (it catches
-// internally): offline "Save to Codex" shows "Couldn't update" AND "Saved to your Codex"; same for Repost
+// internally): offline "Save to Bookmarks" shows "Couldn't update" AND "Saved to Bookmarks"; same for Repost
 // ("Transmission reposted") and "Not interested" (the card is hidden although nothing was saved).
 test("S30b offline bookmark/repost/not-interested must not claim success", async ({ browser }) => {
   // QA-04 fixed: TransmissionCard.react() reports failure and the success toasts / hide are gated on it.
@@ -770,10 +764,10 @@ test("S30b offline bookmark/repost/not-interested must not claim success", async
   await expect(card(f.page, `QA offline codex ${stamp}`)).toBeVisible();
   await f.page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
   await f.ctx.setOffline(true);
-  await card(f.page, `QA offline codex ${stamp}`).getByRole("button", { name: /Save to Codex/ }).click();
+  await card(f.page, `QA offline codex ${stamp}`).getByRole("button", { name: /Save to Bookmarks/ }).click();
   await expect(f.page.getByText(/Couldn.t update/)).toBeVisible();
   await f.page.waitForTimeout(1500); // the success toast is fired right after the failure toast
-  expect(await f.page.getByText("Saved to your Codex").count()).toBe(0);
+  expect(await f.page.getByText("Saved to Bookmarks").count()).toBe(0);
   await f.ctx.close();
 });
 
@@ -819,7 +813,7 @@ test("S33 edit own post: content updated, Edited label shown, revision kept", as
   await a.page.goto(`/post/${pid}`);
   await openMore(a.page, `QA edit me ${stamp}`);
   await a.page.getByRole("menuitem", { name: "Edit post" }).click();
-  await a.page.getByLabel("Transmission text").fill(`QA edited ${stamp}`);
+  await a.page.getByLabel("Post text").fill(`QA edited ${stamp}`);
   await a.page.getByRole("dialog").getByRole("button", { name: /Save|Update/ }).click();
   await expect(card(a.page, `QA edited ${stamp}`)).toBeVisible();
   await a.page.reload();

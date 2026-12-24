@@ -19,7 +19,7 @@ import { compact, pluralize } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
 import type { Post } from "@/lib/types";
-import { deleteCommunity, getCommunity, getMembers, getModQueue, getPinned, manage } from "./api";
+import { deleteCommunity, getCommunity, getMembers, getModQueue, getPinned, manage, mergedIntoSlug } from "./api";
 import { CommunityBadge, CommunityCover } from "./art";
 import { MembersList } from "./MembersList";
 import { ModTools } from "./ModTools";
@@ -31,6 +31,7 @@ type Tab = "posts" | "members" | "about" | "moderation";
 
 export function CommunityPage({ slug }: { slug: string }) {
   const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
   const [c, setC] = useState<CommunityDetail | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "missing" | "error">("loading");
   const [err, setErr] = useState<AppError | null>(null);
@@ -41,9 +42,12 @@ export function CommunityPage({ slug }: { slug: string }) {
     try {
       const r = await getCommunity(slug);
       if (!r) { setState("missing"); return; }
+      // An old room that was merged: its address leads to the room that took it over.
+      const moved = r.status === "archived" ? await mergedIntoSlug(r.id) : null;
+      if (moved) { router.replace(`/communities/${moved}`); return; }
       setC(r); setState("ok");
     } catch (e) { setErr(e as AppError); setState("error"); }
-  }, [slug]);
+  }, [slug, router]);
   useEffect(() => { if (!authLoading) void load(); }, [load, authLoading, user?.id]);
   useEffect(() => {
     try { const t = new URLSearchParams(location.search).get("tab"); if (t === "members" || t === "moderation" || t === "about") setTab(t); } catch { /* ignore */ }
