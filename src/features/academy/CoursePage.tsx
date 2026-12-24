@@ -20,6 +20,8 @@ import { joinCommunity } from "@/lib/api";
 import type { AppError } from "@/lib/errors";
 import { readMinutes } from "./content";
 import { downloadCodex } from "./codex";
+import { ShareButton } from "@/features/share/ShareButton";
+import { siteUrl } from "@/lib/site";
 import { leaveCourse, startCourse } from "./api";
 import { useAcademy, type Course } from "./useAcademy";
 import { CourseArt } from "./ui";
@@ -145,6 +147,8 @@ function CourseView({ c, onPatch }: { c: Course; onPatch: Patch }) {
                   className="flex h-10 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06] disabled:opacity-50">{s.busy ? "Enrolling…" : s.label}</button>
               )}
               <button onClick={() => { downloadCodex(c); toast("Codex downloaded"); }} className="flex h-10 items-center gap-1.5 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Download className="h-4 w-4" strokeWidth={2} />Codex</button>
+              <ShareButton compact label={enrolled ? "Invite someone to take it with you" : "Share this course"} url={`${siteUrl()}/channels/${c.id}`}
+                text={enrolled ? `I'm taking "${c.title}" on Alienbook: free, short lessons, every source linked. Take it with me.` : `"${c.title}": a free course on Alienbook.`} />
               <span className="ml-auto text-[13px] text-ab-muted">{c.doneCount} of {c.lessons.length} complete</span>
             </div>
             <div className="mt-3 h-1 overflow-hidden rounded-full bg-ab-line" role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={c.lessons.length} aria-valuenow={c.doneCount}>
