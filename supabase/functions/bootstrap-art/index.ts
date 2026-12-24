@@ -4,6 +4,7 @@
 //   kind=demos    → a unique photoreal portrait for each demo being without a picture (profiles.avatar_url)
 // Bounded by design: it only fills what is missing (at most 3 images per call), and it runs only while the
 // features.bootstrap_art switch is on — the switch is turned off again when the run is complete.
+// Needs the scheduler secret: select net.http_post(url := …, headers := private.cron_headers(), body := …).
 // Faces are invented by the model; no real person's photo is used. Secrets: OPENAI_API_KEY, OPENAI_IMAGE_MODEL.
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -66,10 +67,19 @@ async function photo(prompt: string): Promise<Uint8Array | null> {
   return null;
 }
 
+// Only the scheduler may run this: pg_cron sends a secret from Vault (private.cron_headers), checked in the database.
+async function fromScheduler(req: Request): Promise<boolean> {
+  const secret = req.headers.get("x-cron-secret") ?? "";
+  if (!secret || secret.length > 200) return false;
+  const r = await sb("/rest/v1/rpc/check_cron_secret", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _secret: secret }) }).catch(() => null);
+  return !!r?.ok && (await r.json().catch(() => false)) === true;
+}
+
 Deno.serve(async (req) => {
   const headers = { ...cors(req.headers.get("origin")), "Content-Type": "application/json" };
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return json({ error: "method" }, 405, headers);
+  if (!(await fromScheduler(req))) return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers });
   if (!OPENAI_KEY) return json({ error: "unavailable" }, 503, headers);
   const flag = await sb("/rest/v1/app_settings?key=eq.features.bootstrap_art&select=value").then((r) => r.json()).catch(() => []);
   if (!(Array.isArray(flag) && (flag[0]?.value === true || flag[0]?.value === "true"))) return json({ error: "closed" }, 403, headers);

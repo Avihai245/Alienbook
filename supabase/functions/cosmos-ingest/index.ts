@@ -1,6 +1,6 @@
 // cosmos-ingest — fills the feed and Beams with real space imagery and video from the NASA Image and Video Library
 // (images.nasa.gov, public-domain media), posted by Alienbook's Guide profiles with a clear "Credit: NASA" line.
-// Media stays on NASA's servers; we store the link. Takes no input: fixed queries, self-throttled (one run per
+// Media stays on NASA's servers; we store the link. Run by pg_cron only (fromScheduler). Takes no input: fixed queries, self-throttled (one run per
 // 4 minutes at most), each item posted once (public.cosmos_ingested). Run by pg_cron.
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -35,9 +35,18 @@ async function assetUrl(id: string, media: "video" | "image"): Promise<string | 
   return null;
 }
 
+// Only the scheduler may run this: pg_cron sends a secret from Vault (private.cron_headers), checked in the database.
+async function fromScheduler(req: Request): Promise<boolean> {
+  const secret = req.headers.get("x-cron-secret") ?? "";
+  if (!secret || secret.length > 200) return false;
+  const r = await sb("/rest/v1/rpc/check_cron_secret", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _secret: secret }) }).catch(() => null);
+  return !!r?.ok && (await r.json().catch(() => false)) === true;
+}
+
 Deno.serve(async (req) => {
   const headers = { "Content-Type": "application/json" };
   if (req.method !== "POST") return new Response(JSON.stringify({ error: "method" }), { status: 405, headers });
+  if (!(await fromScheduler(req))) return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers });
   const last = await sb("/rest/v1/cosmos_ingested?select=created_at&order=created_at.desc&limit=1").then((r) => r.json()).catch(() => []);
   if (Array.isArray(last) && last[0] && Date.now() - new Date(last[0].created_at).getTime() < 4 * 60_000) return new Response(JSON.stringify({ throttled: true }), { status: 200, headers });
   const guides = await sb("/rest/v1/profiles?is_demo=eq.true&account_status=eq.active&select=id&limit=200").then((r) => r.json()).catch(() => []);

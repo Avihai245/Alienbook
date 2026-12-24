@@ -1,6 +1,6 @@
 // wire — keeps public.wire_items fresh with headlines from a fixed list of public RSS feeds (disclosure, space,
 // frontier science). Stores only the title, link, source name and date; readers open the original article.
-// Self-throttled: does nothing if the last fetch was under 20 minutes ago, so any client may nudge it safely.
+// Run by pg_cron only (fromScheduler). Self-throttled: does nothing if the last fetch was under 20 minutes ago.
 // The feed list is fixed here (no caller-supplied URLs). Headlines with a finished article are kept for good; the
 // rest are pruned after 21 days by the alienbook-wire-prune cron job.
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -60,10 +60,19 @@ async function read(feed: (typeof FEEDS)[number]) {
   return out;
 }
 
+// Only the scheduler may run this: pg_cron sends a secret from Vault (private.cron_headers), checked in the database.
+async function fromScheduler(req: Request): Promise<boolean> {
+  const secret = req.headers.get("x-cron-secret") ?? "";
+  if (!secret || secret.length > 200) return false;
+  const r = await sb("/rest/v1/rpc/check_cron_secret", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _secret: secret }) }).catch(() => null);
+  return !!r?.ok && (await r.json().catch(() => false)) === true;
+}
+
 Deno.serve(async (req) => {
   const headers = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return new Response(JSON.stringify({ error: "method" }), { status: 405, headers });
+  if (!(await fromScheduler(req))) return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers });
   const last = await sb("/rest/v1/wire_items?select=fetched_at&order=fetched_at.desc&limit=1").then((r) => r.json()).catch(() => []);
   if (Array.isArray(last) && last[0] && Date.now() - new Date(last[0].fetched_at).getTime() < 20 * 60_000) return new Response(JSON.stringify({ fresh: true }), { status: 200, headers });
   const items = (await Promise.all(FEEDS.map(read))).flat();

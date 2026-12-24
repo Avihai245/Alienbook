@@ -1,7 +1,7 @@
 // brief-writer — writes Alienbook's own briefs so every story, record and lesson can be read inside Alienbook.
 // Claims a few 'pending' rows from public.briefs, researches each with web search, and stores an original
 // write-up (summary, body, key points, a discussion question, citations). Never copies the source's text.
-// Called by pg_cron every 2 minutes while anything is pending; safe to call by anyone (it only drains the queue).
+// Called by pg_cron every 2 minutes while anything is pending; refuses everyone else (fromScheduler).
 // Everything reads as Alienbook's own: our headline, our words, the newsroom as the byline. Sources are credited
 // only in the list at the end. When the queue is empty it gives older Wire briefs our own headline.
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -145,8 +145,17 @@ async function retitleOld(n: number) {
   return done;
 }
 
+// Only the scheduler may run this: pg_cron sends a secret from Vault (private.cron_headers), checked in the database.
+async function fromScheduler(req: Request): Promise<boolean> {
+  const secret = req.headers.get("x-cron-secret") ?? "";
+  if (!secret || secret.length > 200) return false;
+  const r = await sb("/rest/v1/rpc/check_cron_secret", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _secret: secret }) }).catch(() => null);
+  return !!r?.ok && (await r.json().catch(() => false)) === true;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok");
+  if (!(await fromScheduler(req))) return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { "Content-Type": "application/json" } });
   if (!OPENAI_KEY) return new Response(JSON.stringify({ error: "no key" }), { status: 500 });
   const claimed = await sb("/rest/v1/rpc/claim_briefs", { method: "POST", body: JSON.stringify({ _n: 6 }) }).then((r) => r.json()).catch(() => []);
   const rows: Brief[] = Array.isArray(claimed) ? claimed : [];
