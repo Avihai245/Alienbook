@@ -142,7 +142,7 @@ async function step(name, fn) {
     await d.page.goto(BASE + "/messages");
     await d.page.getByRole("button", { name: "New chat" }).first().click();
     const dlg = d.page.getByRole("dialog", { name: "New chat" });
-    await dlg.getByLabel("Search beings").fill(other.handle);
+    await dlg.getByLabel("Search people").fill(other.handle);
     await dlg.getByRole("button", { name: new RegExp(`@${other.handle}`) }).click();
     await dlg.getByRole("button", { name: "Start chat" }).click();
     await d.page.waitForURL(/\/messages\/[0-9a-f-]{36}/, { ...T, waitUntil: "commit" });

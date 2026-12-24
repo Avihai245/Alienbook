@@ -27,6 +27,15 @@ export type ManageAction = "approve" | "reject" | "promote" | "demote" | "kick" 
 export const manage = (id: string, action: ManageAction, args: { user?: string; transmission?: string; reason?: string } = {}) =>
   communityManage(id, action, args);
 
+/** Where an archived community's posts and members went (communities.merged_into), or null. Never throws. */
+export async function mergedIntoSlug(id: string): Promise<string | null> {
+  const from = await supabase().from("communities").select("merged_into").eq("id", id).maybeSingle();
+  const to = (from.data as { merged_into?: string | null } | null)?.merged_into;
+  if (from.error || !to) return null;
+  const { data } = await supabase().from("communities").select("slug").eq("id", to).eq("status", "active").maybeSingle();
+  return (data as { slug: string } | null)?.slug ?? null;
+}
+
 export async function isSlugTaken(slug: string): Promise<boolean> {
   const { data, error } = await supabase().from("communities").select("id").eq("slug", slug).limit(1);
   if (error) throw toAppError(error);

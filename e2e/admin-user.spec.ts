@@ -151,7 +151,7 @@ for (const width of [1440, 390]) {
     await go(page, "/admin/content");
     await expect(page.getByText("MFA verified")).toBeVisible({ timeout: 120_000 });
     if (mobile) {
-      await page.getByRole("link", { name: "Search", exact: true }).click();     // bottom tab bar
+      await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Explore", exact: true }).click();     // bottom tab bar
     } else {
       await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Explore", exact: true }).click();
     }

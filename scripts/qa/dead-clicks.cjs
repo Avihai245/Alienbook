@@ -27,6 +27,7 @@ const ANON = process.env.E2E_SUPABASE_ANON_KEY || envRaw.NEXT_PUBLIC_SUPABASE_AN
 const OUT = process.env.E2E_OUT || path.join(os.tmpdir(), "alienbook-dead-clicks");
 const ONLY = (process.env.PERSONAS || "guest,being,advertiser,staff").split(",");
 const WIDTHS = (process.env.WIDTHS || "1440,390").split(",").map(Number);
+const MAX_CLICKS = Number(process.env.MAX_CLICKS || 60);   // per page; every element is still checked statically
 const ROUTE_RE = process.env.ROUTES ? new RegExp(process.env.ROUTES) : null;
 const dbg = (...a) => { if (process.env.DC_DEBUG) console.error(new Date().toISOString().slice(11, 23), ...a); };   // DC_DEBUG=1: step timing to stderr   // e.g. ROUTES="^/(feed|explore)$" for a partial run
 fs.mkdirSync(OUT, { recursive: true });
@@ -165,13 +166,16 @@ async function main() {
       handle: sql("select handle from profiles where is_demo order by followers_count desc limit 1"),
       slug: sql("select slug from communities where visibility = 'public' order by created_at limit 1"),
       channel: sql("select id from channels order by id limit 1"),
+      gathering: sql("select id from gatherings order by starts_at desc limit 1"),
     };
     const userRoutes = ["/", "/feed", "/explore", "/notifications", "/messages", "/communities", `/communities/${ids.slug}`, "/channels", `/channels/${ids.channel}`,
       "/profile", `/profile/${ids.handle}`, `/profile/${ids.handle}/followers`, `/profile/${ids.handle}/following`, `/post/${postId}`, "/bookmarks", "/history",
       "/follow", "/insights", `/insights/post/${postId}`, "/stories/archive", "/settings", "/settings/account", "/settings/security", "/settings/privacy",
-      "/settings/notifications", "/safety", "/safety/appeal", "/support", "/support/tickets", "/business", "/more", "/karma", "/species",
-      "/invite", "/creator", "/creators", "/create", "/studio", "/beams", "/beams/create", "/avatar", "/sound", "/games", "/shop", "/membership",
-      "/dating", "/calls", "/spaces", "/ali", "/legal/terms", "/legal/privacy", "/auth", "/auth/reset", "/onboarding"];
+      "/settings/notifications", "/safety", "/safety/appeal", "/support", "/support/tickets", "/more", "/karma", "/species",
+      "/invite", "/create", "/studio", "/beams", "/beams/create", "/sound", "/games",
+      "/atlas", "/atlas/2027", "/atlas/tracker", "/atlas/timeline", "/atlas/topics", "/atlas/t/roswell", "/atlas/archive", "/atlas/pleiadian",
+      "/wire", "/wire/today", "/learn", "/gatherings", "/gatherings/new", `/gatherings/${ids.gathering}`, "/credits", "/scheduled", "/about", "/about/editorial",
+      "/settings/blocked", "/settings/data", "/ali", "/legal/terms", "/legal/privacy", "/auth", "/auth/reset", "/onboarding"];
     const advRoutes = biz ? [`/business/${biz}`, `/business/${biz}/campaigns`, `/business/${biz}/campaigns/new`, ...(camp ? [`/business/${biz}/campaigns/${camp}`, `/business/${biz}/campaigns/${camp}/edit`] : []),
       `/business/${biz}/audiences`, `/business/${biz}/billing`, `/business/${biz}/team`, "/business", "/feed"] : [];
     const adminRoutes = ["/admin", "/admin/growth", "/admin/health", "/admin/users", "/admin/content", "/admin/reports", "/admin/restrictions", "/admin/communities",
@@ -279,7 +283,7 @@ async function main() {
           check(els);
           // dynamic clicks
           const queue = els.filter((el) => el.verdict === "ok" && !el.active && !el.href && el.kind === "interactive" && !(el.tag === "input" && !["checkbox", "radio"].includes(el.type)));
-          for (const el0 of queue.slice(0, 60)) {
+          for (const el0 of queue.slice(0, MAX_CLICKS)) {
             const s = "click|" + sig(p.name, width, el0, route);
             if (page.isClosed()) break;
             if (seenClick.has(s) || DESTRUCTIVE.test(el0.name) || !el0.name) continue; seenClick.add(s);
