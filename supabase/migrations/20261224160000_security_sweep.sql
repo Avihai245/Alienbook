@@ -308,7 +308,7 @@ grant execute on function public.check_cron_secret(text) to service_role;
 
 do $$ declare j record; begin
   for j in select jobid, command from cron.job
-            where command ~ '/functions/v1/(brief-writer|cosmos-ingest|wire)''' and command !~ 'cron_headers' loop
+            where command ~ '/functions/v1/(brief-writer|cosmos-ingest|wire|kit-covers|bootstrap-art)''' and command !~ 'cron_headers' loop
     perform cron.alter_job(j.jobid, command := regexp_replace(j.command, '(headers\s*:=\s*''[^'']*''::jsonb)', '\1 || private.cron_headers()'));
   end loop;
 end $$;
