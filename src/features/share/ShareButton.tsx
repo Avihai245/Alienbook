@@ -7,7 +7,7 @@ import { toast } from "@/components/ui/toast";
 
 const enc = encodeURIComponent;
 
-export function ShareButton({ url, text, className = "" }: { url: string; text: string; className?: string }) {
+export function ShareButton({ url, text, className = "", compact = false, label = "Share" }: { url: string; text: string; className?: string; compact?: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [native, setNative] = useState(false);
@@ -36,12 +36,12 @@ export function ShareButton({ url, text, className = "" }: { url: string; text: 
 
   return (
     <div ref={box} className={`relative inline-flex ${className}`}>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
-        className="inline-flex h-11 items-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]">
-        {copied ? <Check className="h-[18px] w-[18px] text-ab-ink" /> : <Share className="h-[18px] w-[18px]" strokeWidth={2} />}Share
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open} aria-label={compact ? label : undefined} title={compact ? label : undefined}
+        className={compact ? "flex h-9 w-9 items-center justify-center rounded-full border border-ab-line2 text-ab-text transition-colors hover:bg-ab-text/[0.08]" : "inline-flex h-11 items-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]"}>
+        {copied ? <Check className="h-[18px] w-[18px] text-ab-ink" /> : <Share className="h-[18px] w-[18px]" strokeWidth={2} />}{compact ? null : label}
       </button>
       {open ? (
-        <div role="menu" aria-label="Share" className="absolute left-0 top-full z-50 mt-2 w-[230px] overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
+        <div role="menu" aria-label="Share" className={`absolute ${compact ? "right-0" : "left-0"} top-full z-50 mt-2 w-[230px] overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]`}>
           <button role="menuitem" onClick={copy} className={item}><Link2 className="h-[18px] w-[18px]" strokeWidth={2} />Copy link</button>
           {links.map((l) => <a key={l.label} role="menuitem" href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className={item}>{l.label}</a>)}
           {native ? <button role="menuitem" onClick={async () => { setOpen(false); try { await navigator.share({ title: text, url }); } catch { /* dismissed */ } }} className={item}>More options…</button> : null}
