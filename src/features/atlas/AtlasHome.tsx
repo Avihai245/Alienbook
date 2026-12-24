@@ -35,6 +35,7 @@ export function AtlasHome() {
         <p className="relative mt-3 max-w-[56ch] text-[15px] leading-6 text-ab-muted">The full disclosure record, the files and footage, the ancient sources and the road to 2027. Every line carries a ledger, so you always know if you’re reading a document, testimony, tradition or channelled teaching.</p>
         <div className="relative mt-5 flex flex-wrap gap-2">
           <Link href="/atlas/topics" className="inline-flex h-11 items-center rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Browse by topic</Link>
+          <Link href="/atlas/tracker" className="inline-flex h-11 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Disclosure Tracker</Link>
           <Link href="/atlas/2027" className="inline-flex h-11 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">2027 Watch</Link>
         </div>
       </section>

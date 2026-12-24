@@ -46,9 +46,11 @@ export function TabBar<T extends string>({ tabs, active, onPick, label }: { tabs
     <div role="tablist" aria-label={label} className="ab-noscroll flex overflow-x-auto">
       {tabs.map((t) => (
         <button key={t.key} role="tab" aria-selected={active === t.key} onClick={() => onPick(t.key)}
-          className={`relative flex h-[53px] min-w-[72px] flex-1 shrink-0 items-center justify-center px-3 text-[15px] transition-colors hover:bg-ab-text/[0.06] ${active === t.key ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`}>
-          {t.label}
-          {active === t.key ? <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
+          className={`flex h-[53px] shrink-0 grow items-center justify-center whitespace-nowrap px-4 text-[15px] transition-colors hover:bg-ab-text/[0.06] ${active === t.key ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`}>
+          <span className="relative flex h-full items-center">
+            {t.label}
+            {active === t.key ? <span className="absolute inset-x-0 bottom-0 h-1 rounded-full bg-ab-accent" /> : null}
+          </span>
         </button>
       ))}
     </div>
