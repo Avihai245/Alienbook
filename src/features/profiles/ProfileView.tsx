@@ -4,7 +4,7 @@ import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3 } from "lucide-react";
+import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3, Sparkles } from "lucide-react";
 import { BackHeader } from "@/features/thread/PostDetail";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -26,6 +26,10 @@ import { supabase } from "@/lib/supabase/client";
 import type { FeedKind, ProfileView as PV } from "@/lib/types";
 import { EditProfileDialog } from "./EditProfileDialog";
 import { GuideBadge } from "@/components/ui/GuideBadge";
+import { ShareButton } from "@/features/share/ShareButton";
+import { siteUrl } from "@/lib/site";
+import { isFounding, memberLabel, shareLine } from "./founding";
+import { useMemberNo } from "./useMemberNo";
 
 const TABS: { key: FeedKind | "creations"; label: string }[] = [
   { key: "profile_posts", label: "Posts" },
@@ -44,6 +48,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const [karma, setKarma] = useState<number | null>(null);
 
   const [failed, setFailed] = useState<AppError | null>(null);
+  const memberNo = useMemberNo(p?.id, p?.is_demo);
 
   // `null` only when the database says there is no such being; a failed request is its own state (QA-11).
   const load = () => getProfile(handle).then((r) => { setFailed(null); setP(r); }).catch((e) => { setFailed(toAppError(e)); });
@@ -146,6 +151,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
             {me ? (
               <>
                 <Link href="/insights" className="flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-3.5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]"><BarChart3 className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden /><span className="max-[420px]:sr-only">Insights</span></Link>
+                <ShareButton compact label="Share your profile" url={`${siteUrl()}/profile/${p.handle}`} text={shareLine(memberNo)} />
                 <button onClick={() => setDialog("edit")} className="h-9 rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]">Edit profile</button>
               </>
             ) : (
@@ -185,6 +191,11 @@ export function ProfileScreen({ handle }: { handle: string }) {
           </div>
           <p className="text-[15px] leading-5 text-ab-muted">@{p.handle}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
         </div>
+        {memberLabel(memberNo) && !restricted ? (
+          <span title="Member numbers are given once, in the order people joined" className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-bold ${isFounding(memberNo) ? "border-ab-accent/50 bg-ab-accent/10 text-ab-ink" : "border-ab-line2 text-ab-muted"}`}>
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{memberLabel(memberNo)}
+          </span>
+        ) : null}
         {restricted ? <p className="mt-3 rounded-md bg-ab-danger/10 px-3 py-2 text-[14px] font-semibold text-ab-danger">{p.account_status === "deactivated" ? "This account is deactivated." : `This account is ${p.account_status} for violating the Community Guidelines.`}{me ? <> <Link href="/safety/appeal" className="underline">Appeal this decision</Link></> : null}</p> : null}
         {p.is_demo ? <p className="mt-2 text-[13px] leading-5 text-ab-muted">Automated account run by Alienbook. Posts are written with AI.</p> : null}
         {p.bio ? <p dir="auto" className="mt-3 whitespace-pre-wrap text-[15px] leading-5 text-ab-text">{p.bio}</p> : null}
