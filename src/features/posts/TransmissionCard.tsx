@@ -40,13 +40,10 @@ const item = "flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] fon
 const red = "flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-bold text-ab-danger transition-colors hover:bg-ab-text/[0.04]";
 const viewed = new Set<string>();
 const LONG_PRESS_MS = 450;
-// Why the "For you" ranking picked a post (get_feed('best') → rank_reason). Shown as a quiet label, never as a claim about numbers.
-const RANK_REASONS: Record<NonNullable<Post["rank_reason"]>, string> = {
-  following: "From a being you follow",
-  affinity: "Based on what you engage with",
-  trending: "Popular right now",
+// Why the "For you" ranking picked a post (get_feed('best') → rank_reason). A timeline reads cleanest with no label
+// on most posts, so only a first-time poster is marked; the other reasons stay in the data (data-rank-reason).
+const RANK_REASONS: Partial<Record<NonNullable<Post["rank_reason"]>, string>> = {
   new_voice: "New voice",
-  lineage: "From your lineage",
 };
 // `underline!`: globals.css resets `a { text-decoration: none }` outside the Tailwind layers.
 const textLink = "font-medium text-ab-ink underline! decoration-ab-ink/60 decoration-1 underline-offset-2 hover:decoration-2";
@@ -235,8 +232,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const visLabel = post.visibility === "followers" ? "Followers" : null;
   const heartGlyph = resonated ? COSMIC_REACTIONS.find((r) => r.key === resonated)?.glyph : null;
   const timeLabel = formatRelative(post.created_at, now);
-  // (no "Popular right now" next to a "Trending" badge: one signal is enough)
-  const why = post.rank_reason && !(post.rank_reason === "trending" && badge?.label === "Trending") ? RANK_REASONS[post.rank_reason] : null;
+  const why = post.rank_reason ? RANK_REASONS[post.rank_reason] ?? null : null;
   const expired = post.is_burst && !!post.expires_at && new Date(post.expires_at).getTime() <= now;
   const alts = post.media_alt ?? [];
   const altOf = (src: string) => (alts[(post.media_urls ?? []).indexOf(src)] ?? "").trim();

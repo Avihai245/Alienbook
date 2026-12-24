@@ -1,5 +1,6 @@
 "use client";
-import { Wire } from "@/features/wire/Wire";
+// The right column, in the classic order: search, (for guests) the sign-up box, What's happening, Who to follow,
+// tonight's sky, and the footer. On Explore the centre column already is What's happening, so the rail leaves it out.
 import { SkyNow } from "@/features/sky/SkyNow";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
-import { followUser, getTrending, suggestBeings } from "@/lib/api";
+import { followUser, suggestBeings } from "@/lib/api";
 import { emitFollowChanged } from "@/features/posts/events";
 import { reasonFor } from "./BeingsCarousel";
 import { AliGlyph } from "@/components/brand/AliGlyph";
@@ -15,21 +16,17 @@ import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
 import { GuideBadge } from "@/components/ui/GuideBadge";
+import { WhatsHappening } from "@/features/trends/WhatsHappening";
 
 const box = "rounded-2xl border border-ab-line";
-const title = "text-[20px] font-extrabold leading-6 text-ab-text";
+const title = "text-[20px] font-extrabold leading-6 tracking-[-0.01em] text-ab-text";
 
-export function RightRail() {
+export function RightRail({ explore = false }: { explore?: boolean }) {
   const router = useRouter();
   const { user, profile } = useAuth();
   const [q, setQ] = useState("");
-  const [trends, setTrends] = useState<{ tag: string; count: number }[]>([]);
-  const [freqs, setFreqs] = useState<{ tag: string; count: number }[]>([]);
   const [who, setWho] = useState<Profile[]>([]);
 
-  useEffect(() => {
-    getTrending(72).then((t) => { setTrends(t.hashtags.slice(0, 6)); setFreqs(t.frequencies); }).catch(() => undefined);
-  }, []);
   useEffect(() => {
     suggestBeings(3).then(setWho).catch(() => setWho([]));
   }, [user]);
@@ -42,44 +39,31 @@ export function RightRail() {
   return (
     <aside aria-label="Discover" className="hidden w-[340px] shrink-0 lg:block 2xl:w-[380px] lg:pr-5">
       <div className="sticky top-0 flex flex-col gap-4 pb-6">
-        <div className="sticky top-0 z-10 flex items-center gap-2 bg-ab-bg pb-1 pt-1.5">
-          <form role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/explore?q=${encodeURIComponent(q.trim())}`); }} className="group flex h-[42px] flex-1 items-center gap-3 rounded-full border border-transparent bg-ab-line px-4 focus-within:border-ab-accent focus-within:bg-ab-bg">
-            <Search className="h-[18px] w-[18px] shrink-0 text-ab-muted group-focus-within:text-ab-ink" strokeWidth={2} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Alienbook" aria-label="Search Alienbook" className="w-full bg-transparent text-[15px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
-          </form>
-          <Link href="/ali" aria-label="Ask Ali, the AI assistant" title="Ask Ali" className="flex h-[42px] shrink-0 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[14px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]"><AliGlyph size={20} still />Ask</Link>
-        </div>
-        <Wire compact />
-        <SkyNow compact />
+        {!explore ? (
+          <div className="sticky top-0 z-10 flex items-center gap-2 bg-ab-bg pb-1 pt-1.5">
+            <form role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/explore?q=${encodeURIComponent(q.trim())}`); }} className="group flex h-[42px] flex-1 items-center gap-3 rounded-full border border-transparent bg-ab-line px-4 focus-within:border-ab-accent focus-within:bg-ab-bg">
+              <Search className="h-[18px] w-[18px] shrink-0 text-ab-muted group-focus-within:text-ab-ink" strokeWidth={2} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Alienbook" aria-label="Search Alienbook" className="w-full bg-transparent text-[15px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
+            </form>
+            <Link href="/ali" aria-label="Ask Ali, the AI assistant" title="Ask Ali" className="flex h-[42px] shrink-0 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[14px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]"><AliGlyph size={20} still />Ask</Link>
+          </div>
+        ) : <div className="h-1.5" />}
 
         {!user ? (
           <section className={`${box} p-4`}>
-            <h2 className={`${title} tracking-[-0.01em]`}>New to Alienbook?</h2>
-            <p className="mt-1 text-[13px] leading-4 text-ab-muted">Sign up to get your own personalized timeline.</p>
+            <h2 className={title}>New to Alienbook?</h2>
+            <p className="mt-1 text-[13px] leading-4 text-ab-muted">Sign up now to get your own timeline, the daily edition and a seat in the communities.</p>
             <Link href="/auth?mode=signup" className="mt-4 flex h-10 items-center justify-center rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover">Create account</Link>
             <Link href="/auth" className="mt-2 flex h-10 items-center justify-center rounded-full border border-ab-line2 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06]">Sign in</Link>
+            <p className="mt-3 text-[13px] leading-4 text-ab-muted">By signing up, you agree to the <Link href="/legal/terms" className="text-ab-ink hover:underline">Terms of Service</Link> and <Link href="/legal/privacy" className="text-ab-ink hover:underline">Privacy Policy</Link>.</p>
           </section>
         ) : null}
 
-
-        {trends.length || freqs.length ? <section className={`${box} overflow-hidden`}>
-          <h2 className={`${title} px-4 pb-1 pt-3 tracking-[-0.01em]`}>What&apos;s happening</h2>
-          <ul>
-            {(trends.length ? trends.map((t) => ({ k: "#" + t.tag, href: `/explore?q=${encodeURIComponent("#" + t.tag)}`, n: t.count, sub: "Trending" }))
-              : freqs.map((t) => ({ k: t.tag.replace(/([a-z])([A-Z])/g, "$1 $2"), href: `/explore?frequency=${t.tag}`, n: t.count, sub: "Frequency" }))).map((t, i) => (
-              <li key={t.k}><Link href={t.href} className="block px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
-                <span className="block text-[13px] leading-4 text-ab-muted">{i + 1} · {t.sub}</span>
-                <span className="mt-0.5 block truncate text-[15px] font-bold leading-5 text-ab-text">{t.k}</span>
-                <span className="mt-0.5 block text-[13px] leading-4 text-ab-muted">{t.n.toLocaleString("en-US")} {t.n === 1 ? "post" : "posts"} · last 3 days</span>
-              </Link></li>
-            ))}
-          </ul>
-          <Link href="/explore" className="block px-4 py-3 text-[15px] text-ab-ink transition-colors hover:bg-ab-text/[0.03]">Show more</Link>
-        </section> : null}
+        {!explore ? <WhatsHappening /> : null}
 
         {who.length > 0 ? (
           <section className={`${box} overflow-hidden`}>
-            <h2 className={`${title} px-4 pb-1 pt-3 tracking-[-0.01em]`}>Who to follow</h2>
+            <h2 className={`${title} px-4 pb-1 pt-3`}>Who to follow</h2>
             <ul>
               {who.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
@@ -97,14 +81,18 @@ export function RightRail() {
           </section>
         ) : null}
 
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-3 px-4 text-[13px] text-ab-muted [&_a]:inline-block [&_a]:py-1">
+        <SkyNow compact />
+
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-3 px-4 text-[13px] leading-4 text-ab-muted [&_a]:inline-block [&_a]:py-0.5">
+          <Link href="/legal/terms" className="hover:underline">Terms of Service</Link>
+          <Link href="/legal/privacy" className="hover:underline">Privacy Policy</Link>
+          <Link href="/legal/cookies" className="hover:underline">Cookie Policy</Link>
+          <Link href="/legal/community-guidelines" className="hover:underline">Community rules</Link>
           <Link href="/about" className="hover:underline">About</Link>
           <Link href="/about/editorial" className="hover:underline">How we write</Link>
-          <Link href="/karma" className="hover:underline">How karma works</Link>
-          <Link href="/legal/community-guidelines" className="hover:underline">Community rules</Link>
-          <Link href="/legal/privacy" className="hover:underline">Privacy</Link>
-          <Link href="/legal/terms" className="hover:underline">Terms</Link>
-          <span>© {new Date().getFullYear()} Alienbook</span>
+          <Link href="/karma" className="hover:underline">Karma</Link>
+          <Link href="/more" className="hover:underline">More</Link>
+          <span className="py-0.5">© {new Date().getFullYear()} Alienbook</span>
         </nav>
       </div>
     </aside>

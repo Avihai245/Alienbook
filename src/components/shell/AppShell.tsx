@@ -12,6 +12,8 @@ import { DeviceKeyProvider } from "@/features/messaging/useDeviceKey";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
+import { RightRail } from "@/features/feed/RightRail";
+import { GuestBar } from "@/features/feed/GuestBar";
 import { NAV_GROUP_LABEL, NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, type NavGroup, type NavItem } from "./nav";
 import { createSheet } from "./compose-store";
 import { NotificationsDropdown } from "./NotificationsDropdown";
@@ -71,6 +73,8 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
   ];
 }
 
+const RAIL_PAGES = ["/feed", "/explore", "/post", "/profile", "/notifications", "/bookmarks", "/history", "/follow", "/communities", "/wire", "/more", "/karma", "/atlas/t", "/atlas/topics"];
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
@@ -101,6 +105,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. On the feed the right rail
   // takes over from lg, so the stack shows only between md and lg there.
   const isFeed = pathname === "/" || pathname === "/feed";
+  // Timeline pages get the classic three columns: navigation, a centre column about 600 px wide, and the right rail.
+  const withRail = isFeed || RAIL_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const fabCircle = "flex h-12 w-12 items-center justify-center rounded-full border border-ab-line bg-ab-bg text-ab-text shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition-colors hover:bg-ab-surf2";
 
   return (
@@ -186,7 +192,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </aside>
 
-        <div className="flex w-full min-w-0 flex-1 flex-col">
+        <div className={`flex w-full min-w-0 flex-1 flex-col ${withRail ? "lg:max-w-[1010px]" : ""}`}>
           {/* Mobile top bar */}
           <header className={`sticky top-0 z-30 h-[53px] items-center border-b border-ab-line bg-ab-bg/80 px-4 backdrop-blur-xl md:hidden ${pathname === "/beams" ? "hidden" : "flex"}`}>
             <button onClick={() => setDrawer(true)} aria-label={profile ? `Open menu for @${profile.handle}` : "Open menu"} className="-ml-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
@@ -262,7 +268,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           ) : null}
           
-          <div id="main" className="min-w-0 flex-1 animate-rise">{children}</div>
+          <div id="main" className="min-w-0 flex-1 animate-rise">
+            {withRail ? <div className="flex w-full gap-6"><div className="min-w-0 flex-1">{children}</div><RightRail explore={pathname.startsWith("/explore")} /></div> : children}
+          </div>
         </div>
       </div>
 
@@ -284,13 +292,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
       {/* Create (mobile): floating button above the tabs, as on X */}
-      {!hideFab && !readingPage ? (
+      <GuestBar />
+      {!hideFab && !readingPage && user ? (
         <button onClick={openCompose} aria-label="Create" className="fixed bottom-[calc(70px+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-[0_6px_24px_rgba(211,248,43,0.4)] transition-transform active:scale-95 md:hidden">
           <Plus className="h-7 w-7" strokeWidth={2.5} />
         </button>
       ) : null}
       {!hideFab ? (
-        <div className={`fixed bottom-24 right-4 z-40 hidden flex-col gap-2 md:bottom-6 md:flex ${isFeed ? "lg:hidden" : ""}`}>
+        <div className={`fixed bottom-24 right-4 z-40 hidden flex-col gap-2 md:flex ${user ? "md:bottom-6" : "md:bottom-[100px]"} ${isFeed ? "lg:hidden" : ""}`}>
           <Link href="/ali" aria-label="Ali" title="Ali" aria-current={pathname === "/ali" ? "page" : undefined} className={fabCircle}><AliGlyph size={24} still /></Link>
           <Link href="/messages" aria-label="Chat" title="Chat" className={fabCircle}><MessageCircle className="h-6 w-6" strokeWidth={1.75} aria-hidden /></Link>
         </div>

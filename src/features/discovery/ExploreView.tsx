@@ -20,18 +20,30 @@ import { SearchBox } from "./SearchBox";
 import { KnowledgePreview, KnowledgeResults } from "./KnowledgeResults";
 import { BeingRow, RowsSkeleton, TabBar, useFollowStates } from "./ui";
 import { PhotoGrid, VideoGrid, hasPhoto, hasVideo } from "./MediaGrid";
-import { DiscoverHome } from "./DiscoverHome";
+import { ExploreForYou } from "./ExploreForYou";
+import { NewsList, TrendingList } from "@/features/trends/WhatsHappening";
+import { AtlasPromo } from "@/features/atlas/AtlasPromo";
+import { SkyNow } from "@/features/sky/SkyNow";
+import { UpcomingGatherings } from "@/features/gatherings/UpcomingGatherings";
+import { TOPICS, TOPIC_GROUPS } from "@/features/topics/topics";
 import { usePaged } from "./usePaged";
 import { FREQUENCIES, frequencyLabel } from "./constants";
 
-type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities";
+type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities" | "trending" | "news" | "record" | "sky";
+// Searching: the result tabs.
 const ALL_TABS: { key: Tab; label: string }[] = [
   { key: "top", label: "Top" }, { key: "articles", label: "Articles" }, { key: "latest", label: "Latest" }, { key: "beings", label: "People" },
   { key: "media", label: "Media" }, { key: "communities", label: "Communities" },
 ];
-const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", trending: "top", foryou: "top" };
+// Browsing (no search): the classic Explore tabs. Older links (?tab=latest, ?tab=communities…) still open their list.
+const BROWSE_TABS: { key: Tab; label: string }[] = [
+  { key: "top", label: "For you" }, { key: "trending", label: "Trending" }, { key: "news", label: "News" },
+  { key: "record", label: "The Record" }, { key: "sky", label: "Sky" }, { key: "beings", label: "People" },
+];
+const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", foryou: "top", wire: "news", atlas: "record" };
+const KNOWN = new Set<string>([...ALL_TABS, ...BROWSE_TABS].map((t) => t.key));
 
-function readTab(v: string | null): Tab { const t = (v ?? "top").toLowerCase(); return (ALL_TABS.some((x) => x.key === t) ? t : TAB_ALIASES[t] ?? "top") as Tab; }
+function readTab(v: string | null): Tab { const t = (v ?? "top").toLowerCase(); return (KNOWN.has(t) ? t : TAB_ALIASES[t] ?? "top") as Tab; }
 
 /** search() results for one (q, kind), cached per key for this screen. */
 function useSearchResult(q: string, kind: "all" | "beings" | "posts" | "communities", limit: number, enabled: boolean) {
@@ -62,12 +74,16 @@ export function ExploreView() {
 
   const mode: "browse" | "search" | "hashtag" | "frequency" | "tribe" | "badtribe" =
     tribeParam && !tribe ? "badtribe" : hashtag ? "hashtag" : q ? "search" : frequency ? "frequency" : tribe ? "tribe" : "browse";
+  const wanted = readTab(params.get("tab"));
   const tabs = useMemo(() => {
     if (mode === "frequency") return ALL_TABS.filter((t) => t.key === "latest" || t.key === "media");
     if (mode === "tribe") return ALL_TABS.filter((t) => t.key === "latest" || t.key === "beings" || t.key === "media");
+    if (mode === "browse") {
+      const extra = BROWSE_TABS.some((t) => t.key === wanted) ? null : ALL_TABS.find((t) => t.key === wanted && t.key !== "top");
+      return extra ? [...BROWSE_TABS, extra] : BROWSE_TABS;
+    }
     return ALL_TABS;
-  }, [mode]);
-  const wanted = readTab(params.get("tab"));
+  }, [mode, wanted]);
   const tab: Tab = tabs.some((t) => t.key === wanted) ? wanted : tabs[0].key;
 
   const setParams = useCallback((patch: Record<string, string | null>, push = false) => {
@@ -79,13 +95,14 @@ export function ExploreView() {
 
   const submit = (term: string) => {
     if (!term) { setParams({ q: null, tab: null }, true); return; }
-    setParams({ q: term, tab: tab === "top" ? null : tab, frequency: null }, true);
+    setParams({ q: term, tab: tab === "top" || !ALL_TABS.some((t) => t.key === tab) ? null : tab, frequency: null }, true);
   };
 
   const showHome = mode === "browse" && tab === "top";
+  const browseOnly = mode === "browse" && (tab === "trending" || tab === "news" || tab === "record" || tab === "sky");
 
   return (
-    <main className="min-h-screen border-ab-line md:border-x">
+    <main className="min-h-screen border-ab-line bg-ab-bg md:border-x">
       <h1 className="sr-only">Explore Alienbook</h1>
       <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
         <div className="px-4 py-1.5"><SearchBox value={q} onSubmit={submit} /></div>
@@ -108,13 +125,50 @@ export function ExploreView() {
       ) : null}
 
       {mode === "badtribe" ? <EmptyState title="Unknown tribe" body="That lineage isn't one Alienbook knows. Pick one of the tribes below." action="Browse tribes" href="/explore" /> : null}
-      {showHome ? <DiscoverHome /> : null}
-      {mode === "browse" && !showHome && !authLoading ? <BrowseTab tab={tab} media={media} /> : null}
+      {showHome ? <ExploreForYou /> : null}
+      {mode === "browse" && tab === "trending" ? <TrendingList /> : null}
+      {mode === "browse" && tab === "news" ? <NewsList /> : null}
+      {mode === "browse" && tab === "record" ? <RecordTab /> : null}
+      {mode === "browse" && tab === "sky" ? <SkyTab /> : null}
+      {mode === "browse" && !showHome && !browseOnly && !authLoading ? <BrowseTab tab={tab} media={media} /> : null}
       {mode === "search" ? <SearchTab q={q} tab={tab} media={media} tribe={tribe} /> : null}
       {mode === "hashtag" && hashtag ? <HashtagTab tag={hashtag} q={q} tab={tab} media={media} tribe={tribe} /> : null}
       {mode === "frequency" && frequency && !authLoading ? <FeedList kind="tag" tag={frequency} media={tab === "media" ? media : null} empty={`No ${frequencyLabel(frequency)} posts yet`} /> : null}
       {mode === "tribe" && tribe ? <TribeTab tribe={tribe} tab={tab} media={media} /> : null}
     </main>
+  );
+}
+
+function RecordTab() {
+  return (
+    <div>
+      <AtlasPromo />
+      {TOPIC_GROUPS.map((g) => {
+        const list = TOPICS.filter((t) => t.group === g);
+        return (
+          <section key={g} aria-label={g} className="border-b border-ab-line px-4 py-4">
+            <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-ab-muted">{g}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {list.map((t) => <Link key={t.slug} href={`/atlas/t/${t.slug}`} className="inline-flex h-9 items-center rounded-full border border-ab-line2 px-3.5 text-[14px] font-semibold text-ab-text transition-colors hover:border-ab-accent">{t.title}</Link>)}
+            </div>
+          </section>
+        );
+      })}
+      <div className="flex flex-wrap gap-x-5 gap-y-2 px-4 py-4 text-[15px] font-semibold">
+        <Link href="/atlas" className="text-ab-ink hover:underline">Open the Record</Link>
+        <Link href="/atlas/timeline" className="text-ab-ink hover:underline">The timeline</Link>
+        <Link href="/atlas/topics" className="text-ab-ink hover:underline">Every topic</Link>
+      </div>
+    </div>
+  );
+}
+
+function SkyTab() {
+  return (
+    <div className="grid gap-4 px-4 py-4">
+      <SkyNow />
+      <UpcomingGatherings />
+    </div>
   );
 }
 

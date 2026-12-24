@@ -7,6 +7,7 @@ import { TIMELINE } from "@/features/atlas/timeline";
 import { ARCHIVE } from "@/features/atlas/archive";
 import { briefHref } from "@/features/topics/href";
 import { TOPICS, matchesTopic, type Topic } from "./topics";
+import { isSoft } from "@/features/wire/soft";
 
 export type TopicItem = { ref: string; href: string; kind: string; title: string; summary: string | null; date: string };
 
@@ -15,7 +16,7 @@ async function allBriefs(): Promise<Row[]> {
   const sb = anonServerClient();
   if (!sb) return [];
   const { data } = await sb.from("briefs").select("ref,kind,title,summary,created_at").eq("status", "done").order("created_at", { ascending: false }).limit(3000);
-  return (data ?? []) as Row[];
+  return ((data ?? []) as Row[]).filter((r) => r.kind !== "wire" || !isSoft(r.title));
 }
 
 function recordFor(t: Topic): TopicItem[] {
