@@ -3,6 +3,7 @@
 // "What's happening" from them: the newest stories and the topics the newsroom covered most this week.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+import { getFeed } from "@/lib/api";
 import { computeTrends, topStories, type Story, type Trend } from "./trends";
 
 export type Happening = { stories: Story[]; top: Story[]; trends: Trend[] };
@@ -33,11 +34,24 @@ export function loadStories(): Promise<Story[]> {
   return cache.p;
 }
 
+// The text of this week's posts, so a trend also counts the people talking about it.
+let postsCache: { at: number; p: Promise<string[]> } | null = null;
+function loadPosts(): Promise<string[]> {
+  if (!postsCache || Date.now() - postsCache.at > TTL) {
+    const since = Date.now() - 7 * 86_400_000;
+    const p = getFeed("latest", null, { limit: 100 })
+      .then((r) => r.items.filter((x) => !x.deleted && new Date(x.created_at).getTime() >= since).map((x) => x.content ?? ""))
+      .catch(() => { postsCache = null; return [] as string[]; });
+    postsCache = { at: Date.now(), p };
+  }
+  return postsCache.p;
+}
+
 export function useHappening(): Happening | null {
   const [h, setH] = useState<Happening | null>(null);
   useEffect(() => {
     let on = true;
-    loadStories().then((stories) => { if (on) setH({ stories, top: topStories(stories, 3), trends: computeTrends(stories) }); });
+    Promise.all([loadStories(), loadPosts()]).then(([stories, posts]) => { if (on) setH({ stories, top: topStories(stories, 3), trends: computeTrends(stories, Date.now(), { posts }) }); });
     return () => { on = false; };
   }, []);
   return h;

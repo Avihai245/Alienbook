@@ -2,7 +2,6 @@
 import { DailySignal } from "@/features/daily/DailySignal";
 import { KnowledgeCard, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
 import { useKnowledge } from "@/features/learn/knowledge";
-import { TodayCard } from "@/features/learn/TodayCard";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -98,7 +97,6 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             </div>
 
             <Composer variant="inline" />
-            {user ? <TodayCard /> : null}
             <BurstRail />
 
             {fresh > 0 ? (

@@ -18,19 +18,20 @@ export type NavItem = {
 
 export const NAV_GROUP_LABEL: Record<NavGroup, string> = { main: "", discover: "Discover", create: "Create", grow: "Yours" };
 
-// Primary navigation (council, Dec 2026). Home and Explore as on X; then what is ours and new every day: the Wire,
-// the Record and Learn; then the social inbox; then the rest. The rail shows the first entries always and the rest
-// by screen height (AppShell); the mobile drawer shows them grouped; /more lists every destination.
+// Primary navigation: a social network first, as on X. Home, Explore, the inbox, Ali, Communities; then what is ours
+// to learn from (Learn, the Record). The newsroom (the Wire) lives in Explore's sections and in the drawer. The rail shows
+// the first entries always and the rest by screen height (AppShell); the mobile drawer shows them grouped; /more lists
+// every destination.
 export const NAV_V2: NavItem[] = [
   { to: "/feed", label: "Home", icon: Home, exact: true, group: "main" },
   { to: "/explore", label: "Explore", icon: Search, group: "main" },
-  { to: "/wire", label: "The Wire", icon: Newspaper, group: "main" },
-  { to: "/atlas", label: "The Record", icon: Landmark, group: "main" },
-  { to: "/learn", label: "Learn", icon: GraduationCap, also: ["/channels"], group: "main" },
   { to: "/notifications", label: "Notifications", icon: Bell, badge: "notifications", member: true, group: "main" },
   { to: "/messages", label: "Messages", icon: Mail, badge: "messages", member: true, group: "main" },
-  { to: "/communities", label: "Communities", icon: Users, group: "discover" },
-  { to: "/ali", label: "Ali", icon: "ali", group: "discover" },
+  { to: "/ali", label: "Ali", icon: "ali", group: "main" },
+  { to: "/communities", label: "Communities", icon: Users, group: "main" },
+  { to: "/learn", label: "Learn", icon: GraduationCap, also: ["/channels"], group: "discover" },
+  { to: "/atlas", label: "The Record", icon: Landmark, group: "discover" },
+  { to: "/wire", label: "The Wire", icon: Newspaper, offRail: true, group: "discover" },
   { to: "/bookmarks", label: "Saved", icon: Bookmark, member: true, also: ["/history"], group: "grow" },
   { to: "/channels", label: "Courses", icon: GraduationCap, offRail: true, group: "discover" },
   { to: "/beams", label: "Beams", icon: Clapperboard, offRail: true, group: "discover" },
@@ -47,17 +48,20 @@ export const NAV_V2: NavItem[] = [
 export const NOT_LAUNCHED = ["/membership", "/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls", "/avatar", "/reading"] as const;
 export const isLaunched = (href: string) => !NOT_LAUNCHED.some((r) => href === r || href.startsWith(r + "/"));
 
-// Mobile bottom bar: exactly five icon tabs, as on Threads and Instagram. The profile lives behind the picture at the
-// top left (opens the drawer); Ali and notifications sit at the top right; creating is a floating button.
+// Mobile bottom bar: the five tabs of X. Home, Explore, Communities, Notifications, Messages. The profile lives behind
+// the picture at the top left (opens the drawer), Ali at the top right, and creating is a floating button. Guests see the
+// same bar; the inbox tabs take them to sign in.
 export const TABS_MEMBER: NavItem[] = [
   { to: "/feed", label: "Home", icon: Home, exact: true },
   { to: "/explore", label: "Explore", icon: Search },
-  { to: "/wire", label: "The Wire", icon: Newspaper },
-  { to: "/learn", label: "Learn", icon: GraduationCap, also: ["/channels"] },
-  { to: "/messages", label: "Messages", icon: Mail, badge: "messages" },
+  { to: "/communities", label: "Communities", icon: Users },
+  { to: "/notifications", label: "Notifications", icon: Bell, badge: "notifications", member: true },
+  { to: "/messages", label: "Messages", icon: Mail, badge: "messages", member: true },
 ];
-// Guests have no inbox yet: the Record takes the last tab.
-export const TABS_GUEST: NavItem[] = [...TABS_MEMBER.slice(0, 4), { to: "/atlas", label: "The Record", icon: Landmark }];
+export const TABS_GUEST: NavItem[] = TABS_MEMBER;
+
+/** Where a tab leads: a member-only tab takes a guest to sign in, and back to that tab after. */
+export const tabHref = (t: NavItem, signedIn: boolean) => (!signedIn && t.member ? `/auth?next=${encodeURIComponent(t.to)}` : t.to);
 
 export function isActive(pathname: string, item: NavItem) {
   if (item.to === "/feed") return pathname === "/" || pathname === "/feed";

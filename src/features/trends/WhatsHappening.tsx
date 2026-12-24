@@ -5,27 +5,21 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FileSearch, Hash, Landmark, Telescope, TrendingUp } from "lucide-react";
+import { PlateTile } from "@/components/ui/PlateTile";
 import { getTrending } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { SECTION } from "@/features/wire/sections";
-import { storiesLabel, type Story, type Trend } from "./trends";
+import { trendCount, type Story, type Trend } from "./trends";
 import { useHappening } from "./useHappening";
 
 const ICON = { disclosure: FileSearch, space: Telescope, frontier: Landmark } as const;
-// A small "plate": a lime horizon glow over a faint grid, the same language as the sign-in screen.
-const TILE_BG = "radial-gradient(120% 80% at 50% 125%, rgba(211,248,43,0.32), transparent 62%), linear-gradient(rgba(211,248,43,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(211,248,43,0.07) 1px, transparent 1px)";
 const row = "flex w-full gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]";
 const meta = "block truncate text-[13px] leading-4 text-ab-muted";
 
 export function StoryTile({ topic, size = 68 }: { topic: string; size?: number }) {
-  const I = ICON[topic as keyof typeof ICON] ?? FileSearch;
-  return (
-    <span aria-hidden style={{ width: size, height: size, backgroundImage: TILE_BG, backgroundSize: "100% 100%, 12px 12px, 12px 12px" }}
-      className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-ab-line bg-ab-surf">
-      <I className="h-6 w-6 text-ab-ink" strokeWidth={1.75} />
-    </span>
-  );
+  return <PlateTile icon={ICON[topic as keyof typeof ICON] ?? FileSearch} size={size} />;
 }
+
 
 export function NewsRow({ s, summary, now }: { s: Story; summary?: boolean; now?: number }) {
   return (
@@ -44,9 +38,9 @@ export function TrendRow({ t, rank }: { t: Trend; rank?: number }) {
   return (
     <Link href={t.href} className={row}>
       <span className="min-w-0 flex-1">
-        <span className={meta}>{rank ? `${rank} · ` : ""}{t.topic.group}{t.rising ? " · Trending" : ""}</span>
-        <span className="mt-0.5 block truncate text-[15px] font-bold leading-5 text-ab-text">{t.topic.title}</span>
-        <span className={`${meta} mt-0.5`}>{storiesLabel(t.week)}</span>
+        <span className={meta}>{rank ? `${rank} · ` : ""}{SECTION[t.topic] ?? "News"}{t.rising ? " · Trending" : ""}</span>
+        <span className="mt-0.5 block truncate text-[15px] font-bold leading-5 text-ab-text">{t.name}</span>
+        <span className={`${meta} mt-0.5`}>{trendCount(t)}</span>
       </span>
       {t.rising ? <TrendingUp className="mt-1 h-4 w-4 shrink-0 text-ab-ink" aria-label="More stories than last week" /> : null}
     </Link>
@@ -86,8 +80,8 @@ export function WhatsHappening() {
       {!h ? <Skeleton /> : (
         <>
           {h.top.slice(0, 2).map((s) => <NewsRow key={s.id} s={s} />)}
-          {h.trends.slice(0, 4).map((t, i) => <TrendRow key={t.topic.slug} t={t} rank={i + 1} />)}
-          {tags.slice(0, h.trends.length >= 4 ? 1 : 3).map((t) => <HashtagRow key={t.tag} {...t} />)}
+          {h.trends.slice(0, 5).map((t, i) => <TrendRow key={t.name} t={t} rank={i + 1} />)}
+          {tags.slice(0, h.trends.length >= 5 ? 1 : 3).map((t) => <HashtagRow key={t.tag} {...t} />)}
         </>
       )}
       <Link href="/explore?tab=trending" className="block px-4 py-3 text-[15px] text-ab-ink transition-colors hover:bg-ab-text/[0.03]">Show more</Link>
@@ -95,37 +89,39 @@ export function WhatsHappening() {
   );
 }
 
-/** Explore → Trending: every topic with stories this week, ranked, then hashtags from posts. */
-export function TrendingList() {
+/** Explore → Trending: every name in two or more stories this week, ranked, then hashtags from posts. */
+export function TrendingList({ topic }: { topic?: string }) {
   const h = useHappening();
   const tags = useHashtags();
   if (!h) return <Skeleton rows={8} />;
+  const list = topic ? h.trends.filter((t) => t.topic === topic) : h.trends;
   return (
     <div>
-      <p className="border-b border-ab-line px-4 py-3 text-[13px] leading-5 text-ab-muted">Topics our newsroom wrote about most in the last 7 days. Trending means more stories than the week before. <Link href="/atlas/topics" className="font-semibold text-ab-text hover:underline">All topics</Link></p>
-      {h.trends.length ? h.trends.map((t, i) => <TrendRow key={t.topic.slug} t={t} rank={i + 1} />) : <p className="px-4 py-8 text-[15px] text-ab-muted">The newsroom is still writing this week&apos;s stories.</p>}
-      {tags.length ? <>
+      {list.length ? list.slice(0, topic ? 5 : 30).map((t, i) => <TrendRow key={t.name} t={t} rank={i + 1} />) : <p className="px-4 py-8 text-[15px] text-ab-muted">Nothing is trending here yet this week.</p>}
+      {!topic && tags.length ? <>
         <p className="border-t border-ab-line px-4 pb-1 pt-4 text-[20px] font-extrabold text-ab-text">In posts</p>
         {tags.map((t) => <HashtagRow key={t.tag} {...t} />)}
       </> : null}
+      {!topic ? <p className="border-t border-ab-line px-4 py-3 text-[13px] leading-5 text-ab-muted">Trends are the names in the most stories this week, counted from our newsroom and from posts. Trending means more than last week.</p> : null}
     </div>
   );
 }
 
-/** Explore → News: the last two weeks of the Wire as rows, filterable by section. */
-export function NewsList() {
+/** One section (UFO & UAP, Space, Archaeology): what is trending in it, then its stories of the last two weeks. */
+export function SectionTab({ topic }: { topic: "disclosure" | "space" | "frontier" }) {
   const h = useHappening();
-  const [sec, setSec] = useState<"all" | "disclosure" | "space" | "frontier">("all");
-  const list = (h?.stories ?? []).filter((s) => sec === "all" || s.topic === sec);
+  const list = (h?.stories ?? []).filter((s) => s.topic === topic);
+  const trends = (h?.trends ?? []).filter((t) => t.topic === topic).slice(0, 4);
   return (
     <div>
-      <div className="ab-noscroll flex gap-2 overflow-x-auto border-b border-ab-line px-4 py-2.5" role="group" aria-label="Section">
-        {(["all", "disclosure", "space", "frontier"] as const).map((k) => (
-          <button key={k} onClick={() => setSec(k)} aria-pressed={sec === k} className={`h-8 shrink-0 rounded-full px-4 text-[14px] font-bold transition-colors ${sec === k ? "bg-ab-text text-ab-bg" : "border border-ab-line2 text-ab-text hover:bg-ab-text/[0.06]"}`}>{k === "all" ? "All" : SECTION[k]}</button>
-        ))}
-      </div>
-      {!h ? <Skeleton rows={8} /> : list.slice(0, 60).map((s) => <NewsRow key={s.id} s={s} summary />)}
-      <Link href="/wire" className="block border-t border-ab-line px-4 py-4 text-[15px] font-semibold text-ab-ink hover:bg-ab-text/[0.03]">Every Wire story</Link>
+      {trends.length ? (
+        <section aria-label={`Trending in ${SECTION[topic]}`} className="border-b border-ab-line">
+          <h2 className="px-4 pb-1 pt-3 text-[20px] font-extrabold text-ab-text">Trending in {SECTION[topic]}</h2>
+          {trends.map((t, i) => <TrendRow key={t.name} t={t} rank={i + 1} />)}
+        </section>
+      ) : null}
+      {!h ? <Skeleton rows={8} /> : list.slice(0, 40).map((s) => <NewsRow key={s.id} s={s} summary />)}
+      <Link href={`/wire/s/${topic}`} className="block border-t border-ab-line px-4 py-4 text-[15px] font-semibold text-ab-ink hover:bg-ab-text/[0.03]">Every {SECTION[topic]} story</Link>
     </div>
   );
 }

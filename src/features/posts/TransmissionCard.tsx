@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3 } from "lucide-react";
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, type LucideIcon } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -28,6 +28,7 @@ import { canNativeShare, copyLink, nativeShare } from "./share";
 import { markStorySeen } from "@/features/stories/api";
 import { StoryViewersSheet } from "@/features/stories/StoryViewersSheet";
 import { GuideBadge } from "@/components/ui/GuideBadge";
+import { PlateTile } from "@/components/ui/PlateTile";
 
 export const COSMIC_REACTIONS: { key: ResonateVariant; glyph: string; label: string }[] = [
   { key: "resonate", glyph: "✦", label: "Like" },
@@ -338,10 +339,13 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 </div>
               ) : null}
               {post.link_url && !post.media_urls?.length && ownPath(post.link_url) ? (
-                <Link href={ownPath(post.link_url)!} onClick={(e) => e.stopPropagation()} className="mt-3 block rounded-2xl border border-ab-line2 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
-                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ab-muted">{ownSection(ownPath(post.link_url)!)}</p>
-                  {post.link_preview?.title ? <p className="mt-1 text-[17px] font-bold leading-[22px] text-ab-text">{post.link_preview.title}</p> : null}
-                  <p className="mt-1.5 text-[13px] font-semibold text-ab-ink">Read on Alienbook</p>
+                <Link href={ownPath(post.link_url)!} onClick={(e) => e.stopPropagation()} className="mt-3 flex overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
+                  <PlateTile icon={ownIcon(ownPath(post.link_url)!)} size={null} className="min-h-[108px] w-[108px] self-stretch rounded-none border-0 border-r border-ab-line sm:w-[128px]" />
+                  <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-2.5">
+                    <span className="truncate text-[13px] leading-4 text-ab-muted">alienbook.io · {ownSection(ownPath(post.link_url)!)}</span>
+                    <span className="line-clamp-2 text-[15px] leading-5 text-ab-text">{post.link_preview?.title ?? "Read on Alienbook"}</span>
+                    {post.link_preview?.description ? <span className="line-clamp-2 text-[14px] leading-[18px] text-ab-muted">{post.link_preview.description}</span> : null}
+                  </span>
                 </Link>
               ) : post.link_url && !post.media_urls?.length ? (
                 pathname === `/post/${post.id}` ? (
@@ -505,4 +509,5 @@ function ownPath(url: string): string | null {
     return null;
   }
 }
-const ownSection = (path: string) => (path.startsWith("/wire") ? "The Wire · Alienbook Newsroom" : path.startsWith("/atlas") ? "The Record · Alienbook" : path.startsWith("/channels") ? "Learn · Alienbook Academy" : "Alienbook");
+const ownSection = (path: string) => (path.startsWith("/wire") ? "News" : path.startsWith("/atlas") ? "The Record" : path.startsWith("/channels") ? "Course" : "Alienbook");
+const ownIcon = (path: string): LucideIcon => (path.startsWith("/wire") ? FileSearch : path.startsWith("/atlas") ? Landmark : path.startsWith("/channels") ? GraduationCap : Sparkles);

@@ -14,9 +14,8 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
 import { RightRail } from "@/features/feed/RightRail";
 import { GuestBar } from "@/features/feed/GuestBar";
-import { NAV_GROUP_LABEL, NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, type NavGroup, type NavItem } from "./nav";
+import { NAV_GROUP_LABEL, NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, tabHref, type NavGroup, type NavItem } from "./nav";
 import { createSheet } from "./compose-store";
-import { NotificationsDropdown } from "./NotificationsDropdown";
 import { ComposeModal } from "@/features/posts/ComposeModal";
 import { CreateSheet } from "./CreateSheet";
 
@@ -35,7 +34,7 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // The desktop rail must fit the screen without a hidden scroll area (1440×900, 1280×720 …). Frequently used
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
-const RAIL_ALWAYS = new Set(["/feed", "/explore", "/wire", "/atlas", "/learn", "/notifications", "/messages", "/communities", "/profile", "/more", "/admin"]);
+const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/communities", "/learn", "/atlas", "/profile", "/more", "/admin"]);
 const RAIL_BY_PRIORITY = ["/ali", "/bookmarks"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
@@ -81,12 +80,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, profile, unread, isStaff, signOut, offline } = useAuth();
   const [theme, setTheme] = useTheme();
   const [drawer, setDrawer] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [chipMenu, setChipMenu] = useState(false);
   const nav = NAV_V2.filter((n) => (!n.staff || isStaff) && (!n.member || !!user));
   const tabs = user ? TABS_MEMBER : TABS_GUEST;
 
-  useEffect(() => { setDrawer(false); setNotifOpen(false); setChipMenu(false); }, [pathname]);
+  useEffect(() => { setDrawer(false); setChipMenu(false); }, [pathname]);
   useEffect(() => {
     if (!chipMenu && !drawer) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setChipMenu(false); setDrawer(false); } };
@@ -198,12 +196,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button onClick={() => setDrawer(true)} aria-label={profile ? `Open menu for @${profile.handle}` : "Open menu"} className="-ml-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
               <span className="h-8 w-8 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></span>
             </button>
-            <Link href="/feed" aria-label="Alienbook home" className="mx-auto flex shrink-0 items-center pl-11"><AlienbookLogo size={28} className="shrink-0" /></Link>
-            <Link href="/ali" aria-label="Ali, the AI assistant" className="flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]"><AliGlyph size={22} still /></Link>
-            <button aria-label="Notifications" onClick={() => setNotifOpen((v) => !v)} className="relative -mr-1.5 flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]">
-              <Bell className="h-[22px] w-[22px]" strokeWidth={1.75} />
-              {user && unread.notifications > 0 ? <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{unread.notifications > 99 ? "99+" : unread.notifications}</span> : null}
-            </button>
+            <Link href="/feed" aria-label="Alienbook home" className="mx-auto flex shrink-0 items-center"><AlienbookLogo size={28} className="shrink-0" /></Link>
+            <Link href="/ali" aria-label="Ali, the AI assistant" className="-mr-1.5 flex h-11 w-11 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.08]"><AliGlyph size={22} still /></Link>
           </header>
 
           {drawer ? (
@@ -259,7 +253,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             </>
           ) : null}
 
-          <NotificationsDropdown open={notifOpen} onClose={() => setNotifOpen(false)} />
 
           {offline ? (
             <div role="status" aria-live="polite" className="sticky top-[53px] z-20 flex items-center justify-center gap-2 border-b border-ab-line bg-ab-surf2 px-4 py-2 text-center text-[14px] font-semibold text-ab-text md:top-0">
@@ -274,14 +267,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {/* Bottom nav (mobile): Home · Explore · The Wire · Learn · Messages (guests: The Record), icons only */}
+      {/* Bottom nav (mobile): Home · Explore · Communities · Notifications · Messages, icons only, as on X */}
       <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-ab-line bg-ab-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         <div className="mx-auto grid h-[54px] max-w-md grid-cols-5 items-stretch">
           {tabs.map((t) => {
             const active = isActive(pathname, t);
             const b = user ? badgeFor(t, unread) : 0;
             return (
-              <Link key={t.to} href={t.to} aria-label={b > 0 ? `${t.label}, ${b} unread` : t.label} aria-current={active ? "page" : undefined}
+              <Link key={t.to} href={tabHref(t, !!user)} aria-label={b > 0 ? `${t.label}, ${b} unread` : t.label} aria-current={active ? "page" : undefined}
                 className={`relative flex items-center justify-center transition-colors active:scale-95 ${active ? "text-ab-text" : "text-ab-muted"}`}>
                 <NavIcon item={t} active={active} size={26} />
                 {active ? <span aria-hidden className="absolute bottom-1.5 h-1 w-1 rounded-full bg-ab-accent" /> : null}
