@@ -102,8 +102,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const hideFab = ["/messages", "/beams", "/create", "/studio"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Reading surfaces have their own "Discuss" actions; the floating Create button would sit on the text (mobile).
   const readingPage = ["/wire", "/atlas", "/learn", "/channels", "/post", "/explore", "/ali", "/messages"].some((p) => pathname === p || pathname.startsWith(p + "/"));
-  // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. On the feed the right rail
-  // takes over from lg, so the stack shows only between md and lg there.
+  // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. Where the right rail shows (from lg)
+  // it has Ask, so the stack shows only between md and lg there.
   const isFeed = pathname === "/" || pathname === "/feed";
   // Timeline pages get the classic three columns: navigation, a centre column about 600 px wide, and the right rail.
   const withRail = isFeed || RAIL_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"));
@@ -299,7 +299,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       ) : null}
       {!hideFab ? (
-        <div className={`fixed bottom-24 right-4 z-40 hidden flex-col gap-2 md:flex ${user ? "md:bottom-6" : "md:bottom-[100px]"} ${isFeed ? "lg:hidden" : ""}`}>
+        <div className={`fixed bottom-24 right-4 z-40 hidden flex-col gap-2 md:flex ${user ? "md:bottom-6" : "md:bottom-[100px]"} ${withRail ? "lg:hidden" : ""}`}>
           <Link href="/ali" aria-label="Ali" title="Ali" aria-current={pathname === "/ali" ? "page" : undefined} className={fabCircle}><AliGlyph size={24} still /></Link>
           <Link href="/messages" aria-label="Chat" title="Chat" className={fabCircle}><MessageCircle className="h-6 w-6" strokeWidth={1.75} aria-hidden /></Link>
         </div>
