@@ -1,19 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NAV_V2, TABS_GUEST, TABS_MEMBER, isActive } from "@/components/shell/nav";
+import { NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, tabHref } from "@/components/shell/nav";
 
-test("the mobile bar has exactly five tabs, with the Wire and Learn for everyone", () => {
+test("the mobile bar is X's five tabs, for members and guests", () => {
   for (const tabs of [TABS_MEMBER, TABS_GUEST]) {
-    assert.equal(tabs.length, 5);
-    assert.ok(tabs.some((t) => t.to === "/wire"));
-    assert.ok(tabs.some((t) => t.to === "/learn"));
+    assert.deepEqual(tabs.map((t) => t.to), ["/feed", "/explore", "/communities", "/notifications", "/messages"]);
   }
-  assert.ok(!TABS_GUEST.some((t) => t.to === "/messages"), "guests get no inbox tab");
+  const inbox = TABS_GUEST.find((t) => t.to === "/messages")!;
+  assert.equal(tabHref(inbox, false), "/auth?next=%2Fmessages", "guests are taken to sign in");
+  assert.equal(tabHref(inbox, true), "/messages");
+  assert.equal(tabHref(TABS_GUEST[0], false), "/feed");
 });
 
-test("the rail leads with Home, Explore, the Wire, the Record and Learn", () => {
-  assert.deepEqual(NAV_V2.slice(0, 5).map((n) => n.to), ["/feed", "/explore", "/wire", "/atlas", "/learn"]);
+test("the rail leads with the social network: Home, Explore, the inbox, Ali, Communities", () => {
+  assert.deepEqual(NAV_V2.slice(0, 6).map((n) => n.to), ["/feed", "/explore", "/notifications", "/messages", "/ali", "/communities"]);
   for (const to of ["/notifications", "/messages", "/bookmarks", "/profile"]) assert.ok(NAV_V2.find((n) => n.to === to)?.member, `${to} is members only`);
+  assert.ok(NAV_V2.find((n) => n.to === "/wire")?.offRail, "the Wire lives in Explore and the drawer");
 });
 
 test("Learn stays active on course pages and Saved on history", () => {

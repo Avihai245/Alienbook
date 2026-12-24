@@ -21,15 +21,12 @@ import { KnowledgePreview, KnowledgeResults } from "./KnowledgeResults";
 import { BeingRow, RowsSkeleton, TabBar, useFollowStates } from "./ui";
 import { PhotoGrid, VideoGrid, hasPhoto, hasVideo } from "./MediaGrid";
 import { ExploreForYou } from "./ExploreForYou";
-import { NewsList, TrendingList } from "@/features/trends/WhatsHappening";
-import { AtlasPromo } from "@/features/atlas/AtlasPromo";
-import { SkyNow } from "@/features/sky/SkyNow";
-import { UpcomingGatherings } from "@/features/gatherings/UpcomingGatherings";
-import { TOPICS, TOPIC_GROUPS } from "@/features/topics/topics";
+import { SectionTab, TrendingList } from "@/features/trends/WhatsHappening";
+import { SECTION } from "@/features/wire/sections";
 import { usePaged } from "./usePaged";
 import { FREQUENCIES, frequencyLabel } from "./constants";
 
-type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities" | "trending" | "news" | "record" | "sky";
+type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities" | "trending" | "uap" | "space" | "archaeology";
 // Searching: the result tabs.
 const ALL_TABS: { key: Tab; label: string }[] = [
   { key: "top", label: "Top" }, { key: "articles", label: "Articles" }, { key: "latest", label: "Latest" }, { key: "beings", label: "People" },
@@ -37,10 +34,11 @@ const ALL_TABS: { key: Tab; label: string }[] = [
 ];
 // Browsing (no search): the classic Explore tabs. Older links (?tab=latest, ?tab=communities…) still open their list.
 const BROWSE_TABS: { key: Tab; label: string }[] = [
-  { key: "top", label: "For you" }, { key: "trending", label: "Trending" }, { key: "news", label: "News" },
-  { key: "record", label: "The Record" }, { key: "sky", label: "Sky" }, { key: "beings", label: "People" },
+  { key: "top", label: "For you" }, { key: "trending", label: "Trending" },
+  { key: "uap", label: SECTION.disclosure }, { key: "space", label: SECTION.space }, { key: "archaeology", label: SECTION.frontier },
 ];
-const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", foryou: "top", wire: "news", atlas: "record" };
+const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", foryou: "top", news: "top", wire: "top", record: "top", atlas: "top", sky: "space", disclosure: "uap", ufo: "uap", frontier: "archaeology" };
+const SECTION_OF: Partial<Record<Tab, "disclosure" | "space" | "frontier">> = { uap: "disclosure", space: "space", archaeology: "frontier" };
 const KNOWN = new Set<string>([...ALL_TABS, ...BROWSE_TABS].map((t) => t.key));
 
 function readTab(v: string | null): Tab { const t = (v ?? "top").toLowerCase(); return (KNOWN.has(t) ? t : TAB_ALIASES[t] ?? "top") as Tab; }
@@ -99,7 +97,8 @@ export function ExploreView() {
   };
 
   const showHome = mode === "browse" && tab === "top";
-  const browseOnly = mode === "browse" && (tab === "trending" || tab === "news" || tab === "record" || tab === "sky");
+  const section = mode === "browse" ? SECTION_OF[tab] : undefined;
+  const browseOnly = mode === "browse" && (tab === "trending" || !!section);
 
   return (
     <main className="min-h-screen border-ab-line bg-ab-bg md:border-x">
@@ -127,48 +126,13 @@ export function ExploreView() {
       {mode === "badtribe" ? <EmptyState title="Unknown tribe" body="That lineage isn't one Alienbook knows. Pick one of the tribes below." action="Browse tribes" href="/explore" /> : null}
       {showHome ? <ExploreForYou /> : null}
       {mode === "browse" && tab === "trending" ? <TrendingList /> : null}
-      {mode === "browse" && tab === "news" ? <NewsList /> : null}
-      {mode === "browse" && tab === "record" ? <RecordTab /> : null}
-      {mode === "browse" && tab === "sky" ? <SkyTab /> : null}
+      {section ? <SectionTab topic={section} /> : null}
       {mode === "browse" && !showHome && !browseOnly && !authLoading ? <BrowseTab tab={tab} media={media} /> : null}
       {mode === "search" ? <SearchTab q={q} tab={tab} media={media} tribe={tribe} /> : null}
       {mode === "hashtag" && hashtag ? <HashtagTab tag={hashtag} q={q} tab={tab} media={media} tribe={tribe} /> : null}
       {mode === "frequency" && frequency && !authLoading ? <FeedList kind="tag" tag={frequency} media={tab === "media" ? media : null} empty={`No ${frequencyLabel(frequency)} posts yet`} /> : null}
       {mode === "tribe" && tribe ? <TribeTab tribe={tribe} tab={tab} media={media} /> : null}
     </main>
-  );
-}
-
-function RecordTab() {
-  return (
-    <div>
-      <AtlasPromo />
-      {TOPIC_GROUPS.map((g) => {
-        const list = TOPICS.filter((t) => t.group === g);
-        return (
-          <section key={g} aria-label={g} className="border-b border-ab-line px-4 py-4">
-            <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-ab-muted">{g}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {list.map((t) => <Link key={t.slug} href={`/atlas/t/${t.slug}`} className="inline-flex h-9 items-center rounded-full border border-ab-line2 px-3.5 text-[14px] font-semibold text-ab-text transition-colors hover:border-ab-accent">{t.title}</Link>)}
-            </div>
-          </section>
-        );
-      })}
-      <div className="flex flex-wrap gap-x-5 gap-y-2 px-4 py-4 text-[15px] font-semibold">
-        <Link href="/atlas" className="text-ab-ink hover:underline">Open the Record</Link>
-        <Link href="/atlas/timeline" className="text-ab-ink hover:underline">The timeline</Link>
-        <Link href="/atlas/topics" className="text-ab-ink hover:underline">Every topic</Link>
-      </div>
-    </div>
-  );
-}
-
-function SkyTab() {
-  return (
-    <div className="grid gap-4 px-4 py-4">
-      <SkyNow />
-      <UpcomingGatherings />
-    </div>
   );
 }
 
@@ -334,12 +298,12 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
         ) : null}
         {top.length ? (
           <div>
-            <p className="px-4 pb-1 pt-3 text-[20px] font-extrabold text-ab-text">Beings</p>
+            <p className="px-4 pb-1 pt-3 text-[20px] font-extrabold text-ab-text">People</p>
             <BeingList beings={top} loading={false} error={null} empty={noResults} />
             {beings.length > 3 ? <Link href={`/explore?q=${encodeURIComponent(q)}&tab=people${tribe ? `&tribe=${tribe}` : ""}`} className="block border-b border-ab-line px-4 py-3 text-[15px] text-ab-ink hover:bg-ab-text/[0.03]">View all</Link> : null}
           </div>
         ) : null}
-        {nothing ? <EmptyState {...noResults} /> : <PostList posts={posts} loading={r.loading} error={r.error} empty={{ title: "No posts match", body: "People and tags above matched your search." }} />}
+        {nothing ? <EmptyState title={`No posts about “${q}” yet`} body="Be the first to post about it." /> : <PostList posts={posts} loading={r.loading} error={r.error} empty={{ title: "No posts match", body: "People and tags above matched your search." }} />}
       </>
     );
   }
