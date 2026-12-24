@@ -114,6 +114,12 @@ export function SectionTab({ topic }: { topic: "disclosure" | "space" | "frontie
   const trends = (h?.trends ?? []).filter((t) => t.topic === topic).slice(0, 4);
   return (
     <div>
+      {topic === "disclosure" ? (
+        <Link href="/atlas/tracker" className="flex items-center gap-3 border-b border-ab-line px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
+          <PlateTile icon={Landmark} size={44} />
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-5 text-ab-text">Disclosure Tracker</span><span className="block text-[13px] leading-4 text-ab-muted">Every government UFO program, worldwide, with its source</span></span>
+        </Link>
+      ) : null}
       {trends.length ? (
         <section aria-label={`Trending in ${SECTION[topic]}`} className="border-b border-ab-line">
           <h2 className="px-4 pb-1 pt-3 text-[20px] font-extrabold text-ab-text">Trending in {SECTION[topic]}</h2>

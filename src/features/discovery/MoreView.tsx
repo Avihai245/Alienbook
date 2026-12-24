@@ -16,7 +16,7 @@ import { LEGAL_DOCS } from "@/features/legal/docs";
 type Row = { label: string; href: string; icon: LucideIcon | "ali"; member?: boolean };
 const GROUPS: { title: string; rows: Row[] }[] = [
   { title: "Knowledge", rows: [
-    { label: "The Wire", href: "/wire", icon: Newspaper }, { label: "The Record", href: "/atlas", icon: Landmark }, { label: "Topics", href: "/atlas/topics", icon: Hash },
+    { label: "The Wire", href: "/wire", icon: Newspaper }, { label: "The Record", href: "/atlas", icon: Landmark }, { label: "Topics", href: "/atlas/topics", icon: Hash }, { label: "Disclosure Tracker", href: "/atlas/tracker", icon: Landmark },
     { label: "Timeline", href: "/atlas/timeline", icon: History }, { label: "Cases", href: "/atlas/archive", icon: FileText },
     { label: "2027 Watch", href: "/atlas/2027", icon: Telescope }, { label: "Learn", href: "/learn", icon: GraduationCap },
     { label: "Courses", href: "/channels", icon: BookOpen }, { label: "Ask Ali", href: "/ali", icon: "ali" },

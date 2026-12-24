@@ -72,7 +72,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
   ];
 }
 
-const RAIL_PAGES = ["/feed", "/explore", "/post", "/profile", "/notifications", "/bookmarks", "/history", "/follow", "/communities", "/wire", "/more", "/karma", "/atlas/t", "/atlas/topics"];
+const RAIL_PAGES = ["/feed", "/explore", "/post", "/profile", "/notifications", "/bookmarks", "/history", "/follow", "/communities", "/wire", "/more", "/karma", "/atlas/t", "/atlas/topics", "/atlas/tracker"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
