@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { todaysEdition } from "@/features/edition/edition";
 import { DiscussButton } from "@/features/edition/Discuss";
+import { ShareButton } from "@/features/share/ShareButton";
 import { siteUrl } from "@/lib/site";
 
 export const revalidate = 900;
@@ -34,6 +35,7 @@ export default async function Today() {
         {e.lead ? (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Link href={e.lead.href} className="inline-flex h-11 items-center rounded-full bg-ab-text px-5 text-[15px] font-bold text-ab-bg hover:bg-ab-text/85">Read the lead story</Link>
+            <ShareButton url={`${siteUrl()}/wire/today`} text={`The Daily Brief, No. ${e.number}: ${e.lead.title}`} />
             <span className={`${mono} text-ab-muted`}>{e.lead.section} · {e.lead.sources} sources</span>
           </div>
         ) : null}

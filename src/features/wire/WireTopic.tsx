@@ -17,6 +17,7 @@ import { supabase } from "@/lib/supabase/client";
 import { search } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { SECTION } from "./sections";
+import { ShareButton } from "@/features/share/ShareButton";
 import type { Post } from "@/lib/types";
 
 type Item = { id: string; url: string; title: string; source: string; topic: string; published_at: string };
@@ -80,6 +81,7 @@ export function WireTopic({ id, initialItem, initialBrief }: { id: string; initi
         <p className="mt-2 text-[14px] text-ab-muted">By the Alienbook Newsroom, from reporting worldwide. Sources at the end.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={discuss} className="inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><MessageSquarePlus className="h-5 w-5" />Discuss on Alienbook</button>
+          <ShareButton url={here} text={item.title} />
         </div>
       </section>
       <section className="border-b border-ab-line pt-6">

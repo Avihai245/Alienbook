@@ -48,6 +48,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: { unoptimized: true },
+  // Share cards (next/og) read their fonts from disk at request time.
+  outputFileTracingIncludes: { "/**/*": ["./src/assets/og/*.ttf"] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

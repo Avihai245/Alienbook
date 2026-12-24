@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TOPICS, topicBySlug } from "@/features/topics/topics";
 import { topicContent, type TopicItem } from "@/features/topics/server";
+import { ShareButton } from "@/features/share/ShareButton";
+import { siteUrl } from "@/lib/site";
 
 export const revalidate = 3600;
 export function generateStaticParams() { return TOPICS.map((t) => ({ slug: t.slug })); }
@@ -47,6 +49,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
         <h1 className="mt-2 text-[34px] font-extrabold leading-[38px] tracking-[-0.03em] text-ab-text" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>{t.title}</h1>
         <p className="mt-3 max-w-[640px] text-[17px] leading-7 text-ab-text2">{t.lead}</p>
         <p className={`${mono} mt-4 text-ab-muted`}>{c.record.length} in the Record · {c.wire.length} on the Wire · {c.lessons.length} lessons</p>
+        <div className="mt-4"><ShareButton url={`${siteUrl()}/atlas/t/${t.slug}`} text={`${t.title}: everything on the record, with sources`} /></div>
       </header>
       {c.record.length ? (
         <section aria-labelledby="rec-h">
