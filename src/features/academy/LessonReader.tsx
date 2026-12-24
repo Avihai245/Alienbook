@@ -18,6 +18,9 @@ import { LessonFigure } from "./LessonFigure";
 import { ListenPill, NarrationPlayer, useNarration } from "./Narration";
 import { useAcademy, type Course } from "./useAcademy";
 import { CourseArt } from "./ui";
+import { search } from "@/lib/api";
+import { TransmissionCard } from "@/features/posts/TransmissionCard";
+import type { Post } from "@/lib/types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -46,6 +49,24 @@ export function LessonReader({ id, lessonId }: { id: string; lessonId: string })
   // Only paid courses gate their lessons; free courses can be read before enrolling.
   if (!c.unlocked && c.price > 0) return <LockedLesson c={c} title={c.lessons[idx].title} onStarted={() => patch((d) => ({ ...d, channels: d.channels.map((x) => (x.id === c.id ? { ...x, unlocked: true, learners: x.learners + 1 } : x)) }))} />;
   return <Reader key={lessonId} c={c} idx={idx} onPatch={patch} />;
+}
+
+/** Notes from people taking the course: posts that reflect on this lesson (the reflection carries the lesson's title). */
+function LearnerNotes({ title }: { title: string }) {
+  const [notes, setNotes] = useState<Post[] | null>(null);
+  useEffect(() => {
+    let on = true;
+    search(title.slice(0, 80), "posts", 30).then((r) => { if (on) setNotes((r.posts ?? []).filter((p) => !p.deleted && (p.content ?? "").includes(`“${title}”`)).slice(0, 10)); }).catch(() => on && setNotes([]));
+    return () => { on = false; };
+  }, [title]);
+  return (
+    <section aria-labelledby="notes-h" className="border-t border-ab-line">
+      <h2 id="notes-h" className="px-5 pb-1 pt-5 text-[18px] font-extrabold text-ab-text">Notes from learners</h2>
+      {notes === null ? <div className="p-4"><div className="ab-skeleton h-20 rounded-2xl" /></div>
+        : notes.length ? notes.map((p) => <TransmissionCard key={p.id} post={p} />)
+        : <p className="px-5 pb-8 pt-1 text-[15px] leading-[21px] text-ab-muted">No notes on this lesson yet. Write what stood out to you and complete the lesson: your note opens in the composer, and once you post it, it shows here for everyone taking the course.</p>}
+    </section>
+  );
 }
 
 function LockedLesson({ c, title, onStarted }: { c: Course; title: string; onStarted: () => void }) {
@@ -255,8 +276,8 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
         </div>
 
         <div className="mt-12 rounded-2xl border border-ab-line p-5">
-          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ab-muted">Integration</p>
-          <label htmlFor="reflection" className="mt-2 block text-[17px] font-bold text-ab-text">What shifted in you while reading?</label>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ab-muted">Your note</p>
+          <label htmlFor="reflection" className="mt-2 block text-[17px] font-bold text-ab-text">What stood out to you?</label>
           <textarea dir="auto" id="reflection" value={reflection} onChange={(e) => setReflection(e.target.value.slice(0, 600))} rows={3} disabled={done}
             placeholder={done ? "You've completed this lesson." : `Write a reflection (optional). When you complete the lesson it opens in the composer${cm?.viewer.role ? ` for ${cm.name}` : ""}, so you can review it before sharing.`}
             className="mt-3 w-full resize-none rounded-lg border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none disabled:opacity-60" />
@@ -274,6 +295,7 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
           {prev ? <Link href={`/channels/${c.id}/${prev.id}`} className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ab-muted hover:text-ab-text"><ArrowLeft className="h-3.5 w-3.5" />Previous: {prev.title}</Link> : null}
         </div>
       </article>
+      <LearnerNotes title={L.title} />
     </main>
   );
 }
