@@ -188,6 +188,8 @@ const userCol = (T, c) => ["auth.users", "public.profiles"].includes(T.fks[c]);
 // ── reviewed allow-lists (each entry must say why) ──
 // SELECT policies whose USING is literally true: public catalogs / public profile data.
 const PUBLIC_SELECT_TRUE = {
+  "public.editions": "published daily edition", "public.lesson_audio": "narration of public lessons", "public.topics": "topic pages are public", "public.topic_links": "which public articles belong to a topic",
+  "public.wire_items": "public headlines (title, link, source)",
   "public.announcements": "platform announcements are broadcast to everyone",
   "public.avatars": "avatar appearance is part of the public profile",
   "public.award_types": "award catalogue",
@@ -212,7 +214,7 @@ const REVIEWED_WRITES = {
   list_members: "list owner", lists: "owner", membership_waitlist: "own", message_key_copies: "own key copies", message_reactions: "members, as yourself", messages: "members, as yourself (column grant)",
   mutes: "own", neural_credentials: "own", notification_preferences: "own", notifications: "own: mark read (column grant) / delete", oracle_messages: "own",
   poll_votes: "vote on visible open polls / clear before close", privacy_settings: "own", profiles: "own profile (column grants)", reactions: "own (column grants)",
-  reports: "file as yourself (column grant)", transmissions: "author (column grants)", user_blocks: "own", user_keys: "own key", user_space: "own", votes: "legacy, no INSERT/UPDATE grant left",
+  reports: "file as yourself (column grant)", saved_items: "own", transmissions: "author (column grants)", user_blocks: "own", user_keys: "own key", user_space: "own", votes: "legacy, no INSERT/UPDATE grant left",
   game_scores: "insert-only (column grant), use submit_game_score", "storage.objects": "storage policies (checked separately)",
 };
 // Security-definer functions with search_path=public (legacy); safe while anon/authenticated cannot CREATE in public.
@@ -234,6 +236,7 @@ const STAFF_COL_NEUTRALISED = {
     why: "always null: trigger zz_transmission_moderation_private (20261201000300) moves the moderator into private.transmission_moderation; verified 0 non-null rows" },
 };
 const SENSITIVE_ALLOW = {
+  "lesson_audio.text_hash": "fingerprint of public lesson text, tells the client whether the narration is current",
   "messages.ciphertext": "end-to-end encrypted payload; conversation members only (RLS, verified by read probes)",
   "neural_credentials.email": "the owner's own credential row only (RLS, verified)", "neural_credentials.device_key": "owner-only (RLS, verified)",
   "businesses.status_reason": "members see why their business was suspended", "ad_ledger.balance_after_cents": "billing roles only (RLS, verified)",
@@ -607,6 +610,7 @@ const RULES = {
   award_gifts: { owner: ["giver_id"], parent: { transmission_id: "FO" }, read: (r, v) => or3(me(r, v, "giver_id"), authorOf(r.transmission_id, v)) },
   award_types: { read: pub }, badges: { read: pub },
   blocks: { owner: ["blocker_id"], read: own("blocker_id") },
+  briefs: { read: (r) => (r.status === undefined ? U : r.status === "done") },
   business_invitations: { owner: ["invited_by"], parent: { business_id: "Y" }, read: (r, v) => or3(me(r, v, "invitee_id"), bizCan(r.business_id, v, "team")) },
   business_members: { owner: ["user_id"], parent: { business_id: "X" }, read: (r, v) => bizCan(r.business_id, v, "view") },
   businesses: { owner: ["created_by"], read: (r, v) => bizCan(r.id, v, "view") },
@@ -619,15 +623,20 @@ const RULES = {
   community_members: { owner: ["user_id"], parent: { community_id: "PC" }, read: (r, v) => or3(me(r, v, "user_id"), commReadable(r.community_id, v)) },
   conversation_members: { owner: ["user_id"], parent: { conversation_id: "CONV" }, read: (r, v) => or3(me(r, v, "user_id"), conv(r.conversation_id, v)) },
   conversations: { owner: ["created_by"], read: (r, v) => or3(me(r, v, "created_by"), conv(r.id, v)) },
+  cosmic_notes: { owner: ["author_id"], parent: { transmission_id: "FO" }, read: nobody }, cosmic_note_ratings: { owner: ["user_id"], read: nobody },
+  cosmos_ingested: { read: nobody }, credit_ledger: { owner: ["user_id"], read: own("user_id") },
   custom_feed_communities: { parent: { feed_id: "FEED" }, read: (r, v) => (FEEDS.has(r.feed_id) ? FEEDS.get(r.feed_id) === v.name : U) },
   custom_feeds: { owner: ["owner_id"], read: own("owner_id") },
   dating_likes: { owner: ["liker"], read: own("liker") }, dating_passes: { owner: ["user_id"], read: own("user_id") }, dating_profiles: { owner: ["user_id"], read: own("user_id") },
+  editions: { read: pub },
   follow_requests: { owner: ["requester_id"], read: own("requester_id", "target_id") },
   follows: { owner: ["follower_id"], read: followsRule },
   game_catalog: { read: pub }, game_scores: { owner: ["user_id"], read: pub },
+  gatherings: { owner: ["host_id"], read: nobody }, gathering_rsvps: { owner: ["user_id"], read: nobody }, guide_shares: { read: nobody },
   insights_daily: { owner: ["user_id"], read: nobody },
   karma_events: { read: karmaRule }, karma_scored: { read: karmaRule },
   key_backups: { owner: ["user_id"], read: own("user_id") }, lesson_progress: { owner: ["user_id"], read: own("user_id") },
+  learning_events: { owner: ["user_id"], read: own("user_id") }, lesson_audio: { read: pub },
   link_previews: { read: nobody },
   list_members: { parent: { list_id: "LIST" }, read: (r, v) => (LISTS.has(r.list_id) ? !LISTS.get(r.list_id).private || LISTS.get(r.list_id).owner === v.name : U) },
   lists: { owner: ["owner_id"], read: (r, v) => r.is_private === false || me(r, v, "owner_id") },
@@ -644,14 +653,17 @@ const RULES = {
   poll_options: { parent: { poll_id: "POLL" }, read: (r, v) => (POLL_POST.has(r.poll_id) ? canSee(POLL_POST.get(r.poll_id), v) : U) },
   poll_votes: { owner: ["user_id"], read: own("user_id") },
   polls: { parent: { transmission_id: "FO" }, read: (r, v) => canSee(r.transmission_id, v) },
+  portrait_jobs: { owner: ["user_id"], read: own("user_id") },
   post_events: { parent: { transmission_id: "FO" }, read: (r, v) => authorOf(r.transmission_id, v) },
   post_views: { owner: ["viewer_id"], parent: { transmission_id: "FO" }, read: (r, v) => authorOf(r.transmission_id, v) },
   privacy_settings: { owner: ["user_id"], read: own("user_id") }, profiles: { owner: ["id"], read: pub }, purchases: { owner: ["user_id"], read: own("user_id") },
   reactions: { owner: ["user_id"], parent: { transmission_id: "PUB" }, read: (r, v) => or3(me(r, v, "user_id"), ["resonate", "activate", "transmit"].includes(r.type) ? canSee(r.transmission_id, v) : false) },
   reports: { owner: ["reporter_id"], read: own("reporter_id") },
+  saved_items: { owner: ["user_id"], read: own("user_id") }, scheduled_transmissions: { owner: ["author_id"], read: own("author_id") },
   shop_items: { read: pub }, space_items: { read: pub },
   story_views: { owner: ["viewer_id"], parent: { transmission_id: "STORY" }, read: (r, v) => or3(me(r, v, "viewer_id"), authorOf(r.transmission_id, v)) },
   support_macros: { read: nobody }, support_messages: { owner: ["author_id"], parent: { ticket_id: "TICKET" }, read: nobody }, support_tickets: { owner: ["requester_id"], read: nobody },
+  topic_links: { read: pub }, topics: { read: pub }, transmission_translations: { parent: { transmission_id: "FO" }, read: nobody },
   transmission_hashtags: { parent: { transmission_id: "FO" }, read: (r, v) => canSee(r.transmission_id, v) },
   transmission_revisions: { parent: { transmission_id: "FO" }, read: (r, v) => authorOf(r.transmission_id, v) },
   transmission_stats: { parent: { transmission_id: "FO" }, read: nobody },
@@ -659,13 +671,13 @@ const RULES = {
   user_activity_days: { owner: ["user_id"], read: nobody }, user_badges: { owner: ["user_id"], read: pub }, user_blocks: { owner: ["user_id"], read: own("user_id") },
   user_inventory: { owner: ["user_id"], read: own("user_id") }, user_keys: { owner: ["user_id"], read: pub }, user_missions: { owner: ["user_id"], read: own("user_id") },
   user_roles: { owner: ["user_id"], read: own("user_id") }, user_space: { owner: ["user_id"], read: pub },
-  votes: { owner: ["user_id"], parent: { transmission_id: "PUB" }, read: nobody },
+  votes: { owner: ["user_id"], parent: { transmission_id: "PUB" }, read: nobody }, wire_items: { read: pub },
 };
 // Tables beings may insert into directly as themselves (everything else is RPC/trigger-only for API roles).
 const SELF_SERVICE = new Set(["transmissions", "reactions", "follows", "blocks", "mutes", "lists", "list_members", "custom_feeds", "custom_feed_communities", "communities",
   "community_members", "community_join_requests", "community_rules", "community_flair", "oracle_messages", "privacy_settings", "notification_preferences", "user_keys", "user_space",
   "dating_profiles", "membership_waitlist", "lesson_progress", "game_scores", "reports", "avatars", "channel_members", "messages", "message_reactions", "message_key_copies",
-  "poll_votes", "neural_credentials", "user_blocks", "profiles"]);
+  "poll_votes", "neural_credentials", "user_blocks", "saved_items"]);
 
 // ════════════════════════════════════════ read probes ════════════════════════════════════════
 let idRegex = null;

@@ -321,24 +321,26 @@ select pg_temp.check('edit: hashtags are re-read with the same rule as on insert
   (select array_agg(tag order by tag)::text from public.transmission_hashtags where transmission_id = '4c300000-0000-4000-8000-000000000002'));
 
 -- ═══ 5. image descriptions ══════════════════════════════════════════════
+select pg_temp.as_owner();
+insert into storage.objects (bucket_id, name) select 'post-media', '4c000000-0000-4000-8000-000000000001/' || f from unnest(array['a.jpg', 'b.jpg']) f;
 select pg_temp.as_user('4c000000-0000-4000-8000-000000000001');
-select public.create_transmission('4c400000-0000-4000-8000-000000000001', 'cs alt', array['https://example.com/a.jpg', 'https://example.com/b.jpg'], array['  A red nebula  ', '']);
-select public.create_transmission('4c400000-0000-4000-8000-000000000002', 'cs alt blank', array['https://example.com/a.jpg'], array['   ']);
+select public.create_transmission('4c400000-0000-4000-8000-000000000001', 'cs alt', array['http://127.0.0.1:54321/storage/v1/object/public/post-media/4c000000-0000-4000-8000-000000000001/a.jpg', 'http://127.0.0.1:54321/storage/v1/object/public/post-media/4c000000-0000-4000-8000-000000000001/b.jpg'], array['  A red nebula  ', '']);
+select public.create_transmission('4c400000-0000-4000-8000-000000000002', 'cs alt blank', array['http://127.0.0.1:54321/storage/v1/object/public/post-media/4c000000-0000-4000-8000-000000000001/a.jpg'], array['   ']);
 insert into public.transmissions (id, author_id, content, media_urls, media_alt) values
-  ('4c400000-0000-4000-8000-000000000003', '4c000000-0000-4000-8000-000000000001', 'cs alt direct', array['https://example.com/a.jpg'], array[repeat('x', 1000)]);
+  ('4c400000-0000-4000-8000-000000000003', '4c000000-0000-4000-8000-000000000001', 'cs alt direct', array['http://127.0.0.1:54321/storage/v1/object/public/post-media/4c000000-0000-4000-8000-000000000001/a.jpg'], array[repeat('x', 1000)]);
 select pg_temp.must_fail('alt text: longer than 1,000 characters is rejected',
-  $$select public.create_transmission('4c400000-0000-4000-8000-000000000004', 'cs alt long', array['https://example.com/a.jpg'], array[repeat('x', 1001)])$$, '1,000 characters');
+  $$select public.create_transmission('4c400000-0000-4000-8000-000000000004', 'cs alt long', array['http://127.0.0.1:54321/storage/v1/object/public/post-media/4c000000-0000-4000-8000-000000000001/a.jpg'], array[repeat('x', 1001)])$$, '1,000 characters');
 select pg_temp.must_fail('alt text: more descriptions than media is rejected',
-  $$select public.create_transmission('4c400000-0000-4000-8000-000000000005', 'cs alt many', array['https://example.com/a.jpg'], array['a', 'b'])$$, 'match the attached media');
+  $$select public.create_transmission('4c400000-0000-4000-8000-000000000005', 'cs alt many', array['http://127.0.0.1:54321/storage/v1/object/public/post-media/4c000000-0000-4000-8000-000000000001/a.jpg'], array['a', 'b'])$$, 'match the attached media');
 select pg_temp.must_fail('alt text: descriptions without media are rejected',
   $$insert into public.transmissions (author_id, content, media_alt) values ('4c000000-0000-4000-8000-000000000001', 'cs alt none', array['a'])$$, 'match the attached media');
 select pg_temp.must_fail('alt text: cannot be rewritten after posting',
   $$update public.transmissions set media_alt = array['changed'] where id = '4c400000-0000-4000-8000-000000000001'$$, 'permission denied');
 select pg_temp.keep('alt_json', public.get_thread('4c400000-0000-4000-8000-000000000001') -> 'post' -> 'media_alt');
-update public.transmissions set media_urls = array['https://example.com/a.jpg'] where id = '4c400000-0000-4000-8000-000000000001';
+update public.transmissions set media_urls = array['http://127.0.0.1:54321/storage/v1/object/public/post-media/4c000000-0000-4000-8000-000000000001/a.jpg'] where id = '4c400000-0000-4000-8000-000000000001';
 select pg_temp.as_owner();
 select pg_temp.must_fail('alt text: the table constraint also binds trusted writers',
-  $$insert into public.transmissions (author_id, content, media_urls, media_alt) values ('4c000000-0000-4000-8000-000000000001', 'cs alt trusted', array['https://example.com/a.jpg'], array[repeat('x', 1001)])$$, 'transmissions_media_alt_check');
+  $$insert into public.transmissions (author_id, content, media_urls, media_alt) values ('4c000000-0000-4000-8000-000000000001', 'cs alt trusted', array['http://127.0.0.1:54321/storage/v1/object/public/post-media/4c000000-0000-4000-8000-000000000001/a.jpg'], array[repeat('x', 1001)])$$, 'transmissions_media_alt_check');
 select pg_temp.check('alt text: stored trimmed, index-aligned, returned by post_json',
   (select v = '["A red nebula", ""]'::jsonb from t_out where k = 'alt_json'), (select v::text from t_out where k = 'alt_json'));
 select pg_temp.check('alt text: all-blank descriptions are stored as none; 1,000 characters are accepted',

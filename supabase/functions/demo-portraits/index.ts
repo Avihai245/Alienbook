@@ -21,10 +21,6 @@ const sb = (path: string, init: RequestInit & { key?: string; jwt?: string } = {
 };
 const json = (b: unknown, status: number, headers: Record<string, string>) => new Response(JSON.stringify(b), { status, headers });
 
-function claims(jwt: string): Record<string, unknown> {
-  try { return JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return {}; }
-}
-
 // Short visual cue per lineage (kept in step with species-portrait).
 const CUE: Record<string, string> = {
   pleiadian: "luminous opalescent skin, serene starlit almond eyes", sirian: "blue-teal iridescent skin, deep ocean eyes, faint gill lines",
@@ -44,6 +40,13 @@ const CUE: Record<string, string> = {
   starseed: "a face filled with soft constellations and star-flecked eyes",
 };
 
+// Same rule as the admin console: an admin role, MFA, and only authenticators another admin approved (admin_session()).
+async function isAdmin(jwt: string): Promise<boolean> {
+  const r = await sb("/rest/v1/rpc/admin_session", { key: ANON, jwt, method: "POST", body: "{}" }).catch(() => null);
+  const s = r?.ok ? await r.json().catch(() => null) : null;
+  return s?.mfa_ok === true && Array.isArray(s.roles) && s.roles.some((x: string) => x === "super_admin" || x === "admin");
+}
+
 Deno.serve(async (req) => {
   const headers = { ...cors(req.headers.get("origin")), "Content-Type": "application/json" };
   if (req.method === "OPTIONS") return new Response("ok", { headers });
@@ -53,12 +56,7 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const who = jwt ? await sb("/auth/v1/user", { key: ANON, jwt }) : null;
   if (!who || !who.ok) return json({ error: "auth" }, 401, headers);
-  const uid = String((await who.json()).id ?? "");
-  const roles = await sb(`/rest/v1/user_roles?user_id=eq.${uid}&select=role`).then((r) => r.json()).catch(() => []);
-  const isAdmin = Array.isArray(roles) && roles.some((r: { role: string }) => r.role === "super_admin" || r.role === "admin");
-  const mfa = await sb("/rest/v1/app_settings?key=eq.security.require_staff_mfa&select=value").then((r) => r.json()).catch(() => []);
-  const needAal2 = !Array.isArray(mfa) || !mfa.length || mfa[0].value === true || mfa[0].value === "true";
-  if (!isAdmin || (needAal2 && claims(jwt).aal !== "aal2")) return json({ error: "forbidden" }, 403, headers);
+  if (!(await isAdmin(jwt))) return json({ error: "forbidden" }, 403, headers);
 
   const rows = await sb(`/rest/v1/profiles?is_demo=eq.true&avatar_url=is.null&account_status=eq.active&select=id,display_name,species,aura_color&order=followers_count.desc&limit=${BATCH}`).then((r) => r.json());
   const done: string[] = [];

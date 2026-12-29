@@ -124,7 +124,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await chip.click();
   const menu = a.getByRole("menu", { name: "Your account" });
   const hrefs = await menu.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("href")).filter(Boolean));
-  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/stories/archive", "/notifications", "/messages", "/insights", "/settings", "/safety", "/support"]);
+  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/stories/archive", "/scheduled", "/notifications", "/messages", "/insights", "/settings", "/safety", "/support"]);
   await a.screenshot({ path: `${SHOTS}/hub-menu-1024-a.png` });
   await a.keyboard.press("Escape");
   await expect(menu).toBeHidden();
@@ -150,7 +150,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await a.keyboard.press("Escape");
   // settings hub lists every area
   await a.goto("/settings");
-  for (const name of ["Edit your profile", "Insights", "Saved (Codex)", "Account", "Two-factor authentication", "Privacy and safety", "Mute and block", "Safety center", "Appeals", "Notification preferences", "Messages", "Download or delete your data", "Support"]) {
+  for (const name of ["Edit your profile", "Insights", "Saved", "Account", "Two-factor authentication", "Privacy and safety", "Mute and block", "Safety center", "Appeals", "Notification preferences", "Messages", "Download or delete your data", "Support"]) {
     await expect(a.getByRole("link", { name: new RegExp("^" + name.replace(/[()]/g, "\\$&")) }).first()).toBeVisible();
   }
   await shot(a, "settings");
@@ -160,7 +160,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await expect(a.getByRole("button", { name: `Open menu for @${A.handle}` })).toBeVisible({ timeout: 90_000 });
   await a.getByRole("button", { name: `Open menu for @${A.handle}` }).click();
   const drawer = a.getByRole("complementary", { name: "Menu" });
-  for (const name of ["Profile", "Notifications", "Messages", "Support", "Business", "Edit profile", "Saved (Codex)", "Your bursts", "Insights", "Settings and privacy", "Safety and appeals"]) {
+  for (const name of ["Profile", "Notifications", "Messages", "Edit profile", "Saved", "Your bursts", "Insights", "Settings and privacy", "Safety and appeals", "Support"]) {
     await expect(drawer.getByRole("link", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}(, \\d+ unread)?$`) })).toBeVisible();
   }
   await drawer.getByRole("navigation", { name: "Your account" }).scrollIntoViewIfNeeded();
@@ -217,7 +217,7 @@ test("rail: fits 1440×900 and 1280×720 without a scroll area (also for staff);
   await a.setViewportSize({ width: 1440, height: 900 });
   await open(a, "/more");
   const more = a.getByRole("navigation", { name: "More" });
-  for (const href of ["/beams", "/avatar", "/sound", "/creator", "/membership", "/support", "/business", "/insights", "/settings"]) {
+  for (const href of ["/beams", "/sound", "/support", "/insights", "/settings"]) {
     await expect(more.locator(`a[href="${href}"]`).first()).toBeVisible({ timeout: 60_000 });
   }
 });
@@ -239,7 +239,7 @@ test("insights: real numbers for the owner only, top posts, per-post insights", 
   await expect(tile("Engagements")).toContainText("5");    // 2 resonate + 1 save + 1 activate + 1 reply
   await expect(tile("Followers")).toContainText("2");
   const types = a.getByTestId("engagement-types");
-  for (const [l, v] of [["Resonate", "2"], ["Activate", "1"], ["Reposts", "0"], ["Saves (Codex)", "1"], ["Replies", "1"], ["Quotes", "0"]]) {
+  for (const [l, v] of [["Likes", "2"], ["Reposts", "0"], ["Saves", "1"], ["Replies", "1"], ["Quotes", "0"]]) {
     await expect(types.locator("div", { has: a.getByText(l, { exact: true }) }).first()).toContainText(v);
   }
   await expect(a.getByText("Profile visits").locator("xpath=following-sibling::p[1]")).toHaveText("1");
@@ -276,7 +276,7 @@ test("insights: real numbers for the owner only, top posts, per-post insights", 
   // empty state is honest
   await open(b, "/insights");
   await expect(b.getByTestId("insight-tiles")).toBeVisible({ timeout: 30_000 });
-  await expect(b.getByText(/No transmission of yours was viewed/)).toBeVisible();
+  await expect(b.getByText(/No post of yours was viewed/)).toBeVisible();
   await b.screenshot({ path: `${SHOTS}/insights-empty-1440.png` });
   // own profile links to Insights
   await open(a, `/profile/${A.handle}`);
@@ -297,10 +297,10 @@ test("notifications: grouped items, exact unread counts, links, preferences", as
   await expect(rows).toHaveCount(4, { timeout: 30_000 });
   const reaction = a.locator('main a[data-type="reaction"]');
   await expect(reaction).toHaveAttribute("data-group-count", "2");
-  await expect(reaction).toContainText(/QA pa[bc] \w+ and QA pa[bc] \w+ resonated with your transmission/);
+  await expect(reaction).toContainText(/QA pa[bc] \w+ and QA pa[bc] \w+ liked your post/);
   await expect(a.locator('main a[data-type="new_follower"]')).toContainText(/and QA pa[bc] \w+ followed you/);
   await expect(a.locator('main a[data-type="new_follower"]')).toHaveAttribute("href", `/profile/${A.handle}/followers`);
-  await expect(a.locator('main a[data-type="comment"]')).toContainText("replied to your transmission");
+  await expect(a.locator('main a[data-type="comment"]')).toContainText("replied to your post");
   await expect(a.locator('main a[data-type="activate"]')).toHaveAttribute("href", `/post/${p2}`);
   // the nav badge shows the same number as the list has unread items
   const badge = a.getByRole("link", { name: /Notifications/ }).first().locator("span.bg-ab-accent");
@@ -373,13 +373,13 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   await expect.poll(() => sql(`select is_protected from profiles where id = ${lit(A.id)}`)).toBe("t");
   // not following → no posts, lists hidden, can request
   await open(c, `/profile/${A.handle}`);
-  await expect(c.getByText("These transmissions are protected")).toBeVisible();
+  await expect(c.getByText("These posts are protected")).toBeVisible();
   await expect(c.getByText(`Insights post one ${A.handle}`)).toHaveCount(0);
   await shot(c, "profile-protected");
   await open(c, `/profile/${A.handle}/followers`);
   await expect(c.getByText("This list is protected")).toBeVisible();
   await g.goto(`/profile/${A.handle}`);
-  await expect(g.getByText("These transmissions are protected")).toBeVisible({ timeout: 30_000 });
+  await expect(g.getByText("These posts are protected")).toBeVisible({ timeout: 30_000 });
   await expect(g.getByText(`Insights post one ${A.handle}`)).toHaveCount(0);
   await guestCtx.close();
   const feedDenied = await rpc<{ items: unknown[] }>(C.jwt, "get_feed", { _kind: "profile_posts", _target: A.handle });
@@ -429,7 +429,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   await expect(a.getByText("You haven't blocked anyone")).toBeVisible();
   await open(b, `/profile/${A.handle}`);
   await expect(b.getByText("You're blocked")).toHaveCount(0);
-  await expect(b.getByText("These transmissions are protected")).toBeVisible();   // the block removed the follow; A is protected
+  await expect(b.getByText("These posts are protected")).toBeVisible();   // the block removed the follow; A is protected
 
   // suspended
   sql(`update profiles set account_status = 'suspended', suspended_until = now() + interval '3 days' where id = ${lit(C.id)}`);
@@ -447,7 +447,7 @@ test("privacy matrix: public, protected, approved follower, blocked both ways, m
   const demo = sql("select handle from profiles where is_demo and account_status = 'active' order by followers_count desc limit 1");
   if (demo) {
     await open(b, `/profile/${demo}`);
-    await expect(b.getByText("Guide", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(b.getByRole("button", { name: /automated account run by Alienbook/ }).first()).toBeVisible({ timeout: 30_000 });
     await expect(b.getByRole("button", { name: `Message @${demo}` })).toHaveCount(0);
     await expect(b.getByRole("button", { name: /^(Follow|Following)$/ })).toBeVisible();
     await b.screenshot({ path: `${SHOTS}/profile-demo-1440.png` });

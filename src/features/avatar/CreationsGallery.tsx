@@ -2,6 +2,7 @@
 // The being's own creations (portraits and kit photos), as a gallery on their profile: tap to select, post in one go,
 // or set one as the profile picture. Owner-only: portrait_jobs rows are readable only by their owner.
 import Link from "next/link";
+import { isLaunched } from "@/components/shell/nav";
 import { useEffect, useState } from "react";
 import { Check, ImagePlus, Send, Sparkles, UserCircle2 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -15,6 +16,9 @@ import { portraitJobs } from "./portrait";
 
 type Made = { id: string; kind: string; scene: string | null; image_url: string; species: SpeciesKey; created_at: string };
 const label = (m: Made) => { const x = m.scene?.match(/^([a-z]+)\.([0-2])$/); const k = x ? KITS.find((y) => y.id === x[1]) : null; return k && x ? `${k.name} · ${k.shots[Number(x[2])][0]}` : m.kind === "portrait" ? `${SPECIES[m.species]?.name ?? ""} portrait` : "Scene"; };
+
+/** The avatar studio answers 404 until it is launched, so nothing here links to it before then. */
+const canCreate = isLaunched("/avatar");
 
 export function CreationsGallery() {
   const { profile, refreshProfile } = useAuth();
@@ -35,8 +39,8 @@ export function CreationsGallery() {
     <div className="flex flex-col items-center px-6 py-12 text-center">
       <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent/15 text-ab-ink"><Sparkles className="h-7 w-7" /></span>
       <p className="mt-3 text-[20px] font-extrabold text-ab-text">Your creations live here</p>
-      <p className="mt-1 max-w-[36ch] text-[15px] text-ab-muted">Turn your photo into your lineage and shoot photo kits. Everything you make collects here, ready to post.</p>
-      <Link href="/avatar" className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><ImagePlus className="h-5 w-5" />Open the avatar studio</Link>
+      <p className="mt-1 max-w-[36ch] text-[15px] text-ab-muted">{canCreate ? "Turn your photo into your lineage and shoot photo kits. Everything you make collects here, ready to post." : "The avatar studio isn’t open yet. When it opens, everything you make collects here, ready to post."}</p>
+      {canCreate ? <Link href="/avatar" className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><ImagePlus className="h-5 w-5" />Open the avatar studio</Link> : null}
     </div>
   );
   return (
@@ -46,7 +50,7 @@ export function CreationsGallery() {
         <div className="flex gap-2">
           {one ? <button onClick={setPic} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[13px] font-bold text-ab-text"><UserCircle2 className="h-4 w-4" />Set as picture</button> : null}
           {picked.length ? <button onClick={() => { compose.open({ text: "✦ ", media: picked.slice(0, 4) }); setPicked([]); }} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ab-accent px-4 text-[13px] font-bold text-ab-onaccent"><Send className="h-4 w-4" />Post{picked.length > 1 ? ` ${picked.length}` : ""}</button>
-            : <Link href="/avatar" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[13px] font-bold text-ab-text"><ImagePlus className="h-4 w-4" />Create more</Link>}
+            : canCreate ? <Link href="/avatar" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[13px] font-bold text-ab-text"><ImagePlus className="h-4 w-4" />Create more</Link> : null}
         </div>
       </div>
       <ul className="grid grid-cols-3 gap-0.5 p-0.5">{items.map((m) => {

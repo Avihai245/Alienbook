@@ -73,7 +73,6 @@ export const deleteTransmission = (id: string) => rpc<{ result: "deleted" | "tom
 export const createPoll = (tid: string, options: string[], closesAt: string | null) =>
   rpc<string>("create_poll", { _tid: tid, _options: options, _closes_at: closesAt });
 export const votePoll = (poll: string, option: string) => rpc<Post["poll"]>("vote_poll", { _poll: poll, _option: option });
-export const recordView = (tid: string) => rpc<number>("record_post_view", { _tid: tid }).catch(() => 0);
 
 // ── reactions ────────────────────────────────────────────────────────
 export const toggleReaction = (tid: string, type: ReactionType, variant?: ResonateVariant, on?: boolean) =>

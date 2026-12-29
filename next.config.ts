@@ -20,12 +20,15 @@ const localMedia = isDev ? " http://127.0.0.1:54321" : supabaseOrigin.startsWith
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "script-src-attr 'none'",   // no inline event handlers, ever
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:" + localMedia,
   "media-src 'self' blob: https:" + localMedia,
   `connect-src 'self' ${supabaseOrigin} ${supabaseWs}`.trim(),
   "worker-src 'self' blob:",
+  "frame-src 'none'",
+  "manifest-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
