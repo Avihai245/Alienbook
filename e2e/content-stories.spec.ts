@@ -8,7 +8,7 @@ import path from "node:path";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { cleanupUsers, lit, newUser, noHorizontalScroll, post, restCall, rpc, sql, stamp, type QaUser } from "./qa-helpers";
 
-test.describe.configure({ timeout: 900_000 });     // the machine is shared: dev-server compiles under load can take minutes
+test.describe.configure({ timeout: Number(process.env.E2E_TIMEOUT_MS || 900_000) });     // the machine is shared: dev-server compiles under load can take minutes
 
 const SHOTS = process.env.E2E_SHOTS || "";
 const MEDIA = process.env.E2E_MEDIA || "";
@@ -26,6 +26,10 @@ test.beforeAll(async () => {
   B = await newUser("cb");
   C = await newUser("cc");
   expect((await rpc(B.jwt, "follow_user", { _target: A.id })).status).toBe(200);
+  // The rail is shown only when someone else has a live burst: give it one.
+  const guide = await newUser("cg");
+  await rpc(A.jwt, "follow_user", { _target: guide.id });
+  await post(guide, `CS rail seed ${stamp}`, { is_burst: true });
 });
 test.afterAll(() => cleanupUsers());
 
@@ -80,7 +84,7 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   const chooser = a.page.waitForEvent("filechooser");
   await a.page.getByRole("region", { name: "Bursts" }).getByRole("button", { name: "Share a burst" }).click();
   await (await chooser).setFiles(media("story.png"));
-  const dialog = a.page.getByRole("dialog", { name: "New transmission" });
+  const dialog = a.page.getByRole("dialog", { name: "New post" });
   await expect(dialog.getByRole("button", { name: /Burst/ })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Add description to photo 1" }).click();
   await dialog.getByLabel(/Description of photo 1/).fill("A colourful test pattern");
@@ -328,7 +332,7 @@ test("post with photo + alt text, @mention autocomplete, hashtag; edit shows “
   await a.page.getByLabel(/Description of photo 1/).fill("A fractal coastline in blue and gold");
   await a.page.getByRole("button", { name: "Done" }).click();
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
-  await expect(a.page.getByText("Your transmission was sent")).toBeVisible({ timeout: 60_000 });
+  await expect(a.page.getByText("Your post was sent")).toBeVisible({ timeout: 60_000 });
   const pid = sql(`select id from transmissions where content like ${lit(`CS photo ${stamp}%`)}`);
   expect(sql(`select media_alt[1] || '|' || post_type from transmissions where id = ${lit(pid)}`)).toBe("A fractal coastline in blue and gold|image");
   // mention row + notification for B only; "support@<c>.com" is an address, not a mention (QA-20)
@@ -352,9 +356,9 @@ test("post with photo + alt text, @mention autocomplete, hashtag; edit shows “
   // edit: text changes, "Edited" label, one revision, mentions follow the text (C added → notified once)
   await c.getByRole("button", { name: "More", exact: true }).click();
   await a.page.getByRole("menuitem", { name: "Edit post" }).click();
-  await a.page.getByLabel("Transmission text").fill(`CS photo ${stamp} edited, hi @${C.handle}`);
+  await a.page.getByLabel("Post text").fill(`CS photo ${stamp} edited, hi @${C.handle}`);
   await a.page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(a.page.getByText("Transmission updated")).toBeVisible();
+  await expect(a.page.getByText("Post updated")).toBeVisible();
   await expect(card(a.page, `CS photo ${stamp} edited`).getByText("· Edited")).toBeVisible();
   expect(sql(`select edit_count || '|' || (select count(*) from transmission_revisions where transmission_id = t.id) || '|' || media_alt[1] from transmissions t where id = ${lit(pid)}`)).toBe("1|1|A fractal coastline in blue and gold");
   expect(sql(`select string_agg(p.handle, ',') from mentions m join profiles p on p.id = m.mentioned_id where m.transmission_id = ${lit(pid)}`)).toBe(C.handle);
@@ -385,7 +389,7 @@ test("video post: upload, limits and playback", async ({ browser }) => {
   await expect(a.page.getByText("Unsupported file")).toBeVisible();
   await input.setInputFiles(media("clip.webm"));
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
-  await expect(a.page.getByText("Your transmission was sent")).toBeVisible({ timeout: 60_000 });
+  await expect(a.page.getByText("Your post was sent")).toBeVisible({ timeout: 60_000 });
   const pid = sql(`select id from transmissions where content = ${lit(`CS video post ${stamp}`)}`);
   expect(sql(`select post_type from transmissions where id = ${lit(pid)}`)).toBe("video");
   // the bucket enforces the same limits whatever the client says
@@ -408,21 +412,21 @@ test("reactions: glyph change by keyboard and long-press, exact counts after lik
   const pid = await post(A, `CS react ${stamp}`);
   const b = await ctxFor(browser, B);
   await b.page.goto(`/post/${pid}`);
-  const like = card(b.page, `CS react ${stamp}`).getByRole("button", { name: /^Resonate/ });
+  const like = card(b.page, `CS react ${stamp}`).getByRole("button", { name: /^(Like|Reacted)/ });
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed", "true");
   // keyboard: ArrowUp opens the picker, arrows move, Enter chooses → the glyph CHANGES (QA-02, QA-09)
   await like.focus();
   await b.page.keyboard.press("ArrowUp");
   const menu = b.page.getByRole("menu", { name: "Choose a reaction" });
-  await expect(menu.getByRole("menuitemradio", { name: /^Resonate, selected/ })).toBeFocused();
+  await expect(menu.getByRole("menuitemradio", { name: /^\w+, selected/ })).toBeFocused();
   await shot(b.page, "12-glyph-picker-keyboard-1440");
   await b.page.keyboard.press("ArrowRight");
   await b.page.keyboard.press("ArrowRight");
   await expect(menu.getByRole("menuitemradio", { name: "Awe" })).toBeFocused();
   await b.page.keyboard.press("Enter");
   await expect.poll(() => sql(`select variant || '|' || (select resonate_count from transmissions where id = r.transmission_id) from reactions r where transmission_id = ${lit(pid)} and user_id = ${lit(B.id)} and type = 'resonate'`)).toBe("awe|1");
-  await expect(card(b.page, `CS react ${stamp}`).getByRole("button", { name: /^Resonated with Awe, 1/ })).toBeFocused();
+  await expect(card(b.page, `CS react ${stamp}`).getByRole("button", { name: /^Reacted: Awe, 1/ })).toBeFocused();
   // Escape closes the picker and returns focus
   await b.page.keyboard.press("ArrowUp");
   await expect(menu).toBeVisible();
@@ -432,7 +436,7 @@ test("reactions: glyph change by keyboard and long-press, exact counts after lik
   // touch: long-press opens the picker; the press itself does not toggle the reaction
   const c = await ctxFor(browser, C, { viewport: PHONE, touch: true });
   await c.page.goto(`/post/${pid}`);
-  const likeC = card(c.page, `CS react ${stamp}`).getByRole("button", { name: /^Resonate/ });
+  const likeC = card(c.page, `CS react ${stamp}`).getByRole("button", { name: /^(Like|Reacted)/ });
   await expect(likeC).toBeVisible({ timeout: 60_000 });
   await likeC.dispatchEvent("pointerdown", { pointerType: "touch", button: 0, isPrimary: true });
   await c.page.waitForTimeout(650);
@@ -446,7 +450,7 @@ test("reactions: glyph change by keyboard and long-press, exact counts after lik
   await menuC.waitFor({ state: "hidden" });
   // a short tap afterwards is a normal toggle (the long-press flag does not swallow it)
   await c.page.waitForTimeout(500);
-  await card(c.page, `CS react ${stamp}`).getByRole("button", { name: /^Resonated with Laugh/ }).tap();
+  await card(c.page, `CS react ${stamp}`).getByRole("button", { name: /^Reacted: Laugh/ }).tap();
   await expect.poll(() => count(`select count(*) from reactions where transmission_id = ${lit(pid)} and user_id = ${lit(C.id)}`)).toBe(0);
 
   // races: three beings hammer like/unlike in parallel; the counter always equals the rows.
@@ -460,7 +464,7 @@ test("reactions: glyph change by keyboard and long-press, exact counts after lik
   await Promise.all(users.map((u) => rpc(u.jwt, "toggle_reaction", { _tid: pid, _type: "resonate", _variant: null, _on: false })));
   expect(count(`select resonate_count from transmissions where id = ${lit(pid)}`)).toBe(0);
   await b.page.reload();
-  await expect(card(b.page, `CS react ${stamp}`).getByRole("button", { name: /^Resonate, 0/ })).toBeVisible({ timeout: 60_000 });
+  await expect(card(b.page, `CS react ${stamp}`).getByRole("button", { name: /^Like, 0/ })).toBeVisible({ timeout: 60_000 });
   await Promise.all([b.ctx.close(), c.ctx.close()]);
 });
 
@@ -472,18 +476,18 @@ test("failed reactions never claim success (offline): no toast, no hidden card",
   await expect(c).toBeVisible({ timeout: 60_000 });
   await b.page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
   await b.ctx.setOffline(true);
-  await c.getByRole("button", { name: /Save to Codex/ }).click();
+  await c.getByRole("button", { name: /Save to Bookmarks/ }).click();
   await expect(b.page.getByText(/Couldn.t update/).first()).toBeVisible();
   await c.getByRole("button", { name: /^Repost/ }).click();
   await b.page.getByRole("menuitem", { name: /^Repost/ }).click();
   await c.getByRole("button", { name: "More", exact: true }).click();
   await b.page.getByRole("menuitem", { name: "Not interested in this post" }).click();
   await b.page.waitForTimeout(2500);
-  expect(await b.page.getByText("Saved to your Codex").count()).toBe(0);
-  expect(await b.page.getByText(/reposted to your feed/).count()).toBe(0);
+  expect(await b.page.getByText("Saved to Bookmarks").count()).toBe(0);
+  expect(await b.page.getByText(/Reposted to your feed/).count()).toBe(0);
   expect(await b.page.getByText(/fewer posts like this/).count()).toBe(0);
   await expect(c).toBeVisible();                                                           // still there: nothing was saved
-  await expect(b.page.getByText("This transmission is hidden for you.")).toHaveCount(0);
+  await expect(b.page.getByText("This post is hidden for you.")).toHaveCount(0);
   await b.ctx.setOffline(false);
   expect(count(`select count(*) from reactions where transmission_id = ${lit(pid)}`)).toBe(0);
   await b.ctx.close();
@@ -546,17 +550,17 @@ test("comments: reply, reply to a reply, tag in a comment, deep-reply notificati
   await card(c.page, `CS deep two ${stamp}`).getByRole("button", { name: "More", exact: true }).click();
   await c.page.getByRole("menuitem", { name: "Delete" }).click();
   await c.page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(c.page.getByText("Your transmission was deleted")).toBeVisible();
+  await expect(c.page.getByText("Your post was deleted")).toBeVisible();
   expect(count(`select count(*) from transmissions where content = ${lit(`CS deep two ${stamp}`)}`)).toBe(0);
   expect(sql(`select reply_count from transmissions where id = ${lit(r1)}`)).toBe("1");
   await b.page.goto(`/post/${r1}`);
   await card(b.page, `CS reply one ${stamp}`).getByRole("button", { name: "More", exact: true }).click();
   await b.page.getByRole("menuitem", { name: "Delete" }).click();
   await b.page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(b.page.getByText("This transmission was deleted by its author.")).toBeVisible();
+  await expect(b.page.getByText("This post was deleted by its author.")).toBeVisible();
   expect(sql(`select (deleted_at is not null)::text || '|' || content from transmissions where id = ${lit(r1)}`)).toBe("true|");
   await a.page.goto(`/post/${pid}`);
-  await expect(a.page.getByText("This transmission was deleted by its author.")).toBeVisible({ timeout: 60_000 });
+  await expect(a.page.getByText("This post was deleted by its author.")).toBeVisible({ timeout: 60_000 });
   await a.page.getByRole("button", { name: "Show 1 reply" }).click();
   await expect(card(a.page, `CS deep one ${stamp}`)).toBeVisible();
   await Promise.all([a.ctx.close(), b.ctx.close(), c.ctx.close()]);
@@ -581,7 +585,7 @@ test("poll is published atomically; a retry never duplicates; an invalid poll pu
   await expect(a.page.getByText("Couldn't send")).toBeVisible({ timeout: 60_000 });
   await expect(box).toHaveValue(`CS poll ${stamp}`);
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
-  await expect(a.page.getByText("Your transmission was sent")).toBeVisible({ timeout: 60_000 });
+  await expect(a.page.getByText("Your post was sent")).toBeVisible({ timeout: 60_000 });
   expect(calls).toBe(2);                                                                   // one request per attempt: post + poll together
   expect(sql(`select count(*) || '|' || (select count(*) from polls p join transmissions t on t.id = p.transmission_id where t.content = ${lit(`CS poll ${stamp}`)}) || '|' || min(post_type) from transmissions where content = ${lit(`CS poll ${stamp}`)}`)).toBe("1|1|poll");
   await a.page.unroute("**/rest/v1/rpc/create_transmission");
@@ -609,15 +613,15 @@ test("save/unsave → Bookmarks; repost and quote; share menu; report a post and
   const b = await ctxFor(browser, B);
   await b.page.goto(`/post/${pid}`);
   const c = card(b.page, `CS save me ${stamp}`);
-  await c.getByRole("button", { name: /Save to Codex/ }).click();
-  await expect(b.page.getByText("Saved to your Codex")).toBeVisible();
+  await c.getByRole("button", { name: /Save to Bookmarks/ }).click();
+  await expect(b.page.getByText("Saved to Bookmarks")).toBeVisible();
   await b.page.goto("/bookmarks");
   await expect(card(b.page, `CS save me ${stamp}`)).toBeVisible({ timeout: 60_000 });
   await shot(b.page, "15-bookmarks-1440");
   // the author cannot learn who saved
   expect((await restCall(A.jwt, `reactions?transmission_id=eq.${pid}&type=eq.codex&select=user_id`)).body).toEqual([]);
-  await card(b.page, `CS save me ${stamp}`).getByRole("button", { name: /Remove from Codex/ }).click();
-  await expect(b.page.getByText("Removed from your Codex")).toBeVisible();
+  await card(b.page, `CS save me ${stamp}`).getByRole("button", { name: /Remove from Bookmarks/ }).click();
+  await expect(b.page.getByText("Removed from Bookmarks")).toBeVisible();
   await b.page.reload();
   await expect(b.page.getByRole("heading", { name: "Bookmarks" })).toBeVisible({ timeout: 60_000 });
   await expect(card(b.page, `CS save me ${stamp}`)).toHaveCount(0);
@@ -627,13 +631,13 @@ test("save/unsave → Bookmarks; repost and quote; share menu; report a post and
   await b.page.goto(`/post/${pid}`);
   await c.getByRole("button", { name: /^Repost/ }).click();
   await b.page.getByRole("menuitem", { name: /^Repost/ }).click();
-  await expect(b.page.getByText(/reposted to your feed/)).toBeVisible();
+  await expect(b.page.getByText(/Reposted to your feed/)).toBeVisible();
   await c.getByRole("button", { name: /^Repost/ }).click();
   await b.page.getByRole("menuitem", { name: "Quote" }).click();
-  const dlg = b.page.getByRole("dialog", { name: "New transmission" });
+  const dlg = b.page.getByRole("dialog", { name: "New post" });
   await dlg.getByLabel("What's happening?").fill(`CS quoting ${stamp}`);
   await dlg.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(b.page.getByText("Your transmission was sent")).toBeVisible({ timeout: 60_000 });
+  await expect(b.page.getByText("Your post was sent")).toBeVisible({ timeout: 60_000 });
   expect(sql(`select transmit_count || '|' || (select count(*) from transmissions q where q.quote_of = t.id) from transmissions t where id = ${lit(pid)}`)).toBe("1|1");
   expect(notif(A, B, "repost")).toBe(1);
   expect(notif(A, B, "quote")).toBe(1);

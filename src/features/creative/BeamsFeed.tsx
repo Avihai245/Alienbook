@@ -16,7 +16,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { toast } from "@/components/ui/toast";
 import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import { compact, formatRelative, useNow } from "@/lib/format";
-import { followUser, isVideoUrl, recordView, toggleReaction } from "@/lib/api";
+import { followUser, isVideoUrl, toggleReaction } from "@/lib/api";
 import { segments } from "@/lib/text";
 import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
@@ -24,8 +24,6 @@ import type { Post, ReactionType } from "@/lib/types";
 import { useKnowledge, type Knowledge } from "@/features/learn/knowledge";
 import { KnowledgeReel } from "@/features/learn/KnowledgeReel";
 import { GuideBadge } from "@/components/ui/GuideBadge";
-
-const viewed = new Set<string>();
 
 export const CARD_TAG = "FrequencyCard";
 const cardText = (c: string) => c.replace(/#\w+/g, "").replace(/\s+\n/g, "\n").trim();
@@ -91,11 +89,6 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
     else v.pause();
   }, [active, muted, paused]);
   useEffect(() => { if (!active) setPaused(false); }, [active]);
-  useEffect(() => {
-    if (!active || !user || viewed.has(post.id)) return;
-    const t = setTimeout(() => { viewed.add(post.id); void recordView(post.id); }, 1500);
-    return () => clearTimeout(t);
-  }, [active, user, post.id]);
 
   const requireAuth = () => { if (!user) { router.push("/auth?next=/beams"); return false; } return true; };
   async function react(type: ReactionType, on?: boolean) {

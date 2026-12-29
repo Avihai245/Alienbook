@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { supabase } from "@/lib/supabase/client";
 import { formatRelative } from "@/lib/format";
+import { isLaunched } from "@/components/shell/nav";
 import { claimDaily, refreshCredits, useCredits } from "./credits";
 
 type Row = { id: number; delta: number; reason: string; created_at: string };
@@ -34,7 +35,7 @@ export function CreditsPage() {
     { icon: ImagePlus, title: "Kit photo", cost: c?.costs.scene ?? 20, href: "/avatar" },
     { icon: Sparkles, title: "Full photo kit (3 photos)", cost: (c?.costs.scene ?? 20) * 3, href: "/avatar" },
     { icon: MessageCircle, title: "Ali, translations, games, Beams", cost: 0, href: "/ali" },
-  ];
+  ].filter((s) => isLaunched(s.href));
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title="Credits" sub="Your balance for creations" />

@@ -39,7 +39,7 @@ export function PollView({ post, onChange }: { post: Post; onChange: (p: Poll) =
           </button>
         );
       })}
-      <p className="text-[15px] text-ab-muted">{poll.total.toLocaleString()} {poll.total === 1 ? "vote" : "votes"} · {poll.closed ? "Final results" : poll.closes_at ? `Ends ${timeUntil(poll.closes_at)}` : "Open"}</p>
+      <p className="text-[15px] text-ab-muted">{poll.total.toLocaleString()} {poll.total === 1 ? "vote" : "votes"} · <span suppressHydrationWarning>{poll.closed ? "Final results" : poll.closes_at ? `Ends ${timeUntil(poll.closes_at)}` : "Open"}</span></p>
     </div>
   );
 }

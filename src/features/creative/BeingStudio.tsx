@@ -14,6 +14,7 @@ import { SPECIES, defaultAvatarConfig, loadAvatarConfig, type AvatarConfig, type
 import { configFromSaved, getSavedAvatar, uploadAvatarImage } from "@/features/avatar/api";
 import { loadSvg } from "@/features/avatar/export";
 import { updateMyProfile } from "@/lib/api";
+import { isLaunched } from "@/components/shell/nav";
 import { toast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/Spinner";
 import type { AppError } from "@/lib/errors";
@@ -246,7 +247,7 @@ export function BeingStudio() {
               </button>
             </div>
             <div className="mt-2 flex items-center justify-between text-[12px]">
-              <Link href="/avatar" className="inline-flex items-center gap-1 font-semibold text-ab-ink hover:underline"><Palette className="h-3.5 w-3.5" strokeWidth={2} />Edit avatar</Link>
+              {isLaunched("/avatar") ? <Link href="/avatar" className="inline-flex items-center gap-1 font-semibold text-ab-ink hover:underline"><Palette className="h-3.5 w-3.5" strokeWidth={2} />Edit avatar</Link> : <span />}
               {photoUrl ? <button onClick={() => { URL.revokeObjectURL(photoUrl); setPhotoUrl(null); setSubject("avatar"); }} className="inline-flex items-center gap-1 font-semibold text-ab-muted hover:text-ab-text"><X className="h-3.5 w-3.5" strokeWidth={2} />Remove photo</button>
                 : <button onClick={() => fileRef.current?.click()} className="font-semibold text-ab-muted hover:text-ab-text">Upload a photo</button>}
             </div>

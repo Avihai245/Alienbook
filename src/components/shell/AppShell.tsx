@@ -129,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 return (
                   <li key={n.to} className={railClass(n, nav)}>
                     <Link href={href} title={n.label} aria-label={b > 0 ? `${n.label}, ${b} unread` : n.label} aria-current={active ? "page" : undefined}
-                      className="group flex w-fit items-center gap-5 rounded-full p-3 text-[19px] [@media(max-height:789px)]:py-2 leading-6 tracking-[-0.01em] text-ab-text transition-colors hover:bg-ab-text/[0.08] xl:pr-6">
+                      className="group flex w-fit items-center gap-5 rounded-full p-3 text-[19px] [@media(min-height:756px)_and_(max-height:789px)]:py-1.5 [@media(max-height:755px)]:py-1 leading-6 tracking-[-0.01em] text-ab-text transition-colors hover:bg-ab-text/[0.08] xl:pr-6">
                       <span className="relative flex shrink-0">
                         <NavIcon item={n} active={active} />
                         {b > 0 ? <span aria-hidden className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold leading-none text-ab-onaccent">{b > 99 ? "99+" : b}</span> : null}
@@ -236,7 +236,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {profile ? (
                   <nav aria-label="Your account" className="flex flex-col border-t border-ab-line py-1">
                     <p className="px-5 pb-1 pt-3 text-[13px] font-bold uppercase tracking-[0.14em] text-ab-muted">Your account</p>
-                    {mine.filter((m) => !["Profile", "Notifications", "Messages", "Support"].includes(m.label)).map((m) => (
+                    {mine.filter((m) => m.label !== "Profile" && !nav.some((n) => n.to === m.href)).map((m) => (
                       <Link key={m.href} href={m.href} className="flex min-h-[46px] items-center gap-4 px-5 text-[16px] font-semibold text-ab-text transition-colors active:bg-ab-text/[0.08]"><m.icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.75} aria-hidden />{m.label}</Link>
                     ))}
                   </nav>

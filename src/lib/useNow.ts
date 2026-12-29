@@ -26,10 +26,11 @@ function ensureStarted() {
 /**
  * useNow — subscribe a component to the shared clock. Returns the current
  * epoch-ms `now`, refreshed every 20s. Use with `formatRelative` to render
- * self-updating relative timestamps.
+ * self-updating relative timestamps. On the server it is the time of this render, not of the process start.
+ * In server-rendered markup use <Ago /> (components/ui/Ago), which survives cached HTML.
  */
 export function useNow(): number {
-  const [value, setValue] = useState<number>(() => now);
+  const [value, setValue] = useState<number>(() => (typeof window === "undefined" ? Date.now() : now));
   useEffect(() => {
     ensureStarted();
     const l = () => setValue(now);
