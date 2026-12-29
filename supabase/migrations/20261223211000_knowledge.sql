@@ -138,3 +138,4 @@ create policy saved_items_own on public.saved_items for all to authenticated usi
 revoke all on public.topics, public.topic_links, public.editions, public.saved_items from anon, authenticated;
 grant select on public.topics, public.topic_links, public.editions to anon, authenticated;
 grant select, insert, delete on public.saved_items to authenticated;
+revoke all on function private.link_topics(text) from public, anon, authenticated;
