@@ -77,3 +77,13 @@ Each file has a rollback in `supabase/rollback/` (non-destructive: restores beha
 | Ranking functions `private.t_engagement`, `t_best_key`, `t_hot_key`, `epoch_hours` (immutable) | expression indexes `idx_transmissions_best_key`, `_hot_key`, `_top_key` (partial: top-level, not deleted) |
 | Feed indexes | `idx_transmissions_author_posts`, `_community_feed`, `_media_feed`, `_bursts`; `idx_profiles_protected`, `idx_profiles_handle_lower_pattern` |
 | Triggers | `transmissions_broadcast_new_post`, `messages_broadcast_new_message` (realtime), `conversations_guard`, `conversation_members_integrity`, `messages_block_guard`, `user_roles_approve_factors`, `dating_likes_guard`, `transmissions_moderation_scope`, `profiles_a_sanitize`, `oracle_messages_guard`, `post_views_count` |
+
+## Added by 20261229180000_social_core
+| Object | Purpose |
+|---|---|
+| `transmissions.reply_scope`, `thread_id`, `thread_pos` | who can reply (`everyone`, `following`, `mentioned`, `nobody`, enforced by trigger) and the author's own chain of posts |
+| `hidden_replies`, `post_alerts` | replies the conversation starter hid; "notify me when they post". RPC only |
+| `lists.pinned` | show the list as a Home tab. Lists are private to their owner and written only through the RPCs |
+| RPCs | `publish_posts`, `set_reply_scope`, `hide_reply`, `get_post_replies`, `get_post_context`, `get_quotes`, `get_post_revisions`, `get_community_feed`, `my_lists`, `save_list`, `delete_list`, `set_list_member`, `get_list`, `get_list_feed`, `set_post_alerts`, `followers_you_know`, `search_posts` |
+
+Tests: `supabase/tests/social_core.test.sql` (62), `e2e/social-core.spec.ts`. Rollback: `supabase/rollback/20261229180000_social_core.down.sql`.
