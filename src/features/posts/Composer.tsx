@@ -41,6 +41,7 @@ const ALT_MAX = 1000;
 const VIDEO_MAX_MB = 50, IMAGE_MAX_MB = 10;      // same limits as the post-media bucket
 const newId = () => uuid();
 const THREAD_MAX = 25;
+const showMenu = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "nearest" });
 
 export function Composer({ variant, replyTo, quote, communityId, startPoll, startMedia, startBurst, initialText = "", initialMedia, onDone, autoFocus }: {
   variant: "inline" | "modal" | "reply";
@@ -217,6 +218,8 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const expanded = focused || extras.length > 0 || text.length > 0 || media.length > 0 || !!poll;
   // The design keeps the toolbar and Post visible on the inline composer even before it is focused
   // (only the audience pill waits for focus). Replies keep their compact collapsed state.
+  // In the dialog a floating menu would be cut off by its edge, so the menu takes its own space there.
+  const menuPos = variant === "modal" ? "relative" : "absolute left-0 top-full";
   const showTools = expanded || variant === "inline";
   // Editor (/create) and Beam (/beams/create) start a new post elsewhere, so they are offered only
   // for a plain new post.
@@ -320,14 +323,14 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
 
           {/* Audience (design M:981-999): after the text and attachments, once the composer is in use. */}
           {expanded && !replyTo ? (
-            <div className="relative mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-ab-line pb-3">
+            <div className="relative mt-1 flex flex-wrap items-start gap-x-3 gap-y-1 border-b border-ab-line pb-3">
               <button onClick={() => setAudOpen((v) => !v)} aria-haspopup="menu" aria-expanded={audOpen} className="-ml-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-[14px] font-bold text-ab-ink transition-colors hover:bg-ab-accent/10">
                 {community ? <Orbit className="h-4 w-4" strokeWidth={2} /> : <AudIcon className="h-4 w-4" strokeWidth={2} />}<span className="max-w-[180px] truncate">{community ? myCommunities?.find((c) => c.id === community)?.name ?? "Community" : AUDIENCES.find((a) => a.key === audience)?.label}</span><ChevronDown className="h-3.5 w-3.5" />
               </button>
               {audOpen ? (
                 <>
                   <div className="fixed inset-0 z-[55]" onClick={() => setAudOpen(false)} />
-                  <div role="menu" className="absolute left-0 top-full z-[60] mt-1 max-h-[340px] w-72 overflow-y-auto rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
+                  <div role="menu" ref={showMenu} className={`${menuPos} z-[60] mt-1 max-h-[340px] w-72 overflow-y-auto rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]`}>
                     <p className="px-4 pb-1 pt-2 text-[15px] font-bold text-ab-text">Who can see this?</p>
                     {AUDIENCES.map((a) => (
                       <button key={a.key} role="menuitemradio" aria-checked={!community && audience === a.key} onClick={() => { setAudience(a.key); setCommunity(null); setFlair(null); setAudOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-ab-text/[0.04]">
@@ -357,7 +360,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
                   {scopeOpen ? (
                     <>
                       <div className="fixed inset-0 z-[55]" onClick={() => setScopeOpen(false)} />
-                      <div role="menu" className="absolute left-0 top-full z-[60] mt-1 w-64 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)] max-md:-left-24">
+                      <div role="menu" ref={showMenu} className={`${menuPos} z-[60] mt-1 w-64 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]`}>
                         <p className="px-4 pb-1 pt-2 text-[15px] font-bold text-ab-text">Who can reply?</p>
                         {REPLY_SCOPES.map((s) => (
                           <button key={s.key} role="menuitemradio" aria-checked={scope === s.key} onClick={() => { setScope(s.key); setScopeOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]">
@@ -439,7 +442,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
               </div>
               <div className="flex items-center gap-3">
                 {text.length > 0 ? <span className={counterCls} aria-live="polite">{remaining}</span> : null}
-                <button onClick={submit} disabled={!canPost} className="h-9 rounded-full bg-ab-accent px-4 text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-50">
+                <button onClick={submit} disabled={!canPost} className="h-9 whitespace-nowrap rounded-full bg-ab-accent px-4 text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-50">
                   {busy ? "Sending…" : replyTo ? "Reply" : schedule && !quote && !poll && !burst ? "Schedule" : extras.length ? "Post all" : "Post"}
                 </button>
               </div>

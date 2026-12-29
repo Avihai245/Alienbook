@@ -30,9 +30,10 @@ function readPref<T extends string>(key: string, fallback: T, allowed: readonly 
 
 export function FeedView({ initial }: { initial?: Post[] }) {
   const { user, loading: authLoading } = useAuth();
-  const [tab, setTab] = useState<string>("foryou");           // "foryou", "following" or the id of a list shown on Home
+  const [picked, setTab] = useState<string>("foryou");           // "foryou", "following" or the id of a list shown on Home
   const [lists, setLists] = useState<ListSummary[]>([]);
-  const list = lists.find((l) => l.id === tab);
+  const list = lists.find((l) => l.id === picked);
+  const tab = list || picked === "following" ? picked : "foryou";   // a list that was removed falls back to For you
   const [sort, setSort] = useState<FeedKind>("best");
   const [fresh, setFresh] = useState(0);
   useEffect(() => {

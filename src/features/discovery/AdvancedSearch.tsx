@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { Portal } from "@/features/communities/Portal";
 import { formatSearch, hasOperators, parseSearch, type SearchHas, type SearchQuery } from "@/features/social/searchQuery";
 
 /** Filters for a post search. They are written into the query (from:, since: …), so a result page can be shared and edited. */
@@ -15,7 +16,7 @@ export function AdvancedSearch({ q, onSubmit }: { q: string; onSubmit: (q: strin
     <>
       <button type="button" onClick={() => setS(parseSearch(q))} aria-label="Search filters" title="Search filters" className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ab-text/[0.08] ${on ? "text-ab-ink" : "text-ab-text"}`}><SlidersHorizontal className="h-5 w-5" strokeWidth={1.75} /></button>
       {s ? (
-        <Modal open onClose={() => setS(null)} title="Search filters" width={480}>
+        <Portal><Modal open onClose={() => setS(null)} title="Search filters" width={480}>
           <form onSubmit={(e) => { e.preventDefault(); onSubmit(formatSearch({ ...s, from: s.from?.trim().replace(/^@/, "") || undefined })); setS(null); }} className="space-y-4 px-4 pb-5">
             <label className={label}>Words<input dir="auto" value={s.text} maxLength={80} onChange={(e) => set({ text: e.target.value })} className={field} /></label>
             <label className={label}>From account<input value={s.from ?? ""} maxLength={31} pattern="@?[A-Za-z0-9_]{2,30}" title="A handle: letters, digits and _" onChange={(e) => set({ from: e.target.value })} placeholder="@handle" className={field} /></label>
@@ -30,7 +31,7 @@ export function AdvancedSearch({ q, onSubmit }: { q: string; onSubmit: (q: strin
               <button type="submit" className="h-10 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Search</button>
             </div>
           </form>
-        </Modal>
+        </Modal></Portal>
       ) : null}
     </>
   );
