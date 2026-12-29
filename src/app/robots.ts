@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { NOT_LAUNCHED } from "@/components/shell/nav";
 
 export default function robots(): MetadataRoute.Robots {
-  const privateAreas = ["/admin", "/messages", "/settings", "/notifications", "/bookmarks", "/history", "/auth", "/onboarding", "/follow", ...NOT_LAUNCHED];
+  const privateAreas = ["/admin", "/messages", "/settings", "/notifications", "/bookmarks", "/lists", "/history", "/auth", "/onboarding", "/follow", ...NOT_LAUNCHED];
   return {
     rules: [
       { userAgent: "*", allow: "/", disallow: privateAreas },

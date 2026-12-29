@@ -5,9 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CircleCheck, EyeOff, Link as LinkIcon, Lock, Pin, PinOff, Send, ShieldAlert, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { useFeed, useSentinel } from "@/features/feed/useFeed";
+import { useSentinel } from "@/features/feed/useFeed";
+import { usePaged } from "@/features/discovery/usePaged";
+import { getCommunityFeed, type CommunitySort, type TopWindow } from "@/features/social/api";
+import { getThread } from "@/lib/api";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
-import { onPostCreated } from "@/features/posts/events";
+import { onPostCreated, onPostRemoved } from "@/features/posts/events";
 import { compose } from "@/components/shell/compose-store";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -297,16 +300,26 @@ function AboutCards({ c, hideMembers }: { c: CommunityDetail; members: Member[] 
 
 function CommunityFeed({ c, isMod, onChanged }: { c: CommunityDetail; isMod: boolean; onChanged: () => void }) {
   const { user } = useAuth();
-  const feed = useFeed("community", { target: c.slug });
+  const [sort, setSort] = useState<CommunitySort>("new");
+  const [range, setRange] = useState<TopWindow>("week");
+  const [flair, setFlair] = useState<string | null>(null);
+  const feed = usePaged<Post>((cur) => getCommunityFeed(c, sort, range, flair, cur), `${c.id}:${sort}:${sort === "top" ? range : ""}:${flair ?? ""}:${user?.id ?? ""}`);
+  const setItems = feed.setItems;
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
   const [pinned, setPinned] = useState<Post[]>([]);
   const [removing, setRemoving] = useState<Post | null>(null);
   const [reason, setReason] = useState("");
   const loadPinned = useCallback(() => getPinned(c.id).then(setPinned).catch(() => setPinned([])), [c.id]);
   useEffect(() => { void loadPinned(); }, [loadPinned]);
-  useEffect(() => onPostCreated(() => { void loadPinned(); }), [loadPinned]);
+  useEffect(() => onPostCreated(async ({ id, parentId }) => {
+    void loadPinned();
+    if (parentId) return;
+    const t = await getThread(id).catch(() => null);      // a post made here goes to the top right away
+    if (t?.post?.community?.id === c.id) setItems((xs) => [t.post as Post, ...xs.filter((x) => x.id !== id)]);
+  }), [loadPinned, c.id, setItems]);
+  useEffect(() => onPostRemoved((id) => setItems((xs) => xs.filter((x) => x.id !== id))), [setItems]);
   const pinnedIds = useMemo(() => new Set(pinned.map((p) => p.id)), [pinned]);
-  const items = feed.items.filter((p) => !pinnedIds.has(p.id));
+  const items = sort !== "new" || flair ? feed.items : feed.items.filter((p) => !pinnedIds.has(p.id));
 
   const act = async (p: Post, action: "pin_post" | "unpin_post") => {
     try { await manage(c.id, action, { transmission: p.id }); toast(action === "pin_post" ? "Pinned to the top of the community" : "Unpinned"); await loadPinned(); feed.setItems((xs) => xs.map((x) => (x.id === p.id ? { ...x, pinned: action === "pin_post" } : x))); }
@@ -336,9 +349,27 @@ function CommunityFeed({ c, isMod, onChanged }: { c: CommunityDetail; isMod: boo
     <p className="flex items-center gap-1.5 bg-ab-danger/10 px-4 py-2 text-[13px] font-semibold text-ab-danger"><EyeOff className="h-3.5 w-3.5" />Removed by the moderators of {c.name}. Only you can see it.</p>
   ) : null;
 
+  const chip = (on: boolean) => `h-8 shrink-0 rounded-full px-3 text-[14px] font-bold ${on ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:bg-ab-text/[0.06] hover:text-ab-text"}`;
+  const filtered = sort !== "new" || !!flair;
+
   return (
     <div>
-      {pinned.map((p) => (
+      <div className="ab-noscroll flex items-center gap-1 overflow-x-auto border-b border-ab-line px-4 py-2">
+        <div role="group" aria-label="Sort posts" className="flex gap-1">
+          {([["hot", "Hot"], ["new", "New"], ["top", "Top"]] as [CommunitySort, string][]).map(([k, l]) => <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={chip(sort === k)}>{l}</button>)}
+        </div>
+        {sort === "top" ? (
+          <select aria-label="Top posts from" value={range} onChange={(e) => setRange(e.target.value as TopWindow)} className="h-8 shrink-0 rounded-full border border-ab-line2 bg-ab-bg px-2 text-[13px] font-semibold text-ab-text">
+            <option value="day">Today</option><option value="week">This week</option><option value="month">This month</option><option value="year">This year</option><option value="all">All time</option>
+          </select>
+        ) : null}
+      </div>
+      {c.flair.length ? (
+        <div role="group" aria-label="Filter by flair" className="ab-noscroll flex gap-1.5 overflow-x-auto border-b border-ab-line px-4 py-2">
+          {c.flair.map((f) => <button key={f.id} onClick={() => setFlair(flair === f.id ? null : f.id)} aria-pressed={flair === f.id} className={`h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold ${flair === f.id ? "bg-ab-text text-ab-bg" : "text-ab-text hover:bg-ab-text/[0.06]"}`} style={{ borderColor: f.color }}>{f.label}</button>)}
+        </div>
+      ) : null}
+      {(filtered ? [] : pinned).map((p) => (
         <div key={"pin" + p.id} className="bg-ab-accent/[0.04]">
           <p className="flex items-center gap-1.5 px-4 pt-3 text-[12px] font-semibold uppercase tracking-wider text-ab-ink"><Pin className="h-3.5 w-3.5" strokeWidth={2} />Pinned</p>
           <TransmissionCard post={p} />
@@ -348,7 +379,8 @@ function CommunityFeed({ c, isMod, onChanged }: { c: CommunityDetail; isMod: boo
       {items.map((p) => <div key={p.id}>{authorNote(p)}<TransmissionCard post={p} />{modBar(p)}</div>)}
       {feed.loading && feed.items.length === 0 ? <CenterSpinner /> : null}
       {feed.error && feed.items.length === 0 ? <EmptyState tone="error" title="The signal dropped" body={feed.error.message} action="Try again" onAction={() => feed.reload()} /> : null}
-      {!feed.loading && !feed.error && feed.items.length === 0 && pinned.length === 0 ? (
+      {feed.done && !feed.loading && !feed.error && feed.items.length === 0 && filtered ? <EmptyState title="Nothing here" body="No posts match this filter yet." action="Show all posts" onAction={() => { setSort("new"); setFlair(null); }} /> : null}
+      {feed.done && !feed.loading && !feed.error && feed.items.length === 0 && !filtered && pinned.length === 0 ? (
         <div className="px-6 py-12 text-center"><p className="text-[22px] font-extrabold text-ab-text">Be the first to post</p><p className="mt-1 text-[14px] text-ab-muted">Start the conversation and invite others to follow.</p></div>
       ) : null}
       {feed.items.length > 0 && !feed.done ? <div ref={sentinel} className="flex justify-center py-8">{feed.loading ? <Spinner size={5} /> : null}</div> : null}

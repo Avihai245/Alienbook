@@ -4,7 +4,7 @@ import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3, Sparkles } from "lucide-react";
+import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3, Sparkles, Bell, BellRing, ListPlus } from "lucide-react";
 import { BackHeader } from "@/features/thread/PostDetail";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -30,6 +30,8 @@ import { ShareButton } from "@/features/share/ShareButton";
 import { siteUrl } from "@/lib/site";
 import { isFounding, memberLabel, shareLine } from "./founding";
 import { useMemberNo } from "./useMemberNo";
+import { followersYouKnow, getPostAlerts, setPostAlerts } from "@/features/social/api";
+import { AddToListDialog } from "@/features/lists/AddToListDialog";
 
 const TABS: { key: FeedKind | "creations"; label: string }[] = [
   { key: "profile_posts", label: "Posts" },
@@ -38,13 +40,21 @@ const TABS: { key: FeedKind | "creations"; label: string }[] = [
   { key: "profile_likes", label: "Likes" },
 ];
 
+/** "Ari", "Ari and Bo", "Ari, Bo and 3 others you follow". */
+function knownLabel({ count, items }: { count: number; items: { display_name: string }[] }): string {
+  const names = items.slice(0, 2).map((i) => i.display_name);
+  const rest = count - names.length;
+  if (rest <= 0) return names.join(" and ");
+  return `${names.join(", ")} and ${rest === 1 ? "1 other" : `${rest.toLocaleString("en-US")} others`} you follow`;
+}
+
 export function ProfileScreen({ handle }: { handle: string }) {
   const router = useRouter();
   const { user, refreshProfile } = useAuth();
   const [p, setP] = useState<PV | null | undefined>(undefined);
   const [tab, setTab] = useState<FeedKind | "creations">("profile_posts");
   const [menu, setMenu] = useState(false);
-  const [dialog, setDialog] = useState<null | "edit" | "block" | "report">(null);
+  const [dialog, setDialog] = useState<null | "edit" | "block" | "report" | "list">(null);
   const [karma, setKarma] = useState<number | null>(null);
 
   const [failed, setFailed] = useState<AppError | null>(null);
@@ -76,6 +86,24 @@ export function ProfileScreen({ handle }: { handle: string }) {
     void supabase().rpc("record_profile_visit", { _handle: p.handle }).then(() => undefined, () => undefined);
   }, [user?.id, p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p) getFrequency(p.handle).then((f) => setKarma(f?.karma ?? null)).catch(() => undefined); }, [p?.handle]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // New-post alerts (the bell) and the followers the viewer already follows. Both are extras: the page works without them.
+  const [alerts, setAlerts] = useState<boolean | null>(null);
+  const [known, setKnown] = useState<Awaited<ReturnType<typeof followersYouKnow>> | null>(null);
+  useEffect(() => {
+    setAlerts(null);
+    if (!user || !p?.viewer.following) return;
+    let on = true;
+    getPostAlerts(p.id).then((v) => on && setAlerts(v)).catch(() => undefined);
+    return () => { on = false; };
+  }, [user?.id, p?.id, p?.viewer.following]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setKnown(null);
+    if (!user || !p || p.viewer.is_me || p.viewer.limited) return;
+    let on = true;
+    followersYouKnow(p.handle).then((k) => on && setKnown(k)).catch(() => undefined);
+    return () => { on = false; };
+  }, [user?.id, p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canView = !!p && p.viewer.can_view_posts && !p.viewer.blocked;
   const feed = useFeed(tab === "creations" ? "profile_posts" : tab, { target: p?.handle, enabled: !!p && canView && tab !== "creations" });
@@ -136,6 +164,12 @@ export function ProfileScreen({ handle }: { handle: string }) {
     if (!user) { router.push("/auth"); return; }
     try { const id = await startConversation(p.id); router.push(`/messages/${id}`); } catch (e) { toast.error("Can't message", (e as AppError).message); }
   };
+  const toggleAlerts = async () => {
+    const next = !alerts;
+    setAlerts(next);
+    try { await setPostAlerts(p.id, next); toast(next ? `You'll get a notification when @${p.handle} posts` : `Alerts for @${p.handle} are off`); }
+    catch (e) { setAlerts(!next); toast.error("Couldn't update alerts", (e as AppError).message); }
+  };
   const followCls = p.viewer.following || p.viewer.requested
     ? "group/f h-9 min-w-[104px] rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger"
     : "h-9 rounded-full bg-ab-text px-4 text-[15px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85";
@@ -163,6 +197,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
                       <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
                       <div role="menu" className="absolute right-0 top-11 z-50 w-64 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
                         <button role="menuitem" onClick={async () => { setMenu(false); await navigator.clipboard?.writeText(`${location.origin}/profile/${p.handle}`); toast("Link copied"); }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]"><Copy className="h-[18px] w-[18px]" />Copy link to profile</button>
+                        {user && !limited && !p.viewer.blocked ? <button role="menuitem" onClick={() => { setMenu(false); setDialog("list"); }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]"><ListPlus className="h-[18px] w-[18px]" />Add to a list</button> : null}
                         {user && !limited ? <button role="menuitem" onClick={async () => { setMenu(false); try { await setMute("being", p.id, !p.viewer.muted); setP({ ...p, viewer: { ...p.viewer, muted: !p.viewer.muted } }); toast(p.viewer.muted ? `@${p.handle} unmuted` : `@${p.handle} muted`); } catch (e) { toast.error("Couldn't mute", (e as AppError).message); } }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]">{p.viewer.muted ? <Volume2 className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px]" />}{p.viewer.muted ? "Unmute" : "Mute"} @{p.handle}</button> : null}
                         {user ? <button role="menuitem" onClick={() => { setMenu(false); if (p.viewer.blocked) void setBlock(p.id, false).then(load).then(() => toast(`@${p.handle} unblocked`)); else setDialog("block"); }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]"><Ban className="h-[18px] w-[18px]" />{p.viewer.blocked ? "Unblock" : "Block"} @{p.handle}</button> : null}
                         {user ? <button role="menuitem" onClick={() => { setMenu(false); setDialog("report"); }} className="flex w-full items-center gap-3 px-4 py-3 text-[15px] font-bold text-ab-danger hover:bg-ab-text/[0.04]"><Flag className="h-[18px] w-[18px]" />Report @{p.handle}</button> : null}
@@ -171,6 +206,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
                   ) : null}
                 </div>
                 {canMessage ? <button onClick={message} aria-label={`Message @${p.handle}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-ab-line2 text-ab-text transition-colors hover:bg-ab-text/[0.08]"><Mail className="h-[18px] w-[18px]" strokeWidth={1.75} /></button> : null}
+                {alerts !== null && p.viewer.following ? <button onClick={toggleAlerts} aria-pressed={alerts} aria-label={`Notify me when @${p.handle} posts`} title="New post alerts" className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:bg-ab-text/[0.08] ${alerts ? "border-ab-accent text-ab-ink" : "border-ab-line2 text-ab-text"}`}>{alerts ? <BellRing className="h-[18px] w-[18px]" strokeWidth={2} /> : <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />}</button> : null}
                 {p.viewer.blocked ? <button onClick={() => void setBlock(p.id, false).then(load)} className="h-9 rounded-full bg-ab-danger px-4 text-[15px] font-bold text-white">Blocked</button>
                 : !canFollow ? null : (
                   // The visible word changes on hover (Following → Unfollow); the accessible name stays stable and says what a click does.
@@ -213,6 +249,12 @@ export function ProfileScreen({ handle }: { handle: string }) {
           <Link href={`/profile/${p.handle}/followers`} className="hover:underline"><span className="font-bold text-ab-text">{p.followers_count.toLocaleString()}</span> <span className="text-ab-muted">Followers</span></Link>
         </div>}
       </div>
+      {known && known.count > 0 ? (
+        <Link href={`/profile/${p.handle}/followers`} className="mt-3 flex items-center gap-2 px-4 text-[13px] leading-4 text-ab-muted hover:underline">
+          <span className="flex shrink-0 -space-x-1.5" aria-hidden>{known.items.map((k) => <span key={k.id} className="h-5 w-5 overflow-hidden rounded-full border border-ab-bg bg-ab-surf2"><BeingAvatar being={k} /></span>)}</span>
+          <span>Followed by {knownLabel(known)}</span>
+        </Link>
+      ) : null}
       {limited ? <div className="mt-4 border-b border-ab-line" /> : <div role="tablist" className="mt-4 flex border-b border-ab-line">
         {TABS.filter((t) => (t.key !== "profile_likes" && t.key !== "creations") || me).map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${tab === t.key ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`}>
@@ -241,6 +283,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
       <ConfirmDialog open={dialog === "block"} onClose={() => setDialog(null)} title={`Block @${p.handle}?`} confirmLabel="Block" danger
         body="They won't be able to follow you, message you or see your posts, and you won't see theirs."
         onConfirm={async () => { try { await setBlock(p.id, true); toast(`@${p.handle} blocked`); await load(); } catch (e) { toast.error("Couldn't block", (e as AppError).message); } }} />
+      {dialog === "list" ? <AddToListDialog member={p} onClose={() => setDialog(null)} /> : null}
       {dialog === "edit" ? <EditProfileDialog profile={p} onClose={() => setDialog(null)} onSaved={async (h) => { await refreshProfile(); if (h !== p.handle) router.replace(`/profile/${h}`); else await load(); }} /> : null}
     </main>
   );

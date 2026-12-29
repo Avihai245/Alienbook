@@ -3,6 +3,8 @@
 export type ReactionType = "resonate" | "activate" | "transmit" | "codex" | "dissonance";
 export type ResonateVariant = "resonate" | "ignite" | "awe" | "laugh";
 export type FrequencyTag = "StarMessage" | "Mission" | "Activation" | "EarthReport" | "CosmicArt";
+/** Who may reply to a post (the author always can). */
+export type ReplyScope = "everyone" | "following" | "mentioned" | "nobody";
 export type Visibility = "public" | "followers" | "channel";
 
 export type Profile = {
@@ -136,6 +138,11 @@ export type Post = {
   community: { id: string; slug: string; name: string; accent: string | null } | null;
   viewer: Partial<Record<ReactionType, string>>;
   poll: Poll | null;
+  reply_scope?: ReplyScope;
+  /** The community's label for this post. */
+  flair?: { id: string; label: string; color: string } | null;
+  /** Set on every post of a thread published together. */
+  thread?: { id: string; pos: number; count: number } | null;
   quote?: (Post & { unavailable?: undefined }) | { unavailable: true };
   /** Bursts only: has this viewer seen it; `views` is the exact viewer count, sent to the author only. */
   story?: { seen: boolean; views: number | null };

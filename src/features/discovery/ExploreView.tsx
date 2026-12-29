@@ -25,6 +25,9 @@ import { SectionTab, TrendingList } from "@/features/trends/WhatsHappening";
 import { SECTION } from "@/features/wire/sections";
 import { usePaged } from "./usePaged";
 import { FREQUENCIES, frequencyLabel } from "./constants";
+import { hasOperators, parseSearch } from "@/features/social/searchQuery";
+import { searchPosts } from "@/features/social/api";
+import { AdvancedSearch } from "./AdvancedSearch";
 
 type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities" | "trending" | "uap" | "space" | "archaeology";
 // Searching: the result tabs.
@@ -72,8 +75,10 @@ export function ExploreView() {
 
   const mode: "browse" | "search" | "hashtag" | "frequency" | "tribe" | "badtribe" =
     tribeParam && !tribe ? "badtribe" : hashtag ? "hashtag" : q ? "search" : frequency ? "frequency" : tribe ? "tribe" : "browse";
+  const operators = mode === "search" && hasOperators(parseSearch(q));     // from:ari since:2026-12-01 …
   const wanted = readTab(params.get("tab"));
   const tabs = useMemo(() => {
+    if (operators) return ALL_TABS.filter((t) => t.key === "top" || t.key === "latest" || t.key === "media");
     if (mode === "frequency") return ALL_TABS.filter((t) => t.key === "latest" || t.key === "media");
     if (mode === "tribe") return ALL_TABS.filter((t) => t.key === "latest" || t.key === "beings" || t.key === "media");
     if (mode === "browse") {
@@ -81,7 +86,7 @@ export function ExploreView() {
       return extra ? [...BROWSE_TABS, extra] : BROWSE_TABS;
     }
     return ALL_TABS;
-  }, [mode, wanted]);
+  }, [mode, wanted, operators]);
   const tab: Tab = tabs.some((t) => t.key === wanted) ? wanted : tabs[0].key;
 
   const setParams = useCallback((patch: Record<string, string | null>, push = false) => {
@@ -104,7 +109,7 @@ export function ExploreView() {
     <main className="min-h-screen border-ab-line bg-ab-bg md:border-x">
       <h1 className="sr-only">Explore Alienbook</h1>
       <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
-        <div className="px-4 py-1.5"><SearchBox value={q} onSubmit={submit} /></div>
+        <div className="flex items-center gap-2 px-4 py-1.5"><div className="min-w-0 flex-1"><SearchBox value={q} onSubmit={submit} /></div><AdvancedSearch q={q} onSubmit={submit} /></div>
         {frequency || tribeParam ? (
           <div className="flex flex-wrap gap-2 px-4 pb-2">
             {frequency ? <FilterChip icon={<Radio className="h-3.5 w-3.5" />} label={`Frequency · ${frequencyLabel(frequency)}`} onClear={() => setParams({ frequency: null, tab: null })} /> : null}
@@ -128,7 +133,8 @@ export function ExploreView() {
       {mode === "browse" && tab === "trending" ? <TrendingList /> : null}
       {section ? <SectionTab topic={section} /> : null}
       {mode === "browse" && !showHome && !browseOnly && !authLoading ? <BrowseTab tab={tab} media={media} /> : null}
-      {mode === "search" ? <SearchTab q={q} tab={tab} media={media} tribe={tribe} /> : null}
+      {mode === "search" && operators && !authLoading ? <OperatorResults q={q} tab={tab} media={media} /> : null}
+      {mode === "search" && !operators ? <SearchTab q={q} tab={tab} media={media} tribe={tribe} /> : null}
       {mode === "hashtag" && hashtag ? <HashtagTab tag={hashtag} q={q} tab={tab} media={media} tribe={tribe} /> : null}
       {mode === "frequency" && frequency && !authLoading ? <FeedList kind="tag" tag={frequency} media={tab === "media" ? media : null} empty={`No ${frequencyLabel(frequency)} posts yet`} /> : null}
       {mode === "tribe" && tribe ? <TribeTab tribe={tribe} tab={tab} media={media} /> : null}
@@ -308,6 +314,19 @@ function SearchTab({ q, tab, media, tribe }: { q: string; tab: Tab; media: "phot
     );
   }
   return <PostList posts={posts} loading={r.loading} error={r.error} media={tab === "media" ? media : null} empty={tab === "media" ? { title: `No ${media} for “${q}”`, body: "Try the Top or Latest tab." } : noResults} />;
+}
+
+/** Results for a search with operators: posts only, by engagement or by date. */
+function OperatorResults({ q, tab, media }: { q: string; tab: Tab; media: "photos" | "videos" }) {
+  const base = parseSearch(q);
+  const s = tab === "media" ? { ...base, has: media === "videos" ? ("video" as const) : ("media" as const) } : base;
+  const feed = usePaged<Post>((c) => searchPosts(s, tab === "top" ? "top" : "new", c), `ops:${tab}:${media}:${q}`);
+  const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
+  return (
+    <PostList posts={feed.items} loading={feed.loading || (!feed.done && !feed.error)} error={feed.error} onRetry={feed.reload} media={tab === "media" ? media : null}
+      empty={{ title: "No posts match", body: "Try fewer filters or a wider date range." }}
+      sentinel={feed.items.length > 0 && !feed.done ? <div ref={sentinel} className="flex justify-center py-8">{feed.loading ? <Spinner size={5} /> : null}</div> : null} />
+  );
 }
 
 function HashtagTab({ tag, q, tab, media, tribe }: { tag: string; q: string; tab: Tab; media: "photos" | "videos"; tribe: string | null }) {

@@ -1,6 +1,6 @@
 import type { Notification } from "@/lib/types";
 
-export type NotificationIcon = "follow" | "like" | "reply" | "repost" | "mention" | "message" | "community" | "system" | "activate" | "support";
+export type NotificationIcon = "follow" | "like" | "reply" | "repost" | "mention" | "message" | "community" | "system" | "activate" | "support" | "post";
 export type Described = {
   /** Sentence after the subject, starting with a space (" followed you"). */
   text: string;
@@ -54,6 +54,7 @@ export function describeNotification(n: Notification, myHandle?: string | null):
     case "comment": return by(p.thread ? " replied in your thread" : " replied to your post", `/post/${p.transmission_id ?? n.entity_id}`, "reply");
     case "reply": return by(" replied to your reply", `/post/${p.transmission_id ?? n.entity_id}`, "reply");
     case "mention": return by(" mentioned you", `/post/${p.transmission_id ?? n.entity_id}`, "mention");
+    case "new_post": return by(" posted", `/post/${p.transmission_id ?? n.entity_id}`, "post");
     case "message": return by(" sent you a message", `/messages/${p.conversation_id ?? n.entity_id}`, "message");
     case "message_request": return by(" wants to send you a message", `/messages/${p.conversation_id ?? n.entity_id}`, "message");
     case "dating_match": return by(" is a Soul Match — say hello", p.conversation_id ? `/messages/${p.conversation_id}` : "/dating", "message");
