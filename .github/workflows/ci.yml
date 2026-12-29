@@ -3,6 +3,9 @@ on:
   pull_request:
   push:
     branches: [main]
+# The jobs only read the code: a compromised dependency gets no write access to the repository.
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -14,10 +17,32 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - run: npm run build
+  database:
+    # Security rules live in Postgres: build the whole schema from the migrations in a throwaway local database, then
+    # run every SQL test and the row-security sweep (what each kind of user can read, write and call).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Start a local Supabase
+        run: |
+          mkdir -p "$RUNNER_TEMP/stack" && cd "$RUNNER_TEMP/stack"
+          npx --yes supabase@3 init --yes
+          npx --yes supabase@3 start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,supavisor,postgres-meta
+          npx --yes supabase@3 status -o env | grep '^ANON_KEY=' | tr -d '"' | sed 's/^/E2E_SUPABASE_/' >> "$GITHUB_ENV"
+      - run: scripts/db-local.sh
+      - run: npm run test:rls
+      - run: node scripts/qa/rls-sweep.cjs
   screens:
     # Visual review of public screens (signed-out, read-only). Screenshots are uploaded as an artifact.
     needs: check

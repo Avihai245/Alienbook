@@ -86,8 +86,31 @@ Rate limits (configurable in `app_settings`): posts 30/h, replies 120/h, reactio
 | I-2/I-4 | Auth config; suspended tokens valid ≤ 1 h | Info | **Owner action** (dashboard) / accepted (JWT expiry 1 h) | — |
 | I-3/I-5/I-7/I-9/I-10 | theoretical races, aggregate counts, private community metadata, nosniff on storage, legacy `search_path=public` | Info | documented; not exploitable as tested | — |
 
+### End-to-end sweep (2026-12-24): migration `20261224160000_security_sweep`
+Checked against OWASP Top 10:2025, the Supabase production checklist, a Supabase RLS checklist and the December 2026 Next.js security release. Every "Fixed" row has a check in `security_sweep.test.sql` unless another proof is named.
+
+| # | Finding | Severity | Status |
+|---|---|---|---|
+| 17 | One being could vote several times on a poll option by naming another poll's id | High | Fixed (policy + composite foreign key) |
+| 18 | Posts, profile pictures, aura cards, gathering covers and scheduled posts accepted pictures from any site, so the author could log every viewer's IP address | High | Fixed (`private.own_media`: own folder, own host, file exists). Server-side writers (NASA posts, studio) are exempt; media already on a post stays |
+| 19 | Scheduled posts skipped community bans, length and rate limits | Medium | Fixed (published as the author, through the normal rules). Also fixed: a schedule without a frequency always failed |
+| 20 | `rate_cosmic_note` returned a note on a followers-only post to anyone with its id; fresh accounts decided which notes show | Medium | Fixed |
+| 21 | Banned accounts kept AI quota, learning points and uploads; `bump_ai_usage` stored any text as a kind | Medium | Fixed |
+| 22 | No limit on uploads (storage cost) | Medium | Fixed (`limits.uploads_per_day`, 200 per folder per day) |
+| 23 | `brief-writer`, `cosmos-ingest`, `wire`, `bootstrap-art`, `kit-covers` could be called by anyone, spending AI credit or posting as Guides | High | Fixed (secret in Vault, sent by `private.cron_headers()`, checked by `check_cron_secret`); each function run locally without, with a wrong and (not `brief-writer`, `wire`) with the right secret |
+| 24 | `studio`, `narrate`, `demo-portraits` accepted any MFA factor, also one enrolled by someone with a stolen staff password | High | Fixed (`admin_session()` must report `mfa_ok`); run locally with AAL1, unapproved and approved factors |
+| 25 | New tables came with write, truncate and trigger privileges for `anon`/`authenticated` | Medium | Fixed for all tables and as the default for future ones: **a new table needs explicit write grants** (`rls_sweep.test.sql`) |
+| 26 | `has_role`/`is_admin` told anyone who is staff | Low | Fixed (answers only about the caller) |
+| 27 | The daily cap on learning points could be passed with parallel calls | Low | Fixed (advisory lock; reviewed, not load-tested) |
+| 28 | A suspended host's gathering stayed open by direct link | Low | Fixed |
+| 29 | Known vulnerabilities in `next` 15.5.29, `postcss`, `zod` (unused) and dev tools | High | Fixed (`next` 15.5.31, `postcss` override, `zod` removed; `npm audit` reports 0). CI now fails on high ones; Dependabot is on |
+| 30 | CI had write permissions it did not need and never ran the database security tests | Low | Fixed (`contents: read`, `database` job) |
+
+Still open: nonce-based CSP (L-12); link previews load the picture from the linked site; guest view counts can be inflated with random visitor ids; Realtime delete events carry primary keys; the public feed broadcast channel can be spoofed (it only carries ids).
+**Owner actions** in the Supabase dashboard: enable leaked-password protection (13), and enrol an authenticator for each staff account.
+
 ## HTTP security
-CSP (self + Supabase + Google Fonts; `frame-ancestors 'none'`, `object-src 'none'`), HSTS preload, nosniff, DENY framing, strict referrer, restrictive Permissions-Policy, `no-store`/`noindex` on private routes. User content is rendered as text; links get `rel="noopener noreferrer nofollow ugc"`; only http(s) URLs are linkified; media URLs must be https.
+CSP (self + Supabase + Google Fonts; `script-src-attr 'none'`, `frame-src 'none'`, `frame-ancestors 'none'`, `object-src 'none'`), HSTS preload, nosniff, DENY framing, strict referrer, restrictive Permissions-Policy, `no-store`/`noindex` on private routes. User content is rendered as text; links get `rel="noopener noreferrer nofollow ugc"`; only http(s) URLs are linkified; beings can attach media only from their own Alienbook folder.
 
 ## Tests
-`npm run test:rls` runs `supabase/tests/*.test.sql` (refuses production URLs). Current result: see `docs/reports/security-tests.md`.
+`npm run test:rls` runs `supabase/tests/*.test.sql` (refuses production URLs). Current result: see `docs/reports/security-tests.md`. `scripts/db-local.sh` builds the schema in an empty local Supabase database first; CI runs it, the SQL tests and `scripts/qa/rls-sweep.cjs` on every pull request.
