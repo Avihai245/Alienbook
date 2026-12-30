@@ -29,7 +29,7 @@ function Post({ who, name, text, liked = false, children }: { who: SpeciesKey; n
       <div className="min-w-0 flex-1">
         <p className="text-[16px] font-bold leading-5">{name}</p>
         <p className="mt-1 text-[16px] leading-[22px] text-white/90">{text}</p>
-        <div className="mt-2.5 flex gap-9 text-white/55"><MessageCircle className="h-[18px] w-[18px]" /><Repeat2 className="h-[18px] w-[18px]" /><Heart className={`h-[18px] w-[18px] transition-all duration-300 ${liked ? "scale-125 fill-[#d3f82b] text-[#d3f82b]" : ""}`} /></div>
+        <div className="mt-2.5 flex gap-6 text-[14px] font-semibold leading-[18px] text-white/60 [&_span]:flex [&_span]:items-center [&_span]:gap-1.5"><span className={liked ? "text-[#ff4d6d]" : ""}><Heart className={`h-[18px] w-[18px] transition-transform duration-300 ${liked ? "scale-125 fill-current" : ""}`} />Like</span><span><MessageCircle className="h-[18px] w-[18px]" />Comment</span><span><Repeat2 className="h-[18px] w-[18px]" />Share</span></div>
         {children}
       </div>
     </div>
@@ -69,7 +69,7 @@ export function LifeFeed() {
           {/* The list moves up under the composer as the answers arrive, so the last of them stays in view. */}
           <div className="h-[660px] overflow-hidden"><div className={`transition-transform duration-700 ${step >= 5 ? "-translate-y-[200px] sm:-translate-y-[110px]" : step === 4 ? "-translate-y-[130px] sm:-translate-y-[40px]" : ""}`}>
           {step >= 1 ? <div className="ab-drop"><Post who="human" name="You" text={POST}>{step >= 2 ? <Reply who="aquatic" name="Aquatic">Save me a bowl.</Reply> : null}</Post></div> : null}
-          <Post who="felinoid" name="Felinoid" text="An hour in a warm window. Best part of my day. Anyone else?" liked={step >= 3} />
+          <Post who="felinoid" name="Felinoid" text="An hour in a warm window. Best part of my day." liked={step >= 3} />
           <Post who="nordic" name="Nordic" text="New in town and I know nobody. Where do people go on a Friday?">{step >= 4 ? <Reply who="human" name="You">{step === 4 ? <Typed text={ANSWER} ms={2700} /> : ANSWER}</Reply> : null}</Post>
           </div></div>
           {step >= 5 ? <div className="ab-drop absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-2xl bg-[#d3f82b] p-3.5 text-black sm:inset-x-4 sm:bottom-4"><Face who="nordic" /><p className="min-w-0 flex-1 text-[16px] leading-[21px]"><b className="block">Nordic</b>I&apos;m in. What do I bring?</p><Mail className="h-6 w-6" /></div> : null}

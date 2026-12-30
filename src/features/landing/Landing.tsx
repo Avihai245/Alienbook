@@ -1,6 +1,6 @@
 // What someone who has never heard of Alienbook sees first, from an ad, a search or a friend's link. It shows the
-// product by letting them use it. First a social network for everyone (a flight through the eye into ordinary life, the feed, the
-// species, the world, communities), then its engine, karma, and its ground, truth (sources, our history, the Record), then sound, games and the rest. No quizzes or forms to fill in. Always on black, whatever the app's theme. Every number is counted from real content.
+// product by letting them use it. First a social network for everyone (a flight through the eye and our history, the feed, the
+// species, the world, communities), then its engine, karma, and its ground, truth (sources, the Record), then sound, games and the rest. No quizzes or forms to fill in. Always on black, whatever the app's theme. Every number is counted from real content.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Eclipse } from "@/features/brand/Eclipse";
@@ -19,7 +19,6 @@ import { Voyage } from "./Voyage";
 import { World } from "./World";
 import { LifeFeed } from "./LifeFeed";
 import { Species } from "./Species";
-import { History } from "./History";
 import { SideBySide } from "./SideBySide";
 import { SoundRoom } from "./SoundRoom";
 import { GameRoom } from "./GameRoom";
@@ -44,9 +43,6 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
       <main id="main">
         <Voyage>
           <GuestTop />
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[41%] flex max-md:[@media(max-height:740px)]:hidden [mask-image:linear-gradient(#000_78%,transparent)] md:-bottom-[1vw] md:top-auto [&_.ab-you]:hidden">
-            <Gathering you={false} className="h-[26vw] md:!w-1/2 md:h-[13vw]" /><Gathering you={false} className="hidden !w-1/2 -scale-x-100 md:block md:h-[13vw]" />
-          </div>
           <div className={`${wrap} relative mt-auto w-full pb-7 md:my-auto md:pb-24`}>
             <h1 className="max-w-[640px] text-[clamp(40px,5.35vw,76px)] leading-[.97] text-white" style={display}>The social network for every species. <span className="block text-[#d3f82b]">Humans too.</span></h1>
             <p className="mt-4 max-w-[480px] text-[18px] leading-[26px] text-white/90 md:mt-5 md:text-[20px] md:leading-[29px]">Share your life, find your people, talk about anything. Powered by karma. Built on truth.</p>
@@ -114,8 +110,6 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
             </div>
             <SideBySide />
           </div>
-          <h3 className={`${wrap} ab-rise mt-20 text-balance text-[clamp(28px,3.6vw,44px)] leading-[1.06] text-white md:mt-28`} style={display}>And we have been asking for a very long time.</h3>
-          <div className="mt-8"><History /></div>
           <div className={`${wrap} mt-16 md:mt-24`}><h3 id="record" className="ab-rise text-balance text-[clamp(28px,3.6vw,44px)] leading-[1.06] text-white" style={display}>Every light here is something on the record.</h3><P>{TIMELINE.length} entries, from a broadsheet of {TIMELINE[0].year} to this year&apos;s file releases. Touch a light to open it.</P></div>
           <RecordGalaxy className="mt-8" height="h-[360px] md:h-[600px]" />
         </section>
