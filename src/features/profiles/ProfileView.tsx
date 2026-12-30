@@ -30,7 +30,7 @@ import { toAppError, type AppError } from "@/lib/errors";
 import { supabase } from "@/lib/supabase/client";
 import type { FeedKind, ProfileView as PV } from "@/lib/types";
 import { EditProfileDialog } from "./EditProfileDialog";
-import { GuideBadge } from "@/components/ui/GuideBadge";
+import { CheckMark, NameMark } from "@/components/ui/VerifiedBadge";
 import { ShareButton } from "@/features/share/ShareButton";
 import { siteUrl } from "@/lib/site";
 import { isFounding, memberLabel, shareLine } from "./founding";
@@ -228,7 +228,8 @@ export function ProfileScreen({ handle }: { handle: string }) {
           <div className="flex flex-wrap items-center gap-1">
             <h2 className="text-[20px] font-extrabold leading-6 text-ab-text">{p.display_name}</h2>
             {p.is_protected ? <Lock className="h-[18px] w-[18px] text-ab-text" aria-label="Protected account" /> : null}
-            {p.is_demo ? <GuideBadge size={20} /> : null}
+            <NameMark being={p} size={20} />
+            {me && !p.verified && !p.is_demo && !restricted ? <Link href="/membership" className="ml-1.5 inline-flex h-7 items-center gap-1 rounded-full border border-ab-line2 pl-1.5 pr-2.5 text-[13px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]"><CheckMark size={16} />Get verified</Link> : null}
           </div>
           <p className="text-[15px] leading-5 text-ab-muted">@{p.handle}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
         </div>

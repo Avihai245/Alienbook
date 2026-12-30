@@ -1,5 +1,7 @@
 // Shapes returned by the database RPCs (see supabase/migrations/*_social_rpc_api.sql).
 
+import type { Membership } from "@/features/membership/plans";
+
 export type ReactionType = "resonate" | "activate" | "transmit" | "codex" | "dissonance";
 export type ResonateVariant = "resonate" | "ignite" | "awe" | "laugh";
 export type FrequencyTag = "StarMessage" | "Mission" | "Activation" | "EarthReport" | "CosmicArt";
@@ -24,6 +26,8 @@ export type Profile = {
   banner_url: string | null;
   location: string | null;
   is_demo: boolean;
+  /** The member's check: any paid plan (blue), Authority (gold). */
+  verified?: "blue" | "gold" | null;
   is_protected: boolean;
   account_status: "active" | "suspended" | "banned" | "deactivated";
   followers_count: number;
@@ -64,6 +68,8 @@ export type MyProfile = Profile & {
   roles: string[];
   privacy: PrivacySettings | null;
   notification_preferences: NotificationPreferences | null;
+  /** Paid plan and the quotas that go with it (missing on an older server). */
+  membership?: Membership;
 };
 
 export type PrivacySettings = {
