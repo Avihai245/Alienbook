@@ -20,7 +20,7 @@ export function GatheringsPage() {
   useEffect(() => { setList(null); setErr(null); getGatherings(tab, 60).then(setList).catch((e) => setErr(e.message)); }, [tab, user?.id]);
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <BackHeader title="Gatherings" sub="Calls and meetups, for every species" />
+      <BackHeader title="Gatherings" sub="Calls and meetups, for everyone" />
       <PageHero as="h2" art="gatherings" tone="#19C37D" title="Meet your people, live." action={<Link href={user ? "/gatherings/new" : "/auth?next=/gatherings/new"} className={heroButton}><CalendarPlus className="h-5 w-5" />Host a gathering</Link>}>A dinner, a meditation circle, a full-moon call. Only people who are going see the join link.</PageHero>
       <div className="space-y-5 px-4 pb-10 pt-1">
         <SkyNow compact />
