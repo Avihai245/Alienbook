@@ -23,7 +23,7 @@ export function BookmarksView() {
 
   const sub = !user ? "Your Codex" : count === null ? (profile ? `@${profile.handle}` : "Your Codex") : `${count.toLocaleString()} saved ${count === 1 ? "transmission" : "transmissions"}`;
   return (
-    <main className="min-h-screen border-ab-line md:border-x">
+    <main className="ab-page min-h-screen border-ab-line md:border-x">
       <ScreenHeader title="Bookmarks" sub={sub} border={false}
         action={user && feed.items.length > 0 ? <button onClick={() => setConfirm(true)} className="text-[14px] font-bold text-ab-danger transition-opacity hover:opacity-80">Clear all</button> : null} />
       {authLoading ? <FeedSkeleton /> : !user ? (

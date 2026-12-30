@@ -42,7 +42,7 @@ export function HistoryView() {
 
   const visible = (items ?? []).map((e) => ({ e, post: e.id in fresh ? fresh[e.id] : e.post }));
   return (
-    <main className="min-h-screen border-ab-line md:border-x">
+    <main className="ab-page min-h-screen border-ab-line md:border-x">
       <ScreenHeader title="History" sub="Posts you opened recently on this device"
         action={items?.length ? <button onClick={() => setConfirm(true)} className="text-[14px] font-bold text-ab-danger transition-opacity hover:opacity-80">Clear</button> : null} />
       <p className="flex items-start gap-2 border-b border-ab-line bg-ab-surf px-4 py-2.5 text-[13px] leading-[18px] text-ab-muted">

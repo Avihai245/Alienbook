@@ -80,16 +80,16 @@ export function BeingsCarousel({ beings }: { beings: Profile[] }) {
   };
 
   return (
-    <section aria-labelledby="beings-tuned" className="border-b border-ab-line py-4">
-      <h2 id="beings-tuned" className="px-4 text-[18px] font-extrabold text-ab-text">People tuned to your frequency</h2>
-      <p className="px-4 pb-3 text-[13px] text-ab-muted">Beings you don&apos;t follow yet, starting with your lineage.</p>
+    <section aria-labelledby="beings-tuned" className="ab-card !px-0">
+      <h2 id="beings-tuned" className="px-4 text-[20px] font-extrabold tracking-[-0.01em] text-ab-text">People you may like</h2>
+      <p className="px-4 pb-3 text-[14px] text-ab-muted">Say hello. You can follow anyone, from any lineage.</p>
       <ul className="ab-noscroll flex gap-3 overflow-x-auto px-4 pb-1">
         {beings.map((p) => {
           const s = states[p.id] ?? "none";
           const on = s !== "none";
           return (
-            <li key={p.id} className="flex w-[168px] shrink-0 flex-col items-center rounded-2xl border border-ab-line bg-ab-surf p-4 text-center">
-              <Link href={`/profile/${p.handle}`} tabIndex={-1} aria-hidden className="block h-[68px] w-[68px] overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} size="lg" /></Link>
+            <li key={p.id} className="flex w-[180px] shrink-0 flex-col items-center rounded-2xl bg-ab-surf2 p-4 text-center">
+              <Link href={`/profile/${p.handle}`} tabIndex={-1} aria-hidden className="block h-[92px] w-[92px] overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} size="lg" /></Link>
               <Link href={`/profile/${p.handle}`} className="mt-2 flex min-h-6 w-full min-w-0 items-center justify-center gap-1 text-[15px] font-bold text-ab-text hover:underline">
                 <span className="truncate">{p.display_name || p.handle}</span>
                 {p.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}
@@ -98,8 +98,8 @@ export function BeingsCarousel({ beings }: { beings: Profile[] }) {
               <span className="w-full truncate text-[12px] text-ab-ink">{reasonFor(p, profile?.species)}</span>
               <button onClick={() => toggle(p)} disabled={busy === p.id} aria-label={`${on ? (s === "requested" ? "Cancel request to" : "Unfollow") : "Follow"} @${p.handle}`}
                 className={on
-                  ? "group/f mt-3 h-8 w-full shrink-0 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger disabled:opacity-60"
-                  : "mt-3 h-8 w-full shrink-0 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85 disabled:opacity-60"}>
+                  ? "group/f mt-3 h-10 w-full shrink-0 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger disabled:opacity-60"
+                  : "mt-3 h-10 w-full shrink-0 rounded-full bg-ab-text px-4 text-[15px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85 disabled:opacity-60"}>
                 {s === "following" ? <><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></>
                   : s === "requested" ? <><span className="group-hover/f:hidden">Requested</span><span className="hidden group-hover/f:inline">Cancel</span></> : "Follow"}
               </button>

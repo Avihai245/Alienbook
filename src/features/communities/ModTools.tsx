@@ -13,6 +13,7 @@ import { formatRelative } from "@/lib/format";
 import type { AppError } from "@/lib/errors";
 import { addFlair, addRule, deleteCommunity, deleteFlair, deleteRule, getModQueue, manage, updateCommunity, updateRule, type CommunityPatch } from "./api";
 import { ACCENTS, COVER_PRESETS, coverBackground, presetFor } from "./art";
+import { roomPicFor } from "./rooms";
 import { BeingRow } from "./MembersList";
 import type { CommunityDetail, ModQueue, Rule, Visibility } from "./types";
 
@@ -251,12 +252,14 @@ function SettingsForm({ c, onChanged }: { c: CommunityDetail; onChanged: () => v
         </div>
         <div>
           <p className="mb-1.5 text-[13px] font-semibold text-ab-text">Cover</p>
+          {!cover && roomPicFor({ slug: c.slug, name: f.name, topic: f.topic }) ? <p className="text-[14px] leading-5 text-ab-muted">The picture comes from the community&apos;s name. Upload a photo to replace it.</p> : (
           <div className="grid grid-cols-3 gap-2">
             {COVER_PRESETS.map((p) => (
               <button key={p.key} type="button" aria-pressed={!cover && f.cover_preset === p.key} onClick={() => { setCover(null); setF({ ...f, cover_preset: p.key }); }} style={{ background: coverBackground(p.key, f.accent) }}
                 className={`h-14 rounded-xl border-2 p-1.5 text-left text-[11px] font-bold text-white ${!cover && f.cover_preset === p.key ? "border-ab-accent" : "border-transparent"}`}>{p.label}</button>
             ))}
           </div>
+          )}
           <div className="mt-2 flex flex-wrap gap-2">
             <label className="flex h-9 cursor-pointer items-center gap-2 rounded-full border border-ab-line2 px-4 text-[13px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><ImagePlus className="h-4 w-4" />{cover ? "Replace cover photo" : "Upload cover photo"}
               <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="sr-only" onChange={upload(setCover)} /></label>

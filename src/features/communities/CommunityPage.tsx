@@ -86,7 +86,7 @@ function HeroSkeleton() {
 }
 
 function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Tab; setTab: (t: Tab) => void; reload: () => void }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const router = useRouter();
   const [memberCount, setMemberCount] = useState(c.member_count);
   useEffect(() => setMemberCount(c.member_count), [c.member_count]);
@@ -125,34 +125,35 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
   const suspended = c.status === "suspended", archived = c.status === "archived";
 
   return (
-    <main className="@container min-h-screen border-ab-line md:border-x">
-      <CommunityCover slug={c.slug} accent={c.accent} preset={c.cover_preset} coverUrl={c.cover_url} className="border-b border-ab-line">
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-        <Link href="/communities" aria-label="Back to communities" className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></Link>
-        <div className="relative px-5 pb-6 pt-16">
-          <CommunityBadge name={c.name} accent={c.accent} avatarUrl={c.avatar_url} size={64} className="mb-3 rounded-2xl" />
-          <h1 className="text-[32px] font-extrabold leading-9 tracking-[-0.025em] text-white @xl:text-[40px] @xl:leading-[44px]">{c.name}</h1>
-          {c.description ? <p dir="auto" className="mt-2 max-w-[520px] whitespace-pre-line text-[15px] leading-6 text-white/80">{c.description}</p> : null}
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {c.topic ? <span className="rounded-full border border-white/25 px-2.5 py-0.5 text-[12px] font-semibold text-white/85">{c.topic}</span> : null}
-            {c.visibility !== "public" ? <span className="flex items-center gap-1 rounded-full border border-white/25 px-2.5 py-0.5 text-[12px] font-semibold text-white/85"><Lock className="h-3 w-3" />{c.visibility === "private" ? "Private" : "Approval to join"}</span> : null}
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-[14px] font-semibold text-white">{compact(memberCount) || "0"} {memberCount === 1 ? "member" : "members"}</span>
-            <span className="text-[13px] text-white/60">{c.post_count != null ? `· ${pluralize(c.post_count, "post")} ` : ""}{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link>{c.owner.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</> : null}</span>
-            <span className="ml-auto flex gap-2">
-              {join.state === "owner" ? <button onClick={() => setTab("moderation")} className="h-10 rounded-full border border-white/40 px-5 text-[14px] font-bold text-white hover:bg-white/10">Manage</button>
-                : join.state === "banned" ? <span className="flex h-10 items-center rounded-full border border-white/25 px-4 text-[13px] font-semibold text-white/70">You can&apos;t join this community</span>
-                : !suspended && !archived ? (
-                  <button onClick={join.act} disabled={join.busy}
-                    className={isMember || join.state === "requested" ? "h-10 rounded-full border border-white/40 px-5 text-[14px] font-bold text-white hover:bg-white/10" : "h-10 rounded-full bg-ab-accent px-6 text-[14px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"}>
-                    {join.busy ? "…" : joinLabel(join.state, c.visibility, true)}
-                  </button>
-                ) : null}
-            </span>
-          </div>
-        </div>
+    <main className="ab-page @container min-h-screen border-ab-line md:border-x">
+      <div className="bg-[var(--ab-card)]">
+      <CommunityCover slug={c.slug} name={c.name} topic={c.topic} accent={c.accent} preset={c.cover_preset} coverUrl={c.cover_url} className="h-44 @xl:h-64">
+        <Link href="/communities" aria-label="Back to communities" className="absolute left-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></Link>
       </CommunityCover>
+      <div className="px-4 pb-5 pt-4 @xl:px-6">
+          {c.avatar_url ? <CommunityBadge name={c.name} accent={c.accent} avatarUrl={c.avatar_url} size={84} className="relative -mt-14 mb-3 !rounded-2xl ring-4 ring-[var(--ab-card)]" /> : null}
+          <h1 className="text-[28px] font-extrabold leading-8 tracking-[-0.025em] text-ab-text @xl:text-[34px] @xl:leading-10">{c.name}</h1>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[15px] text-ab-muted">
+            <span className="font-semibold text-ab-text">{compact(memberCount) || "0"} {memberCount === 1 ? "member" : "members"}</span>
+            {c.post_count != null ? <span>· {pluralize(c.post_count, "post")}</span> : null}
+            {c.topic ? <span>· {c.topic}</span> : null}
+            {c.visibility !== "public" ? <span className="flex items-center gap-1">· <Lock className="h-3.5 w-3.5" />{c.visibility === "private" ? "Private" : "Approval to join"}</span> : null}
+            <span>{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link>{c.owner.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</> : null}</span>
+          </p>
+          {c.description ? <p dir="auto" className="mt-3 max-w-[560px] whitespace-pre-line text-[16px] leading-6 text-ab-text">{c.description}</p> : null}
+          <div className="mt-4 flex gap-2">
+            {join.state === "owner" ? <button onClick={() => setTab("moderation")} className="h-11 flex-1 rounded-full bg-ab-surf2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-line @xl:flex-none">Manage</button>
+              : join.state === "banned" ? <span className="flex h-11 items-center rounded-full border border-ab-line2 px-4 text-[14px] font-semibold text-ab-muted">You can&apos;t join this community</span>
+              : !suspended && !archived ? (
+                <button onClick={join.act} disabled={join.busy}
+                  className={isMember || join.state === "requested" ? "h-11 flex-1 rounded-full bg-ab-surf2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-line @xl:flex-none" : "h-11 flex-1 rounded-full bg-ab-accent px-8 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover @xl:flex-none"}>
+                  {join.busy ? "…" : joinLabel(join.state, c.visibility, true)}
+                </button>
+              ) : null}
+            {!suspended ? <button onClick={invite} className="flex h-11 items-center gap-2 rounded-full bg-ab-surf2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-line"><UserPlus className="h-[18px] w-[18px]" strokeWidth={2} />Invite</button> : null}
+          </div>
+      </div>
+      </div>
 
       {suspended ? <Notice icon={ShieldAlert} title="This community is suspended" body="Alienbook's moderators suspended it for breaking the community guidelines. Its posts are hidden while it is suspended." /> : null}
       {archived ? <Notice icon={ShieldCheck} title="This community is archived" body="It no longer accepts new members or settings changes." /> : null}
@@ -183,14 +184,14 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
               {tab === "posts" ? (
                 <>
                   {!archived ? (
-                    <div className="border-b border-ab-line p-4">
-                      <button onClick={post} className="flex min-h-[76px] w-full items-start rounded-xl border border-ab-line2 p-3 text-left text-[16px] text-ab-muted transition-colors hover:border-ab-accent">
-                        {isMember ? "Share with this community" : user ? (c.visibility === "public" ? "Join to post in this community" : join.state === "requested" ? "Your request to join is pending" : "Request to join to post here") : "Sign in to post in this community"}
+                    <div className="ab-card">
+                      <button onClick={post} disabled={join.state === "requested" || join.state === "banned"} className="flex w-full items-center gap-3 text-left disabled:opacity-60">
+                        {profile ? <span className="h-11 w-11 shrink-0 overflow-hidden rounded-full"><BeingAvatar being={profile} /></span> : null}
+                        <span className="flex h-11 min-w-0 flex-1 items-center truncate rounded-full bg-ab-surf2 px-5 text-[16px] text-ab-muted transition-colors hover:bg-ab-line">
+                          {isMember ? "Share with this community" : user ? (c.visibility === "public" ? "Join to post in this community" : join.state === "requested" ? "Your request to join is pending" : "Request to join to post here") : "Sign in to post in this community"}
+                        </span>
                       </button>
-                      <div className="mt-2 flex items-center justify-between gap-3">
-                        <span className="text-[12px] text-ab-muted">{c.visibility === "private" ? "Only members can see posts here." : "Anyone can read posts here; they also appear on your profile."}</span>
-                        <button onClick={post} disabled={join.state === "requested" || join.state === "banned"} className="h-10 shrink-0 rounded-full bg-ab-accent px-6 text-[14px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-40">Post</button>
-                      </div>
+                      <p className="mt-2.5 text-[13px] text-ab-muted">{c.visibility === "private" ? "Only members can see posts here." : "Anyone can read posts here; they also appear on your profile."}</p>
                     </div>
                   ) : null}
                   <CommunityFeed c={c} isMod={isMod} onChanged={reload} />
@@ -201,7 +202,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
               {tab === "moderation" && isMod ? <ModTools c={c} onChanged={reload} onPending={setPendingCount} /> : null}
             </div>
             <aside className="hidden space-y-4 p-4 @3xl:block" aria-label={`About ${c.name}`}>
-              <div className="rounded-2xl border border-ab-line bg-ab-surf p-4">
+              <div className="rounded-2xl border border-ab-line bg-[var(--ab-card)] p-4">
                 <p className="text-[16px] font-extrabold text-ab-text">Grow this community</p>
                 <p className="mt-1 text-[13px] leading-5 text-ab-muted">Share the link. Every new member lifts the community in Trending.</p>
                 <div className="mt-3 grid gap-2">
@@ -249,7 +250,7 @@ function GrowthPlan({ c }: { c: CommunityDetail }) {
   ];
   const done = items.filter((i) => i[1]).length;
   return (
-    <div className="rounded-2xl border border-ab-line p-4">
+    <div className="rounded-2xl border border-ab-line bg-[var(--ab-card)] p-4">
       <div className="flex items-baseline justify-between"><p className="text-[16px] font-extrabold text-ab-text">Growth plan</p><span className="text-[12px] text-ab-muted">{done} of {items.length}</span></div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ab-surf2" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done}><div className="h-full rounded-full bg-ab-accent" style={{ width: `${Math.round((done / items.length) * 100)}%` }} /></div>
       <ul className="mt-3 space-y-2">
@@ -263,7 +264,7 @@ function MembersPreview({ c, onAll }: { c: CommunityDetail; onAll: (() => void) 
   const [m, setM] = useState<Member[] | null>(null);
   useEffect(() => { let on = true; getMembers(c.id, 0, 12).then((r) => on && setM(r.items)).catch(() => on && setM([])); return () => { on = false; }; }, [c.id, c.member_count]);
   return (
-    <div className="rounded-2xl border border-ab-line p-4">
+    <div className="rounded-2xl border border-ab-line bg-[var(--ab-card)] p-4">
       <div className="flex items-baseline justify-between"><p className="text-[16px] font-extrabold text-ab-text">Members</p>{onAll ? <button onClick={onAll} className="text-[13px] font-bold text-ab-ink hover:underline">See all</button> : null}</div>
       <div className="mt-3 flex flex-wrap gap-2">
         {m === null ? <Spinner size={5} /> : m.length === 0 ? <p className="text-[13px] text-ab-muted">No members yet.</p> : m.map((p) => (
@@ -278,14 +279,14 @@ function AboutCards({ c, hideMembers }: { c: CommunityDetail; members: Member[] 
   return (
     <>
       {!hideMembers ? (
-        <div className="rounded-2xl border border-ab-line p-4">
+        <div className="rounded-2xl border border-ab-line bg-[var(--ab-card)] p-4">
           <p className="text-[16px] font-extrabold text-ab-text">About</p>
           {c.description ? <p dir="auto" className="mt-2 whitespace-pre-line text-[14px] leading-5 text-ab-text2">{c.description}</p> : null}
           <p className="mt-2 text-[13px] text-ab-muted">Created {new Date(c.created_at).toLocaleDateString("en-US", { month: "long", year: "numeric" })} · {pluralize(c.member_count, "member")} · {pluralize(c.mod_count, "moderator")}</p>
         </div>
       ) : null}
       {c.rules.length ? (
-        <div className="rounded-2xl border border-ab-line p-4">
+        <div className="rounded-2xl border border-ab-line bg-[var(--ab-card)] p-4">
           <p className="text-[16px] font-extrabold text-ab-text">Rules</p>
           <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13px] leading-5 text-ab-text2">
             {c.rules.map((r) => <li key={r.id}><span className="font-semibold text-ab-text">{r.title}</span>{r.body ? <span className="block text-ab-text2">{r.body}</span> : null}</li>)}
@@ -293,7 +294,7 @@ function AboutCards({ c, hideMembers }: { c: CommunityDetail; members: Member[] 
         </div>
       ) : null}
       {c.flair.length ? (
-        <div className="rounded-2xl border border-ab-line p-4">
+        <div className="rounded-2xl border border-ab-line bg-[var(--ab-card)] p-4">
           <p className="text-[16px] font-extrabold text-ab-text">Flair</p>
           <div className="mt-2 flex flex-wrap gap-1.5">{c.flair.map((f) => <span key={f.id} className="rounded-full border px-2.5 py-0.5 text-[12px] font-semibold" style={{ borderColor: f.color + "66", background: f.color + "1f", color: f.color }}>{f.label}</span>)}</div>
         </div>
@@ -341,7 +342,7 @@ function CommunityFeed({ c, isMod, onChanged }: { c: CommunityDetail; isMod: boo
   };
 
   const modBar = (p: Post) => isMod && !p.deleted && p.moderation_state === "visible" ? (
-    <div className="flex items-center justify-end gap-1 border-b border-ab-line px-4 py-1.5 text-[13px]">
+    <div className="-mt-1 mb-2 flex items-center justify-end gap-1 px-4 py-0.5 text-[13px] md:mx-3">
       <span className="mr-auto text-[12px] font-semibold uppercase tracking-wider text-ab-muted">Moderator</span>
       <button onClick={() => act(p, pinnedIds.has(p.id) ? "unpin_post" : "pin_post")} className="flex h-8 items-center gap-1.5 rounded-full px-3 font-bold text-ab-text hover:bg-ab-text/[0.06]">
         {pinnedIds.has(p.id) ? <><PinOff className="h-4 w-4" />Unpin</> : <><Pin className="h-4 w-4" />Pin</>}
@@ -358,7 +359,7 @@ function CommunityFeed({ c, isMod, onChanged }: { c: CommunityDetail; isMod: boo
 
   return (
     <div>
-      <div className="ab-noscroll flex items-center gap-1 overflow-x-auto border-b border-ab-line px-4 py-2">
+      <div className="ab-noscroll flex items-center gap-1 overflow-x-auto px-4 pt-1">
         <div role="group" aria-label="Sort posts" className="flex gap-1">
           {([["hot", "Hot"], ["new", "New"], ["top", "Top"]] as [CommunitySort, string][]).map(([k, l]) => <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={chip(sort === k)}>{l}</button>)}
         </div>
@@ -374,8 +375,8 @@ function CommunityFeed({ c, isMod, onChanged }: { c: CommunityDetail; isMod: boo
         </div>
       ) : null}
       {(filtered ? [] : pinned).map((p) => (
-        <div key={"pin" + p.id} className="bg-ab-accent/[0.04]">
-          <p className="flex items-center gap-1.5 px-4 pt-3 text-[12px] font-semibold uppercase tracking-wider text-ab-ink"><Pin className="h-3.5 w-3.5" strokeWidth={2} />Pinned</p>
+        <div key={"pin" + p.id} >
+          <p className="flex items-center gap-1.5 px-4 pt-2 text-[13px] font-bold text-ab-ink md:px-5"><Pin className="h-3.5 w-3.5" strokeWidth={2} />Pinned</p>
           <TransmissionCard post={p} />
           {modBar(p)}
         </div>

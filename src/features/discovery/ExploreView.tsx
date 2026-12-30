@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Users, X, Hash, Radio } from "lucide-react";
+import { X, Hash, Radio } from "lucide-react";
+import { CommunityBadge } from "@/features/communities/art";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
 import { useFeed, useSentinel } from "@/features/feed/useFeed";
@@ -38,8 +39,8 @@ const ALL_TABS: { key: Tab; label: string }[] = [
 ];
 // Browsing (no search): the classic Explore tabs. Older links (?tab=latest, ?tab=communities…) still open their list.
 const BROWSE_TABS: { key: Tab; label: string }[] = [
-  { key: "top", label: "For you" }, { key: "trending", label: "Trending" },
-  { key: "uap", label: SECTION.disclosure }, { key: "space", label: SECTION.space }, { key: "archaeology", label: SECTION.frontier },
+  { key: "top", label: "For you" }, { key: "beings", label: "People" }, { key: "communities", label: "Communities" }, { key: "trending", label: "Trending" },
+  { key: "space", label: SECTION.space }, { key: "archaeology", label: SECTION.frontier }, { key: "uap", label: SECTION.disclosure },
 ];
 const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", foryou: "top", news: "top", wire: "top", record: "top", atlas: "top", sky: "space", disclosure: "uap", ufo: "uap", frontier: "archaeology" };
 const SECTION_OF: Partial<Record<Tab, "disclosure" | "space" | "frontier">> = { uap: "disclosure", space: "space", archaeology: "frontier" };
@@ -107,7 +108,7 @@ export function ExploreView() {
   const browseOnly = mode === "browse" && (tab === "trending" || !!section);
 
   return (
-    <main className="min-h-screen border-ab-line bg-ab-bg md:border-x">
+    <main className="ab-page min-h-screen border-ab-line bg-ab-bg md:border-x">
       <h1 className="sr-only">Explore Alienbook</h1>
       <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
         <div className="flex items-center gap-2 px-4 py-1.5"><div className="min-w-0 flex-1"><SearchBox value={q} onSubmit={submit} /></div><AdvancedSearch q={q} onSubmit={submit} /></div>
@@ -199,12 +200,10 @@ function BeingList({ beings, loading, error, empty, onRetry }: { beings: Profile
 
 export function CommunityRow({ c }: { c: Pick<CommunityCard, "slug" | "name" | "description" | "topic" | "member_count" | "accent" | "avatar_url" | "visibility"> }) {
   return (
-    <Link href={`/communities/${c.slug}`} className="flex items-start gap-3 border-b border-ab-line px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl text-ab-onaccent" style={{ background: c.accent || "var(--ab-accent)" }}>
-        {c.avatar_url ? <img src={c.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Users className="h-5 w-5" />}
-      </span>
+    <Link href={`/communities/${c.slug}`} className="flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
+      <CommunityBadge name={c.name} slug={c.slug} topic={c.topic} accent={c.accent} avatarUrl={c.avatar_url} size={64} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold leading-5 text-ab-text">{c.name}</span>
+        <span className="block truncate text-[17px] font-bold leading-6 text-ab-text">{c.name}</span>
         <span className="block truncate text-[13px] leading-5 text-ab-muted">{c.member_count.toLocaleString()} {c.member_count === 1 ? "member" : "members"}{c.topic ? ` · ${c.topic}` : ""}{c.visibility === "restricted" ? " · Approval to join" : ""}</span>
         {c.description ? <span className="mt-0.5 line-clamp-2 block text-[15px] leading-5 text-ab-text">{c.description}</span> : null}
       </span>

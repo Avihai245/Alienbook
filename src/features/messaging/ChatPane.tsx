@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Info, Lock, Phone, ShieldAlert, ShieldCheck, Video, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -185,8 +187,9 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
 
   return (
     <>
-      <div className="flex h-[53px] shrink-0 items-center gap-3 border-b border-ab-line px-3">
+      <div className="flex h-[64px] shrink-0 items-center gap-2.5 border-b border-ab-line px-3">
         <button type="button" onClick={onBack} aria-label="Back to chats" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08] md:hidden"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></button>
+        {peer ? <Link href={`/profile/${peer.handle}`} aria-label={`Open @${peer.handle}'s profile`} className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={peer} /></Link> : null}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[17px] font-bold text-ab-text">{members.length ? memberNames(members) : "Conversation"}{members.some((m) => m.is_demo) ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</h2>
           {t.membersChanged ? (
@@ -239,6 +242,13 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
         {t.loadingOlder ? <div className="flex justify-center py-2"><Spinner size={5} label="Loading older messages" /></div> : null}
         {t.status === "loading" ? <ThreadSkeleton /> : null}
         {t.status === "error" ? <EmptyState tone="error" title="Couldn't load messages" body={t.error?.message ?? "Check your connection and try again."} action="Try again" onAction={() => void onRefresh()} /> : null}
+        {t.status === "ready" && !t.hasMore && peer && !multi ? (
+          <div className="flex flex-col items-center pb-3 pt-4 text-center">
+            <span className="block h-24 w-24 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={peer} /></span>
+            <p className="mt-3 text-[20px] font-extrabold leading-6 text-ab-text">{peer.display_name}</p>
+            <Link href={`/profile/${peer.handle}`} className="mt-0.5 text-[15px] text-ab-muted hover:underline">@{peer.handle} · View profile</Link>
+          </div>
+        ) : null}
         {t.status === "ready" && !t.hasMore && visible.length > 0 ? (
           <p className="pb-2 pt-1 text-center text-[12px] text-ab-muted">This is the beginning of your encrypted conversation.</p>
         ) : null}

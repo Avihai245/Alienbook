@@ -88,7 +88,7 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   await expect(dialog.getByRole("button", { name: /Burst/ })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Add description to photo 1" }).click();
   await dialog.getByLabel(/Description of photo 1/).fill("A colourful test pattern");
-  await dialog.getByLabel("What's happening?").fill(text);
+  await dialog.getByLabel("What's on your mind?").fill(text);
   await shot(a.page, "01-compose-burst-1440");
   await dialog.getByRole("button", { name: "Post", exact: true }).click();
   await expect(a.page.getByText("Burst shared for 24 hours")).toBeVisible({ timeout: 60_000 });
@@ -232,7 +232,7 @@ test("story viewer: text + video bursts, keyboard navigation, reduced motion, de
   const a = await ctxFor(browser, A);
   // a text burst and a video burst through the composer
   await a.page.goto("/feed");
-  const box = a.page.getByLabel("Share something you learned today");
+  const box = a.page.getByLabel("What's on your mind?");
   await box.click(); await box.fill(`CS text burst ${stamp}`);
   await a.page.getByRole("button", { name: /^Burst$/ }).click();
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
@@ -315,7 +315,7 @@ test("story viewer: text + video bursts, keyboard navigation, reduced motion, de
 test("post with photo + alt text, @mention autocomplete, hashtag; edit shows “Edited”; mentions notify; e-mail addresses do not", async ({ browser }) => {
   const a = await ctxFor(browser, A);
   await a.page.goto("/feed");
-  const box = a.page.getByLabel("Share something you learned today");
+  const box = a.page.getByLabel("What's on your mind?");
   await box.click();
   // type "@<prefix>" and pick B from the list with the keyboard only
   await box.pressSequentially(`CS photo ${stamp} #cs${stamp} hello @${B.handle.slice(0, 6)}`, { delay: 15 });
@@ -376,7 +376,7 @@ test("post with photo + alt text, @mention autocomplete, hashtag; edit shows “
 test("video post: upload, limits and playback", async ({ browser }) => {
   const a = await ctxFor(browser, A);
   await a.page.goto("/feed");
-  const box = a.page.getByLabel("Share something you learned today");
+  const box = a.page.getByLabel("What's on your mind?");
   await box.click(); await box.fill(`CS video post ${stamp}`);
   const input = a.page.locator('input[type="file"]').first();
   // over the limit: refused in the browser, nothing uploaded
@@ -569,7 +569,7 @@ test("comments: reply, reply to a reply, tag in a comment, deep-reply notificati
 test("poll is published atomically; a retry never duplicates; an invalid poll publishes nothing", async ({ browser }) => {
   const a = await ctxFor(browser, A);
   await a.page.goto("/feed");
-  const box = a.page.getByLabel("Share something you learned today");
+  const box = a.page.getByLabel("What's on your mind?");
   await box.click(); await box.fill(`CS poll ${stamp}`);
   await a.page.getByRole("button", { name: "Add poll" }).click();
   await a.page.getByLabel("Poll choice 1").fill("Yes");
@@ -635,7 +635,7 @@ test("save/unsave → Bookmarks; repost and quote; share menu; report a post and
   await c.getByRole("button", { name: /^Repost/ }).click();
   await b.page.getByRole("menuitem", { name: "Quote" }).click();
   const dlg = b.page.getByRole("dialog", { name: "New post" });
-  await dlg.getByLabel("What's happening?").fill(`CS quoting ${stamp}`);
+  await dlg.getByLabel("What's on your mind?").fill(`CS quoting ${stamp}`);
   await dlg.getByRole("button", { name: "Post", exact: true }).click();
   await expect(b.page.getByText("Your post was sent")).toBeVisible({ timeout: 60_000 });
   expect(sql(`select transmit_count || '|' || (select count(*) from transmissions q where q.quote_of = t.id) from transmissions t where id = ${lit(pid)}`)).toBe("1|1");
@@ -728,19 +728,19 @@ test("visibility: followers-only and protected posts/bursts, and block effects, 
 test("composer drafts survive a reload (per being) and can be discarded; rank reason label renders when the feed sends one", async ({ browser }) => {
   const a = await ctxFor(browser, A);
   await a.page.goto("/feed");
-  const box = a.page.getByLabel("Share something you learned today");
+  const box = a.page.getByLabel("What's on your mind?");
   await box.click(); await box.pressSequentially(`CS draft ${stamp}`);
   await a.page.waitForTimeout(700);
   await a.page.reload();
-  await expect(a.page.getByLabel("Share something you learned today")).toHaveValue(`CS draft ${stamp}`, { timeout: 60_000 });
+  await expect(a.page.getByLabel("What's on your mind?")).toHaveValue(`CS draft ${stamp}`, { timeout: 60_000 });
   await expect(a.page.getByText("Draft restored.")).toBeVisible();
   await shot(a.page, "19-draft-restored-1440");
   // another being on the same browser profile never sees it (keys are per being)
   expect(await a.page.evaluate((id) => Object.keys(localStorage).filter((k) => k.startsWith("ab_draft:")).every((k) => k.startsWith(`ab_draft:${id}:`)), A.id)).toBe(true);
   await a.page.getByRole("button", { name: "Discard" }).click();
-  await expect(a.page.getByLabel("Share something you learned today")).toHaveValue("");
+  await expect(a.page.getByLabel("What's on your mind?")).toHaveValue("");
   await a.page.reload();
-  await expect(a.page.getByLabel("Share something you learned today")).toHaveValue("", { timeout: 60_000 });
+  await expect(a.page.getByLabel("What's on your mind?")).toHaveValue("", { timeout: 60_000 });
   // reply drafts are kept per thread
   const pid = await post(B, `CS draft target ${stamp}`);
   await a.page.goto(`/post/${pid}`);
@@ -748,7 +748,7 @@ test("composer drafts survive a reload (per being) and can be discarded; rank re
   await rb.click(); await rb.pressSequentially(`CS reply draft ${stamp}`);
   await a.page.waitForTimeout(700);
   await a.page.goto("/feed");
-  await expect(a.page.getByLabel("Share something you learned today")).toHaveValue("", { timeout: 60_000 });
+  await expect(a.page.getByLabel("What's on your mind?")).toHaveValue("", { timeout: 60_000 });
   await a.page.goto(`/post/${pid}`);
   await expect(a.page.getByLabel("Post your reply")).toHaveValue(`CS reply draft ${stamp}`, { timeout: 60_000 });
   await a.page.getByRole("button", { name: "Discard" }).click();

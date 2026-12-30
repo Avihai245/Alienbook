@@ -43,7 +43,7 @@ export function SponsoredCard({ ad, preview = false, onHidden }: { ad: FeedAd; p
     return () => { io.disconnect(); if (timer) clearTimeout(timer); };
   }, [ad.ad_id, preview]);
 
-  if (gone) return <div className="border-b border-ab-line px-4 py-3 text-[14px] text-ab-muted" role="status">Ad hidden. You won&apos;t see this campaign again.</div>;
+  if (gone) return <div className="ab-card text-[14px] text-ab-muted" role="status">Ad hidden. You won&apos;t see this campaign again.</div>;
 
   const host = hostOf(ad.destination_url);
   const href = ad.in_app_target ?? ad.destination_url ?? "#";
@@ -73,7 +73,7 @@ export function SponsoredCard({ ad, preview = false, onHidden }: { ad: FeedAd; p
   const A = external ? "a" : Link;
 
   return (
-    <article ref={ref} data-sponsored aria-label={`Sponsored by ${ad.advertiser}`} className="relative border-b border-ab-line px-4 py-3">
+    <article ref={ref} data-sponsored aria-label={`Sponsored by ${ad.advertiser}`} className="ab-card relative">
       <div className="flex gap-3">
         <div aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ab-surf2 text-[17px] font-extrabold text-ab-text">{initial}</div>
         <div className="min-w-0 max-w-[720px] flex-1">
