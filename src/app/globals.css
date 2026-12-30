@@ -285,6 +285,12 @@ html[data-theme="dark"] { --ab-card: #141417; --ab-page: #08080a; } html[data-th
 .ab-grow { transform-origin: left; animation: ab-grow .9s cubic-bezier(.2,.8,.2,1) backwards; } @keyframes ab-grow { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .ab-grow { animation: none; } .group:hover .ab-room-pic { scale: 1; } }
 
+/* Every World (src/features/worlds): text over the picture, and names over far places. */
+.ew-text { text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 14px rgba(0,0,0,.55); }
+.ew-mark { position: absolute; left: 0; top: 0; display: flex; flex-direction: column-reverse; align-items: center; gap: 5px; white-space: nowrap; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.9); text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.6); will-change: transform; }
+.ew-mark i { width: 7px; height: 7px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.45); }
+.ew-hot { color: #d3f82b; font-size: 15px; font-weight: 800; }
+.ew-hot i { width: 12px; height: 12px; background: #d3f82b; transform: rotate(45deg); border-radius: 2px; }
 /* Share sheet: rises from the bottom on a phone, settles in place on a computer */
 .ab-sheet { animation: ab-sheet .32s cubic-bezier(.2,.9,.25,1) both; } @keyframes ab-sheet { from { transform: translateY(60%); } }
 @media (min-width: 768px) { .ab-sheet { animation-name: ab-sheet-in; } } @keyframes ab-sheet-in { from { transform: scale(.94); opacity: 0; } }

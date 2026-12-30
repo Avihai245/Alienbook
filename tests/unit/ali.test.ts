@@ -14,7 +14,7 @@ test("the site index only points at pages that exist and are open", () => {
     assert.match(i.href, /^\/[a-z]/, i.title);
     assert.ok(isLaunched(i.href.split("?")[0]), `${i.href} is not open`);
     const first = i.href.split(/[/?#]/)[1];
-    assert.ok(existsSync(`src/app/(app)/${first}`) || existsSync(`src/app/${first}`) || existsSync(`src/app/(bare)/${first}`), `${i.href} has no page`);
+    assert.ok(existsSync(`src/app/(app)/${first}`) || existsSync(`src/app/${first}`) || existsSync(`src/app/(public)/${first}`) || existsSync(`src/app/(bare)/${first}`), `${i.href} has no page`);
   }
   assert.equal(new Set(index.map((i) => i.kind + i.title + i.href)).size, index.length);
 });

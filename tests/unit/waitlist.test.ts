@@ -5,9 +5,9 @@ import { csv } from "@/features/waitlist/csv";
 import { visitFrom } from "@/features/waitlist/visit";
 import { emailInToken, readGoogleReply } from "@/features/auth/google";
 
-test("a locked site opens only the waitlist, sign-in and the legal texts", () => {
-  for (const p of ["/waitlist", "/auth", "/auth/callback", "/onboarding", "/legal/privacy"]) assert.ok(openWhileLocked(p), p);
-  for (const p of ["/", "/feed", "/authors", "/legalese", "/waitlisted", "/admin", "/profile/auth"]) assert.ok(!openWhileLocked(p), p);
+test("a locked site opens only the waitlist, sign-in, the legal texts and the open world game", () => {
+  for (const p of ["/waitlist", "/auth", "/auth/callback", "/onboarding", "/legal/privacy", "/every-world"]) assert.ok(openWhileLocked(p), p);
+  for (const p of ["/", "/feed", "/authors", "/legalese", "/waitlisted", "/admin", "/profile/auth", "/games", "/every-worlds"]) assert.ok(!openWhileLocked(p), p);
 });
 
 test("the way to the waitlist keeps the invite, the campaign and the page someone wanted", () => {

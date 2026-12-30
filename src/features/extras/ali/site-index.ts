@@ -33,6 +33,7 @@ const PAGES: [href: string, title: string, text: string][] = [
   ["/channels", "Courses", "Academy courses with lessons and narration."],
   ["/species", "Lineages", "All the lineages and species: Pleiadian, Sirian, Arcturian and more. Portraits."],
   ["/sound", "Sound", "Meditation, healing music, sleep, focus and frequencies. Relax and calm down."],
+  ["/every-world", "Every World", "A free open world game in the browser. Choose a being, drive, take jobs for credits, buy ships and fly to other galaxies."],
   ["/games", "Games", "Brain training, third eye training and arcade games. Leaderboards."],
   ["/communities", "Communities", "Find, join or create a community."],
   ["/gatherings", "Gatherings", "Events, online and in person. RSVP."],
