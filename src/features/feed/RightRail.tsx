@@ -54,7 +54,7 @@ export function RightRail({ explore = false }: { explore?: boolean }) {
         )}
 
         {!user ? (
-          <section className={`${box} p-4`}>
+          <section className={`${box} guest-only p-4`}>
             <h2 className={title}>New to Alienbook?</h2>
             <p className="mt-1 text-[13px] leading-4 text-ab-muted">Sign up now to get your own timeline, the daily edition and a seat in the communities.</p>
             <Link href="/auth?mode=signup" className="mt-4 flex h-10 items-center justify-center rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover">Create account</Link>

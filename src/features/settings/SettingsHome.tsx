@@ -45,7 +45,7 @@ export function SettingsHome() {
             </button>
           </>
         ) : (
-          <Link href="/auth?next=/settings" className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]"><LogIn className="h-5 w-5 text-ab-ink" strokeWidth={1.75} /><span className="text-[15px] text-ab-text">Sign in or create an account</span></Link>
+          <Link href="/auth?next=/settings" className="guest-only flex items-center gap-4 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]"><LogIn className="h-5 w-5 text-ab-ink" strokeWidth={1.75} /><span className="text-[15px] text-ab-text">Sign in or create an account</span></Link>
         )}
 
         {user ? (
