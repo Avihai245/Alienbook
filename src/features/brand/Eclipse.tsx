@@ -120,7 +120,7 @@ export function Eclipse({ desktop, mobile, dive, className = "" }: { desktop: Pl
     const frame = () => {
       const p = place(), s = still ? 60.4 : t, k = still ? 0 : dive?.current ?? 0;
       if (under.current) under.current.style.visibility = k > 0 ? "hidden" : "visible";
-      if (k >= 1) return;
+      if (k >= 1) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }   // all the way through: leave no rim behind
       // Eyes open once the corona is up, then blink now and again.
       const beat = s % 6.7, blink = s > 5 && beat < 0.24 ? Math.abs(beat - 0.12) / 0.12 : 1;
       gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uT, s);
