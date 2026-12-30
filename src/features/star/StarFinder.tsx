@@ -66,7 +66,7 @@ export function StarFinder({ slug, as: Title = "h1", className = "" }: { slug?: 
             <div className={`mt-7 flex flex-wrap items-center gap-2.5 ${shown ? "" : "pointer-events-none"}`} inert={!shown}>
               {yours ? <>
                 <button type="button" onClick={() => void story(found)} className="inline-flex h-12 items-center gap-2 rounded-full bg-[#d3f82b] px-6 text-[16px] font-bold text-black transition-colors hover:bg-[#c2e620]"><ImageDown className="h-5 w-5" strokeWidth={2} />Get the picture</button>
-                <ShareButton up direct url={`${siteUrl()}/star/${starSlug(found)}`} text={starShare(found)} label="Send it" className="[&>button]:h-12 [&>button]:border-white/40 [&>button]:text-white" />
+                <ShareButton direct url={`${siteUrl()}/star/${starSlug(found)}`} text={starShare(found)} label="Send it" className="[&>button]:h-12 [&>button]:border-white/40 [&>button]:text-white" />
                 <button type="button" onClick={again} className={`${quiet} h-12`}>Another day</button>
               </> : <><button type="button" onClick={again} className="inline-flex h-14 items-center rounded-full bg-[#d3f82b] px-7 text-[17px] font-bold text-black transition-colors hover:bg-[#c2e620]">Find your star</button><JoinLink className="h-14 !bg-black/40 px-6 text-[17px] !text-white ring-1 ring-white/40 hover:!bg-white/10">Join Alienbook</JoinLink></>}
             </div>

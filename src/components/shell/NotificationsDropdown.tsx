@@ -31,7 +31,7 @@ export function NotificationsDropdown({ open, onClose }: { open: boolean; onClos
         <div className="max-h-[420px] overflow-y-auto border-t border-ab-line">
           {!user ? <p className="px-4 py-10 text-center text-[15px] text-ab-muted"><Link href="/auth" className="text-ab-ink">Sign in</Link> to see your notifications.</p> : null}
           {user && items === null ? <div className="flex justify-center py-8"><Spinner size={5} /></div> : null}
-          {user && items?.length === 0 ? <p className="px-4 py-10 text-center text-[15px] text-ab-muted">Nothing to see here — yet.</p> : null}
+          {user && items?.length === 0 ? <p className="px-4 py-10 text-center text-[15px] text-ab-muted">Quiet for now. Likes, comments and new followers show up here.</p> : null}
           {items?.slice(0, 20).map((n) => {
             const d = describeNotification(n, profile?.handle);
             return (

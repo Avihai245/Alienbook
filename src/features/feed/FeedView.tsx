@@ -15,6 +15,8 @@ import { Spinner, CenterSpinner } from "@/components/ui/Spinner";
 import type { FeedKind, Post } from "@/lib/types";
 import { useFeed, useSentinel } from "./useFeed";
 import { BurstRail } from "./BurstRail";
+import { JustPosted, useJustPosted } from "./JustPosted";
+import { FirstSteps } from "@/features/prompts/FirstSteps";
 import { BeingsCarousel, useBeingSuggestions } from "./BeingsCarousel";
 import { onNewPublicPost } from "./publicFeed";
 import { GuestWelcome } from "./GuestWelcome";
@@ -63,6 +65,9 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   const [readings] = useState(() => feedReadings(Math.floor(Date.now() / 86_400_000)));
   const readAt = (i: number) => (tab === "foryou" && i % 10 === 1 ? readings[Math.floor(i / 10)] : undefined);
   const kAt = (i: number) => (tab === "foryou" && i > 0 && i % 10 === 7 ? knowledge[Math.floor(i / 10) % Math.max(1, knowledge.length)] : undefined);
+  // My newest post stays at the top of the page until I leave, so it is left out of the list below.
+  const mine = useJustPosted();
+  const items = mine.post ? feed.items.filter((p) => p.id !== mine.post?.id) : feed.items;
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
 
   // Realtime: the database broadcasts each new top-level public post on "feed:public" ({ id, author_id }).
@@ -83,7 +88,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
 
   // "Beings tuned to your frequency" sits before the 5th card on For you (design: sugBefore at i === 4).
   const beings = useBeingSuggestions();
-  const sugAt = tab === "foryou" && beings.length > 0 ? (feed.items.length > 4 ? 4 : feed.done && !feed.loading && feed.items.length > 0 ? feed.items.length : -1) : -1;
+  const sugAt = tab === "foryou" && beings.length > 0 ? (items.length > 4 ? 4 : feed.done && !feed.loading && items.length > 0 ? items.length : -1) : -1;
 
   const [ads, setAds] = useState<FeedAd[]>([]);
   useEffect(() => {
@@ -116,8 +121,9 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             </div>
 
             <Composer variant="inline" />
+            {mine.post ? <JustPosted key={mine.post.id} post={mine.post} onClose={mine.clear} /> : null}
             <BurstRail />
-            {user && tab === "foryou" ? <TodayCard /> : null}
+            {user && tab === "foryou" ? <FirstSteps /> : null}
 
             {fresh > 0 ? (
               <div className="sticky top-[110px] z-10 flex justify-center md:top-[113px]">
@@ -129,18 +135,19 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             ) : null}
 
             {list ? <PagedPosts id={`list:${list.id}`} load={(c) => getListFeed(list.id, c)} empty={{ title: "No posts yet", body: "When people on this list post, it shows up here." }} /> : <>
-            {feed.items.map((p, i) => (
+            {items.map((p, i) => (
               <Fragment key={p.id + (p.reposted_by?.handle ?? "")}>
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
                 {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
-                {i === 3 && tab === "foryou" && !user && !authLoading ? <TodayCard /> : null}
+                {tab === "foryou" && !authLoading && i === (user ? 2 : 3) ? <TodayCard /> : null}
                 {readAt(i) ? <ReadingCard r={readAt(i)!} /> : null}
                 {tab === "foryou" && i === 6 ? <div className="ab-card"><CipherCard /></div> : null}
                 {kAt(i) ? <KnowledgeCard k={kAt(i)!} /> : null}
                 <TransmissionCard post={p} />
               </Fragment>
             ))}
-            {sugAt >= 0 && sugAt === feed.items.length ? <BeingsCarousel beings={beings} /> : null}
+            {user && tab === "foryou" && feed.done && !feed.loading && items.length < 3 ? <TodayCard /> : null}
+            {sugAt >= 0 && sugAt === items.length ? <BeingsCarousel beings={beings} /> : null}
 
             {feed.loading && feed.items.length === 0 ? <FeedSkeleton /> : null}
             {feed.error && feed.items.length === 0 ? (
