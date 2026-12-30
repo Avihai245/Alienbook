@@ -28,7 +28,8 @@ export const lastAccount = {
   forget: () => { drop(ACCOUNT); drop(EMAIL); },
 };
 
-export type SetupDraft = { step: number; name: string; handle: string; bio: string; chosen: string[] };
+/** `own`: the username was typed by hand, so it does not follow the name. */
+export type SetupDraft = { step: number; name: string; handle: string; own: boolean; chosen: string[] };
 export const setupDraft = {
   get: (userId: string): Partial<SetupDraft> | null => read<Partial<SetupDraft>>(DRAFT + userId),
   save: (userId: string, d: SetupDraft) => write(DRAFT + userId, d),

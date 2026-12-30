@@ -5,7 +5,7 @@ import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3, Sparkles, Bell, BellRing, ListPlus } from "lucide-react";
+import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3, ScanFace, Sparkles, Bell, BellRing, ListPlus } from "lucide-react";
 import { BackHeader } from "@/features/thread/PostDetail";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -192,7 +192,8 @@ export function ProfileScreen({ handle }: { handle: string }) {
               <>
                 <Link href="/insights" className="flex h-10 items-center gap-1.5 rounded-full border border-ab-line2 px-3.5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]"><BarChart3 className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden /><span className="max-[420px]:sr-only">Insights</span></Link>
                 <ShareButton compact label="Share your profile" url={`${siteUrl()}/profile/${p.handle}`} text={shareLine(memberNo)} />
-                <button onClick={() => setDialog("edit")} className="h-10 rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]">Edit profile</button>
+                <Link href="/avatar" aria-label="Avatar studio" className="flex h-10 items-center gap-1.5 rounded-full bg-ab-accent px-3.5 text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover"><ScanFace className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden /><span className="max-[420px]:sr-only">Avatar</span></Link>
+                <button onClick={() => setDialog("edit")} className="h-10 whitespace-nowrap rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08] max-[420px]:px-3">Edit profile</button>
               </>
             ) : (
               <>

@@ -29,8 +29,8 @@ test("the last account is remembered without any secret, and can be forgotten", 
 });
 
 test("a half-finished setup belongs to one person", () => {
-  setupDraft.save("u1", { step: 4, name: "Nova", handle: "nova", bio: "", chosen: ["r1"] });
-  assert.equal(setupDraft.get("u1")?.step, 4);
+  setupDraft.save("u1", { step: 3, name: "Nova", handle: "nova", own: true, chosen: ["r1"] });
+  assert.equal(setupDraft.get("u1")?.step, 3);
   assert.equal(setupDraft.get("u2"), null);
   box.set("ab_setup_draft:u1", "not json");
   assert.equal(setupDraft.get("u1"), null);

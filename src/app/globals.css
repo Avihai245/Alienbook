@@ -39,6 +39,10 @@
 @keyframes ab-prog { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
 @keyframes ab-heart { 0% { transform: scale(.3) rotate(-12deg); opacity: 0 } 25% { transform: scale(1.15) rotate(-6deg); opacity: 1 } 45% { transform: scale(.95) rotate(-6deg) } 75% { transform: scale(1) rotate(-6deg); opacity: 1 } 100% { transform: translateY(-60px) scale(1.1) rotate(-6deg); opacity: 0 } }
 .ab-disc { animation: ab-disc 5s linear infinite; }
+/* the transformation stage: dust in the light, the scan while a photo is read, and the reveal */
+@keyframes ab-dust { 0% { opacity: 0; transform: translateY(0) } 20% { opacity: .8 } 100% { opacity: 0; transform: translate(14px, -220px) } }
+@keyframes ab-scan { 0%, 100% { top: 0 } 50% { top: 100% } }
+@keyframes ab-reveal { 0% { clip-path: inset(100% 0 0 0); filter: brightness(3) blur(10px) } 60% { filter: brightness(1.5) blur(2px) } 100% { clip-path: inset(0 0 0 0); filter: none } }
 @keyframes ab-disc { to { transform: rotate(360deg); } }
 .ab-marquee { padding-right: 2rem; animation: ab-marquee 9s linear 1s infinite; }
 @keyframes ab-marquee { 0%, 10% { transform: translateX(0); } 100% { transform: translateX(-100%); } }

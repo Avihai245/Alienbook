@@ -1,61 +1,58 @@
 "use client";
-// One picker for every place a being chooses their lineage (onboarding, edit profile). Grouped by family, with
-// search, so all 29 lineages stay easy to scan on a 390 px screen.
-import { useMemo, useState } from "react";
-import { Check, Search } from "lucide-react";
+// The one place to choose a being (sign-up and the avatar studio). Three rules keep it clear: the being you have chosen is
+// always shown large with its name and what it looks like; faces are grouped by appearance, not by lore; and the button
+// that confirms names the being it will save.
+import { useState } from "react";
+import { Check, HelpCircle } from "lucide-react";
+import { Stage } from "@/features/avatar/Stage";
 import { LineagePhoto } from "./LineagePhoto";
-import { SPECIES, SPECIES_FAMILIES, SPECIES_KEYS, type SpeciesFamily, type SpeciesKey } from "./species";
+import { SPECIES, type SpeciesKey } from "./species";
+import { LOOKS, LOOK_GROUPS, groupShowing } from "./looks";
 
-export function SpeciesPicker({ value, onChange, aura, compact = false }: {
+export function SpeciesPicker({ value, photoUrl, onChange, onHelp }: {
   value: SpeciesKey | null;
+  photoUrl?: string;
   onChange: (k: SpeciesKey) => void;
-  aura?: string;
-  /** Smaller cards for dialogs. */
-  compact?: boolean;
+  /** Opens the short quiz for people who are not sure. */
+  onHelp?: () => void;
 }) {
-  const [family, setFamily] = useState<"all" | SpeciesFamily>("all");
-  const [q, setQ] = useState("");
-  const list = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const pool = family === "all" ? SPECIES_KEYS : SPECIES_FAMILIES.find((f) => f.key === family)!.members;
-    return pool.filter((k) => !needle || SPECIES[k].name.toLowerCase().includes(needle) || SPECIES[k].description.toLowerCase().includes(needle));
-  }, [family, q]);
-
-  const chip = (on: boolean) => `shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors ${on ? "border-ab-accent bg-ab-accent/15 text-ab-text" : "border-ab-line2 text-ab-muted hover:text-ab-text"}`;
-
+  const [picked, setGroup] = useState<string | null>(null);
+  const group = picked ?? groupShowing(value); // follows the choice until someone opens a group themselves
+  const list = LOOK_GROUPS.find((g) => g.key === group)!.members;
+  const s = value ? SPECIES[value] : null;
   return (
     <div>
-      <label className="relative block">
-        <span className="sr-only">Search lineages</span>
-        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ab-muted" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 29 lineages — Reptilian, Anunnaki, Grey…"
-          className="h-11 w-full rounded-full border border-ab-line2 bg-transparent pl-9 pr-4 text-[15px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none" />
-      </label>
-      <div role="group" aria-label="Lineage families" className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-        <button type="button" aria-pressed={family === "all"} onClick={() => setFamily("all")} className={chip(family === "all")}>All</button>
-        {SPECIES_FAMILIES.map((f) => (
-          <button type="button" key={f.key} aria-pressed={family === f.key} onClick={() => setFamily(f.key)} className={chip(family === f.key)}>{f.name}</button>
+      <Stage species={value} className="aspect-[5/4] w-full sm:aspect-[16/10]" over={
+        <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/95 via-black/60 to-transparent p-4 pt-20">
+          <span className="min-w-0">
+            <span className="block text-[30px] font-black leading-9 tracking-[-0.02em] text-white">{s ? s.name : "Tap a face"}</span>
+            <span className="mt-0.5 block text-[14px] leading-5 text-white/85">{value ? LOOKS[value] : "You will see your being here, in its own world."}</span>
+          </span>
+          {photoUrl ? <img src={photoUrl} alt="Your photo" className="h-20 w-16 shrink-0 rounded-xl border-2 border-white/80 object-cover" /> : null}
+        </div>
+      }>
+        {value ? <span key={value} className="block h-full w-full animate-rise motion-reduce:animate-none"><LineagePhoto species={value} alt={s!.name} className="object-[50%_25%]" /></span> : <span aria-hidden className="flex h-full w-full items-center justify-center pb-16 text-[96px] font-black text-white/25">?</span>}
+      </Stage>
+      <div role="group" aria-label="Kinds of beings" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+        {LOOK_GROUPS.map((g) => (
+          <button type="button" key={g.key} aria-pressed={group === g.key} onClick={() => setGroup(g.key)}
+            className={`h-10 shrink-0 rounded-full px-4 text-[14px] font-bold transition-colors ${group === g.key ? "bg-ab-text text-ab-bg" : "border border-ab-line2 text-ab-muted hover:text-ab-text"}`}>{g.name}</button>
         ))}
       </div>
-      {list.length === 0 ? (
-        <p className="mt-6 text-center text-[14px] text-ab-muted">No lineage matches “{q}”. Not sure? Pick <button type="button" className="font-bold text-ab-ink underline" onClick={() => { setQ(""); setFamily("all"); onChange("starseed"); }}>Starseed</button>.</p>
-      ) : (
-        <div role="radiogroup" aria-label="Lineage" className={`mt-4 grid gap-2.5 ${compact ? "grid-cols-3 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}>
-          {list.map((k) => {
-            const s = SPECIES[k];
-            const on = value === k;
-            return (
-              <button type="button" role="radio" aria-checked={on} key={k} onClick={() => onChange(k)}
-                className={`group relative flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center transition-all ${on ? "border-ab-accent bg-ab-accent/10 shadow-[0_0_24px_rgba(211,248,43,0.18)]" : "border-ab-line hover:-translate-y-0.5 hover:border-ab-line2"}`}>
-                {on ? <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><Check className="h-3 w-3" strokeWidth={3} /></span> : null}
-                <span className={`block overflow-hidden rounded-full ring-2 ring-offset-2 ring-offset-ab-bg ${compact ? "h-14 w-14" : "h-20 w-20"}`} style={{ ["--tw-ring-color" as string]: on ? "var(--ab-accent)" : (aura ?? s.badgeColor) + "66" }}><LineagePhoto species={k} /></span>
-                <span className="text-[14px] font-bold leading-tight text-ab-text">{s.name}</span>
-                {!compact ? <span className="line-clamp-2 text-[12px] leading-4 text-ab-muted">{s.description}</span> : null}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div role="group" aria-label="Beings" className="mt-3 grid grid-cols-3 gap-2.5">
+        {list.map((k) => {
+          const on = value === k;
+          return (
+            <button type="button" aria-pressed={on} key={k} onClick={() => onChange(k)} title={LOOKS[k]}
+              className={`relative overflow-hidden rounded-2xl border-2 bg-ab-surf text-left transition-colors ${on ? "border-ab-accent" : "border-transparent hover:border-ab-line2"}`}>
+              <span className="block aspect-square w-full overflow-hidden"><LineagePhoto species={k} /></span>
+              <span className="flex min-h-[40px] items-center justify-center px-1 py-1.5 text-center text-[13px] font-bold leading-4 text-ab-text [overflow-wrap:anywhere]">{SPECIES[k].name}</span>
+              {on ? <span aria-hidden className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><Check className="h-4 w-4" strokeWidth={3} /></span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {onHelp ? <button type="button" onClick={onHelp} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><HelpCircle className="h-4 w-4" />Not sure? Answer 5 quick questions</button> : null}
     </div>
   );
 }

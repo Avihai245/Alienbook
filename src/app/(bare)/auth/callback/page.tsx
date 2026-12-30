@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { getMyProfile } from "@/lib/api";
 import { safeNext } from "@/features/auth/AuthScreen";
+import { lookAroundHref } from "@/features/auth/OnboardingGate";
+import { setupLater } from "@/lib/setup-gate";
 import { env } from "@/lib/env";
 import { readLock } from "@/lib/waitlist-lock";
 import { NOT_IN_YET } from "@/features/waitlist/visit";
@@ -40,7 +42,7 @@ function Callback() {
       }
       if (!data.session) { setErr(EXPIRED); return; }
       const me = await getMyProfile().catch(() => null);
-      router.replace(me && !me.onboarding_complete ? `/onboarding?next=${encodeURIComponent(next)}` : next);
+      router.replace(!me || me.onboarding_complete ? next : setupLater.chosen(me.id) ? lookAroundHref(next) : `/onboarding?next=${encodeURIComponent(next)}`);
     })().catch(() => setErr("Couldn't reach Alienbook. Check your connection and open the link again."));
   }, [params, router]);
   const signIn = `/auth?next=${encodeURIComponent(safeNext(params.get("next")))}`;

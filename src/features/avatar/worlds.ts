@@ -1,0 +1,35 @@
+// The world each being is shown in: its place in plain words and the light of that place [key light, rim light].
+// The same worlds the photo transformation films in (supabase/functions/species-portrait/worlds.ts).
+import type { SpeciesKey } from "@/features/species/species";
+
+export const WORLDS: Record<SpeciesKey, { place: string; key: string; rim: string }> = {
+  pleiadian: { place: "A crystal observatory under blue stars", key: "#7fb4ff", rim: "#f3eaff" },
+  sirian: { place: "A flooded temple lit by one bright star", key: "#2fb8e6", rim: "#dff6ff" },
+  arcturian: { place: "The healing chamber of a great ship", key: "#8a5cff", rim: "#4cc3ff" },
+  lyran: { place: "A desert citadel at golden hour", key: "#ffb045", rim: "#ffe2a8" },
+  reptilian: { place: "A basalt hall with molten light", key: "#ff8a2b", rim: "#6bd66f" },
+  andromedan: { place: "A glass bridge facing a galaxy", key: "#b9a5ff", rim: "#e9ecff" },
+  orion: { place: "A war room under a giant star map", key: "#ff4b33", rim: "#e4efff" },
+  mantis: { place: "A chamber of giant living leaves", key: "#69c95a", rim: "#d8ffb0" },
+  human: { place: "A mountain observatory at sunrise", key: "#ffc35a", rim: "#6fa6ff" },
+  grey: { place: "Inside the craft, in cold mist", key: "#a9bccb", rim: "#ffffff" },
+  nordic: { place: "A glass hall under the aurora", key: "#5fe0b0", rim: "#bfe4ff" },
+  tall_white: { place: "A silent white marble corridor", key: "#d9d2f2", rim: "#ffffff" },
+  yahyel: { place: "A landing platform above the clouds", key: "#ffb99a", rim: "#cbb8ff" },
+  essassani: { place: "A garden city of floating lights", key: "#ff8fb5", rim: "#ffd08a" },
+  hybrid: { place: "A rainy rooftop under a craft", key: "#2fd0c0", rim: "#ff9a5c" },
+  blue_avian: { place: "A temple above the clouds", key: "#3f6dff", rim: "#fff3d0" },
+  felinoid: { place: "A moonlit jungle ruin", key: "#35b98a", rim: "#dfe9ff" },
+  draconian: { place: "A volcanic throne hall", key: "#ff3b1f", rim: "#ffa04d" },
+  insectoid: { place: "The glowing heart of a hive city", key: "#ffab2e", rim: "#ffe0a0" },
+  aquatic: { place: "An underwater palace", key: "#1fc7d4", rim: "#a5fff1" },
+  time_traveler: { place: "A workshop of giant clocks", key: "#29d3c2", rim: "#ffc27a" },
+  interdimensional: { place: "The threshold between two worlds", key: "#8c4dff", rim: "#ff8cf0" },
+  anunnaki: { place: "The great hall of a ziggurat", key: "#ffc247", rim: "#4a6dff" },
+  hathor: { place: "A temple of columns in honey light", key: "#ffbe63", rim: "#ffeccb" },
+  venusian: { place: "A palace above golden clouds", key: "#ff9fae", rim: "#ffe3b8" },
+  agarthan: { place: "A crystal cavern inside the Earth", key: "#22c79a", rim: "#d9ffd0" },
+  lemurian: { place: "A warm lagoon forest at sunrise", key: "#3fd6b8", rim: "#ffdf9a" },
+  atlantean: { place: "A hall of humming crystal", key: "#27c4e8", rim: "#b7f4ff" },
+  starseed: { place: "A mirror of stars under the Milky Way", key: "#6b7dff", rim: "#ffd3a3" },
+};

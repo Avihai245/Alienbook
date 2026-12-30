@@ -1,0 +1,68 @@
+// The world each lineage is filmed in when a photo is transformed: what they wear, and the set with its own light.
+// [wardrobe, set and light]. One entry for every lineage in LOOKS (checked by tests/unit/portraitPrompt.test.ts).
+export const WORLDS: Record<string, [string, string]> = {
+  pleiadian: ["a flowing high-collared robe of woven pearl fibre with fine silver seams", "a crystal observatory open to a blue star cluster, cool sapphire starlight from behind and soft pearl light on the face"],
+  sirian: ["a layered temple coat of wet-look indigo fabric with a silver wave-engraved collar", "a flooded stone temple at night, moving water caustics on the walls, cold blue-white light from one bright star"],
+  arcturian: ["a minimal seamless violet uniform with a raised collar and thin glowing geometric seams", "the healing chamber of a vast ship, curved white walls, violet and electric-blue light in clean arcs"],
+  lyran: ["battle-worn bronze and leather armour with a heavy sand-coloured cloak", "a high desert citadel at golden hour, warm low sun behind the mane, dust in the air"],
+  reptilian: ["segmented dark bronze armour over heavy black cloth, a high carved collar, worn metal edges", "a deep basalt hall with slow molten light in the cracks, amber glow from below and a cold green rim light, steam in the air"],
+  andromedan: ["a long silver-grey mantle with a fine galaxy-like weave and a tall collar", "a silent glass bridge facing a spiral galaxy, lavender and silver light, tiny drifting particles"],
+  orion: ["an angular black and copper officer's coat with a three-star clasp", "a war room under a giant star map, hard red side light and a cold white key light"],
+  mantis: ["a ceremonial layered robe of deep green silk with carved jade fastenings", "a living chamber of giant translucent leaves, green light filtering through, fine moisture in the air"],
+  human: ["a modern dark explorer's suit with subtle gold light lines and a high collar", "a mountain observatory at first light, warm golden sunrise behind and deep blue sky"],
+  grey: ["a fitted matte graphite suit with a high collar and barely visible seams", "the interior of a craft, a single hard white light from above, cold mist, dark metal curves"],
+  nordic: ["a white and ice-blue high-collared coat with brushed silver details", "a glass hall in the polar night, green aurora light through the roof and cool blue fill"],
+  tall_white: ["long ivory ceremonial robes with a tall structured collar and pale silver thread", "a monumental white marble corridor, very soft overhead light, faint lilac shadows"],
+  yahyel: ["a simple elegant dove-grey jacket with pearl-like panels", "a landing platform above the clouds at dawn, peach and soft violet light"],
+  essassani: ["a playful layered travelling coat in rose and cream with small luminous buttons", "a garden city of floating lights at dusk, pink and warm amber glow"],
+  hybrid: ["a tailored black jacket with an iridescent lining and a high collar", "a rain-wet rooftop at night, half lit by city light and half by the teal beam of a craft above"],
+  blue_avian: ["a long indigo mantle with gold-embroidered edges and a wide collar", "a cloud temple high above the world, clean white sunbeams through deep blue air"],
+  felinoid: ["sleek dark emerald travelling leathers with gold clasps", "a moonlit jungle ruin, silver moonlight and small green reflections in the eyes"],
+  draconian: ["massive blackened royal armour with crimson cloth and a horned mantle", "a volcanic throne hall, red-orange firelight from behind, embers and heavy smoke"],
+  insectoid: ["a layered resin-like harness and amber silk wraps shaped to the shell", "the heart of a hive city, honeycomb walls glowing amber from inside, warm backlight"],
+  aquatic: ["a wet-look deep teal suit with mother-of-pearl shoulder plates", "an underwater palace behind glass, turquoise light rays from above, drifting plankton lights"],
+  time_traveler: ["a weathered long coat with brass instruments, straps and a high collar", "a workshop of giant slow clock wheels, teal chronal light on one side and warm lamp light on the other"],
+  interdimensional: ["a robe whose folds turn into prismatic light at the hem, solid at the shoulders", "a threshold between two worlds, violet and indigo light bending through a fractured glass portal"],
+  anunnaki: ["royal robes in deep lapis and gold with heavy engraved Mesopotamian metalwork", "a monumental ziggurat hall, oil-lamp gold light, lapis shadows, dust in a sunbeam"],
+  hathor: ["a pleated linen and gold ceremonial robe, closed up to the neck, with a wide jewelled collar covering the shoulders", "an ancient temple of tall columns, warm honey sunlight, visible sound ripples in the incense smoke"],
+  venusian: ["an elegant long rose-gold coat with fine jewelled embroidery", "a palace terrace above golden clouds, rose and champagne light, very soft shadows"],
+  agarthan: ["a dark teal cloak with raw crystal clasps and worn leather straps", "a giant crystal cavern under the earth, jade light from the crystals and a distant inner sun"],
+  lemurian: ["layered sea-green natural cloth with woven shells and a flower-trimmed collar", "a warm lagoon forest at sunrise, turquoise reflections and golden haze"],
+  atlantean: ["a fitted navy and aquamarine priest-scientist coat with crystal inlays", "a hall of humming crystal columns and water channels, aquamarine light pulsing through the floor"],
+  starseed: ["a deep midnight-blue hooded coat with the hood down and faint constellations in the fabric", "an open salt flat under the Milky Way, stars mirrored in the ground, soft starlight and a warm horizon"],
+};
+// Replaces the usual description when a photo is transformed. Animal-like beings get their full anatomy spelled out, otherwise the
+// result is a painted human face; the ones that look human get a face of their own, because the usual text keeps the person's.
+export const FACES: Record<string, string> = {
+  reptilian: "a Reptilian: a true saurian head with a short broad muzzle, slit nostrils, a wide lipless mouth, heavy bony brow ridges and overlapping green-bronze scales of different sizes, vertical golden slit-pupil eyes with a second eyelid, and rows of low horn spines running back over the skull in place of hair",
+  draconian: "a Draconian: a true dragon head on an upright body, a strong armoured muzzle, dark crimson plates and scales, swept-back horns growing from the skull, burning yellow slit eyes and fine smoke at the nostrils",
+  lyran: "a Lyran: a true lion head on an upright body, a broad feline muzzle and nose, whiskers, round furred ears, dense golden fur, a heavy real mane and amber eyes",
+  felinoid: "a Felinoid: a true cat head on an upright body, a small feline muzzle, long whiskers, tall pointed ears, sleek short patterned fur and emerald slit-pupil eyes",
+  blue_avian: "a Blue Avian: a true bird head on an upright body, layered royal-blue feathers in place of skin and hair, a small curved beak, deep indigo eyes and a raised feather crest",
+  mantis: "a Mantis being: a true insect head, triangular, of green chitin plates, two huge faceted compound eyes, long fine antennae and small folded mouthparts, on a tall thin upright body",
+  insectoid: "an Insectoid: a true insect head of glossy amber exoskeleton plates, large faceted eyes, fine mandibles and antennae, on an armoured upright body",
+  aquatic: "an Aquatic being, noble and adult: a smooth hairless elongated head with a tall swept-back dorsal crest, a flat face with no human nose, only two fine nostril slits, a small thin mouth, large slanted black eyes with a turquoise glint set wide apart, long fin-like ears, sea-blue wet skin patterned like a reef ray with bioluminescent freckles and open gills at the neck",
+  sirian: "a Sirian: a smooth elongated head with soft skin fins in place of hair, a low flat nose, blue-teal skin that ripples like water, very large deep ocean eyes and gill lines along the neck",
+  human: "an awakened human of a future age, played by a completely different individual: a long narrow head with a very high forehead, a slim pointed chin, a thin straight nose, wide-set upturned eyes with starlit golden irises, very light thin eyebrows, high cheekbones, smooth golden-lit skin with fine light codes glowing under it, and a close-cropped silver-white head of hair",
+  starseed: "a Starseed: a smooth hairless head, tall and tapering to a small chin, skin of deep night-blue in which real constellations and nebula light move, no eyebrows, almost no nose, a small thin mouth and very large upswept eyes with no whites, filled with glowing stars",
+  hybrid: "a human-alien hybrid: a longer hairless skull, enlarged slanted luminous eyes, a very small nose and mouth, smooth iridescent grey-pearl skin and cosmic light in the iris",
+  time_traveler: "a Time Traveler: an ageless human-like being with an angular, long face, skin marked with living clockwork and timeline glyphs, one eye a glowing teal chronometer, the other pale silver, and long swept-back white hair streaked with light",
+  pleiadian: "a luminous Pleiadian: a long, fine-boned face that is not human, very large slanted almond eyes full of blue starlight, a high smooth brow without eyebrows, a small narrow nose, pale opalescent skin glowing from within and long hair made of strands of light",
+  nordic: "a Nordic star being that is not human: a very long narrow face, a tall smooth forehead without eyebrows, razor-high cheekbones, a very fine narrow nose, a small pale mouth, huge upswept sapphire eyes about twice human size, luminous porcelain skin with a pearl sheen, long pointed ears and very long straight platinum hair",
+  venusian: "a Venusian: a heart-shaped face that is not human, large starlit rose-gold eyes, no eyebrows, a tiny nose, radiant rose skin with a fine golden shimmer, smooth hair like spun copper and a delicate jewelled circlet",
+  anunnaki: "an Anunnaki elder: a giant with an elongated skull and a massive brow, burning golden eyes without whites, a long straight nose, dark bronze metallic skin, a long squared beard in tight formal braids with gold rings and an ornate golden horned crown with Mesopotamian motifs",
+  hathor: "a Hathor, a tall being with the same gender presentation as the person in the photo: a broad triangular humanoid face that is not human and not an animal, no muzzle, wide cheekbones and a small chin, large soft cow-like ears set low, very wide-set deep dark eyes, a wide flat nose, warm golden skin with short velvet fuzz and heavy straight dark hair in formal locks, no horns",
+  orion: "an Orion warrior: a narrow angular face with sharp bone ridges over the brow and cheeks, copper-red leathery skin, glowing pale eyes without pupils, star-belt markings pressed into the forehead and a crest of black quills instead of hair",
+  andromedan: "an Andromedan: a very tall narrow head, silver-lavender skin in which faint galaxies shimmer, large luminous silver eyes, no hair and no eyebrows, a barely raised nose and a thin calm mouth",
+  agarthan: "an Agarthan of inner Earth: a wide heavy face carved like rock, a jutting stone brow without eyebrows, a broad flat nose, a wide straight mouth, teal mineral skin with visible facets and veins of ore, clusters of real glowing crystal growing from the cheekbones, jaw and brow, a third eye of crystal, small deep-set eyes of solid jade light and a mane of dark crystal shards",
+  lemurian: "a Lemurian that is not human, adult and serene: a broad smooth face with wide cheekbones, sea-green skin with a fine leaf-like pattern and visible pores, wide-set almond turquoise eyes, no eyebrows, a low flat nose, a calm full mouth, large fin-edged ears and long green hair woven with living tropical flowers",
+  atlantean: "an Atlantean priest-scientist that is not human: a very long sculpted head with a tall swept-back skull, deep-blue skin, glowing crystal lines running like circuits over the skull and cheeks, no hair and no eyebrows, a flat narrow nose ridge that runs into the forehead, a small still mouth, very large slanted eyes of solid aquamarine light and an aquamarine diadem",
+  yahyel: "a Yahyel, between human and Grey: a high rounded hairless head, soft grey-lavender skin, large dark violet eyes, a very small nose and a small gentle mouth",
+  essassani: "an Essassani: a small delicate triangular face, pale pink-white skin, very large dark expressive eyes, a tiny nose, a playful small mouth and fine white hair",
+  tall_white: "a Tall White: a very long narrow face and neck, chalk-white almost translucent skin with faint veins, large wraparound pale lilac eyes, a tiny nose, a thin mouth and sparse fine white hair",
+  interdimensional: "an Interdimensional being: a tall narrow head of translucent violet-indigo crystal-like skin with fractal light moving inside it, a smooth face with no eyebrows, no nose bridge and only a faint thin mouth, three pairs of fine light ridges sweeping back over the skull, and two very large slanted eyes like open portals of white light, the edges of the head dissolving into light",
+};
+
+// Lineages whose face is close enough to a human one that the person still showed through in our test characters. For these the
+// photo gives the build and the age only, never the face.
+export const NEW_FACE = new Set(["human", "nordic", "aquatic", "interdimensional", "agarthan", "starseed", "atlantean", "lemurian", "hathor"]);

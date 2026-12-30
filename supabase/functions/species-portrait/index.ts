@@ -8,6 +8,7 @@
 // current portrait (from our own storage only) into a preset scene.
 // Secrets: OPENAI_API_KEY (required), OPENAI_IMAGE_MODEL (optional, default gpt-image-2.5-sunburst), ALLOWED_ORIGINS.
 import { FORMATS, KITS, VIBES } from "./kits.ts";
+import { FACES, NEW_FACE, WORLDS } from "./worlds.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -67,19 +68,23 @@ function sniff(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null 
   return null;
 }
 
-// Two images go to the model: [1] the being's own photo, [2] Alienbook's reference portrait of the lineage.
-// The result is the creature of image 2, wearing the face of image 1.
+// The transformation. Image 1 is the being's own photo, image 2 our reference portrait of the lineage. The result is a full
+// character that looks like it was filmed, built on the person's proportions, but no longer recognisable as them: people use
+// it so that their real face stays private.
 function promptFor(species: string, aura: string, hasRef: boolean) {
+  const [wardrobe, set] = WORLDS[species];
   return [
-    hasRef
-      ? `Image 1 is a photo of a person. Image 2 is the reference portrait of ${LOOKS[species]}. Create a new portrait of that same kind of being as in image 2: the same species anatomy, skin, scales, fur or feathers, eye type, materials, wardrobe style, lighting, background and photographic quality as image 2.`
-      : `Create a portrait of ${LOOKS[species]}.`,
-    `This being must have the face of the person in image 1: their bone structure, face shape, eye spacing and eye shape, brow, nose and mouth proportions, jawline, expression, age and gender presentation, and their hairstyle translated into the being's own hair, mane, crest or head shape, so that anyone who knows the person recognises them in the creature.`,
-    "It is a complete transformation into the species, never a human wearing make-up, paint, a mask or a costume: the head shape, skin and features are truly those of the being, built over the person's facial structure.",
-    "Photorealistic to the level of a high-end film creature portrait: lifelike three-dimensional form, real skin, scale, fur or feather micro-detail, subsurface light, moist reflective eyes with catchlights, 85mm lens, shallow depth of field, cinematic key and rim light.",
-    `Head and shoulders, centred, looking at the camera, deep-space background with soft stars and a faint ${aura} glow behind the shoulders.`,
-    "Not an illustration, not a cartoon, not flat digital art, no plastic skin. No text, no logos, no watermark.",
-  ].join(" ");
+    `Image 1 is a photo of a person. Transform this person completely into ${FACES[species] ?? LOOKS[species]}, and show the whole character.`,
+    hasRef ? "Image 2 is the reference for this kind of being: match its anatomy, skin, scales, fur or feathers, eye type and materials." : "",
+    NEW_FACE.has(species)
+      ? "Use the photo only for the build, the apparent age and the gender presentation. Do not use the face in it at all: this is a different individual with a different head shape, jaw, chin, eye shape and spacing, nose, lips and cheeks. Do not repeat the person's smile, look or head tilt; the mouth is closed and calm."
+      : "Let the person echo only faintly, as proportion and presence: how wide or long the head is, the spacing and tilt of the eyes, the build, the apparent age and gender presentation, the angle and mood of the expression.",
+    "Everything else is new. Someone who knows this person must not recognise them: replace the brow, nose, mouth, cheeks, ears, eyes and skin with the being's own anatomy, and remove the person's hairline, hairstyle, eyebrows, moustache and beard completely. Carry over no birthmarks, scars, tattoos, jewellery, glasses, clothes, logos, readable text or background. It is a true being, never a human in make-up, face paint, a mask or a costume.",
+    `One single character, standing, three-quarter view, from the top of the head to the middle of the thighs, fully clothed in ${wardrobe}. The head is upright, horizontally centred, about one quarter of the height of the frame, with a little space above it, looking at the camera; hands visible and anatomically consistent.`,
+    "It must look real: a living creature photographed on a film set, believable weight and volume, real skin, scale, fur or feather micro-detail with pores and small imperfections, subsurface light, moist eyes with catchlights, real fabric and metal, 50mm lens.",
+    `The place is real too: ${set}. This light falls on the skin and clothes and shapes the whole body, with a strong rim light; the background is slightly out of focus. A faint ${aura} accent in the haze.`,
+    "Not an illustration, not a cartoon, not a game render, no plastic skin. No text, no logos, no watermark, no frame.",
+  ].filter(Boolean).join(" ");
 }
 
 // Scenes: the being's own lineage portrait placed into a moment worth posting. Server-side so prompts can't be injected.
@@ -191,7 +196,7 @@ Deno.serve(async (req) => {
         body.append("prompt", kind === "scene" ? scenePrompt(species, scene, aura, vibe) : promptFor(species, aura, !!ref));
         body.append("image[]", new Blob([bytes], { type: mime }), `photo.${mime.split("/")[1]}`);
         if (ref) body.append("image[]", new Blob([ref], { type: "image/jpeg" }), "lineage.jpg");
-        body.append("size", kind === "scene" ? FORMATS[format].size : "1024x1024");
+        body.append("size", kind === "scene" ? FORMATS[format].size : "1024x1536");
         body.append("quality", "high");
         if (fidelity && kind === "scene") body.append("input_fidelity", "high");
         body.append("output_format", "jpeg");

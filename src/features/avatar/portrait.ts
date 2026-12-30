@@ -29,7 +29,8 @@ const MESSAGES: Record<string, string> = {
 
 /** Resize to fit 1536 px and re-encode as JPEG (also strips EXIF/location data). */
 export async function preparePhoto(file: File): Promise<Blob> {
-  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) throw fail("Choose a JPEG, PNG or WebP photo.");
+  // Some phones send no type at all; the decode below still refuses anything that is not a picture.
+  if (file.type && !/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) throw fail("Choose a JPEG, PNG or WebP photo.");
   if (file.size > 25 * 1024 * 1024) throw fail("Photos must be under 25 MB.");
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) throw fail("That photo couldn't be read. Try a JPEG or PNG.");

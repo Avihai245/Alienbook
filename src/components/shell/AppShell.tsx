@@ -4,7 +4,7 @@ import { CreationDock } from "@/features/avatar/CreationDock";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, BadgeCheck, LifeBuoy, WifiOff, Timer, List, type LucideIcon } from "lucide-react";
+import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, BadgeCheck, LifeBuoy, WifiOff, Timer, List, ScanFace, type LucideIcon } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
@@ -35,8 +35,8 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // The desktop rail must fit the screen without a hidden scroll area (1440×900, 1280×720 …). Frequently used
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
-const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/communities", "/learn", "/atlas", "/sound", "/games", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/ali", "/membership", "/profile", "/bookmarks"];
+const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/communities", "/learn", "/avatar", "/sound", "/games", "/more", "/admin"]);
+const RAIL_BY_PRIORITY = ["/ali", "/atlas", "/membership", "/profile", "/bookmarks"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n; 8 and 9 occur only for guests, who also have the 64 px
 // join bar at the bottom. Static strings so Tailwind generates them.
@@ -63,6 +63,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
   return [
     { href: `/profile/${handle}`, label: "Profile", icon: User },
     { href: `/profile/${handle}?edit=1`, label: "Edit profile", icon: PenLine },
+    { href: "/avatar", label: "Avatar studio", icon: ScanFace },
     { href: "/bookmarks", label: "Saved", icon: Bookmark },
     { href: "/lists", label: "Lists", icon: List },
     { href: "/stories/archive", label: "Your bursts", icon: Timer },
@@ -108,7 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
-  const hideFab = ["/messages", "/beams", "/create", "/studio"].some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const hideFab = ["/messages", "/beams", "/create", "/studio", "/avatar"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Reading surfaces have their own "Discuss" actions; the floating Create button would sit on the text (mobile).
   const readingPage = ["/wire", "/atlas", "/learn", "/channels", "/post", "/explore", "/ali", "/messages"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. Where the right rail shows (from lg)
@@ -213,10 +214,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <button onClick={() => setDrawer(false)} aria-label="Close menu" className="flex h-11 w-11 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><X className="h-5 w-5" strokeWidth={2} /></button>
                 </div>
                 {profile ? <div className="px-5 pb-2"><p className="truncate text-[17px] font-bold text-ab-text">{profile.display_name}</p><p className="truncate text-[15px] text-ab-muted">@{profile.handle}</p><CreditsBadge className="mt-2" /></div> : null}
-                {/* Sound and Games first, as tiles: the parts of Alienbook people come back to every day. */}
+                {/* The avatar studio, Sound and Games first, as tiles: the parts of Alienbook that are only ours. */}
                 <nav aria-label={NAV_GROUP_LABEL.practice} className="grid grid-cols-2 gap-2 px-4 pb-3 pt-2">
                   {nav.filter((n) => n.group === "practice").map((n) => (
-                    <Link key={n.to} href={n.to} aria-current={isActive(pathname, n) ? "page" : undefined} className="flex flex-col rounded-xl bg-[#d3f82b] p-3 text-black transition-colors hover:text-black active:bg-[#c2e620]">
+                    <Link key={n.to} href={n.to} aria-current={isActive(pathname, n) ? "page" : undefined} className="flex flex-col rounded-xl bg-[#d3f82b] p-3 text-black transition-colors first:col-span-2 hover:text-black active:bg-[#c2e620]">
                       <NavIcon item={n} active={false} size={26} /><span className="mt-3 text-[17px] font-bold leading-5">{n.label}</span><span className="mt-0.5 text-[13px] leading-[17px]">{n.say}</span>
                     </Link>
                   ))}

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { Camera, X, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -81,7 +82,11 @@ export function EditProfileDialog({ profile, onClose, onSaved }: { profile: Prof
           <button onClick={() => avRef.current?.click()} aria-label="Change profile picture" className="absolute inset-0 flex items-center justify-center bg-black/40 text-white">{busy === "avatar" ? "…" : <Camera className="h-5 w-5" />}</button>
           <input ref={avRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => upload(e.target.files?.[0], "avatar")} />
         </div>
-        {avatar ? <button onClick={() => setAvatar(null)} className="mt-1 text-[13px] text-ab-ink">Remove photo</button> : null}
+        <div className="mt-1 flex flex-wrap items-center gap-x-4">
+          <button onClick={() => avRef.current?.click()} className="h-11 text-[14px] font-bold text-ab-ink hover:underline">Upload a photo</button>
+          <Link href="/avatar" className="flex h-11 items-center text-[14px] font-bold text-ab-ink hover:underline">Avatar studio</Link>
+          {avatar ? <button onClick={() => setAvatar(null)} className="h-11 text-[14px] text-ab-muted hover:underline">Remove photo</button> : null}
+        </div>
         <div className="mt-4 space-y-4 pb-4">
           <Labeled label="Name" count={name.length} max={50}><input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} className={field} /></Labeled>
           <Labeled label="Username"><input value={handle} maxLength={20} onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} className={field} /></Labeled>

@@ -5,7 +5,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff, CircleAlert, Mail, BrainCircuit } from "lucide-react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
 import { supabase } from "@/lib/supabase/client";
-import { isHandleAvailable } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 import { ageOn, MIN_AGE } from "./age";
 import { useTheme } from "./theme";
@@ -15,6 +14,9 @@ import { AuthHorizon, Telemetry } from "./AuthHorizon";
 import { env } from "@/lib/env";
 import { NeuroSignIn } from "@/features/neuro/NeuroSignIn";
 import { canUseDirectGoogle, startGoogleSignIn } from "./google";
+import { placeholderUsername } from "./names";
+import { lookAroundHref } from "./OnboardingGate";
+import { setupLater } from "@/lib/setup-gate";
 import { peekInvite, rememberInvite } from "./links";
 import { lastAccount, type LastAccount } from "./remember";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
@@ -61,8 +63,6 @@ export function AuthScreen() {
   const { user, profile, loading } = useAuth();
   useTheme(); // applies the saved theme; the switch itself lives inside the app
   const [mode, setMode] = useState<"login" | "signup" | "reset">(params.get("mode") === "signup" ? "signup" : "login");
-  const [fullName, setFullName] = useState("");
-  const [handle, setHandle] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -83,7 +83,8 @@ export function AuthScreen() {
   }, []);
   useEffect(() => {
     if (loading || !user) return;
-    if (profile && !profile.onboarding_complete) router.replace("/onboarding?next=" + encodeURIComponent(next));
+    if (profile && !profile.onboarding_complete && setupLater.chosen(user.id)) router.replace(lookAroundHref(next));
+    else if (profile && !profile.onboarding_complete) router.replace("/onboarding?next=" + encodeURIComponent(next));
     else if (profile) router.replace(next);
   }, [user, profile, loading, next, router]);
 
@@ -104,22 +105,18 @@ export function AuthScreen() {
     }
     if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Enter a valid email address.");
     if (mode === "signup") {
-      const h = handle.toLowerCase();
-      if (fullName.trim().length < 1) return setError("Tell us your name (it can be your being's name).");
-      if (!/^[a-z0-9_]{3,20}$/.test(h)) return setError("Usernames are 3–20 characters: letters, numbers and _.");
       if (password.length < 8) return setError("Use at least 8 characters for your password.");
       const age = ageOn(birth);
       if (age === null) return setError("Enter your date of birth.");
       if (age < MIN_AGE) return setError(`Alienbook is for people ${MIN_AGE} and older. We can’t create an account for you yet.`);
       if (!agree) return setError("Please accept the Terms, Privacy Policy and Community Guidelines.");
       setBusy(true);
-      try { if (!(await isHandleAvailable(h))) { setBusy(false); return setError(`@${h} is taken. Try another.`); } } catch { /* the database also enforces uniqueness */ }
-      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: h, display_name: fullName.trim(), birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString(), ...(inviteRef || peekInvite() ? { ref: inviteRef || peekInvite() } : {}) }, emailRedirectTo: redirectTo } });
+      // The name is chosen next, with help. Until then the account has a neutral one, so the email address never shows in it.
+      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: placeholderUsername(), birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString(), ...(inviteRef || peekInvite() ? { ref: inviteRef || peekInvite() } : {}) }, emailRedirectTo: redirectTo } });
       setBusy(false);
       if (error) return setError(locked && /database error saving new user|waitlist/i.test(error.message) ? NOT_IN_YET : friendly(error.message));
       try { localStorage.setItem("alienbook_last_email", email.trim()); } catch { /* ignore */ }
       if (!data.session) { setSent(email.trim()); return; }
-      toast("Welcome to Alienbook");
       return;
     }
     setBusy(true);
@@ -169,7 +166,7 @@ export function AuthScreen() {
   };
 
   const heading = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
-  const sub = mode === "signup" && locked ? "For people who were let in from the waitlist. Use the same email." : mode === "signup" ? "Free. The Wire, the Record and Learn, every story with its sources." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to today's Wire and your reading.";
+  const sub = mode === "signup" && locked ? "For people who were let in from the waitlist. Use the same email." : mode === "signup" ? "Free, and quick. Ali helps you choose a name and a character next." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to your feed and your messages.";
 
   return (
     <>
@@ -179,8 +176,8 @@ export function AuthScreen() {
         <div className="flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-[400px]">
           <Link href="/feed" className="flex justify-center lg:hidden" aria-label="Alienbook home"><AlienbookWordmark size={52} /></Link>
-          <p className="mt-5 text-center text-[15px] font-semibold leading-6 text-ab-text lg:hidden">Tomorrow arrives as evidence. <span className="text-ab-ink">We keep the record.</span></p>
-          <div className="mt-4 lg:hidden"><Telemetry compact /></div>
+          <p className="mt-5 text-center text-[15px] font-semibold leading-6 text-ab-text lg:hidden">Share your life <span className="whitespace-nowrap text-ab-ink">with the universe.</span></p>
+          {mode === "signup" ? null : <div className="mt-4 lg:hidden"><Telemetry compact /></div>}
           <h1 className="mt-8 text-center text-[40px] font-extrabold leading-[48px] tracking-[-0.03em] text-ab-text lg:text-left">{sent ? "Check your email" : heading}</h1>
           <p className="mt-2 text-center text-[15px] leading-6 text-ab-muted lg:text-left">{sent ? `We sent a link to ${sent}. Open it to continue.` : sub}</p>
           {sent ? (
@@ -203,20 +200,6 @@ export function AuthScreen() {
                 </div>
               ) : null}
               <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
-                {mode === "signup" ? (
-                  <div className="space-y-4">
-                    <input aria-label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value.slice(0, 50))} autoComplete="name" placeholder="Full name" className={inputCls} />
-                    <div>
-                      <input aria-label="Username" value={handle} onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20))} autoComplete="username" placeholder="Username" className={inputCls} />
-                      <p className="mt-1 text-[13px] text-ab-muted">alienbook.io/profile/{handle.toLowerCase() || "you"}</p>
-                    </div>
-                    <div>
-                      <label htmlFor="birth" className="mb-1 block text-[13px] font-semibold text-ab-text">Date of birth</label>
-                      <input id="birth" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" max={new Date().toISOString().slice(0, 10)} className={inputCls} />
-                      <p className="mt-1 text-[13px] text-ab-muted">You must be {MIN_AGE} or older. We keep only your birth year, never show it.</p>
-                    </div>
-                  </div>
-                ) : null}
                 <input type="email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="Email" className={inputCls} />
                 {mode !== "reset" ? (
                   <div className="relative">
@@ -227,6 +210,11 @@ export function AuthScreen() {
                 {mode === "signup" ? (
                   <>
                     <p className="-mt-2 text-[13px] text-ab-muted">At least 8 characters.</p>
+                    <div>
+                      <label htmlFor="birth" className="mb-1 block text-[13px] font-semibold text-ab-text">Date of birth</label>
+                      <input id="birth" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" max={new Date().toISOString().slice(0, 10)} className={inputCls} />
+                      <p className="mt-1 text-[13px] text-ab-muted">You must be {MIN_AGE} or older. We keep only your birth year, never show it.</p>
+                    </div>
                     <label className="flex items-start gap-2 text-[13px] leading-5 text-ab-muted">
                       <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--ab-accent)]" />
                       <span>I agree to the <Link href="/legal/terms" className="text-ab-ink hover:underline">Terms</Link>, <Link href="/legal/privacy" className="text-ab-ink hover:underline">Privacy Policy</Link> and <Link href="/legal/community-guidelines" className="text-ab-ink hover:underline">Community Guidelines</Link>.</span>

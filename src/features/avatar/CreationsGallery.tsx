@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase/client";
 import { SPECIES, type SpeciesKey } from "@/features/species/species";
 import { KITS } from "./kits";
 import { portraitJobs } from "./portrait";
+import { savePictureFrom } from "./picture";
 
 type Made = { id: string; kind: string; scene: string | null; image_url: string; species: SpeciesKey; created_at: string };
 const label = (m: Made) => { const x = m.scene?.match(/^([a-z]+)\.([0-2])$/); const k = x ? KITS.find((y) => y.id === x[1]) : null; return k && x ? `${k.name} · ${k.shots[Number(x[2])][0]}` : m.kind === "portrait" ? `${SPECIES[m.species]?.name ?? ""} portrait` : "Scene"; };
@@ -31,7 +32,7 @@ export function CreationsGallery() {
   const one = picked.length === 1 ? items?.find((m) => m.image_url === picked[0]) : null;
   const setPic = async () => {
     if (!profile || !one) return;
-    try { await updateMyProfile(profile.id, { avatar_url: one.image_url }); await refreshProfile(); toast("Profile picture updated"); setPicked([]); }
+    try { await updateMyProfile(profile.id, { avatar_url: await savePictureFrom(profile.id, one.image_url) }); await refreshProfile(); toast("Profile picture updated"); setPicked([]); }
     catch { toast.error("Couldn't update your picture"); }
   };
   if (items === null) return <div className="grid grid-cols-3 gap-0.5 p-0.5">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="ab-skeleton aspect-square" />)}</div>;
@@ -58,7 +59,7 @@ export function CreationsGallery() {
         return (
           <li key={m.id}>
             <button onClick={() => setPicked((p) => (on ? p.filter((u) => u !== m.image_url) : p.length < 4 ? [...p, m.image_url] : p))} aria-pressed={on} title={label(m)} className="relative block w-full">
-              <img src={m.image_url} alt={label(m)} loading="lazy" className={`aspect-square w-full object-cover transition-opacity ${picked.length && !on ? "opacity-60" : ""}`} />
+              <img src={m.image_url} alt={label(m)} loading="lazy" className={`aspect-square w-full object-cover object-top transition-opacity ${picked.length && !on ? "opacity-60" : ""}`} />
               {on ? <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><Check className="h-4 w-4" strokeWidth={3} /></span> : null}
               {m.kind === "portrait" ? <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">Portrait</span> : null}
             </button>

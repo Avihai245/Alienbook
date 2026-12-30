@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/toast";
 import { updateMyProfile } from "@/lib/api";
 import { SPECIES } from "@/features/species/species";
 import { portraitJobs, waitForJob, SCENES, type PortraitJob } from "./portrait";
+import { savePictureFrom } from "./picture";
 import { KITS } from "./kits";
 
 const EMPTY: PortraitJob[] = [];
@@ -34,8 +35,8 @@ export function CreationDock() {
   if (!user || !visible.length) return null;
   const label = (j: PortraitJob) => j.kind === "scene" ? (SCENES.find((s) => s.id === j.scene)?.label ?? (() => { const m = j.scene?.match(/^([a-z]+)\.([0-2])$/); const k = m ? KITS.find((x) => x.id === m[1]) : null; return k && m ? `${k.name} photo ${Number(m[2]) + 1}` : "Scene"; })()) : `${SPECIES[j.species]?.name ?? ""} portrait`;
   const setPicture = async (j: PortraitJob) => {
-    if (!profile || !j.url) return;
-    try { await updateMyProfile(profile.id, { avatar_url: j.url, species: j.species }); await refreshProfile(); portraitJobs.patch(j.id, { seen: true }); toast(`You are now ${SPECIES[j.species].name}`); }
+    if (!user || !profile || !j.url) return;
+    try { await updateMyProfile(profile.id, { avatar_url: await savePictureFrom(user.id, j.url), species: j.species }); await refreshProfile(); portraitJobs.patch(j.id, { seen: true }); toast(`You are now ${SPECIES[j.species].name}`); }
     catch { toast.error("Couldn't update your picture"); }
   };
   const post = (j: PortraitJob) => { if (!j.url) return; portraitJobs.patch(j.id, { seen: true }); compose.open({ text: j.kind === "scene" ? `${label(j)} ✦ #${SPECIES[j.species].name.replace(/\s+/g, "")}` : `My ${SPECIES[j.species].name} self ✦`, media: [j.url] }); };
@@ -46,7 +47,7 @@ export function CreationDock() {
         <div key={j.id} className="pointer-events-auto w-full animate-rise overflow-hidden rounded-2xl border border-ab-line2 bg-ab-bg/95 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl">
           <div className="flex items-center gap-3 p-2.5">
             <button onClick={() => j.url && setOpen(open === j.id ? null : j.id)} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-ab-surf" aria-label="Open">
-              {j.url ? <img src={j.url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-ab-ink" /></span>}
+              {j.url ? <img src={j.url} alt="" className="h-full w-full object-cover object-top" /> : <span className="flex h-full w-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-ab-ink" /></span>}
             </button>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-bold text-ab-text">{j.status === "pending" ? `Creating your ${label(j)}…` : j.status === "done" ? `Your ${label(j)} is ready` : `Your ${label(j)} didn't complete`}</p>

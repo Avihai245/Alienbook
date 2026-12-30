@@ -24,8 +24,8 @@ test("Learn stays active on course pages and Saved on history", () => {
   assert.ok(isActive("/history", NAV_V2.find((n) => n.to === "/bookmarks")!));
 });
 
-test("Sound and Games are in the rail and lead the mobile drawer", () => {
-  for (const to of ["/sound", "/games"]) {
+test("The avatar studio, Sound and Games are in the rail and lead the mobile drawer", () => {
+  for (const to of ["/avatar", "/sound", "/games"]) {
     const n = NAV_V2.find((x) => x.to === to);
     assert.ok(n && !n.offRail && !n.member, `${to} is open to everyone in the rail`);
     assert.equal(n.group, "practice");
@@ -33,9 +33,9 @@ test("Sound and Games are in the rail and lead the mobile drawer", () => {
 });
 
 test("moving between menu sections never changes the layout", () => {
-  // Chat (two panes of its own) and the staff console are the only menu entries that use the whole frame.
+  // Chat (two panes), the avatar studio (a tool) and the staff console are the only menu entries that use the whole frame.
   const wide = NAV_V2.filter((n) => !n.offRail && isWide(n.to)).map((n) => n.to);
-  assert.deepEqual(wide, ["/messages", "/admin"]);
+  assert.deepEqual(wide, ["/messages", "/avatar", "/admin"]);
   assert.equal(isWide("/messages/abc"), true);
   assert.equal(isWide("/creators"), false, "only whole path segments count");
   assert.equal(isSection("/learn"), true);
