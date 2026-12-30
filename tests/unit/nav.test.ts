@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, tabHref } from "@/components/shell/nav";
+import { NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, isSection, isWide, tabHref } from "@/components/shell/nav";
 
 test("the mobile bar is X's five tabs, for members and guests", () => {
   for (const tabs of [TABS_MEMBER, TABS_GUEST]) {
@@ -30,4 +30,14 @@ test("Sound and Games are in the rail and lead the mobile drawer", () => {
     assert.ok(n && !n.offRail && !n.member, `${to} is open to everyone in the rail`);
     assert.equal(n.group, "practice");
   }
+});
+
+test("moving between menu sections never changes the layout", () => {
+  // Chat (two panes of its own) and the staff console are the only menu entries that use the whole frame.
+  const wide = NAV_V2.filter((n) => !n.offRail && isWide(n.to)).map((n) => n.to);
+  assert.deepEqual(wide, ["/messages", "/admin"]);
+  assert.equal(isWide("/messages/abc"), true);
+  assert.equal(isWide("/creators"), false, "only whole path segments count");
+  assert.equal(isSection("/learn"), true);
+  assert.equal(isSection("/atlas/timeline"), false, "inner pages keep their back arrow");
 });
