@@ -4,15 +4,18 @@
 import { useSyncExternalStore } from "react";
 import { logPractice, startPractice, PRACTICE_SECONDS } from "@/features/learn/learning";
 import { SoundEngine, TRACKS, trackColor, type Layer, type Track } from "./sound-engine";
+import type { SceneKey } from "./scenes";
 
 export type PlayerState = {
   cur: Track | null; playing: boolean; queue: Track[]; elapsed: number; vol: number; shuffle: boolean; repeat: boolean;
   /** Session length in minutes (0 = open ended) and when it ends. */
   minutes: number; endsAt: number; layers: Record<Layer, number>; recent: string[]; liked: string[]; error: string;
+  /** The full player, the picture filling the screen, and a picture picked by hand for this track. */
+  open: boolean; watch: boolean; scene: SceneKey | null;
 };
 const START: PlayerState = {
   cur: null, playing: false, queue: TRACKS, elapsed: 0, vol: 70, shuffle: false, repeat: false,
-  minutes: 0, endsAt: 0, layers: { rain: 0, waves: 0, wind: 0 }, recent: [], liked: [], error: "",
+  minutes: 0, endsAt: 0, layers: { rain: 0, waves: 0, wind: 0 }, recent: [], liked: [], error: "", open: false, watch: false, scene: null,
 };
 export const SESSION_LENGTHS = [0, 3, 5, 10, 20, 30, 60];
 
@@ -52,6 +55,7 @@ function engine(): SoundEngine {
   if (eng) return eng;
   eng = new SoundEngine();
   eng.onInterrupt = (running) => { if (!running && state.playing) halt(); }; // a call or another app took the sound
+  eng.onerror = () => { close(); set({ error: "This piece didn't load. Check your connection and try again." }); };
   try { (navigator as unknown as { audioSession?: { type: string } }).audioSession!.type = "playback"; } catch { /* Safari only: play with the ringer off */ }
   // Someone starts a video or a voice note with sound: the music steps aside.
   const aside = (e: Event) => { const m = e.target; if (m instanceof HTMLMediaElement && m !== keep && !m.muted && m.volume > 0 && !m.paused && state.playing) pause(); };
@@ -101,7 +105,7 @@ function tick() {
     return;
   }
   const t = state.cur; if (!t) return;
-  if (state.elapsed + dt >= t.dur && !state.endsAt) { if (state.repeat) set({ elapsed: 0 }); else step(1); return; }
+  if (state.elapsed + dt >= t.dur && !state.endsAt) { if (state.repeat) { eng?.seek(0); set({ elapsed: 0 }); } else step(1); return; }
   set({ elapsed: Math.min(t.dur, state.elapsed + dt) });
 }
 function startClock() { clearInterval(clock); last = Date.now(); clock = setInterval(tick, 1000); }
@@ -116,7 +120,7 @@ function start(t: Track, queue: Track[], elapsed: number) {
     void keep.play().catch(() => undefined);
   } catch { set({ error: "Audio couldn't start in this browser." }); return; }
   if (!practice) practice = { id: startPractice("listen", t.id), heard: 0, sent: 0 };
-  set({ cur: t, playing: true, queue, elapsed, recent, error: "", endsAt: state.minutes ? state.endsAt || (left ? Date.now() + left : until(state.minutes)) : 0 });
+  set({ scene: state.cur?.id === t.id ? state.scene : null, cur: t, playing: true, queue, elapsed, recent, error: "", endsAt: state.minutes ? state.endsAt || (left ? Date.now() + left : until(state.minutes)) : 0 });
   left = 0; save("ab_sound_recent", recent); startClock(); lockScreen();
 }
 function halt() {
@@ -140,8 +144,11 @@ export function step(d: number) {
   if (t) start(t, q, 0);
 }
 /** Stop and put the player away. */
-export function close() { const was = state.playing; halt(); if (was || state.cur) eng?.stop(); practice = null; left = 0; set({ cur: null, elapsed: 0, minutes: 0, endsAt: 0 }); lockScreen(); }
-export function seek(s: number) { if (state.cur) set({ elapsed: Math.max(0, Math.min(state.cur.dur - 1, s)) }); }
+export function close() { const was = state.playing; halt(); if (was || state.cur) eng?.stop(); practice = null; left = 0; set({ cur: null, elapsed: 0, minutes: 0, endsAt: 0, open: false, watch: false }); lockScreen(); }
+export function seek(s: number) { if (!state.cur) return; const at = Math.max(0, Math.min(state.cur.dur - 1, s)); eng?.seek(at); set({ elapsed: at }); }
+export function setOpen(open: boolean) { set({ open }); }
+export function setWatch(watch: boolean) { set({ watch }); }
+export function setScene(scene: SceneKey | null) { set({ scene }); }
 export function setVolume(v: number) { set({ vol: v }); save("ab_sound_vol", v); eng?.setVolume(v); }
 export function setLayer(k: Layer, v: number) { const layers = { ...state.layers, [k]: v }; set({ layers }); save("ab_sound_layers", layers); eng?.setLayer(k, v); }
 export function setMinutes(m: number) { left = 0; set({ minutes: m, endsAt: m && state.playing ? until(m) : 0 }); }

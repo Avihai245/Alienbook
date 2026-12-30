@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { installArcade } from "./engine/ab-arcade";
 import { installBrain } from "./engine/ab-brain";
+import { installInner } from "./engine/ab-inner";
 import { installGameElements } from "./engine/ab-games";
 
 type GameEl = HTMLElement & { start?: () => void };
@@ -9,6 +10,7 @@ type GameEl = HTMLElement & { start?: () => void };
 function install() {
   installArcade();   // window.ABG (44 games)
   installBrain();    // +8 brain games into ABG
+  installInner();    // +6 perception games into ABG
   installGameElements(); // <ab-game> and <ab-cover> custom elements
 }
 
