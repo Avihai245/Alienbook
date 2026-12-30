@@ -66,6 +66,12 @@ export function GuidesView() {
       })}
       {failed ? <EmptyState tone="error" title="Couldn't load the Guides" action="Try again" onAction={() => void load()} /> : null}
 
+      <section aria-labelledby="guides-room" className="border-b border-ab-line px-5 py-7 sm:px-8">
+        <h2 id="guides-room" className="text-[22px] font-extrabold leading-7 text-ab-text">The documents they keep</h2>
+        <p className="mt-2 text-[16px] leading-6 text-ab-text2">Old tablets, books and signals, shown as photographs, with the words in English beside them. Each one has a Guide.</p>
+        <Link href="/atlas/readings" className="mt-4 inline-flex h-11 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]">Open the Reading Room</Link>
+      </section>
+
       <section aria-labelledby="guides-code" className="px-5 py-7 sm:px-8">
         <h2 id="guides-code" className="text-[22px] font-extrabold leading-7 text-ab-text">The code they keep</h2>
         <ul className="mt-3 space-y-3">{CODE.map(([t, d]) => <li key={t} className="text-[16px] leading-6 text-ab-text2"><b className="text-ab-text">{t}</b> {d}</li>)}</ul>
