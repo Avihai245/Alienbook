@@ -69,7 +69,7 @@ Rate limits (configurable in `app_settings`): posts 30/h, replies 120/h, reactio
 | M-6 | Soul Match profiles readable beyond audience | Medium | own-row policy; compatible likes only | `security_fixes` M-6 ×2 |
 | M-7 | Community bans not enforced on replies | Medium | bans for all rows; membership for replies in restricted/private | `security_fixes` M-7 ×2 |
 | M-8 | Open redirect in `safeNext` | Medium | `src/lib/safe-next.ts` (origin check, control chars) | 16/16 cases |
-| M-9 | Decline/block bypass via new or group conversations | Medium | declined check, blocks in every type, phase B revoke | `security_fixes` M-9 ×2 |
+| M-9 | Decline/block bypass via new or group conversations | Medium | declined check, blocks in every type, phase B revoke. Groups since `20261230200000`: a block does not stop the sender for everyone else; the one who blocked gets no bell or push, the client folds the message, and neither can add the other to a group | `security_fixes` M-9 ×2 |
 | M-10 | Community mods undo staff removals | Medium | `moderation_scope` trigger | `security_fixes` M-10 ×3 |
 | L-1/L-2 | anon role/membership oracles; public votes/awards | Low | 000910 revokes/policies | — |
 | L-3 | Followers-only quote excerpt notified to outsider | Low | notify only if the quoted author can see it | `security_fixes` L-3 |
