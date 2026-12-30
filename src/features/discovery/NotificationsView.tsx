@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCheck, UserPlus, Heart, MessageCircle, Repeat2, AtSign, Mail, Users, Sparkles, Zap, ChevronRight, Check, X, LifeBuoy, Settings } from "lucide-react";
+import { BellRing, CheckCheck, UserPlus, Heart, MessageCircle, Repeat2, AtSign, Mail, Users, Sparkles, Zap, ChevronRight, Check, X, LifeBuoy, Settings } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { describeNotification } from "@/features/notifications/describe";
 import { useSentinel } from "@/features/feed/useFeed";
@@ -28,6 +28,7 @@ const ICONS = {
   activate: { I: Zap, cls: "text-[#FFD700]" },
   system: { I: Sparkles, cls: "text-ab-ink" },
   support: { I: LifeBuoy, cls: "text-ab-ink" },
+  post: { I: BellRing, cls: "text-ab-ink" },
 } as const;
 
 export function NotificationsView() {

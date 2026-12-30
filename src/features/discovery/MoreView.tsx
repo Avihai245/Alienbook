@@ -4,8 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   AudioLines, UserPlus, ShieldCheck, Gamepad2, Activity, LifeBuoy, Newspaper, Landmark, Telescope, GraduationCap, BookOpen,
   Users, CalendarDays, Clapperboard, Send, Bookmark, CalendarClock, Hash,
-  History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon,
-} from "lucide-react";
+  History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon, List } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { ScreenHeader } from "./ui";
@@ -32,7 +31,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   { title: "You", rows: [
     { label: "Saved", href: "/bookmarks", icon: Bookmark, member: true }, { label: "Reading history", href: "/history", icon: History },
     { label: "Karma", href: "/karma", icon: Activity }, { label: "Insights", href: "/insights", icon: BarChart3, member: true },
-    { label: "Scheduled", href: "/scheduled", icon: CalendarClock, member: true },
+    { label: "Lists", href: "/lists", icon: List, member: true }, { label: "Scheduled", href: "/scheduled", icon: CalendarClock, member: true },
   ] },
   { title: "Settings and help", rows: [
     { label: "Settings", href: "/settings", icon: Settings }, { label: "Safety and appeals", href: "/safety", icon: ShieldCheck },

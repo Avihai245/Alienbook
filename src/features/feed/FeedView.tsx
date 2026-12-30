@@ -17,6 +17,8 @@ import { onNewPublicPost } from "./publicFeed";
 import { GuestWelcome } from "./GuestWelcome";
 import { SponsoredCard } from "@/features/business/SponsoredCard";
 import { getFeedAds, type FeedAd } from "@/features/business/api";
+import { getListFeed, myLists, onListsChanged, type ListSummary } from "@/features/social/api";
+import { PagedPosts } from "@/features/social/PagedPosts";
 
 // Sponsored cards sit between organic posts: before the 4th card, then every 12, at most 3 per feed session.
 // They come from their own RPC (never from get_feed) and are empty unless features.ads is on.
@@ -28,13 +30,24 @@ function readPref<T extends string>(key: string, fallback: T, allowed: readonly 
 
 export function FeedView({ initial }: { initial?: Post[] }) {
   const { user, loading: authLoading } = useAuth();
-  const [tab, setTab] = useState<"foryou" | "following">("foryou");
+  const [picked, setTab] = useState<string>("foryou");           // "foryou", "following" or the id of a list shown on Home
+  const [lists, setLists] = useState<ListSummary[]>([]);
+  const list = lists.find((l) => l.id === picked);
+  const tab = list || picked === "following" ? picked : "foryou";   // a list that was removed falls back to For you
   const [sort, setSort] = useState<FeedKind>("best");
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
     setTab(readPref("ab_feed_tab", "foryou", ["foryou", "following"] as const));
     setSort(readPref("ab_feed_sort", "best", ["best", "latest"] as const));
   }, []);
+  useEffect(() => {
+    if (!user) { setLists([]); return; }
+    let on = true;
+    const load = () => { myLists().then((l) => on && setLists(l.filter((x) => x.pinned))).catch(() => undefined); };
+    load();
+    const off = onListsChanged(load);
+    return () => { on = false; off(); };
+  }, [user?.id]);  // eslint-disable-line react-hooks/exhaustive-deps
   const persist = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
   const kind: FeedKind = tab === "following" && user ? "following" : sort;
@@ -85,10 +98,10 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
               <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="hidden h-[53px] w-full items-center px-4 text-left text-[20px] font-extrabold tracking-[-0.01em] text-ab-text md:flex" aria-label="Home, back to top">Home</button>
               <div className="flex items-center">
-                <div role="tablist" aria-label="Feed" className="flex flex-1">
-                  {(["foryou", "following"] as const).map((t) => (
-                    <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); persist("ab_feed_tab", t); resetFresh(); }} className={tabCls(tab === t)}>
-                      {t === "foryou" ? "For you" : "Following"}
+                <div role="tablist" aria-label="Feed" className="ab-noscroll flex min-w-0 flex-1 overflow-x-auto">
+                  {["foryou", "following", ...lists.map((l) => l.id)].map((t) => (
+                    <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); if (t === "foryou" || t === "following") persist("ab_feed_tab", t); resetFresh(); }} className={`${tabCls(tab === t)} shrink-0 whitespace-nowrap px-4`}>
+                      <span dir="auto" className="max-w-[160px] truncate">{t === "foryou" ? "For you" : t === "following" ? "Following" : lists.find((l) => l.id === t)?.name}</span>
                       {tab === t ? <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
                     </button>
                   ))}
@@ -108,6 +121,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               </div>
             ) : null}
 
+            {list ? <PagedPosts id={`list:${list.id}`} load={(c) => getListFeed(list.id, c)} empty={{ title: "No posts yet", body: "When people on this list post, it shows up here." }} /> : <>
             {feed.items.map((p, i) => (
               <Fragment key={p.id + (p.reposted_by?.handle ?? "")}>
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
@@ -134,6 +148,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               </div>
             ) : null}
             {feed.done && feed.items.length > 0 ? <p className="py-10 text-center text-[13px] text-ab-muted">You&apos;re all caught up</p> : null}
+            </>}
           </main>
     </div>
   );

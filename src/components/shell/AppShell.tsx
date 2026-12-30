@@ -4,7 +4,7 @@ import { CreationDock } from "@/features/avatar/CreationDock";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, type LucideIcon } from "lucide-react";
+import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, List, type LucideIcon } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
@@ -18,6 +18,7 @@ import { NAV_GROUP_LABEL, NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, tabHref, ty
 import { createSheet } from "./compose-store";
 import { ComposeModal } from "@/features/posts/ComposeModal";
 import { CreateSheet } from "./CreateSheet";
+import { Shortcuts } from "@/features/shortcuts/Shortcuts";
 
 function badgeFor(item: NavItem, unread: { notifications: number; messages: number; message_requests: number }) {
   if (item.badge === "notifications") return unread.notifications;
@@ -61,6 +62,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
     { href: `/profile/${handle}`, label: "Profile", icon: User },
     { href: `/profile/${handle}?edit=1`, label: "Edit profile", icon: PenLine },
     { href: "/bookmarks", label: "Saved", icon: Bookmark },
+    { href: "/lists", label: "Lists", icon: List },
     { href: "/stories/archive", label: "Your bursts", icon: Timer },
     { href: "/scheduled", label: "Scheduled", icon: CalendarClock },
     { href: "/notifications", label: "Notifications", icon: Bell },
@@ -72,7 +74,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
   ];
 }
 
-const RAIL_PAGES = ["/feed", "/explore", "/post", "/profile", "/notifications", "/bookmarks", "/history", "/follow", "/communities", "/wire", "/more", "/karma", "/atlas/t", "/atlas/topics", "/atlas/tracker"];
+const RAIL_PAGES = ["/feed", "/explore", "/post", "/profile", "/notifications", "/bookmarks", "/lists", "/history", "/follow", "/communities", "/wire", "/more", "/karma", "/atlas/t", "/atlas/topics", "/atlas/tracker"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
@@ -299,6 +301,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
       <CreateSheet />
       <ComposeModal />
+      <Shortcuts />
       <CreationDock />
       {/* Publishes an encryption key for a being's first device so others can message them right away.
           It never replaces an existing key (other devices set up from Chat). */}

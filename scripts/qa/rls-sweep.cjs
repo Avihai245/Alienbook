@@ -211,7 +211,7 @@ const REVIEWED_WRITES = {
   community_members: "join public communities as yourself (column grant), mods change roles, leave", community_rules: "community mods",
   conversation_members: "self update of read state / creator removes", conversations: "members rename", custom_feed_communities: "feed owner", custom_feeds: "owner",
   dating_profiles: "own profile (column grants)", follow_requests: "parties remove", follows: "follow as yourself / unfollow", lesson_progress: "own lessons of unlocked courses",
-  list_members: "list owner", lists: "owner", membership_waitlist: "own", message_key_copies: "own key copies", message_reactions: "members, as yourself", messages: "members, as yourself (column grant)",
+  membership_waitlist: "own", message_key_copies: "own key copies", message_reactions: "members, as yourself", messages: "members, as yourself (column grant)",
   mutes: "own", neural_credentials: "own", notification_preferences: "own", notifications: "own: mark read (column grant) / delete", oracle_messages: "own",
   poll_votes: "vote on visible open polls / clear before close", privacy_settings: "own", profiles: "own profile (column grants)", reactions: "own (column grants)",
   reports: "file as yourself (column grant)", saved_items: "own", transmissions: "author (column grants)", user_blocks: "own", user_keys: "own key", user_space: "own", votes: "legacy, no INSERT/UPDATE grant left",
@@ -451,6 +451,10 @@ async function seed() {
   await mustRpc(C, "vote_poll", { _poll: S.POLL, _option: S.POLLOPT });
   // A's own rows in more tables (targets for cross-persona PATCH/DELETE probes)
   await mustRpc(A, "follow_user", { _target: B.id }); FOLLOWS.add("A>B"); INTERACTIONS.push({ giver: "A", recipient: "B", aud: new Set(ALL()) });
+  // social core: A gets alerts for B's posts (private to A) and hides one of C's replies (readable by whoever sees the reply)
+  await mustRpc(A, "set_post_alerts", { _author: B.id, _on: true });
+  await post(C, "HIDREPLY", `${K.foReply} hidden reply`, { _parent_id: S.FO }, new Set(["A", "C"]));
+  await mustRpc(A, "hide_reply", { _id: S.HIDREPLY, _hidden: true });
   await mustRpc(A, "record_post_view", { _tid: S.PB });
   await mustRpc(A, "vote_poll", { _poll: S.POLL, _option: S.POLLOPT });
   await mustRest("POST", "user_space", A, { user_id: A.id, world: "rls", layout: {} }, "user space", { Prefer: "return=minimal,resolution=merge-duplicates" });
@@ -479,9 +483,9 @@ async function seed() {
   await mustRpc(A, "key_backup_put", { _method: "code", _version: 1, _kdf: { alg: "pbkdf2-sha256", iter: 10000, salt }, _auth: crypto.randomBytes(32).toString("base64"),
     _ciphertext: `abk1:${K.kb}${"x".repeat(40)}`, _key_fingerprint: A.pub.fp });
   // personal: private list (member C), custom feed, oracle chat, dating profile (hidden), neural credential, waitlist
-  const list = await mustRest("POST", "lists?select=id", A, { owner_id: A.id, name: K.list, is_private: true }, "private list");
+  const list = await mustRpc(A, "save_list", { _id: null, _name: K.list }, "private list");   // lists are written only through their functions
   if (list) { S.LIST = list.id; LISTS.set(list.id, { owner: "A", private: true }); SEEDED.add(list.id); priv(list.id, "A's private list", ["A"]);
-    await mustRest("POST", "list_members", A, { list_id: S.LIST, member_id: C.id }, "list member", { Prefer: "return=minimal" }); }
+    await mustRpc(A, "set_list_member", { _list: S.LIST, _member: C.id, _on: true }, "list member"); }
   const feed = await mustRest("POST", "custom_feeds?select=id", A, { owner_id: A.id, name: K.feed }, "custom feed");
   if (feed) { S.FEED = feed.id; FEEDS.set(feed.id, "A"); SEEDED.add(feed.id); priv(feed.id, "A's custom feed", ["A"]);
     if (S.PC) await mustRest("POST", "custom_feed_communities", A, { feed_id: S.FEED, community_id: S.PC }, "feed community", { Prefer: "return=minimal" }); }
@@ -631,6 +635,7 @@ const RULES = {
   editions: { read: pub },
   follow_requests: { owner: ["requester_id"], read: own("requester_id", "target_id") },
   follows: { owner: ["follower_id"], read: followsRule },
+  hidden_replies: { owner: ["hidden_by"], parent: { transmission_id: "FO" }, read: (r, v) => canSee(r.transmission_id, v) },
   game_catalog: { read: pub }, game_scores: { owner: ["user_id"], read: pub },
   gatherings: { owner: ["host_id"], read: nobody }, gathering_rsvps: { owner: ["user_id"], read: nobody }, guide_shares: { read: nobody },
   insights_daily: { owner: ["user_id"], read: nobody },
@@ -638,8 +643,8 @@ const RULES = {
   key_backups: { owner: ["user_id"], read: own("user_id") }, lesson_progress: { owner: ["user_id"], read: own("user_id") },
   learning_events: { owner: ["user_id"], read: own("user_id") }, lesson_audio: { read: pub },
   link_previews: { read: nobody },
-  list_members: { parent: { list_id: "LIST" }, read: (r, v) => (LISTS.has(r.list_id) ? !LISTS.get(r.list_id).private || LISTS.get(r.list_id).owner === v.name : U) },
-  lists: { owner: ["owner_id"], read: (r, v) => r.is_private === false || me(r, v, "owner_id") },
+  list_members: { parent: { list_id: "LIST" }, read: (r, v) => (LISTS.has(r.list_id) ? LISTS.get(r.list_id).owner === v.name : U) },
+  lists: { owner: ["owner_id"], read: own("owner_id") },                 // every list is private to its owner
   membership_waitlist: { owner: ["user_id"], read: own("user_id") },
   mentions: { parent: { transmission_id: "FO" }, read: (r, v) => canSee(r.transmission_id, v) },
   message_key_copies: { owner: ["user_id"], read: own("user_id") },
@@ -651,6 +656,7 @@ const RULES = {
   notification_preferences: { owner: ["user_id"], read: own("user_id") }, notifications: { owner: ["user_id"], read: own("user_id") },
   onboarding_sessions: { read: nobody }, oracle_messages: { owner: ["user_id"], read: own("user_id") },
   poll_options: { parent: { poll_id: "POLL" }, read: (r, v) => (POLL_POST.has(r.poll_id) ? canSee(POLL_POST.get(r.poll_id), v) : U) },
+  post_alerts: { owner: ["subscriber_id"], read: own("subscriber_id") },
   poll_votes: { owner: ["user_id"], read: own("user_id") },
   polls: { parent: { transmission_id: "FO" }, read: (r, v) => canSee(r.transmission_id, v) },
   portrait_jobs: { owner: ["user_id"], read: own("user_id") },

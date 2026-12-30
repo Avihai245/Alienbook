@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, type LucideIcon } from "lucide-react";
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, type LucideIcon } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -30,6 +30,10 @@ import { markStorySeen } from "@/features/stories/api";
 import { StoryViewersSheet } from "@/features/stories/StoryViewersSheet";
 import { GuideBadge } from "@/components/ui/GuideBadge";
 import { PlateTile } from "@/components/ui/PlateTile";
+import { hideReply } from "@/features/social/api";
+import { replyLimit } from "@/features/social/replyScope";
+import { ReplyScopeDialog } from "@/features/social/ReplyScopeDialog";
+import { AddToListDialog } from "@/features/lists/AddToListDialog";
 
 export const COSMIC_REACTIONS: { key: ResonateVariant; glyph: string; label: string }[] = [
   { key: "resonate", glyph: "✦", label: "Like" },
@@ -52,8 +56,10 @@ const textLink = "font-medium text-ab-ink underline! decoration-ab-ink/60 decora
 
 type Menu = null | "more" | "repost" | "share";
 
-export const TransmissionCard = memo(function TransmissionCard({ post: initial, showThreadLine, compactCard, onRemoved }: {
+export const TransmissionCard = memo(function TransmissionCard({ post: initial, showThreadLine, compactCard, onRemoved, threadAuthorId, hiddenReply, onHiddenChange }: {
   post: Post; showThreadLine?: boolean; compactCard?: boolean; onRemoved?: (id: string) => void;
+  /** On the post page: who started this conversation. They can hide replies, and their own replies are marked. */
+  threadAuthorId?: string | null; hiddenReply?: boolean; onHiddenChange?: (id: string, hidden: boolean) => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -71,7 +77,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const heartRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState<boolean | null>(null);
-  const [dialog, setDialog] = useState<null | "report" | "block" | "delete" | "edit" | "share">(null);
+  const [dialog, setDialog] = useState<null | "report" | "block" | "delete" | "edit" | "share" | "scope" | "list">(null);
   useEffect(() => { setShareSheet(canNativeShare()); }, []);
   const [hidden, setHidden] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -201,11 +207,17 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       { icon: Eye, label: "See who viewed", cls: item, click: close(() => setViewersOpen(true)) },
       { icon: Archive, label: "Burst archive", cls: item, click: close(() => router.push("/stories/archive")) },
     ] : []),
+    ...(!post.parent_id && !post.deleted && post.reply_scope ? [{ icon: MessageCircle, label: "Change who can reply", cls: item, click: close(() => setDialog("scope")) }] : []),
     ...(!post.deleted ? [{ icon: BarChart3, label: "View insights", cls: item, click: close(() => router.push(`/insights/post/${post.id}`)) }] : []),
     { icon: Trash2, label: "Delete", cls: red, click: close(() => setDialog("delete")) },
     { icon: LinkIcon, label: "Copy link", cls: item, divider: true, click: close(copy) },
   ] : [
     ...(a ? [{ icon: User, label: `View @${a.handle}`, cls: item, click: close(() => router.push(`/profile/${a.handle}`)) }] : []),
+    ...(a && user ? [{ icon: ListPlus, label: `Add @${a.handle} to a list`, cls: item, click: close(() => setDialog("list")) }] : []),
+    ...(user && threadAuthorId === user.id && post.parent_id ? [{ icon: hiddenReply ? Eye : MessageCircleOff, label: hiddenReply ? "Unhide reply" : "Hide reply", cls: item, click: close(async () => {
+      try { await hideReply(post.id, !hiddenReply); toast(hiddenReply ? "Reply is visible again" : "Reply hidden", hiddenReply ? undefined : "Anyone can still open it under Hidden replies."); onHiddenChange?.(post.id, !hiddenReply); }
+      catch (e) { toast.error("Couldn't update", (e as AppError).message); }
+    }) }] : []),
     { icon: Frown, label: "Not interested in this post", cls: item, click: close(async () => { if (await react("dissonance", undefined, true)) { setHidden(true); toast("Thanks — you'll see fewer posts like this"); } }) },
     ...(tags[0] ? [{ icon: Hash, label: `Mute #${tags[0]}`, cls: item, click: close(async () => { if (!requireAuth()) return; try { await setMute("keyword", "#" + tags[0], true); toast(`#${tags[0]} muted`); } catch (e) { toast.error("Couldn't mute", (e as AppError).message); } }) }] : []),
     ...(a ? [{ icon: muted ? Volume2 : VolumeX, label: muted ? `Unmute @${a.handle}` : `Mute @${a.handle}`, cls: item, click: close(async () => {
@@ -243,10 +255,11 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       {post.reposted_by ? (
         <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-bold leading-4 text-ab-muted"><Repeat2 className="h-3.5 w-3.5" strokeWidth={2} /><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.reposted_by.display_name} reposted</Link></div>
       ) : null}
-      {!compactCard && (post.community || badge || visLabel || (why && !post.reposted_by)) ? (
+      {!compactCard && (post.community || post.flair || badge || visLabel || (why && !post.reposted_by)) ? (
         <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-medium leading-4 text-ab-muted">
           {[
             post.community ? <Link key="c" href={`/communities/${post.community.slug}`} className="flex items-center gap-1.5 !min-h-0 -my-1 py-1 hover:underline"><Orbit className="h-3.5 w-3.5" strokeWidth={2} />{post.community.name}</Link> : null,
+            post.flair ? <span key="f" className="truncate rounded-full border px-2 text-[12px] font-semibold leading-[18px] text-ab-text" style={{ borderColor: post.flair.color }}>{post.flair.label}</span> : null,
             badge ? <span key="b" className={`flex items-center gap-1 ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span> : null,
             visLabel ? <span key="v" className="flex items-center gap-1"><Lock className="h-3 w-3" strokeWidth={2} />{visLabel}</span> : null,
             why && !post.reposted_by ? <span key="w" className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span> : null,
@@ -270,6 +283,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><Ago iso={post.created_at} title /></Link>
               {post.edited_at ? <span className="shrink-0 text-ab-muted">· Edited</span> : null}
             </div>
+            {threadAuthorId && post.parent_id && post.author_id === threadAuthorId ? <span className="mt-0.5 shrink-0 rounded border border-ab-line2 px-1.5 text-[12px] font-semibold leading-[18px] text-ab-muted">Author</span> : null}
             <div className="-mt-1 flex shrink-0 items-center gap-1">
               {showFollow ? <button onClick={toggleFollowAuthor} className="h-7 rounded-full bg-ab-text px-3.5 text-[13px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">Follow</button> : null}
               {showFollowing ? <button onClick={toggleFollowAuthor} className="group/f h-7 min-w-[92px] rounded-full border border-ab-line2 px-3.5 text-[13px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger"><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></button> : null}
@@ -379,6 +393,13 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
             </>
           )}
 
+          {post.thread && post.thread.pos === 1 && post.thread.count > 1 && pathname !== `/post/${post.id}` && !post.deleted ? (
+            <Link href={`/post/${post.id}`} className="mt-1 inline-block text-[15px] font-semibold text-ab-ink hover:underline">Show this thread ({post.thread.count} posts)</Link>
+          ) : null}
+          {!post.deleted && !post.parent_id && replyLimit(post.reply_scope, a?.handle) ? (
+            <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-ab-muted"><MessageCircleOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />{replyLimit(post.reply_scope, a?.handle)}</p>
+          ) : null}
+
           {!post.deleted ? (
             <div className="-ml-2 mt-1 flex max-w-[480px] items-center justify-between text-ab-muted">
               <button onClick={() => { if (!requireAuth()) return; compose.open({ replyTo: post }); }} aria-label={`Reply, ${post.counts.replies} replies`} className="group flex items-center text-[13px] transition-colors hover:text-ab-ink">
@@ -477,6 +498,8 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           } catch (e) { toast.error("Couldn't delete", (e as AppError).message); }
         }} />
       {dialog === "edit" ? <EditPostDialog post={post} onClose={() => setDialog(null)} onSaved={(content) => setPost((p) => ({ ...p, content, edited_at: new Date().toISOString() }))} /> : null}
+      {dialog === "scope" ? <ReplyScopeDialog id={post.id} value={post.reply_scope ?? "everyone"} onClose={() => setDialog(null)} onSaved={(s) => { setPost((p) => ({ ...p, reply_scope: s })); emitPostPatched({ id: post.id, patch: { reply_scope: s } }); }} /> : null}
+      {dialog === "list" && a ? <AddToListDialog member={a} onClose={() => setDialog(null)} /> : null}
       {dialog === "share" ? <ShareToFriendDialog url={url} onClose={() => setDialog(null)} /> : null}
       {viewersOpen ? <StoryViewersSheet tone="app" postId={post.id} onClose={() => setViewersOpen(false)} onCount={(n) => setPost((p) => ({ ...p, story: { seen: true, views: n } }))} /> : null}
     </article>

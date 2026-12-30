@@ -538,10 +538,10 @@ test("comments: reply, reply to a reply, tag in a comment, deep-reply notificati
   await a.page.setViewportSize(DESKTOP);
 
   // QA-12: a failed reply load ends in an error row with Retry, not an endless spinner.
-  await a.page.route("**/rest/v1/rpc/get_replies", (r) => r.abort());
+  await a.page.route(/\/rpc\/get_(post_)?replies/, (r) => r.abort());
   await a.page.reload();
   await expect(a.page.getByText("Couldn't load replies. Check your connection.")).toBeVisible({ timeout: 60_000 });
-  await a.page.unroute("**/rest/v1/rpc/get_replies");
+  await a.page.unroute(/\/rpc\/get_(post_)?replies/);
   await a.page.getByRole("button", { name: "Retry" }).click();
   await expect(card(a.page, `CS reply one ${stamp}`)).toBeVisible();
 

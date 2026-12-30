@@ -19,9 +19,18 @@ export function loadDraft(key: string): string {
   } catch { return ""; }
 }
 
-export function saveDraft(key: string, text: string) {
+/** The further posts of an unfinished thread (saved with the draft). */
+export function loadDraftThread(key: string): string[] {
   try {
-    if (text.trim()) localStorage.setItem(key, JSON.stringify({ t: text.slice(0, 2400), at: Date.now() }));
+    const d = JSON.parse(localStorage.getItem(key) ?? "{}") as { x?: unknown };
+    return Array.isArray(d.x) ? d.x.filter((s): s is string => typeof s === "string").slice(0, 24) : [];
+  } catch { return []; }
+}
+
+export function saveDraft(key: string, text: string, thread: string[] = []) {
+  try {
+    const x = thread.filter((s) => s.trim()).map((s) => s.slice(0, 2400));
+    if (text.trim() || x.length) localStorage.setItem(key, JSON.stringify({ t: text.slice(0, 2400), at: Date.now(), ...(x.length ? { x } : {}) }));
     else localStorage.removeItem(key);
   } catch { /* storage full or disabled: drafts are best-effort */ }
 }
