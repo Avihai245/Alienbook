@@ -141,7 +141,7 @@ export function ShareSheet({ url: page, title, text = "", picture, note, onClose
             </div>
             {file ? (
               <div className="mt-3 flex w-full gap-2">
-                <a href={(pic as { url: string }).url} download="alienbook.jpg" className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[16px] font-bold ${canFile ? "border border-ab-line2 text-ab-text" : "bg-ab-accent text-ab-onaccent"}`}><Download className="h-5 w-5" />Save</a>
+                <a href={(pic as { url: string }).url} download="alienbook.jpg" className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[16px] font-bold ${canFile ? "border border-ab-line2 text-ab-text" : "bg-ab-accent text-ab-onaccent!"}`}><Download className="h-5 w-5" />Save</a>
                 {canFile ? <button onClick={() => { void navigator.share({ files: [file] }).catch(() => undefined); }} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ab-accent text-[16px] font-bold text-ab-onaccent"><Send className="h-5 w-5" />Share picture</button> : null}
               </div>
             ) : null}

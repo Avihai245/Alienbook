@@ -34,7 +34,7 @@ export async function postPicture(p: PictureOf): Promise<Blob | null> {
     const g = c.createRadialGradient(W * .7, H, 60, W * .7, H, 1250);
     g.addColorStop(0, "rgba(211,248,43,.55)"); g.addColorStop(.45, "rgba(211,248,43,.10)"); g.addColorStop(1, "rgba(211,248,43,0)");
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.strokeStyle = "rgba(211,248,43,.8)"; c.lineWidth = 4; c.beginPath(); c.arc(W * .7, H + 1330, 1500, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = "rgba(211,248,43,.8)"; c.lineWidth = 4; c.beginPath(); c.arc(W * .7, H + 1430, 1500, 0, Math.PI * 2); c.stroke();
   }
 
   const inner = W - M * 2 - 104, hasPhoto = !!photo;
