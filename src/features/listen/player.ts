@@ -239,5 +239,5 @@ function lockScreen() {
 }
 
 export const getListen = () => state;
-const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export function useListen(): ListenState { return useSyncExternalStore(subscribe, getListen, () => START); }

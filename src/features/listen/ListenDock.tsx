@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { clock } from "./ListenCard";
+import { usePlayer } from "@/features/creative/player";
 import { pause, resume, seek, stop, useListen } from "./player";
 
 /** Pages with their own controls along the bottom: one round button at the side there. */
@@ -15,8 +16,10 @@ export function ListenDock() {
   const s = useListen();
   const { user } = useAuth();
   const path = usePathname() || "/";
+  const music = !!usePlayer().cur;
   if (!s.item || s.status === "idle" || path === s.item.href) return null;
   const playing = s.status === "playing", loading = s.status === "loading";
+  if (music && !playing && !loading) return null;   // the music dock has the place; this one returns when it closes
   const icon = loading ? <Loader2 className="h-5 w-5 animate-spin" /> : playing ? <Pause className="h-5 w-5" fill="currentColor" /> : <Play className="ml-0.5 h-5 w-5" fill="currentColor" />;
   const press = playing ? pause : resume, label = playing ? "Pause reading" : "Resume reading";
   if (TIGHT.some((p) => path === p || path.startsWith(`${p}/`))) return <button type="button" onClick={press} disabled={loading} aria-label={`${label}: ${s.item.title}`} className="fixed right-2 top-[calc(50%+52px)] z-[44] flex h-11 w-11 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-lg">{icon}</button>;

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
   Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, type LucideIcon } from "lucide-react";
+  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
@@ -219,6 +219,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     { icon: LinkIcon, label: "Copy link", cls: item, divider: true, click: close(copy) },
   ] : [
     ...(a ? [{ icon: User, label: `View @${a.handle}`, cls: item, click: close(() => router.push(`/profile/${a.handle}`)) }] : []),
+    ...(a && following !== null ? [{ icon: following ? UserCheck : UserPlus, label: following ? `Unfollow @${a.handle}` : `Follow @${a.handle}`, cls: item, click: close(toggleFollowAuthor) }] : []),
     ...(a && user ? [{ icon: ListPlus, label: `Add @${a.handle} to a list`, cls: item, click: close(() => setDialog("list")) }] : []),
     ...(user && threadAuthorId === user.id && post.parent_id ? [{ icon: hiddenReply ? Eye : MessageCircleOff, label: hiddenReply ? "Unhide reply" : "Hide reply", cls: item, click: close(async () => {
       try { await hideReply(post.id, !hiddenReply); toast(hiddenReply ? "Reply is visible again" : "Reply hidden", hiddenReply ? undefined : "Anyone can still open it under Hidden replies."); onHiddenChange?.(post.id, !hiddenReply); }

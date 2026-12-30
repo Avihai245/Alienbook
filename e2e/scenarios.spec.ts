@@ -50,6 +50,10 @@ test("S01 signup → onboarding lands on the feed with the chosen identity", asy
   await page.waitForURL(/\/onboarding/);
   await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
+  // The rooms step shows only when there are rooms to join.
+  const rooms = page.getByRole("heading", { name: "What are you curious about?" });
+  await expect(rooms.or(page.getByText("Follow a few people"))).toBeVisible();
+  if (await rooms.isVisible()) await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Follow a few people")).toBeVisible();
   await page.getByRole("button", { name: "Enter Alienbook" }).click();
   await page.waitForURL(/\/feed/);

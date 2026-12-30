@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Feather, MessageCircle, Heart, Waves, MessageSquare, UserPlus, Info } from "lucide-react";
+import { AudioLines, BookOpen, BrainCircuit, Check, Feather, MessageCircle, Heart, Waves, MessageSquare, UserPlus, Info } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { getFrequency, type Frequency } from "@/lib/api-extra";
@@ -9,8 +9,13 @@ import { LEVELS, levelFor } from "@/features/karma/levels";
 import { toAppError, type AppError } from "@/lib/errors";
 import { ScreenHeader } from "./ui";
 
-// The real server weights (private.frequency_karma). Lessons, practices, shares and games from the
-// prototype are not tracked server-side, so they are not listed and add nothing.
+// The real server weights (private.frequency_karma, record_learning and log_practice).
+const LEARN_ACTIONS = [
+  { label: "Read a story, record or lesson to the end", pts: "+3", icon: BookOpen },
+  { label: "Listen for 3 minutes, once a day", pts: "+3", icon: AudioLines },
+  { label: "Play a brain game, once a day", pts: "+3", icon: BrainCircuit },
+  { label: "Finish an optional self-check", pts: "+1", icon: Check },
+];
 const ACTIONS = [
   { label: "Publish a post", pts: "+4", icon: Feather },
   { label: "Reply in a conversation", pts: "+2", icon: MessageCircle },
@@ -98,7 +103,7 @@ export function KarmaView() {
                 <p className="mt-1 text-[15px] text-ab-muted">{state.line}</p>
                 <div className="mt-4 space-y-3">
                   {[
-                    { label: "Given", value: k.given_points, detail: "Posts ×4 · replies ×2 · resonance ×1" },
+                    { label: "Given", value: k.given_points, detail: `Posts ×4 · replies ×2 · resonance ×1 · learned (${fmt(k.learned ?? 0)})` },
                     { label: "Received", value: k.received_points, detail: `Resonance ×0.5 (${fmt(k.received)}) · replies ×1 (${fmt(k.replies_received)}) · followers ×2 (${fmt(k.followers)})` },
                   ].map((b) => (
                     <div key={b.label} className="flex items-center justify-between gap-4"><div className="min-w-0"><p className="text-[15px] font-semibold text-ab-text">{b.label}</p><p className="text-[13px] text-ab-muted">{b.detail}</p></div><p className="text-[17px] font-bold tabular-nums text-ab-text">{fmt(b.value)}</p></div>
@@ -132,14 +137,15 @@ export function KarmaView() {
 
           <section>
             <h2 className="px-4 pb-2 pt-4 text-[20px] font-extrabold text-ab-text">How karma flows</h2>
+            <p className="px-4 text-[15px] text-ab-muted">Learning and practice count for up to 30 a day. Everything else counts as it happens.</p>
             <ul>
-              {ACTIONS.map((a) => (
+              {[...LEARN_ACTIONS, ...ACTIONS].map((a) => (
                 <li key={a.label} className="flex items-center gap-4 px-4 py-3"><a.icon className="h-5 w-5 shrink-0 text-ab-muted" strokeWidth={1.75} /><span className="flex-1 text-[15px] text-ab-text">{a.label}</span><span className="text-[15px] font-bold tabular-nums text-ab-ink">{a.pts}</span></li>
               ))}
             </ul>
             <p className="mx-4 mb-8 mt-2 flex gap-2 rounded-xl border border-ab-line px-3 py-2.5 text-[13px] leading-[18px] text-ab-muted">
               <Info className="mt-px h-4 w-4 shrink-0 text-ab-ink" />
-              <span>Karma is counted on the server from real activity only. Deleted posts stop counting, bookmarks and dissonance never count, and reactions to your own posts never count as received. Finished lessons and practices count too.</span>
+              <span>Karma is counted on the server from real activity only. Deleted posts stop counting, bookmarks and dissonance never count, and reactions to your own posts never count as received.</span>
             </p>
           </section>
         </>
