@@ -64,7 +64,11 @@ export function AliScreen() {
   // "Ask Ali" on a brief arrives as ?ask=…, on a post as ?post=…. Both wait in the box, nothing is sent unasked.
   useEffect(() => {
     const p = new URLSearchParams(window.location.search), ask = p.get("ask"), about = p.get("post");
-    if (ask) setText(ask.slice(0, 600));
+    // Text from a private chat waits in this tab only, never in the address.
+    let chat: string | null = null;
+    try { chat = sessionStorage.getItem("ab_ask_ali"); sessionStorage.removeItem("ab_ask_ali"); } catch { /* nothing waiting */ }
+    if (chat) setText(chat.slice(0, 1600));
+    else if (ask) setText(ask.slice(0, 600));
     if (about && user) getThread(about).then((t) => { if (t.post && !t.post.deleted) setPost(t.post); else toast.error("This post is unavailable"); }).catch((e) => toast.error("Couldn't open the post", errMessage(e)));
   }, [user]);
   // A new turn scrolls to the end, and the view stays there while words, pictures and cards arrive, unless the member scrolls up.

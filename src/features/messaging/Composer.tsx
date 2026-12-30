@@ -1,26 +1,42 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Mic, Paperclip, Send, Smile, Trash2, X } from "lucide-react";
+import { Loader2, Mic, Paperclip, Reply, Send, Smile, Trash2, X } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
+import { cleanImage } from "@/lib/api";
 import { EMOJI_CATEGORIES } from "./format";
 import { MAX_ATTACHMENT_BYTES, MAX_VOICE_SECONDS, formatBytes } from "./media";
 
 type SendInput = { text: string; file?: Blob | null; fileName?: string; durationSec?: number };
+const MAX_FILES = 10;
+type Picked = { file: File; url: string | null };
 
-export function Composer({ initialText, disabled, disabledReason, onSend, onTyping, autoFocus }: {
-  initialText?: string; disabled?: boolean; disabledReason?: string; onSend: (i: SendInput) => Promise<void>; onTyping: () => void; autoFocus?: boolean;
+export function Composer({ initialText, offline, onSend, onTyping, autoFocus, reply, onCancelReply, onDraft }: {
+  initialText?: string; offline?: boolean; onSend: (i: SendInput) => Promise<void>; onTyping: () => void; autoFocus?: boolean;
+  /** The message being answered, shown above the box. */
+  reply?: { name: string; text: string } | null; onCancelReply?: () => void; onDraft?: (text: string) => void;
 }) {
   const [text, setText] = useState(initialText ?? "");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<Picked[]>([]);
+  const [reading, setReading] = useState(false);
   const [panel, setPanel] = useState(false);
   const [cat, setCat] = useState(0);
   const [rec, setRec] = useState<{ secs: number } | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const onSendRef = useRef(onSend);
+  onSendRef.current = onSend;
   const recorder = useRef<{ mr: MediaRecorder; stream: MediaStream; parts: Blob[]; t0: number; timer: ReturnType<typeof setInterval>; cancel: boolean } | null>(null);
 
   useEffect(() => { if (initialText) setText(initialText); }, [initialText]);
+  const saveDraft = useRef(onDraft);
+  saveDraft.current = onDraft;
+  useEffect(() => { saveDraft.current?.(text); }, [text]);
+  const replyKey = reply ? `${reply.name}:${reply.text}` : "";
+  useEffect(() => { if (replyKey) ta.current?.focus(); }, [replyKey]);
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  useEffect(() => () => filesRef.current.forEach((f) => { if (f.url) URL.revokeObjectURL(f.url); }), []);
   useEffect(() => { if (autoFocus) ta.current?.focus(); }, [autoFocus]);
   // Grow the textarea with its content (design: max-h-32).
   useEffect(() => {
@@ -30,25 +46,42 @@ export function Composer({ initialText, disabled, disabledReason, onSend, onTypi
   }, [text]);
   useEffect(() => () => { const r = recorder.current; if (r) { r.cancel = true; clearInterval(r.timer); r.stream.getTracks().forEach((t) => t.stop()); } }, []);
 
-  const canSend = !disabled && (text.trim().length > 0 || !!file);
+  const canSend = !reading && (text.trim().length > 0 || files.length > 0);
 
   const submit = async () => {
     if (!canSend) return;
-    const payload = { text: text.trim() ? text : "", file };
-    setText(""); setFile(null); setPanel(false);
-    try { await onSend(payload); }
-    catch (e) {
-      const err = e as AppError & Error;
-      toast.error("Couldn't send", err.message === "recipient-has-no-key" ? "They haven't set up encryption yet." : err.message || "Try again.");
-    }
+    const body = text.trim() ? text : "", list = files.map((f) => f.file);
+    files.forEach((f) => { if (f.url) URL.revokeObjectURL(f.url); });
+    setText(""); setFiles([]); setPanel(false);
     ta.current?.focus();
+    // The words travel with the first file, the rest follow in order.
+    let failed: (AppError & Error) | null = null;
+    for (const [i, file] of (list.length ? list : [null]).entries()) {
+      try { await onSend({ text: i === 0 ? body : "", file }); } catch (e) { failed = e as AppError & Error; }
+    }
+    if (!failed) return;
+    if (!navigator.onLine) toast("Waiting for your connection", "Your message goes out as soon as you're back online.");
+    else toast.error("Couldn't send", failed.message === "recipient-has-no-key" ? "They haven't set up encryption yet." : failed.message || "Try again.");
   };
 
-  const pickFile = (f: File | undefined) => {
-    if (!f) return;
-    if (f.size > MAX_ATTACHMENT_BYTES) { toast.error("That file is too large", `Attachments can be up to ${formatBytes(MAX_ATTACHMENT_BYTES)}.`); return; }
-    setFile(f);
+  const pickFiles = async (picked: File[]) => {
+    if (!picked.length) return;
+    const room = MAX_FILES - files.length;
+    if (picked.length > room) toast(`You can send up to ${MAX_FILES} files at once`);
+    setReading(true);
+    try {
+      for (const original of picked.slice(0, Math.max(0, room))) {
+        // Phone photos carry the place they were taken: it is removed here, before anything is encrypted or sent.
+        const clean = original.type.startsWith("image/") ? await cleanImage(original).catch(() => original) : original;
+        const f = clean instanceof File ? clean : new File([clean], original.name, { type: clean.type || original.type });
+        if (f.size > MAX_ATTACHMENT_BYTES) { toast.error("That file is too large", `Attachments can be up to ${formatBytes(MAX_ATTACHMENT_BYTES)}.`); continue; }
+        const url = /^image\/(jpeg|png|webp|gif|avif)$/.test(f.type) ? URL.createObjectURL(f) : null;
+        setFiles((cur) => [...cur, { file: f, url }]);
+      }
+    } finally { setReading(false); }
+    ta.current?.focus();
   };
+  const drop = (i: number) => setFiles((cur) => cur.filter((f, k) => { if (k === i && f.url) URL.revokeObjectURL(f.url); return k !== i; }));
 
   const insertEmoji = (e: string) => {
     const el = ta.current;
@@ -59,7 +92,6 @@ export function Composer({ initialText, disabled, disabledReason, onSend, onTypi
   };
 
   const startVoice = async () => {
-    if (disabled) return;
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       toast.error("Voice messages aren't supported in this browser"); return;
     }
@@ -81,7 +113,7 @@ export function Composer({ initialText, disabled, disabledReason, onSend, onTypi
         if (state.cancel) return;
         if (secs < 1) { toast("Hold a little longer to record"); return; }
         const blob = new Blob(state.parts, { type: (mr.mimeType || "audio/webm").split(";")[0] });
-        onSend({ text: "", file: blob, fileName: "voice-message." + (blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm"), durationSec: Math.max(1, secs) })
+        onSendRef.current({ text: "", file: blob, fileName: "voice-message." + (blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm"), durationSec: Math.max(1, secs) })
           .catch((e) => toast.error("Couldn't send", (e as AppError).message || "Try again."));
       };
       mr.start();
@@ -94,11 +126,24 @@ export function Composer({ initialText, disabled, disabledReason, onSend, onTypi
   const iconBtn = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ab-ink hover:bg-ab-accent/10 disabled:opacity-40";
 
   return (
-    <div className="relative border-t border-ab-line px-3 py-3">
-      {file ? (
-        <div className="mb-2 flex items-center gap-2 rounded-lg border border-ab-line px-3 py-1.5 text-[13px] text-ab-text">
-          <Paperclip className="h-4 w-4" strokeWidth={1.75} /><span className="min-w-0 flex-1 truncate">{file.name} · {formatBytes(file.size)}</span>
-          <button type="button" onClick={() => setFile(null)} aria-label="Remove attachment" className="text-ab-muted"><X className="h-4 w-4" strokeWidth={2} /></button>
+    <div className="relative border-t border-ab-line px-3 py-3" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void pickFiles(Array.from(e.dataTransfer.files)); }}>
+      {reply ? (
+        <div className="mb-2 flex items-center gap-2 rounded-lg border-l-[3px] border-ab-accent bg-ab-surf px-3 py-1.5" data-testid="reply-bar">
+          <Reply className="h-4 w-4 shrink-0 text-ab-ink" strokeWidth={2} />
+          <span className="min-w-0 flex-1 text-[13px] leading-[18px]"><span className="block truncate font-bold text-ab-ink">{reply.name}</span><span dir="auto" className="block truncate text-ab-muted">{reply.text}</span></span>
+          <button type="button" onClick={onCancelReply} aria-label="Cancel reply" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ab-muted hover:bg-ab-text/[0.08]"><X className="h-4 w-4" strokeWidth={2} /></button>
+        </div>
+      ) : null}
+      {files.length || reading ? (
+        <div className="ab-noscroll mb-2 flex gap-2 overflow-x-auto pt-1.5" aria-label="Attachments">
+          {files.map((f, i) => (
+            <div key={`${f.file.name}:${i}`} className="relative shrink-0">
+              {f.url ? <img src={f.url} alt={f.file.name} className="h-20 w-20 rounded-xl border border-ab-line object-cover" />
+                : <span className="flex h-20 w-36 flex-col justify-center gap-1 rounded-xl border border-ab-line px-3 text-[12px] text-ab-text"><Paperclip className="h-4 w-4 shrink-0" strokeWidth={1.75} /><span className="truncate font-semibold">{f.file.name}</span><span className="text-ab-muted">{formatBytes(f.file.size)}</span></span>}
+              <button type="button" onClick={() => drop(i)} aria-label={`Remove ${f.file.name}`} className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-ab-line bg-ab-bg text-ab-text"><X className="h-3.5 w-3.5" strokeWidth={2.5} /></button>
+            </div>
+          ))}
+          {reading ? <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-ab-line text-ab-muted"><Loader2 className="h-5 w-5 animate-spin" aria-label="Reading the file" /></span> : null}
         </div>
       ) : null}
       {panel ? (
@@ -120,14 +165,14 @@ export function Composer({ initialText, disabled, disabledReason, onSend, onTypi
           </div>
         </div>
       ) : null}
-      {disabled && disabledReason ? <p className="mb-2 px-1 text-[13px] text-ab-muted">{disabledReason}</p> : null}
+      {offline ? <p className="mb-2 px-1 text-[13px] text-ab-muted">You&apos;re offline. What you send goes out when you reconnect.</p> : null}
       <div className="flex items-end gap-1.5">
-        <input ref={fileRef} type="file" className="hidden" aria-hidden tabIndex={-1} onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={disabled || !!rec} aria-label="Attach a file" className={iconBtn}><Paperclip className="h-5 w-5" strokeWidth={1.75} /></button>
-        <button type="button" onClick={() => setPanel((v) => !v)} disabled={disabled || !!rec} aria-label="Emoji" aria-expanded={panel} title="Emoji" className={iconBtn}><Smile className="h-5 w-5" strokeWidth={1.75} /></button>
-        <textarea dir="auto" ref={ta} value={text} rows={1} disabled={disabled || !!rec} placeholder="Encrypted message" aria-label="Encrypted message"
+        <input ref={fileRef} type="file" multiple className="hidden" aria-hidden tabIndex={-1} onChange={(e) => { void pickFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={!!rec} aria-label="Attach a file" className={iconBtn}><Paperclip className="h-5 w-5" strokeWidth={1.75} /></button>
+        <button type="button" onClick={() => setPanel((v) => !v)} disabled={!!rec} aria-label="Emoji" aria-expanded={panel} title="Emoji" className={iconBtn}><Smile className="h-5 w-5" strokeWidth={1.75} /></button>
+        <textarea dir="auto" ref={ta} value={text} rows={1} disabled={!!rec} placeholder="Encrypted message" aria-label="Encrypted message"
           onChange={(e) => { setText(e.target.value.slice(0, 4000)); if (e.target.value) onTyping(); }}
-          onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f) { e.preventDefault(); pickFile(f); } }}
+          onPaste={(e) => { const f = Array.from(e.clipboardData.files); if (f.length) { e.preventDefault(); void pickFiles(f); } }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }}
           className="max-h-32 min-h-[40px] min-w-0 flex-1 resize-none rounded-2xl border border-ab-line2 bg-ab-surf px-4 py-2 text-[15px] leading-[22px] text-ab-text placeholder:text-ab-muted focus:border-ab-accent focus:outline-none disabled:opacity-60" />
         {rec ? (
@@ -141,7 +186,7 @@ export function Composer({ initialText, disabled, disabledReason, onSend, onTypi
         ) : canSend ? (
           <button type="button" onClick={() => void submit()} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent disabled:opacity-50"><Send className="h-[18px] w-[18px]" strokeWidth={2} /></button>
         ) : (
-          <button type="button" onClick={() => void startVoice()} disabled={disabled} aria-label="Record a voice message" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-50"><Mic className="h-5 w-5" strokeWidth={2} /></button>
+          <button type="button" onClick={() => void startVoice()} aria-label="Record a voice message" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-50"><Mic className="h-5 w-5" strokeWidth={2} /></button>
         )}
       </div>
     </div>

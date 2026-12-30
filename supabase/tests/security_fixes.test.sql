@@ -104,9 +104,13 @@ insert into public.conversation_members (conversation_id, user_id) values
   ('31000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000001'), ('31000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000009');
 insert into public.blocks (blocker_id, blocked_id) values ('30000000-0000-4000-8000-000000000009', '30000000-0000-4000-8000-000000000001');
 select pg_temp.as_user('30000000-0000-4000-8000-000000000001');
-select pg_temp.must_fail('M-9: blocks are enforced in group conversations',
-  $$insert into public.messages (conversation_id, sender_id, ciphertext, nonce) values ('31000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000001', 'x', 'y')$$,
-  'cannot message');
+-- Since 20261230200000 a block no longer silences a member for the whole group (anyone could mute anyone that way).
+-- What it does: no bell for the one who blocked, the client folds the message, and neither can pull the other into a group.
+insert into public.messages (conversation_id, sender_id, ciphertext, nonce) values ('31000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000001', 'x', 'y');
+select pg_temp.as_owner_with(null);
+select pg_temp.check('M-9: someone who blocked the sender gets no notification from a shared group',
+  not exists (select 1 from public.notifications where user_id = '30000000-0000-4000-8000-000000000009' and dedupe_key = 'message:31000000-0000-4000-8000-000000000004')
+  and not exists (select 1 from public.push_targets('31000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000001') t where cardinality(t) > 0));
 
 -- ── H-2: reports ────────────────────────────────────────────────────────
 select pg_temp.as_owner_with(null);

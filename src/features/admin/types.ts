@@ -90,6 +90,7 @@ export type ReportTarget =
   | { kind: "community"; id: string; slug: string; name: string; status: string; visibility: string; owner: MiniProfile | null }
   | { kind: "message"; encrypted: true; sender: MiniProfile | null; created_at: string }
   | { kind: "channel"; id: string; title: string }
+  | { kind: "broadcast"; id: string; slug: string; name: string; about: string; owner: MiniProfile | null }
   | { kind: string; id: string; missing: true };
 
 export type ReportStatus = "open" | "reviewing" | "resolved" | "dismissed";

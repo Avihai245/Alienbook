@@ -133,7 +133,7 @@ export const getUnreadCounts = () => rpc<UnreadCounts>("get_unread_counts");
 
 // ── safety ───────────────────────────────────────────────────────────
 export type ReportReason = "spam" | "harassment" | "hate" | "violence" | "self_harm" | "child_safety" | "sexual" | "misinformation" | "impersonation" | "copyright" | "privacy" | "scam" | "other";
-export const reportContent = (type: "transmission" | "comment" | "profile" | "message" | "community" | "channel", target: string, reason: ReportReason, details?: string) =>
+export const reportContent = (type: "transmission" | "comment" | "profile" | "message" | "community" | "channel" | "broadcast", target: string, reason: ReportReason, details?: string) =>
   rpc<{ ok: boolean; duplicate: boolean }>("report_content", { _type: type, _target: target, _reason: reason, _details: details ?? null });
 export const submitAppeal = (targetType: "transmission" | "profile", targetId: string, message: string) =>
   rpc<{ ok: boolean }>("submit_appeal", { _target_type: targetType, _target_id: targetId, _message: message });
@@ -175,7 +175,7 @@ const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
  * MP4 and MOV videos keep every frame but lose their metadata boxes. A file that cannot be cleaned is not uploaded.
  */
 const CLEAN_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
-async function cleanImage(file: File | Blob): Promise<File | Blob> {
+export async function cleanImage(file: File | Blob): Promise<File | Blob> {
   if (typeof document === "undefined" || typeof createImageBitmap !== "function" || !CLEAN_TYPES.includes(file.type)) {
     if (file.type === "video/mp4" || file.type === "video/quicktime") return stripVideo(file).catch(() => { throw toAppError({ code: "22023", message: "We couldn't read that video. Try exporting it as MP4." }); });
     return file;

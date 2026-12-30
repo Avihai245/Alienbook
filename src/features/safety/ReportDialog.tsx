@@ -22,7 +22,7 @@ export const REPORT_REASONS: { key: ReportReason; label: string; sub: string }[]
 ];
 
 export function ReportDialog({ open, onClose, targetType, targetId, onReported }: {
-  open: boolean; onClose: () => void; targetType: "transmission" | "comment" | "profile" | "message" | "community" | "channel"; targetId: string; onReported?: () => void;
+  open: boolean; onClose: () => void; targetType: "transmission" | "comment" | "profile" | "message" | "community" | "channel" | "broadcast"; targetId: string; onReported?: () => void;
 }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState("");
