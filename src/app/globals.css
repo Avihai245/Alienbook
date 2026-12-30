@@ -172,3 +172,20 @@ html[data-auth="1"] .guest-only { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ab-logo-eye, .ab-rise, .ab-say, .ab-stand, .ab-you, .ab-peek { animation: none; } .ab-peek { opacity: 1; }
 }
+
+/* Hands-free control (src/features/neuro). The strip on the right edge keeps its own room: the page and everything
+   fixed to the right or full width ends where it begins. */
+:root { --neuro-rail: 92px; }
+@media (max-width: 767px) { :root { --neuro-rail: 68px; } }
+html[data-neuro] body { padding-right: var(--neuro-rail); }
+html[data-neuro] .fixed:is(.inset-0, .inset-x-0) { right: var(--neuro-rail); }
+html[data-neuro] .fixed.right-4 { right: calc(1rem + var(--neuro-rail)); }
+/* Heights, widths and padding are in rem, text is in px: this enlarges what people aim at, not the reading text. */
+html[data-neuro-large] { font-size: 19px; }
+html[data-neuro-typing] body { padding-bottom: 380px; }
+/* Text colour with a page-colour edge, so it shows on lime buttons, pictures and the plain page alike. */
+.ab-neuro-halo { filter: drop-shadow(0 0 1px var(--ab-bg)) drop-shadow(0 0 1px var(--ab-bg)) drop-shadow(0 0 2px var(--ab-bg)); }
+.ab-neuro-ring { background: conic-gradient(var(--ab-text) var(--p, 0deg), color-mix(in srgb, var(--ab-text) 30%, var(--ab-bg)) 0); -webkit-mask: radial-gradient(circle, transparent 19px, #000 20px); mask: radial-gradient(circle, transparent 19px, #000 20px); }
+.ab-neuro-aim { transition: transform var(--hold) linear; }
+.ab-neuro-aim[data-hold] { transform: scale(.72); }
+@media (prefers-reduced-motion: reduce) { .ab-neuro-aim { transition: none; } .ab-neuro-aim[data-hold] { transform: none; } }
