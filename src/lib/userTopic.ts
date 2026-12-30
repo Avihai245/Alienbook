@@ -18,6 +18,8 @@ export type UserMessageEvent = { conversation_id: string; message_id: string; se
 export type UserTopicHandlers = {
   /** A message was posted in one of my conversations (by anyone, me included). */
   onMessage?: (event: UserMessageEvent) => void;
+  /** Something else about my chats changed (a member, a deleted message, a channel post): fetch the lists again. */
+  onRefresh?: () => void;
   /** The channel (re)joined: fetch state that may have changed while it was not connected. */
   onSubscribed?: () => void;
 };
@@ -60,7 +62,8 @@ function start(h: Hub) {
       ch.on("broadcast", { event: "message" }, ({ payload }) => {
         const e = parseUserMessageEvent(payload);
         if (e) h.handlers.forEach((x) => x.onMessage?.(e));
-      }).subscribe((status) => {
+      }).on("broadcast", { event: "refresh" }, () => h.handlers.forEach((x) => x.onRefresh?.()))
+        .subscribe((status) => {
         const was = h.subscribed;
         h.subscribed = status === "SUBSCRIBED";
         if (h.subscribed && !was && !h.closed) h.handlers.forEach((x) => x.onSubscribed?.());

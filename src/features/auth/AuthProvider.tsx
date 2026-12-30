@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/client";
 import { getMyProfile, getUnreadCounts, touchActivity } from "@/lib/api";
+import { disablePush } from "@/features/messaging/push";
 import { closeUserTopic, subscribeUserTopic } from "@/lib/userTopic";
 import type { MyProfile, UnreadCounts } from "@/lib/types";
 
@@ -141,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, soon)
       .subscribe();
     // …and new messages in my conversations, broadcast by the database to my private `user:<uid>` topic.
-    const off = subscribeUserTopic(uid, { onMessage: soon, onSubscribed: soon });
+    const off = subscribeUserTopic(uid, { onMessage: soon, onSubscribed: soon, onRefresh: soon });
     const onFocus = () => void refreshUnread();
     window.addEventListener("focus", onFocus);
     return () => {
@@ -153,6 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [uid, refreshUnread]);
 
   const signOut = useCallback(async () => {
+    await disablePush().catch(() => undefined);
     await supabase().auth.signOut();
     setProfile(null); setProfileMissing(false);
     setUnread(EMPTY);
