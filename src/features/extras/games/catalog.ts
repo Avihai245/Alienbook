@@ -1,4 +1,4 @@
-import { ARCADE_CATALOG } from "./arcade-catalog";
+import { ARCADE_CATALOG, type ArcadeEntry } from "./arcade-catalog";
 
 export type GameKind = "match" | "trivia" | "signal" | "arcade";
 export type GameEntry = {
@@ -21,10 +21,21 @@ const BUILT_IN: GameEntry[] = [
   { key: "signal", kind: "signal", icon: "Target", name: "Signal Pulse", desc: "Lock the moving signal inside the center band. Ten rounds, rising speed.", cat: "Focus", help: "Press Lock signal (or Space) when the marker is in the band.", unit: "of 30" },
 ];
 
-const CAT_ICON: Record<string, GameEntry["icon"]> = { Reflex: "Zap", Focus: "Eye", Memory: "BrainCircuit", Logic: "Grid2x2", Rhythm: "AudioLines", Speed: "Rocket" };
+const CAT_ICON: Record<string, GameEntry["icon"]> = { Reflex: "Zap", Focus: "Eye", Memory: "BrainCircuit", Logic: "Grid2x2", Rhythm: "AudioLines", Speed: "Rocket", Intuition: "Eye" };
+
+// Perception games (engine/ab-inner.ts). `unit` defaults to points.
+const INNER: (ArcadeEntry & { unit?: string })[] = [
+  { key: "wide_gaze", name: "Wide Gaze", desc: "One flash. See the centre and the edge at the same time, faster every round.", cat: "Focus", help: "Hold your eyes on the centre. Then say what was there and where the light flashed." },
+  { key: "hidden_current", name: "Hidden Current", desc: "A shared direction hides inside random motion. Find it as it fades.", cat: "Focus", help: "Tap the side, or press the arrow key, for the direction most dots share." },
+  { key: "star_keeper", name: "Star Keeper", desc: "Hold on to your stars while identical ones drift all around them.", cat: "Focus", help: "Remember the glowing stars, follow them, then tap them." },
+  { key: "flame_gaze", name: "Flame Gaze", desc: "Stay with one flame and catch the moment it changes. Inspired by the yogic practice of trataka.", cat: "Focus", help: "Watch the flame. Tap, or press Space, only when it changes." },
+  { key: "symbol_sense", name: "Symbol Sense", desc: "The classic 25-card intuition test. Every card is a fair draw, so chance alone gives about 5.", cat: "Intuition", help: "Sense the hidden card, then tap a symbol or press 1 to 5.", unit: "of 25" },
+  { key: "inner_clock", name: "Inner Clock", desc: "No clock, no count on screen. Feel the seconds and stop on time.", cat: "Intuition", help: "Tap to begin, feel the seconds pass, tap to stop.", unit: "of 500" },
+];
 
 export const GAMES: GameEntry[] = [
   ...BUILT_IN,
+  ...INNER.map((c) => ({ ...c, kind: "arcade" as const, icon: CAT_ICON[c.cat] ?? "Eye", unit: c.unit ?? "pts" })),
   ...ARCADE_CATALOG.map((c) => ({ ...c, kind: "arcade" as const, icon: CAT_ICON[c.cat] ?? "Zap", unit: "pts" })),
 ];
 export const GAME_BY_KEY = new Map(GAMES.map((g) => [g.key, g]));
@@ -39,13 +50,11 @@ export function formatScore(g: GameEntry | undefined, score: number) {
   return `${score.toLocaleString("en-US")} ${g.unit}`;
 }
 
-/** The ten that train something nameable: what each one asks of the mind, in the order Games shows them. */
+/** The ten that train something nameable: what each one asks of the mind, one a day on the Today card. */
 export const MIND_GAMES: [string, string][] = [
   ["dualnback", "Working memory"], ["nback", "Working memory"], ["span_rev", "Working memory"], ["recall_mirror", "Spatial memory"], ["match", "Recall"],
   ["stroop", "Attention"], ["gonogo", "Self-control"], ["rotate", "Spatial thinking"], ["sequence", "Reasoning"], ["math_surge", "Mental math"],
 ];
-const MIND = new Set(MIND_GAMES.map(([k]) => k));
-export const ARCADE: GameEntry[] = GAMES.filter((g) => !MIND.has(g.key));
 /** One of the ten each day, the same for everyone (UTC, like the karma day). */
 export function mindGameOfDay(now = Date.now()): GameEntry {
   return GAME_BY_KEY.get(MIND_GAMES[Math.floor(now / 864e5) % MIND_GAMES.length][0]) ?? GAMES[0];

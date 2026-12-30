@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import { breathAt, type BreathPhase } from "./sound-engine";
 
-type Breath = { spec: [number, number, number]; phase: BreathPhase; full: number };
-const CUE: Record<BreathPhase, string> = { in: "Breathe in", hold: "Hold", out: "Breathe out" };
+export type Breath = { spec: [number, number, number]; phase: BreathPhase; full: number };
+export const CUE: Record<BreathPhase, string> = { in: "Breathe in", hold: "Hold", out: "Breathe out" };
 
 export function LivingMandala({ color, level, breath, playing, className = "" }: { color: string; level: () => number; breath?: () => Breath | null; playing: boolean; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);

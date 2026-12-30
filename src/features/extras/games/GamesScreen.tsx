@@ -12,7 +12,9 @@ import { errMessage, useAsync, useFeatureFlag } from "@/features/extras/shared/a
 import { ScreenHeader, TabBar, chipCls } from "@/features/extras/shared/ui";
 import { MatchGame, SignalPulse, TriviaGame, BackBtn } from "./BuiltInGames";
 import { Leaderboard } from "./Leaderboard";
-import { ARCADE, COVER_OF, GAME_BY_KEY, MIND_GAMES, mindGameOfDay, formatScore, type GameEntry } from "./catalog";
+import { CATEGORIES, COVER_OF, GAMES, GAME_BY_KEY, mindGameOfDay, formatScore, type GameEntry } from "./catalog";
+import { GoalCards, GoalPanel } from "./Training";
+import { goalOf, loadLog, recordPlay, saveLog, sessionFor, dayKey, type Goal, type TrainingLog } from "./training";
 import { myGameBests, submitGameScore } from "./api";
 import { PRACTICE_SECONDS, logPractice, practiceDone, startPractice, useLearning } from "@/features/learn/learning";
 
@@ -40,6 +42,14 @@ export function GamesScreen() {
   const tab = (sp.get("tab") === "board" ? "board" : "play") as TabKey;
   const playing = sp.get("game");
   const boardGame = sp.get("board") ?? mindGameOfDay().key;
+  const goal = goalOf(sp.get("goal"));
+  const [log, setLog] = useState<TrainingLog>({});
+  useEffect(() => setLog(loadLog()), []);
+  const onFinished = useCallback((key: string) => {
+    if (!goal) return;
+    const cur = loadLog(), next = recordPlay(cur, goal, key);
+    if (next !== cur) { saveLog(next); setLog(next); }
+  }, [goal]);
   const setParams = useCallback((p: Record<string, string | null>, push = false) => {
     const next = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(p)) { if (v == null) next.delete(k); else next.set(k, v); }
@@ -57,8 +67,8 @@ export function GamesScreen() {
       </ScreenHeader>
       {!enabled ? <EmptyState title="Games are switched off" body="The team has paused games for now. Your scores are kept." />
         : tab === "board" ? <Leaderboard game={boardGame} onGame={(k) => setParams({ board: k })} onPlay={(k) => setParams({ tab: null, game: k }, true)} />
-        : playing && GAME_BY_KEY.has(playing) ? <Player game={GAME_BY_KEY.get(playing)!} onExit={() => setParams({ game: null })} onBoard={() => setParams({ tab: "board", game: null, board: playing })} />
-        : <Menu onPlay={(k) => setParams({ game: k }, true)} />}
+        : playing && GAME_BY_KEY.has(playing) ? <Player game={GAME_BY_KEY.get(playing)!} goal={goal} log={log} onFinished={onFinished} onNext={(k) => setParams({ game: k })} onExit={() => setParams({ game: null })} onBoard={() => setParams({ tab: "board", game: null, board: playing })} />
+        : <Menu key={goal?.key ?? "all"} goal={goal} log={log} onGoal={(k) => setParams({ goal: k }, true)} onPlay={(k) => setParams({ game: k }, true)} />}
     </main>
   );
 }
@@ -91,51 +101,32 @@ function Tile({ g, tag, best, onPlay }: { g: GameEntry; tag: string; best?: numb
   );
 }
 
-function Menu({ onPlay }: { onPlay: (k: string) => void }) {
+function Menu({ goal, log, onGoal, onPlay }: { goal: Goal | null; log: TrainingLog; onGoal: (k: string | null) => void; onPlay: (k: string) => void }) {
   const { user } = useAuth();
-  const l = useLearning();
-  const played = practiceDone(l, "play");
+  const played = practiceDone(useLearning(), "play");
   const bests = useAsync(() => (user ? myGameBests() : Promise.resolve({})), [user?.id]);
   const best = (k: string) => (bests.data as Record<string, { best: number }> | null)?.[k]?.best;
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
-  const feat = useMemo(() => mindGameOfDay(), []);
-  const cats = useMemo(() => Array.from(new Set(ARCADE.map((g) => g.cat))), []);
-  const hit = (g: GameEntry) => !q || (g.name + " " + g.desc).toLowerCase().includes(q.toLowerCase());
-  const mind = MIND_GAMES.map(([k, trains]) => ({ g: GAME_BY_KEY.get(k)!, trains })).filter((x) => x.g && (hit(x.g) || x.trains.toLowerCase().includes(q.toLowerCase())));
-  const arcade = ARCADE.filter((g) => (cat === "all" || g.cat === cat) && hit(g));
+  const pool = goal ? goal.games.map((k) => GAME_BY_KEY.get(k)).filter((g): g is GameEntry => !!g) : GAMES;
+  const shown = pool.filter((g) => (cat === "all" || g.cat === cat) && (!q || (g.name + " " + g.desc).toLowerCase().includes(q.toLowerCase())));
   return (
     <>
-      <section className="relative overflow-hidden border-b border-ab-line bg-[#030405]">
-        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 85% 10%, rgba(211,248,43,0.2), transparent 55%)" }} />
-        <div className="relative grid items-center gap-5 px-5 py-7 sm:grid-cols-[1.25fr_1fr]">
-          <div className="min-w-0">
-            <p className="text-[13px] font-bold text-[#d3f82b]">Today&apos;s mind game</p>
-            <h2 className="mt-1 text-[34px] font-extrabold leading-[36px] tracking-[-0.03em] text-white">{feat.name}</h2>
-            <p className="mt-2 max-w-[420px] text-[16px] leading-6 text-white/80">{feat.desc}</p>
-            <button onClick={() => onPlay(feat.key)} className="mt-5 flex h-12 items-center gap-2 rounded-full bg-ab-accent px-7 text-[16px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Play className="h-5 w-5" strokeWidth={2} />Play now</button>
-            <p className="mt-3 text-[13px] text-white/70">{played ? "Today's round counted. Play on as long as you like." : user ? "Your first round today earns +3 karma." : "No account needed to play. Sign in to keep your scores."}</p>
-          </div>
-          <div aria-hidden className="mx-auto hidden w-full max-w-[260px] overflow-hidden rounded-3xl border border-white/20 bg-black sm:block">{feat.kind === "arcade" ? <DemoGame game={feat.key} demo /> : <div className="relative aspect-square"><GameCover game={COVER_OF[feat.key] ?? "match"} /></div>}</div>
+      {goal ? <GoalPanel goal={goal} log={log} onPlay={onPlay} onBack={() => onGoal(null)} /> : <GoalCards log={log} onGoal={onGoal} />}
+      <div className="px-4 pb-2 pt-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0"><h2 className="text-[21px] font-extrabold tracking-[-0.02em] text-ab-text">{goal ? "More games for this path" : `All ${GAMES.length} games`}</h2><p className="text-[14px] text-ab-muted">{played ? "Today's round counted. Play on as long as you like." : user ? "Your first round today earns +3 karma." : "Free to play. Sign in to keep your scores."}</p></div>
+          <label className="flex h-11 w-full items-center gap-2 rounded-full bg-ab-line px-4 focus-within:ring-1 focus-within:ring-ab-accent sm:w-[220px]">
+            <Search className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2} /><span className="sr-only">Search games</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" className="w-full bg-transparent text-[15px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
+          </label>
         </div>
-      </section>
-
-      <div className="flex flex-wrap items-end justify-between gap-3 px-4 pt-6">
-        <div className="min-w-0"><h2 className="text-[21px] font-extrabold tracking-[-0.02em] text-ab-text">Train your mind</h2><p className="text-[14px] text-ab-muted">Ten short tasks for memory, attention and reasoning.</p></div>
-        <label className="flex h-11 w-full items-center gap-2 rounded-full bg-ab-line px-4 focus-within:ring-1 focus-within:ring-ab-accent sm:w-[220px]">
-          <Search className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2} /><span className="sr-only">Search games</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" className="w-full bg-transparent text-[15px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
-        </label>
+        {goal ? null : <div className="ab-noscroll mt-3 flex gap-1.5 overflow-x-auto" role="group" aria-label="Categories">
+          {["all", ...CATEGORIES].map((c) => <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)} className={chipCls(cat === c)}>{c === "all" ? "All" : c}</button>)}
+        </div>}
       </div>
-      <div className="grid grid-cols-2 gap-2.5 px-4 pt-3 sm:grid-cols-3 lg:grid-cols-4">{mind.map(({ g, trains }) => <Tile key={g.key} g={g} tag={trains} best={best(g.key)} onPlay={onPlay} />)}</div>
-
-      <div className="px-4 pt-9"><h2 className="text-[21px] font-extrabold tracking-[-0.02em] text-ab-text">Arcade</h2><p className="text-[14px] text-ab-muted">{ARCADE.length} more, just for fun.</p></div>
-      <div className="ab-noscroll mt-3 flex gap-1.5 overflow-x-auto px-4" role="group" aria-label="Categories">
-        {["all", ...cats].map((c) => <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)} className={chipCls(cat === c)}>{c === "all" ? "All" : c}</button>)}
-      </div>
-      <div className="grid grid-cols-3 gap-2.5 px-4 pb-10 pt-3 sm:grid-cols-4 lg:grid-cols-5">{arcade.map((g) => <Tile key={g.key} g={g} tag={g.cat} best={best(g.key)} onPlay={onPlay} />)}</div>
-      {!arcade.length && !mind.length ? <p className="px-5 pb-8 text-center text-[15px] text-ab-muted">No games match.</p> : null}
-      <p className="px-6 pb-10 text-center text-[13px] leading-5 text-ab-muted">You get better at what you practise here. We don&apos;t claim these games raise intelligence or treat any condition.</p>
+      <div className="grid grid-cols-3 gap-2.5 px-4 pb-10 pt-3 sm:grid-cols-4 lg:grid-cols-5">{shown.map((g) => <Tile key={g.key} g={g} tag={g.cat} best={best(g.key)} onPlay={onPlay} />)}</div>
+      {!shown.length ? <p className="px-5 pb-8 text-center text-[15px] text-ab-muted">No games match.</p> : null}
     </>
   );
 }
@@ -155,7 +146,7 @@ function usePlayPractice(game: string) {
 }
 
 /** Plays one game and saves the final score through the server-validated RPC. */
-function Player({ game, onExit, onBoard }: { game: GameEntry; onExit: () => void; onBoard: () => void }) {
+function Player({ game, goal, log, onFinished, onNext, onExit, onBoard }: { game: GameEntry; goal: Goal | null; log: TrainingLog; onFinished: (k: string) => void; onNext: (k: string) => void; onExit: () => void; onBoard: () => void }) {
   const { user } = useAuth();
   const [live, setLive] = useState(0);
   const [result, setResult] = useState<{ score: number; status: string; best: boolean } | null>(null);
@@ -172,7 +163,12 @@ function Player({ game, onExit, onBoard }: { game: GameEntry; onExit: () => void
       return { status: r.personal_best ? "New personal best · saved to the leaderboard" : "Saved to the leaderboard", best: r.personal_best };
     } catch (e) { toast.error("Score not saved", errMessage(e)); return { status: "Not saved: " + errMessage(e), best: false }; }
   }, [user, game]);
-  const finish = useCallback(async (score: number) => { const r = await save(score); setResult({ score, ...r }); }, [save]);
+  const finish = useCallback(async (score: number) => { onFinished(game.key); const r = await save(score); setResult({ score, ...r }); }, [save, onFinished, game.key]);
+  // Next unfinished game of today's session, when this one belongs to it.
+  const session = goal ? sessionFor(goal) : [];
+  const doneToday = goal ? log[dayKey()]?.[goal.key] ?? [] : [];
+  const nextKey = session.includes(game.key) ? session.find((k) => k !== game.key && !doneToday.includes(k)) : undefined;
+  const next = nextKey ? GAME_BY_KEY.get(nextKey) : undefined;
 
   if (game.kind === "match") return <MatchGame onFinish={finish} onExit={onExit} status={result?.status ?? null} />;
   if (game.kind === "trivia") return <TriviaGame onFinish={finish} onExit={onExit} status={result?.status ?? null} />;
@@ -193,8 +189,10 @@ function Player({ game, onExit, onBoard }: { game: GameEntry; onExit: () => void
         <div className="mt-4 rounded-2xl border border-ab-line bg-ab-surf p-5 text-center" role="status">
           <p className="text-[28px] font-extrabold text-ab-text">{formatScore(game, result.score)}</p>
           <p className={`mt-1 text-[14px] ${result.best ? "font-bold text-ab-ink" : "text-ab-muted"}`}>{result.status}</p>
+          {goal && session.includes(game.key) ? <p className="mt-3 text-[14px] font-bold text-ab-text">{doneToday.length >= 3 ? "Today's session is complete" : `${doneToday.length} of 3 done today`}</p> : null}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button onClick={() => { setResult(null); setLive(0); restart?.(); }} className="h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Play again</button>
+            {next ? <button onClick={() => onNext(next.key)} className="h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Next: {next.name}</button> : null}
+            <button onClick={() => { setResult(null); setLive(0); restart?.(); }} className={next ? "h-11 rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]" : "h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"}>Play again</button>
             <button onClick={onBoard} className="h-11 rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Leaderboard</button>
             {!user ? <Link href={`/auth?next=${encodeURIComponent(`/games?game=${game.key}`)}`} className="flex h-11 items-center rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text">Sign in</Link> : null}
           </div>

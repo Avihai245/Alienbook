@@ -1,28 +1,29 @@
 "use client";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { usePathname } from "next/navigation";
-import { Play, Pause, AudioLines, Heart, Shuffle, SkipBack, SkipForward, Repeat, Volume2, ChevronDown, Headphones, X } from "lucide-react";
+import { Play, Pause, AudioLines, Heart, Shuffle, SkipBack, SkipForward, Repeat, Volume2, ChevronDown, Clapperboard, Headphones, Maximize2, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { LivingMandala } from "./LivingMandala";
-import { LAYERS, trackArt, trackColor } from "./sound-engine";
-import { SESSION_LENGTHS, breath, close, level, play, seek, setLayer, setMinutes, setVolume, step, toggle, toggleLike, toggleRepeat, toggleShuffle, usePlayer } from "./player";
+import { LivingScene } from "./LivingScene";
+import { SCENES } from "./scenes";
+import { LAYERS, VIDEOS, trackArt, trackColor, trackScene } from "./sound-engine";
+import { SESSION_LENGTHS, breath, close, level, play, seek, setLayer, setMinutes, setOpen, setScene, setVolume, setWatch, step, toggle, toggleLike, toggleRepeat, toggleShuffle, usePlayer } from "./player";
 
 const fmt = (x: number) => Math.floor(x / 60) + ":" + String(Math.floor(x % 60)).padStart(2, "0");
 /** Pages with their own controls along the bottom: the dock shrinks to one round button at the side there. */
 const TIGHT = ["/messages", "/ali", "/beams", "/stories", "/create", "/studio", "/calls"];
 
 export default function SoundPlayer() {
-  const { cur: track, playing, queue, elapsed, vol, shuffle, repeat, minutes, endsAt, layers, liked } = usePlayer();
+  const { cur: track, playing, queue, elapsed, vol, shuffle, repeat, minutes, endsAt, layers, liked, open, watch, scene } = usePlayer();
   const { user } = useAuth();
   const pathname = usePathname() || "/";
-  const [open, setOpen] = useState(false);
+  const [idle, setIdle] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const pacing = !!track?.breath;
 
   // Full-screen player: Escape closes it, Tab stays inside it, the page behind does not scroll.
   useEffect(() => {
-    if (!open) return;
+    if (!open || watch) return;
     const before = document.body.style.overflow; document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { setOpen(false); return; }
@@ -33,19 +34,32 @@ export default function SoundPlayer() {
     };
     document.addEventListener("keydown", onKey);
     return () => { document.body.style.overflow = before; document.removeEventListener("keydown", onKey); opener.current?.focus(); };
-  }, [open]);
+  }, [open, watch]);
 
   // Keep the screen on while someone is following the breath on it.
   useEffect(() => {
-    if (!open || !playing || !("wakeLock" in navigator)) return;
+    if (!(open || watch) || !playing || !("wakeLock" in navigator)) return;
     let lock: { release: () => Promise<void> } | null = null, gone = false;
     const ask = () => { if (document.visibilityState === "visible") navigator.wakeLock.request("screen").then((l) => { if (gone) void l.release(); else lock = l; }).catch(() => undefined); };
     ask(); document.addEventListener("visibilitychange", ask);
     return () => { gone = true; document.removeEventListener("visibilitychange", ask); void lock?.release().catch(() => undefined); };
-  }, [open, playing]);
+  }, [open, watch, playing]);
+
+  // Watching: the page behind stays put and the controls fade until the viewer moves.
+  useEffect(() => {
+    if (!watch) return;
+    let t: ReturnType<typeof setTimeout>;
+    const wake = () => { setIdle(false); clearTimeout(t); t = setTimeout(() => setIdle(true), 4000); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setWatch(false); };
+    const evs = ["pointermove", "pointerdown", "keydown"] as const; evs.forEach((k) => window.addEventListener(k, wake)); document.addEventListener("keydown", esc); wake();
+    const over = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { clearTimeout(t); evs.forEach((k) => window.removeEventListener(k, wake)); document.removeEventListener("keydown", esc); document.body.style.overflow = over; if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); };
+  }, [watch]);
 
   if (!track) return null;
   const art = { background: trackArt(track) };
+  const pic = scene ?? trackScene(track);
+  const title = VIDEOS.find((v) => v.track === track.id)?.title ?? track.title;
   const pct = Math.min(100, (elapsed / track.dur) * 100);
   const like = liked.includes(track.id);
   const left = endsAt ? fmt(Math.max(0, Math.min(minutes * 60, Math.floor((endsAt - Date.now()) / 1000)))) : "";
@@ -82,9 +96,17 @@ export default function SoundPlayer() {
           <div className="relative mx-auto flex min-h-full w-full max-w-[1100px] flex-col gap-8 px-5 py-5 lg:flex-row lg:items-center lg:gap-14 lg:px-10">
             <div className="flex w-full flex-col lg:max-w-[520px]">
               <div className="flex items-center justify-between"><button autoFocus onClick={() => setOpen(false)} aria-label="Close player" className={`${round} h-11 w-11`}><ChevronDown className="h-6 w-6" strokeWidth={2} /></button><p className="text-[12px] font-bold uppercase tracking-[0.18em] text-white/70">{pacing ? "Breathe with the sound" : "Now playing"}</p><span className="w-11" /></div>
-              <LivingMandala color={trackColor(track)} playing={playing} level={level} breath={breath} className="mx-auto mt-4 aspect-square w-full max-w-[420px] shadow-[0_30px_80px_rgba(0,0,0,0.6)]" />
+              {watch ? <div className="mt-4 aspect-square w-full max-w-[420px]" /> : (
+                <button onClick={() => setWatch(true)} aria-label="Watch full screen" className="group relative mx-auto mt-4 block aspect-square w-full max-w-[420px] overflow-hidden rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+                  <LivingScene scene={pic} color={trackColor(track)} playing={playing} level={level} breath={breath} breathe className="h-full w-full" />
+                  <span className="absolute right-3 top-3 flex h-10 items-center gap-1.5 rounded-full bg-black/60 px-3.5 text-[13px] font-bold backdrop-blur group-hover:bg-black/80"><Clapperboard className="h-4 w-4" strokeWidth={2} />Watch</span>
+                </button>
+              )}
+              <div className="ab-noscroll mt-3 flex gap-1.5 overflow-x-auto" role="group" aria-label="Picture">
+                {SCENES.map((x) => <button key={x.key} aria-pressed={pic === x.key} onClick={() => setScene(x.key)} className={`h-10 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${pic === x.key ? "bg-white text-black" : "bg-white/10 text-white/80 hover:bg-white/20"}`}>{x.label}</button>)}
+              </div>
               <div className="mt-6 flex items-start gap-3">
-                <div className="min-w-0 flex-1"><p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">{track.title}</p><p className="mt-1 text-[15px] text-white/75">{track.desc}</p><p className="mt-1 text-[13px] text-white/60">{track.hzLabel}</p></div>
+                <div className="min-w-0 flex-1"><p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">{track.title}</p><p className="mt-1 text-[15px] text-white/75">{track.desc}</p><p className="mt-1 text-[13px] text-white/60">{track.hzLabel}{track.song ? " · Made with AI" : ""}</p></div>
                 <button onClick={toggleLike} aria-label={like ? "Unlike" : "Like"} aria-pressed={like} className={`${round} h-11 w-11 ${like ? "text-ab-accent" : "text-white/80"}`}><Heart className="h-6 w-6" strokeWidth={2} fill={like ? "currentColor" : "none"} /></button>
               </div>
               <div className="mt-5">
@@ -113,7 +135,7 @@ export default function SoundPlayer() {
                   <label key={l.key} className="flex items-center gap-4 text-[14px] font-semibold"><span className="w-20 shrink-0 text-white/85">{l.label}</span><input type="range" min={0} max={100} value={Math.round(layers[l.key] * 100)} onChange={(e) => setLayer(l.key, +e.target.value / 100)} aria-label={`${l.label} level`} className="h-11 w-full accent-ab-accent" /></label>
                 ))}
               </div>
-              <p className="mt-3 flex items-start gap-2 text-[13px] leading-5 text-white/65"><Headphones className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />A binaural beat needs a separate tone in each ear, so headphones matter there. For relaxation, not medical treatment. Don&apos;t use while driving.</p>
+              <p className="mt-3 flex items-start gap-2 text-[13px] leading-5 text-white/65"><Headphones className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />{track.song ? "" : "The binaural beat needs a separate tone in each ear, so use headphones. "}For relaxation, not medical treatment. Don&apos;t use while driving.</p>
               <h2 className="mb-2 mt-7 text-[17px] font-extrabold">Up next</h2>
               <div className="flex flex-col gap-1">
                 {queue.map((t) => (
@@ -123,6 +145,24 @@ export default function SoundPlayer() {
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {watch ? (
+        <div id="ab-watch" role="dialog" aria-modal="true" aria-label={`Watching ${title}`} className={`fixed inset-0 z-[95] bg-black text-white ${idle && playing ? "cursor-none" : ""}`}>
+          <LivingScene scene={pic} color={trackColor(track)} playing={playing} level={level} breath={breath} breathe={pacing} className="absolute inset-0 h-full w-full" />
+          <div className={`absolute inset-0 transition-opacity duration-700 focus-within:opacity-100 ${idle && playing ? "opacity-0" : "opacity-100"}`}>
+            <div className="absolute inset-x-0 top-0 flex items-start gap-3 bg-gradient-to-b from-black/70 to-transparent p-4 pb-14 sm:p-6 sm:pb-16">
+              <div className="min-w-0 flex-1"><p className="truncate text-[20px] font-extrabold tracking-[-0.02em] sm:text-[26px]">{title}</p><p className="truncate text-[13px] text-white/75">{track.hzLabel}{track.song ? " · Music made with AI" : ""}</p></div>
+              <button onClick={() => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); else void document.getElementById("ab-watch")?.requestFullscreen?.().catch(() => undefined); }} aria-label="Full screen" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/40 hover:bg-black/70 sm:flex"><Maximize2 className="h-5 w-5" strokeWidth={2} /></button>
+              <button autoFocus onClick={() => setWatch(false)} aria-label="Close video" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/40 hover:bg-black/70"><X className="h-5 w-5" strokeWidth={2} /></button>
+            </div>
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-5 bg-gradient-to-t from-black/70 to-transparent p-6 pt-16">
+              <button onClick={() => step(-1)} aria-label="Previous" className={`${round} h-12 w-12`}><SkipBack className="h-6 w-6" strokeWidth={2} /></button>
+              <button onClick={toggle} aria-label={playing ? "Pause" : "Play"} className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105 active:scale-95">{playing ? <Pause className="h-7 w-7" strokeWidth={2.5} /> : <Play className="h-7 w-7" strokeWidth={2.5} />}</button>
+              <button onClick={() => step(1)} aria-label="Next" className={`${round} h-12 w-12`}><SkipForward className="h-6 w-6" strokeWidth={2} /></button>
             </div>
           </div>
         </div>

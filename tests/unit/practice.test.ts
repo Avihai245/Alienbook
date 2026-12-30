@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TRACKS, breathAt } from "@/features/creative/sound-engine";
-import { ARCADE, GAMES, GAME_BY_KEY, MIND_GAMES, mindGameOfDay } from "@/features/extras/games/catalog";
+import { GAME_BY_KEY, MIND_GAMES, mindGameOfDay } from "@/features/extras/games/catalog";
 import { choose } from "@/features/learn/pick";
 import { stripVideo } from "@/lib/strip-video";
 import { authHref } from "@/features/auth/links";
@@ -19,10 +19,9 @@ test("tracks that name a breathing rhythm really have one", () => {
   for (const t of TRACKS.filter((x) => /breath/i.test(x.title))) assert.ok(t.breath, t.title);
 });
 
-test("the ten mind games exist, rotate daily and do not repeat in the arcade", () => {
+test("the ten mind games exist, rotate daily", () => {
   assert.equal(MIND_GAMES.length, 10);
   for (const [k] of MIND_GAMES) assert.ok(GAME_BY_KEY.has(k), k);
-  assert.equal(ARCADE.length + MIND_GAMES.length, GAMES.length);
   assert.equal(new Set(Array.from({ length: 10 }, (_, i) => mindGameOfDay(i * 864e5).key)).size, 10);
 });
 

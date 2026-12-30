@@ -2,13 +2,23 @@
 // Sound Healing synth — port of SoundHealing.dc.html's WebAudio engine. Every track is generated live:
 // a carrier tone, a binaural pair (different tone per ear), a just-intonation pad, optional noise beds,
 // slow pulses and struck singing bowls, through a compressor, convolution reverb and an analyser.
+// Two kinds of music sit on top of that: melodies played live by the engine, tuned to the track's own tone, and
+// composed pieces in public/audio (AI-generated, labelled as such in the player).
 
-export type Category = "lift" | "calm" | "sleep" | "energy" | "focus" | "frequency" | "chakra" | "cosmic";
+import type { SceneKey } from "./scenes";
+
+export type Category = "lift" | "calm" | "sleep" | "energy" | "focus" | "frequency" | "chakra" | "cosmic" | "songs" | "mind" | "third-eye";
 export type Track = {
   id: string; title: string; cat: Category; hz: number; beat: number; desc: string;
   noise?: "pink" | "brown" | "rain" | "waves"; bowls?: boolean; chord?: number[]; pulse?: number; color?: string;
   /** Seconds to breathe in, hold and breathe out. The sound itself swells and falls on this rhythm. */
   breath?: [number, number, number];
+  /** A slow melody the engine improvises on a five-note scale built from the track's own tone. */
+  melody?: { voice: "piano" | "harp" | "kalimba" | "flute"; bpm: number };
+  /** A composed piece. `loop` is the exact loop length in seconds; without it the file plays once through. */
+  song?: { src: string; loop?: number };
+  /** What to watch while it plays. */
+  scene?: SceneKey;
   dur: number; hzLabel: string; durLabel: string;
 };
 export type Layer = "rain" | "waves" | "wind";
@@ -24,9 +34,11 @@ export function breathAt([i, h, o]: [number, number, number], t: number): { phas
 }
 
 const T = (id: string, title: string, cat: Category, hz: number, beat: number, opt: Partial<Track>): Track => {
-  const dur = ({ sleep: 3600, calm: 1200, lift: 1200, energy: 900, focus: 2700, frequency: 1200, chakra: 600, cosmic: 1800 } as Record<Category, number>)[cat] || 1200;
-  return { id, title, cat, hz, beat, desc: "", ...opt, dur, durLabel: Math.round(dur / 60) + " min", hzLabel: Math.round(hz * 10) / 10 + " Hz · " + beat + " Hz beat" };
+  const dur = ({ sleep: 3600, calm: 1200, lift: 1200, energy: 900, focus: 2700, frequency: 1200, chakra: 600, cosmic: 1800, songs: 1200, mind: 1500, "third-eye": 900 } as Record<Category, number>)[cat] || 1200;
+  return { id, title, cat, hz, beat, desc: "", ...opt, dur: opt.dur ?? dur, durLabel: Math.round((opt.dur ?? dur) / 60) + " min", hzLabel: opt.hzLabel ?? Math.round(hz * 10) / 10 + " Hz · " + beat + " Hz beat" };
 };
+
+const song = (file: string, loop?: number) => ({ src: `/audio/${file}.mp3`, loop });
 
 // Titles and notes follow the design; wording that read as a medical claim was softened.
 export const TRACKS: Track[] = [
@@ -68,13 +80,31 @@ export const TRACKS: Track[] = [
   T("pleia", "Pleiadian Light Bath", "cosmic", 528, 8, { desc: "Shimmering, bright and loving", chord: [1, 1.5, 2.5], bowls: true }),
   T("sirius", "Sirius Water Temple", "cosmic", 288, 7, { desc: "Deep water and starlight", noise: "waves", chord: [1, 1.5] }),
   T("andro", "Andromeda Drift", "cosmic", 180, 4, { desc: "Vast, slow and weightless", chord: [1, 1.5, 2.25] }),
+  // Composed music: slow, soft and without drums.
+  T("homecoming", "Homecoming", "songs", 220, 0, { desc: "Felt piano and soft strings, a full piece", song: song("homecoming"), dur: 176, hzLabel: "Piano and strings", scene: "aurora", color: "#4fd6a8" }),
+  T("firstsun", "The Light Returns", "songs", 220, 0, { desc: "Guitar harmonics and warm piano for a new day", song: song("sunrise", 26.6616), hzLabel: "Guitar and piano · 71 BPM", scene: "dawn", color: "#ffa14a" }),
+  T("handpan", "Handpan by the Water", "songs", 220, 0, { desc: "A rolling handpan over slow waves", song: song("handpan", 40), noise: "waves", hzLabel: "Handpan · 71 BPM", scene: "ocean", color: "#4a9eff" }),
+  T("lullaby", "Starlight Lullaby", "songs", 220, 0, { desc: "Music box and felt piano to fall asleep to", song: song("lullaby", 30.9456), dur: 2700, hzLabel: "Music box · 63 BPM", scene: "nebula", color: "#7d7bff" }),
+  T("templeflute", "Night Temple", "songs", 220, 0, { desc: "Bamboo flute and harp in the dark", song: song("flute", 26.5512), hzLabel: "Bamboo flute · 70 BPM", scene: "flame", color: "#e0833a" }),
+  T("rainharp", "Harp in the Rain", "songs", 256, 6, { desc: "A live harp melody that never repeats, under soft rain", noise: "rain", chord: [1, 1.5], melody: { voice: "harp", bpm: 60 }, scene: "ocean" }),
+  T("kalimba", "Kalimba Constellation", "songs", 320, 8, { desc: "Small bright notes over a wide drone, always new", chord: [1, 1.5, 2], melody: { voice: "kalimba", bpm: 66 }, scene: "nebula" }),
+  // Train your mind
+  T("clearmind", "Clear Mind", "mind", 220, 0, { desc: "Electric piano that stays out of your way", song: song("focus", 26.4485), hzLabel: "Electric piano · 73 BPM", scene: "nebula", color: "#20c9b0" }),
+  T("quietstudy", "Quiet Study", "mind", 288, 10, { desc: "Sparse piano with an alpha beat for reading", noise: "brown", chord: [1, 1.5], melody: { voice: "piano", bpm: 60 }, scene: "aurora" }),
+  T("warmup", "Before You Play", "mind", 360, 14, { desc: "A bright kalimba and a low beta beat to warm up", chord: [1, 1.5, 2], melody: { voice: "kalimba", bpm: 76 }, scene: "lotus" }),
+  T("gammamind", "40 Hz Mind", "mind", 240, 40, { desc: "A gamma beat inside a warm drone", noise: "pink", chord: [1, 1.5], scene: "nebula" }),
+  // Train your third eye
+  T("innereye", "The Opening Eye", "third-eye", 852, 6.5, { desc: "The third eye tone of the Solfeggio tradition, with bowls and flute", chord: [1, 1.5, 2], bowls: true, melody: { voice: "flute", bpm: 50 }, scene: "eye", color: "#7a5cff" }),
+  T("candle", "Candle Practice", "third-eye", 136.1, 6, { desc: "Low Om tone for steady flame gazing", chord: [1, 1.5, 2], bowls: true, scene: "flame", color: "#e0833a" }),
+  T("innersky", "Inner Sky", "third-eye", 288, 5, { desc: "Theta beat and slow harp, eyes closed", noise: "waves", chord: [1, 1.5], melody: { voice: "harp", bpm: 50 }, scene: "nebula" }),
+  T("sixbreaths", "Six Breaths", "third-eye", 256, 7, { desc: "Follow the lotus: five seconds in, five seconds out", noise: "waves", chord: [1, 1.25, 1.5], bowls: true, scene: "lotus", color: "#e45fa8", breath: [5, 0, 5] }),
   ...([["Root", 396, "#e53935"], ["Sacral", 417, "#fb8c00"], ["Solar Plexus", 528, "#fdd835"], ["Heart", 639, "#43a047"], ["Throat", 741, "#1e88e5"], ["Third Eye", 852, "#5e35b1"], ["Crown", 963, "#8e24aa"]] as [string, number, string][])
     .map(([n, hz, col], i) => T("ch" + i, n + " Chakra · " + hz + " Hz", "chakra", hz, [4, 5, 6, 7.83, 8, 9, 10][i], { desc: "Chakra " + (i + 1) + " of 7", bowls: true, chord: [1, 1.5, 2], color: col })),
 ];
 
 export const trackById = (id: string | null) => TRACKS.find((t) => t.id === id) ?? null;
 
-const CAT_HUE: Record<Category, number> = { lift: 32, calm: 200, sleep: 245, energy: 95, focus: 265, frequency: 290, chakra: 0, cosmic: 185 };
+const CAT_HUE: Record<Category, number> = { lift: 32, calm: 200, sleep: 245, energy: 95, focus: 265, frequency: 290, chakra: 0, cosmic: 185, songs: 20, mind: 165, "third-eye": 262 };
 const hueOf = (t: Track) => (CAT_HUE[t.cat] + (Math.round(t.hz * 7) % 80) - 40 + 360) % 360;
 /** Generated cover art (no stock photos): concentric rings at the track's frequency in its category hue. */
 export function trackArt(t: Track): string {
@@ -85,10 +115,30 @@ export function trackArt(t: Track): string {
 }
 export const trackColor = (t: Track) => t.color ?? `hsl(${hueOf(t)} 85% 62%)`;
 
+/** The pictures shown while a session plays, picked by category when the track names none. */
+const CAT_SCENE: Record<Category, SceneKey> = { lift: "dawn", calm: "ocean", sleep: "nebula", energy: "dawn", focus: "aurora", frequency: "lotus", chakra: "lotus", cosmic: "nebula", songs: "aurora", mind: "aurora", "third-eye": "eye" };
+export const trackScene = (t: Track): SceneKey => t.scene ?? CAT_SCENE[t.cat];
+
+/** Healing videos: a picture and a piece of music made for each other. They play for as long as the session runs. */
+export const VIDEOS: { track: string; title: string; sub: string }[] = [
+  { track: "homecoming", title: "Northern Lights", sub: "Piano and strings" },
+  { track: "handpan", title: "Moon over Still Water", sub: "Handpan and slow waves" },
+  { track: "candle", title: "Candle for the Third Eye", sub: "Steady gazing practice" },
+  { track: "innereye", title: "The Opening Eye", sub: "852 Hz, bowls and flute" },
+  { track: "sixbreaths", title: "Lotus Breath", sub: "Six breaths a minute" },
+  { track: "lullaby", title: "Asleep in the Nebula", sub: "Music box lullaby" },
+  { track: "firstsun", title: "The Light Returns", sub: "Sunrise with guitar" },
+  { track: "clearmind", title: "Deep Space Focus", sub: "Electric piano for work" },
+];
+
 export class SoundEngine {
+  /** Called when a composed piece can't be loaded or played. */
+  onerror?: () => void;
+  private el: HTMLAudioElement | null = null; private noteT: ReturnType<typeof setTimeout> | null = null;
   ac?: AudioContext; master?: GainNode; an?: AnalyserNode;
   private rv?: ConvolverNode; private nodes: AudioNode[] | null = null; private bowlT: ReturnType<typeof setTimeout> | null = null;
-  private curId: string | null = null; private live = false;
+  private curId: string | null = null; private restart: (() => void)[] = []; // timers that stop on pause and start again on resume
+  private live = false;
   private breath: { spec: [number, number, number]; from: number } | null = null;
   private layers = new Map<Layer, { src: AudioScheduledSourceNode; gain: GainNode; extra: AudioScheduledSourceNode[] }>();
   /** Called when the system takes the audio away (a phone call, another app) or gives it back. */
@@ -148,9 +198,31 @@ export class SoundEngine {
       if (drift) { const l = add(c.createOscillator()); l.frequency.value = drift; const lg = add(c.createGain()); lg.gain.value = g * 0.45; l.connect(lg).connect(gn.gain); l.start(now); }
       return gn;
     };
+    const car = t.hz > 300 ? t.hz / 2 : t.hz;
+    // Composed pieces carry their own harmony, so no tones are added under them.
+    if (t.song) {
+      const g = add(c.createGain()); g.gain.value = 0.75; g.connect(out);
+      const fail = () => { if (this.curId === t.id && this.live) this.onerror?.(); };
+      if (t.song.loop) {
+        const loop = t.song.loop, src = add(c.createBufferSource());
+        void fetch(t.song.src).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => c.decodeAudioData(b)).then((buf) => {
+          if (this.nodes !== nodes) return; // another track started meanwhile
+          // The file holds a little of the loop on both sides, so the codec's padding never reaches the seam.
+          src.buffer = buf; src.loop = true; src.loopStart = 0.25; src.loopEnd = 0.25 + loop; src.start(0, 0.25);
+        }).catch(fail);
+        // A slow filter sweep keeps a repeating phrase from feeling mechanical.
+        const f = add(c.createBiquadFilter()); f.type = "lowpass"; f.frequency.value = 2600; f.Q.value = 0.3;
+        const l = add(c.createOscillator()); l.frequency.value = 1 / 97; const lg = add(c.createGain()); lg.gain.value = 1500; l.connect(lg).connect(f.frequency); l.start(now);
+        src.connect(f).connect(g);
+      } else {
+        const a = new Audio(t.song.src); a.loop = true; this.el = a;
+        add(c.createMediaElementSource(a)).connect(g); a.play().catch(() => { if (this.el === a) fail(); });
+      }
+    } else {
     sine(t.hz, 0, t.hz > 600 ? 0.05 : 0.075, 0.07);                        // 1) the named carrier, centred
-    const car = t.hz > 300 ? t.hz / 2 : t.hz; sine(car, -1, 0.09); sine(car + t.beat, 1, 0.09); // 2) binaural pair
+    sine(car, -1, 0.09); sine(car + t.beat, 1, 0.09); // 2) binaural pair
     (t.chord || [1, 1.5]).forEach((r, i) => { const f = (car / 2) * r; sine(f, i % 2 ? 0.35 : -0.35, 0.035, 0.04 + i * 0.023); sine(f * 1.0015, i % 2 ? -0.35 : 0.35, 0.02, 0.06 + i * 0.02); }); // 3) pad
+    }
     if (t.noise) {
       const n = add(this.noise(t.noise)); const f = add(c.createBiquadFilter()); f.type = t.noise === "rain" ? "bandpass" : "lowpass";
       f.frequency.value = t.noise === "rain" ? 2400 : t.noise === "waves" ? 420 : 700; f.Q.value = t.noise === "rain" ? 0.5 : 0.7;
@@ -158,10 +230,32 @@ export class SoundEngine {
       if (t.noise === "waves" && !t.breath) { const l = add(c.createOscillator()); l.frequency.value = 0.1; const lg = add(c.createGain()); lg.gain.value = 0.06; l.connect(lg).connect(g.gain); l.start(now); }
     }
     if (t.pulse) { const l = add(c.createOscillator()); l.frequency.value = t.pulse; const lg = add(c.createGain()); lg.gain.value = 0.12; l.connect(lg).connect(out.gain); l.start(now); }
+    if (t.melody) {
+      const { voice, bpm } = t.melody, beat = 60 / bpm;
+      let root = car; while (root > 330) root /= 2; while (root < 165) root *= 2;
+      const scale = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2, 3]; let at = 3, step = 0;
+      const VOICE = { piano: [[1, 1], [2, 0.35], [3, 0.12]], harp: [[1, 1], [2, 0.5], [3, 0.25], [4, 0.1]], kalimba: [[2, 1], [5.4, 0.18]], flute: [[1, 1], [2, 0.18]] }[voice];
+      const note = () => {
+        if (!this.live || this.curId !== t.id) return;
+        // Small steps, a rest now and then, and a return home every eight beats: a tune, not a random scatter.
+        const home = step % 8 === 0, long = voice === "flute"; step++;
+        if (home || Math.random() < (long ? 0.5 : 0.72)) {
+          at = home ? [0, 3, 5][Math.floor(Math.random() * 3)] : Math.max(0, Math.min(scale.length - 1, at + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)]));
+          const tt = c.currentTime + 0.05, dur = long ? beat * 2.6 : voice === "piano" ? 5 : 3.2, pn = c.createStereoPanner(); pn.pan.value = (at / 8 - 0.5) * 0.7; pn.connect(out);
+          VOICE.forEach(([p, a]) => {
+            const o = c.createOscillator(); o.type = voice === "harp" ? "triangle" : "sine"; o.frequency.value = root * scale[at] * p; const g = c.createGain(), peak = 0.085 * a;
+            g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(peak, tt + (long ? 0.5 : 0.012));
+            if (long) { g.gain.setValueAtTime(peak, tt + dur * 0.55); g.gain.linearRampToValueAtTime(0.0001, tt + dur); } else g.gain.exponentialRampToValueAtTime(0.0001, tt + dur / Math.sqrt(p));
+            o.connect(g).connect(pn); o.start(tt); o.stop(tt + dur + 0.1);
+          });
+        }
+        this.noteT = setTimeout(note, beat * 1000 * (long ? 2 : 1));
+      };
+      this.noteT = setTimeout(note, 2000); this.restart.push(() => { if (this.noteT) clearTimeout(this.noteT); note(); });
+    }
     if (t.bowls) {
       const strike = () => {
-        if (this.curId !== t.id) return;
-        if (!this.live) { this.bowlT = setTimeout(strike, 4000); return; } // paused: try again later
+        if (!this.live || this.curId !== t.id) return;
         const tt = c.currentTime + 0.05; const f0 = t.hz * [0.5, 0.75, 1, 0.667][Math.floor(Math.random() * 4)];
         ([[1, 0.07, 14], [2.71, 0.025, 8], [5.12, 0.01, 5], [8.84, 0.004, 3]] as const).forEach(([p, a, dur]) => {
           const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f0 * p; const o2 = c.createOscillator(); o2.frequency.value = f0 * p * 1.004;
@@ -171,20 +265,24 @@ export class SoundEngine {
         });
         this.bowlT = setTimeout(strike, 9000 + Math.random() * 8000);
       };
-      this.bowlT = setTimeout(strike, 2500);
+      this.bowlT = setTimeout(strike, 2500); this.restart.push(() => { if (this.bowlT) clearTimeout(this.bowlT); this.bowlT = setTimeout(strike, 1500); });
     }
     return nodes;
   }
   private stopNodes() {
     if (this.bowlT) clearTimeout(this.bowlT);
+    if (this.noteT) clearTimeout(this.noteT);
+    this.restart = [];
+    const el = this.el; this.el = null; if (el) setTimeout(() => { el.pause(); el.removeAttribute("src"); el.load(); }, 1700);
     const old = this.nodes; this.nodes = null; if (!old || !this.ac) return;
     try { (old[0] as GainNode).gain.setTargetAtTime(0, this.ac.currentTime, 0.4); } catch { /* closed */ }
     setTimeout(() => old.forEach((n) => { try { (n as AudioScheduledSourceNode).stop?.(); } catch { /* not started */ } try { n.disconnect(); } catch { /* gone */ } }), 1800);
   }
   /** Start a track (or resume it), fading the master to `vol` (0–100). */
   play(t: Track, vol: number) {
-    const c = this.ctx(); this.live = true;
+    const c = this.ctx(), was = this.live; this.live = true;
     if (this.curId !== t.id || !this.nodes) { this.stopNodes(); this.curId = t.id; this.nodes = this.build(t); }
+    else if (!was) { this.el?.play().catch(() => this.onerror?.()); this.restart.forEach((f) => f()); } // back from a pause
     this.master!.gain.cancelScheduledValues(c.currentTime); this.master!.gain.setTargetAtTime((vol / 100) * 0.9, c.currentTime, 1.2);
   }
   /** Background layers (rain, waves, low wind) that sit under any track; 0 to 1. */
@@ -215,10 +313,11 @@ export class SoundEngine {
   pause() {
     if (!this.ac || !this.master) return; this.live = false; const c = this.ac;
     this.master.gain.setTargetAtTime(0, c.currentTime, 0.3);
-    setTimeout(() => { if (!this.live) void c.suspend(); }, 900);
+    setTimeout(() => { if (!this.live) { this.el?.pause(); void c.suspend(); } }, 900);
   }
   resume(vol: number) {
     if (!this.ac || !this.master) return; this.live = true; void this.ac.resume().catch(() => undefined);
+    this.el?.play().catch(() => this.onerror?.()); this.restart.forEach((f) => f());
     this.master.gain.setTargetAtTime((vol / 100) * 0.9, this.ac.currentTime, 0.6);
   }
   /** Slow fade-out (sleep timer) or quick stop; tears the graph down afterwards. */
@@ -227,6 +326,8 @@ export class SoundEngine {
     this.master.gain.setTargetAtTime(0, c.currentTime, slow ? 4 : 0.3);
     setTimeout(() => { if (!this.live) { this.stopNodes(); this.curId = null; void c.suspend(); } }, slow ? 9000 : 900);
   }
+  /** Moves inside a composed piece. Generated sessions have no fixed position, so for them this does nothing. */
+  seek(sec: number) { if (this.el && Number.isFinite(this.el.duration)) this.el.currentTime = sec % this.el.duration; }
   setVolume(vol: number) { if (this.ac && this.master && this.live) this.master.gain.setTargetAtTime((vol / 100) * 0.9, this.ac.currentTime, 0.1); }
   /** 0.15 idle … ~1.85 loud — drives the visualizer. */
   level() {
