@@ -38,6 +38,13 @@ insert into public.app_settings (key, value, is_public, description) values
   ('membership.sales', '"off"', true, 'Membership sales: "off" (waitlist only), "test" (admins only, Stripe test mode) or "open" (everyone, needs a live Stripe key)')
 on conflict (key) do nothing;
 
+-- Ali quotas a plan can pay for. A request costs about 1.5 cents and a picture about 5: at the numbers of 20261230120000 a
+-- Premium member who used a quarter of the quota already cost almost the whole price. A number staff changed since is left alone.
+update public.app_settings a set value = v.now::jsonb, updated_at = now()
+  from (values ('limits.ali_per_day_plus', '25', '10'), ('limits.ali_per_day_premium', '75', '30'), ('limits.ali_per_day_authority', '200', '100'),
+               ('limits.ali_images_per_day_plus', '3', '2'), ('limits.ali_images_per_day_premium', '10', '5'), ('limits.ali_images_per_day_authority', '25', '15')) v(key, was, now)
+ where a.key = v.key and a.value = v.was::jsonb;
+
 -- A member's quota, or the free value. Never lower than the free value, whatever staff set it to.
 create or replace function private.member_limit(_uid uuid, _perk text, _free integer) returns integer
 language sql stable security definer set search_path = '' as $$

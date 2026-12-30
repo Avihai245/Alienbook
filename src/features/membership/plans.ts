@@ -21,9 +21,9 @@ const perks = (a: number, i: number, c: number, e: number, s: number, p: number,
 export const FALLBACK: Catalog = {
   on_sale: false, test: false, free: perks(2, 1, 2200, 24, 50, 3, 0, 0, false),
   plans: [
-    { tier: "plus", name: "Plus", tagline: "Get verified and go further", popular: false, currency: "usd", month_cents: 499, year_cents: 4788, mark: "blue", perks: perks(25, 3, 4000, 72, 100, 10, 500, 10, false) },
-    { tier: "premium", name: "Premium", tagline: "Ali at full power", popular: true, currency: "usd", month_cents: 1199, year_cents: 11388, mark: "blue", perks: perks(75, 10, 10000, 168, 250, 20, 1500, 25, true) },
-    { tier: "authority", name: "Authority", tagline: "For creators and businesses", popular: false, currency: "usd", month_cents: 3900, year_cents: 38400, mark: "gold", perks: perks(200, 25, 25000, 720, 1000, 50, 5000, 40, true) },
+    { tier: "plus", name: "Plus", tagline: "Get verified and go further", popular: false, currency: "usd", month_cents: 499, year_cents: 4788, mark: "blue", perks: perks(10, 2, 4000, 72, 100, 10, 500, 10, false) },
+    { tier: "premium", name: "Premium", tagline: "Ali at full power", popular: true, currency: "usd", month_cents: 1199, year_cents: 11388, mark: "blue", perks: perks(30, 5, 10000, 168, 250, 20, 1500, 25, true) },
+    { tier: "authority", name: "Authority", tagline: "For creators and businesses", popular: false, currency: "usd", month_cents: 3900, year_cents: 38400, mark: "gold", perks: perks(100, 15, 25000, 720, 1000, 50, 5000, 40, true) },
   ],
 };
 
