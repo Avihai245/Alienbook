@@ -1,6 +1,6 @@
 "use client";
 import { LineagePhoto } from "@/features/species/LineagePhoto";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
@@ -17,6 +17,7 @@ import { takeInvite } from "./links";
 import { listCommunities } from "@/features/communities/api";
 import type { CommunityCard } from "@/features/communities/types";
 import { ageOn, MIN_AGE } from "./age";
+import { setupDraft } from "./remember";
 import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
@@ -48,15 +49,30 @@ export function Onboarding() {
   useEffect(() => { if (!loading && !user) router.replace("/auth?next=/onboarding"); }, [loading, user, router]);
   // Google and other sign-ins cannot carry an invite code in the account itself, so it is credited here.
   useEffect(() => { if (!user) return; const code = takeInvite(); if (code) void supabase().rpc("claim_invite", { _code: code }).then(() => undefined, () => undefined); }, [user]);
+  const myId = profile?.id;
+  const [ready, setReady] = useState(false); // the form holds this person's own details, so it may be saved
+  const loadPeople = useCallback(async () => {
+    const [people, list] = await Promise.all([suggestBeings(6).catch(() => []), listCommunities("trending", { limit: 8 }).catch(() => ({ items: [] as CommunityCard[] }))]);
+    setWho(people); setRooms(list.items.filter((r) => r.visibility === "public"));
+    return list.items.length > 0;
+  }, []);
   // Fill the form once per person: the profile is fetched again in the background and must not undo what is being typed.
   const filled = useRef<string | null>(null);
   useEffect(() => {
     if (!profile || filled.current === profile.id) return;
     filled.current = profile.id;
-    setName(profile.display_name); setHandle(profile.handle); setBio(profile.bio ?? "");
+    // Someone who left partway carries on from the same step, with what they had typed.
+    const draft = setupDraft.get(profile.id);
+    const at = draft?.step === 4 || draft?.step === 5 ? draft.step : 3;
+    if (profile.onboarding_complete && at === 3) { setupDraft.clear(profile.id); router.replace(next); return; } // already set up
+    setName(draft?.name ?? profile.display_name); setHandle(draft?.handle ?? profile.handle); setBio(draft?.bio ?? profile.bio ?? "");
+    setChosen(Array.isArray(draft?.chosen) ? draft.chosen : []);
+    if (profile.onboarding_complete) void loadPeople().then((any) => setStep(at === 4 && any ? 4 : 5));
+    setReady(true);
     if (isSpeciesKey(profile.species)) setSpecies(profile.species);
     if (profile.aura_color) setAura(profile.aura_color);
-  }, [profile]);
+  }, [profile, next, router, loadPeople]);
+  useEffect(() => { if (ready && myId) setupDraft.save(myId, { step, name, handle, bio, chosen }); }, [ready, myId, step, name, handle, bio, chosen]);
 
   const finishIdentity = async () => {
     if (!profile) return;
@@ -71,13 +87,11 @@ export function Onboarding() {
     }
     setBusy(true);
     try {
-      if (needsAge) await supabase().auth.updateUser({ data: { birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString() } });
+      if (needsAge) { const { error } = await supabase().auth.updateUser({ data: { birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString() } }); if (error) throw error; }
       if (h !== profile.handle && !(await isHandleAvailable(h, profile.id))) { setBusy(false); return setErr(`@${h} is taken.`); }
       await updateMyProfile(profile.id, { display_name: name.trim(), handle: h, bio: bio.trim() || null, species, aura_color: aura, onboarding_complete: true });
       await refreshProfile();
-      const [people, list] = await Promise.all([suggestBeings(6).catch(() => []), listCommunities("trending", { limit: 8 }).catch(() => ({ items: [] as CommunityCard[] }))]);
-      setWho(people); setRooms(list.items.filter((r) => r.visibility === "public"));
-      setStep(list.items.length ? 4 : 5);
+      setStep((await loadPeople()) ? 4 : 5);
     } catch (e) { setErr((e as AppError).message); }
     finally { setBusy(false); }
   };
@@ -192,7 +206,7 @@ export function Onboarding() {
                 </li>
               ))}
             </ul>
-            <button onClick={() => { toast("Welcome to Alienbook"); router.replace(next); }} className={`${btn} mt-6`}>Enter Alienbook</button>
+            <button onClick={() => { if (myId) { setReady(false); setupDraft.clear(myId); } toast("Welcome to Alienbook"); router.replace(next); }} className={`${btn} mt-6`}>Enter Alienbook</button>
           </section>
         ) : null}
       </div>
