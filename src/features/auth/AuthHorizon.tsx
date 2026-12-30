@@ -67,10 +67,10 @@ export function AuthHorizon() {
 
       <div className="relative">
         <h2 className="max-w-[560px] text-[56px] font-extrabold leading-[1.0] tracking-[-0.045em] text-white" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>
-          Tomorrow arrives as evidence.<br /><span className="text-ab-accent">We keep the record.</span>
+          Not from here.<br />Made for <span className="text-ab-accent">humans.</span>
         </h2>
         <p className="mt-5 max-w-[480px] text-[17px] leading-7 text-white/70">
-          Disclosure, ancient records and the night sky, read worldwide every 30 minutes and written in plain words. What is documented kept apart from what is claimed. Every source open.
+          The social network for every open mind on Earth. Talk about the big questions, find your people, play, meditate and raise your karma.
         </p>
       </div>
 

@@ -7,15 +7,15 @@ import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
-  title: { default: "Alienbook — Tomorrow arrives as evidence", template: "%s | Alienbook" },
-  description: "The social network for UAP disclosure, ancient records and the night sky. The world's reporting read every 30 minutes in eight languages, written in plain words with its sources, and the conversation around it.",
+  title: { default: "Alienbook — Not from here. Made for humans.", template: "%s | Alienbook" },
+  description: "The social network for open minds. Talk about the big questions, find your people, play, meditate and raise your karma. With UFO files, ancient records and the night sky, every story with its sources.",
   applicationName: "Alienbook",
   // Installed web app (manifest: src/app/manifest.ts). No service worker: nothing signed-in is cached offline.
   appleWebApp: { capable: true, title: "Alienbook", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
-  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook — Tomorrow arrives as evidence", description: "Disclosure, ancient records and the night sky, read worldwide every 30 minutes and written in plain words. Every source open. Free to join.", images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", title: "Alienbook — Tomorrow arrives as evidence", description: "Disclosure, ancient records and the night sky, read worldwide every 30 minutes and written in plain words. Every source open. Free to join." },
+  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook — Not from here. Made for humans.", description: "The social network for open minds. Talk about the big questions, find your people, play, meditate and raise your karma. Free to join.", images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", title: "Alienbook — Not from here. Made for humans.", description: "The social network for open minds. Talk about the big questions, find your people, play, meditate and raise your karma. Free to join." },
   robots: { index: true, follow: true },
 };
 

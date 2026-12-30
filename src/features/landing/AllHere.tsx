@@ -2,20 +2,20 @@
 // Everything on Alienbook, in orbit around the mark. Point at a planet (or just wait) and the middle says what it is.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Clapperboard, Gamepad2, GraduationCap, Home, Landmark, Newspaper, Users, type LucideIcon } from "lucide-react";
+import { AudioLines, Gamepad2, GraduationCap, Home, Landmark, Newspaper, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { reducedMotion } from "@/features/brand/useCanvasLoop";
 
 const PLACES: { name: string; say: string; href: string; icon: LucideIcon | "ali" }[] = [
-  { name: "Feed", say: "Post what you saw. Read what others did.", href: "/feed", icon: Home },
-  { name: "Communities", say: "Rooms with one subject each.", href: "/communities", icon: Users },
+  { name: "Feed", say: "Say what is on your mind.", href: "/feed", icon: Home },
+  { name: "Communities", say: "Join one, or start your own.", href: "/communities", icon: Users },
+  { name: "Karma", say: "You rise by what you give.", href: "/karma", icon: Sparkles },
   { name: "News", say: "Disclosure, space and ancient finds, with sources.", href: "/wire", icon: Newspaper },
   { name: "The Record", say: "What is documented, told and handed down.", href: "/atlas", icon: Landmark },
   { name: "Learn", say: "Short lessons on our history and our sky.", href: "/learn", icon: GraduationCap },
   { name: "Ali", say: "An AI guide you can ask anything.", href: "/ali", icon: "ali" },
   { name: "Sound", say: "For meditation, rest and focus.", href: "/sound", icon: AudioLines },
   { name: "Games", say: "For memory, focus and reflexes.", href: "/games", icon: Gamepad2 },
-  { name: "Beams", say: "Short videos from members.", href: "/beams", icon: Clapperboard },
 ];
 
 export function AllHere() {
@@ -47,7 +47,7 @@ export function AllHere() {
   }, []);
   const hold = (i: number) => { held.current = i; if (i >= 0) setNow(i); };
   return (
-    <div ref={box} className="relative mx-auto h-[600px] w-full max-w-[1120px] md:h-[520px]">
+    <div ref={box} className="relative mx-auto h-[660px] w-full max-w-[1120px] md:h-[520px]">
       <svg aria-hidden className="absolute inset-0 h-full w-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 100"><ellipse cx="50" cy="50" rx="45" ry="39.5" fill="none" stroke="#d3f82b" strokeOpacity=".28" vectorEffect="non-scaling-stroke" /><ellipse cx="50" cy="50" rx="31" ry="27" fill="none" stroke="#fff" strokeOpacity=".1" vectorEffect="non-scaling-stroke" /></svg>
       <div aria-hidden className="absolute left-1/2 top-1/2 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: "radial-gradient(circle, rgba(211,248,43,.2), transparent 66%)" }} />
       <div className="pointer-events-none absolute left-1/2 top-1/2 w-[190px] -translate-x-1/2 -translate-y-1/2 text-center md:w-[330px]">
@@ -57,8 +57,8 @@ export function AllHere() {
       {PLACES.map((p, i) => (
         <Link key={p.href} href={p.href} ref={(e) => { nodes.current[i] = e; }} onPointerEnter={(e) => { if (e.pointerType === "mouse") hold(i); }} onPointerLeave={() => hold(-1)} onFocus={() => hold(i)} onBlur={() => hold(-1)}
           className="group absolute left-0 top-0 flex w-[104px] flex-col items-center gap-1.5 text-white hover:text-white">
-          <span className={`flex h-[60px] w-[60px] items-center justify-center rounded-full border-2 transition-colors duration-300 md:h-[72px] md:w-[72px] ${now === i ? "border-[#d3f82b] bg-[#d3f82b] text-black" : "border-[#d3f82b]/60 bg-[#070a07] text-[#d3f82b]"}`}>{p.icon === "ali" ? <span className={now === i ? "rounded-full bg-black p-1.5" : ""}><AliGlyph size={26} still /></span> : <p.icon className="h-7 w-7" strokeWidth={1.75} />}</span>
-          <span className="text-[14px] font-bold leading-[18px]">{p.name}</span>
+          <span className={`flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 transition-colors duration-300 md:h-[72px] md:w-[72px] ${now === i ? "border-[#d3f82b] bg-[#d3f82b] text-black" : "border-[#d3f82b]/60 bg-[#070a07] text-[#d3f82b]"}`}>{p.icon === "ali" ? <span className={now === i ? "rounded-full bg-black p-1.5" : ""}><AliGlyph size={26} still /></span> : <p.icon className="h-7 w-7" strokeWidth={1.75} />}</span>
+          <span className="text-[13px] font-bold leading-4 md:text-[14px] md:leading-[18px]">{p.name}</span>
         </Link>
       ))}
     </div>

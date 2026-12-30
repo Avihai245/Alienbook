@@ -84,7 +84,7 @@ export function Voyage({ children }: { children: ReactNode }) {
             </li>
           ))}
         </ol>
-        <a ref={skip} href="#arrive" className="absolute bottom-5 right-5 z-10 flex h-11 items-center rounded-full border border-white/30 bg-black/50 px-5 text-[15px] font-bold text-white opacity-0 transition-opacity hover:bg-white/10 hover:text-white focus:opacity-100 motion-reduce:hidden sm:right-8">Skip</a>
+        <a ref={skip} href="#world" className="absolute bottom-5 right-5 z-10 flex h-11 items-center rounded-full border border-white/30 bg-black/50 px-5 text-[15px] font-bold text-white opacity-0 transition-opacity hover:bg-white/10 hover:text-white focus:opacity-100 motion-reduce:hidden sm:right-8">Skip</a>
       </div>
     </section>
   );

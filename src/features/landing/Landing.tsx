@@ -1,6 +1,6 @@
 // What someone who has never heard of Alienbook sees first, from an ad, a search or a friend's link. It shows the
-// product by letting them use it: a flight through the eye and through history, their own arrival file, the same three stories with and without our light, the Record, the
-// learning sky, a sound to breathe with, a game, the karma levels and the rooms. No quizzes or forms to fill in. Always on black, whatever the app's theme. Every number is counted from real content.
+// product by letting them use it. People come first: a flight through the eye and our own history, then conversation, communities,
+// karma, sound and games; after them what we know and how we label it (arrival file, lessons, the Record, news). No quizzes or forms to fill in. Always on black, whatever the app's theme. Every number is counted from real content.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Eclipse } from "@/features/brand/Eclipse";
@@ -16,6 +16,8 @@ import { GAMES } from "@/features/extras/games/catalog";
 import { AllHere } from "./AllHere";
 import { Gathering } from "./Gathering";
 import { Voyage } from "./Voyage";
+import { World } from "./World";
+import { TalkSky } from "./TalkSky";
 import { SideBySide } from "./SideBySide";
 import { SoundRoom } from "./SoundRoom";
 import { GameRoom } from "./GameRoom";
@@ -40,59 +42,35 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
       <main id="main">
         <Voyage>
           <GuestTop />
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[41%] flex max-md:[@media(max-height:740px)]:hidden [mask-image:linear-gradient(#000_78%,transparent)] md:-bottom-[1vw] md:top-auto [&_.ab-you]:hidden">
+            <Gathering you={false} className="h-[26vw] md:!w-1/2 md:h-[13vw]" /><Gathering you={false} className="hidden !w-1/2 -scale-x-100 md:block md:h-[13vw]" />
+          </div>
           <div className={`${wrap} relative mt-auto w-full pb-7 md:my-auto md:pb-24`}>
-            <h1 className="max-w-[640px] text-balance text-[clamp(42px,7vw,92px)] leading-[.96] text-white" style={display}>Look up. Something is <span className="text-[#d3f82b]">looking back.</span></h1>
-            <p className="mt-4 max-w-[480px] text-[18px] leading-[26px] text-white/90 md:mt-5 md:text-[20px] md:leading-[29px]">The social network for UFO disclosure, ancient records and the night sky.</p>
+            <h1 className="max-w-[640px] text-balance text-[clamp(42px,7vw,92px)] leading-[.96] text-white" style={display}>Not from here. Made for <span className="text-[#d3f82b]">humans.</span></h1>
+            <p className="mt-4 max-w-[480px] text-[18px] leading-[26px] text-white/90 md:mt-5 md:text-[20px] md:leading-[29px]">The social network for every open mind on Earth. Talk, find your people, play, meditate and raise your karma.</p>
             <div className="mt-6 flex flex-wrap items-center gap-3"><JoinLink className="h-[52px] px-7 text-[17px] md:h-14 md:px-8">Join free</JoinLink><Link href="/feed" className="inline-flex h-[52px] items-center rounded-full border border-white/40 bg-black/40 px-6 text-[17px] font-bold text-white hover:bg-white/10 hover:text-white md:h-14">Look around first</Link></div>
           </div>
         </Voyage>
 
-        <section aria-labelledby="arrive" className={`${wrap} py-20 md:py-28`}>
-          <H id="arrive">When did you arrive on Earth?</H>
-          <P>Enter your birth date. You get the Moon on that day, the star whose light is as old as you are, and what was happening on the Record.</P>
-          <div className="mt-8"><ArrivalForm /></div>
-        </section>
-
-        <section aria-labelledby="why" className="border-t border-white/12">
-          <div className={`${wrap} grid gap-10 py-20 md:py-28 lg:grid-cols-[1fr_1.1fr] lg:gap-16`}>
-            <div>
-              <H id="why">On X or Instagram, a government file and a campfire story look the same.</H>
-              <P>On the Alienbook Record, every entry says what it rests on, and links its source or its full article. Here are three of them, before and after.</P>
-            </div>
-            <SideBySide />
+        <section aria-labelledby="world" className="relative overflow-hidden pt-20 md:pt-28">
+          <div className={`${wrap} text-center`}>
+            <h2 id="world" className="ab-rise mx-auto max-w-[1100px] text-balance text-[clamp(42px,7vw,88px)] leading-[.98] text-white" style={display}>Eight billion humans. One sky.</h2>
+            <p className="ab-rise mx-auto mt-5 max-w-[620px] text-[18px] leading-7 text-white/85 md:text-[20px] md:leading-[30px]">Wherever you live and whatever you believe, this is for you. You don&apos;t have to believe in aliens. You only have to be curious.</p>
           </div>
+          <World className="mt-4 h-[420px] md:mt-8 md:h-[640px]" />
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-40 bg-gradient-to-t from-[#010202] to-transparent md:block" />
         </section>
 
-        <section aria-labelledby="record" className="border-t border-white/12 pt-20 md:pt-28">
-          <div className={wrap}><H id="record">Every light here is something on the record.</H><P>{TIMELINE.length} entries, from a broadsheet of {TIMELINE[0].year} to this year&apos;s file releases. Touch a light to open it.</P></div>
-          <RecordGalaxy className="mt-8" height="h-[360px] md:h-[600px]" />
-        </section>
-
-        <section aria-labelledby="learn" className="border-t border-white/12 pt-20 md:pt-28">
-          <div className={wrap}><H id="learn">Finish a lesson, light a star.</H><P>Each path is a constellation. Read a short lesson to the end, earn karma, and its star stays lit for you.</P></div>
-          <div className={`${wrap} mt-8`}><PathSky paths={PATHS} hrefOf={(p) => `/learn#${p.id}`} className="rounded-xl border border-white/12" /></div>
-        </section>
-
-        <section aria-labelledby="sound" className="py-20 md:py-28">
-          <div className={wrap}><H id="sound">Close two eyes. Open the third.</H><P>Sound for meditation, rest and focus, made live in your browser. Every session draws its own figure. Press play.</P><div className="mt-10"><SoundRoom /></div></div>
-        </section>
-
-        <section aria-labelledby="games" className="border-t border-white/12">
-          <div className={`${wrap} py-20 md:py-28`}><H id="games">Train the mind that looks up.</H><P>{GAMES.length} quick games for memory, focus and reflexes. This one is playing itself. Take over.</P><div className="mt-10"><GameRoom /></div></div>
-        </section>
-
-        <section aria-labelledby="karma" className="border-t border-white/12">
-          <div className={`${wrap} grid gap-10 py-20 md:py-28 lg:grid-cols-[1fr_1.25fr] lg:items-center lg:gap-16`}>
-            <div><H id="karma">Give, and your frequency rises.</H><P>Posts, replies and the reactions they get turn into karma, which takes you from Dormant to Source.</P><Link href="/karma" className={more}>How karma works</Link></div>
-            <FrequencyLadder />
-          </div>
+        <section aria-labelledby="talk" className="overflow-hidden pt-20 md:pt-28">
+          <div className={wrap}><H id="talk">Say the thing you keep to yourself.</H><P>The dream, the coincidence, the question at two in the morning. Post it, and talk it through with people who wonder too.</P><div className="mt-7"><JoinLink>Start a conversation</JoinLink></div></div>
+          <div className="mx-auto mt-6 max-w-[1240px]"><TalkSky /></div>
         </section>
 
         {shown.length ? (
           <section aria-labelledby="rooms" className="border-t border-white/12 py-20 md:py-28">
             <div className={wrap}>
-              <H id="rooms">Walk into a room that gets it.</H>
-              <P>Each community has one subject. Bring a sighting, a file or a question.</P>
+              <H id="rooms">Find your people, or bring them together.</H>
+              <P>Every community has one subject and its own rules. Join one, or start yours.</P>
               <ul className="mt-9 grid gap-4 md:grid-cols-6">
                 {shown.map((r, i) => (
                   <li key={r.slug} className={i < 2 ? "md:col-span-3" : "md:col-span-2"}>
@@ -104,9 +82,53 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
                   </li>
                 ))}
               </ul>
+              <Link href="/communities" className={more}>All communities</Link>
             </div>
           </section>
         ) : null}
+
+        <section aria-labelledby="karma" className="border-t border-white/12">
+          <div className={`${wrap} grid gap-10 py-20 md:py-28 lg:grid-cols-[1fr_1.25fr] lg:items-center lg:gap-16`}>
+            <div><H id="karma">Here, you rise by what you give.</H><P>Karma grows when you share, answer and support others. It takes you through seven levels, from Dormant to Source.</P>
+              <dl className="mt-7 max-w-[420px] text-[18px] leading-7">{[["Write a post", "+4"], ["Reply to someone", "+2"], ["Support someone's post", "+1"]].map(([k, v]) => <div key={k} className="flex items-baseline justify-between border-t border-white/15 py-3"><dt className="text-white/85">{k}</dt><dd className="font-bold tabular-nums text-[#d3f82b]">{v}</dd></div>)}</dl>
+              <Link href="/karma" className={more}>How karma works</Link></div>
+            <FrequencyLadder />
+          </div>
+        </section>
+
+        <section aria-labelledby="sound" className="py-20 md:py-28">
+          <div className={wrap}><H id="sound">Close two eyes. Open the third.</H><P>Sound for meditation, rest and focus, made live in your browser. Every session draws its own figure. Press play.</P><div className="mt-10"><SoundRoom /></div></div>
+        </section>
+
+        <section aria-labelledby="games" className="border-t border-white/12">
+          <div className={`${wrap} py-20 md:py-28`}><H id="games">Play with your mind.</H><P>{GAMES.length} quick games for memory, focus and reflexes. This one is playing itself. Take over.</P><div className="mt-10"><GameRoom /></div></div>
+        </section>
+
+        <section aria-labelledby="arrive" className="border-t border-white/12"><div className={`${wrap} py-20 md:py-28`}>
+          <H id="arrive">When did you arrive on Earth?</H>
+          <P>Enter your birth date. You get the Moon on that day, the star whose light is as old as you are, and what was happening on the Record.</P>
+          <div className="mt-8"><ArrivalForm /></div>
+        </div></section>
+
+        <section aria-labelledby="learn" className="border-t border-white/12 pt-20 md:pt-28">
+          <div className={wrap}><H id="learn">Finish a lesson, light a star.</H><P>Each path is a constellation. Read a short lesson to the end, earn karma, and its star stays lit for you.</P></div>
+          <div className={`${wrap} mt-8`}><PathSky paths={PATHS} hrefOf={(p) => `/learn#${p.id}`} className="rounded-xl border border-white/12" /></div>
+        </section>
+
+        <section aria-labelledby="record" className="border-t border-white/12 pt-20 md:pt-28">
+          <div className={wrap}><H id="record">Every light here is something on the record.</H><P>{TIMELINE.length} entries, from a broadsheet of {TIMELINE[0].year} to this year&apos;s file releases. Touch a light to open it.</P></div>
+          <RecordGalaxy className="mt-8" height="h-[360px] md:h-[600px]" />
+        </section>
+
+        <section aria-labelledby="why" className="border-t border-white/12">
+          <div className={`${wrap} grid gap-10 py-20 md:py-28 lg:grid-cols-[1fr_1.1fr] lg:gap-16`}>
+            <div>
+              <H id="why">On X or Instagram, a government file and a campfire story look the same.</H>
+              <P>On the Alienbook Record, every entry says what it rests on, and links its source or its full article. Here are three of them, before and after.</P>
+            </div>
+            <SideBySide />
+          </div>
+        </section>
 
         <section aria-labelledby="all" className="overflow-hidden border-t border-white/12">
           <div className={`${wrap} py-20 md:py-28`}><div className="text-center [&_h2]:mx-auto [&_p]:mx-auto"><H id="all">One place. All of it.</H></div><div className="mt-8"><AllHere /></div></div>
@@ -136,7 +158,7 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
           <Eclipse desktop={{ x: 0.5, y: 0.69, r: 0.31 }} mobile={{ x: 0.5, y: 0.735, r: 0.45 }} />
           <div className={`${wrap} relative pt-20 text-center md:pt-24`}>
             <h2 id="join" className="mx-auto max-w-[1160px] text-balance text-[clamp(42px,7vw,88px)] leading-[.98] text-white" style={display}>There is a place here for you.</h2>
-            <p className="mx-auto mt-5 max-w-[600px] text-[18px] leading-[27px] text-white/90 md:text-[20px] md:leading-[30px]">For people who saw something, people who doubt it, and people who just like the night sky. Humans first. Everyone else is welcome too.</p>
+            <p className="mx-auto mt-5 max-w-[600px] text-[18px] leading-[27px] text-white/90 md:text-[20px] md:leading-[30px]">For the ones who wonder, the ones who doubt, and the ones who just want a better conversation. Humans first. Everyone else is welcome too.</p>
             <div className="mt-7"><JoinLink>Take your place</JoinLink></div>
             <p className="mt-4 text-[16px] text-white/85">The first {FOUNDING_LIMIT.toLocaleString("en-US")} members keep their number for life.</p>
           </div>
