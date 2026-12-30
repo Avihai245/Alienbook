@@ -4,7 +4,7 @@
 // "Set as profile picture" uploads a client-rendered PNG and writes profiles.avatar_url.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Download, Share2, Check, Sparkles, Save, UserCircle2, ScanFace, Palette, Library } from "lucide-react";
+import { Download, Check, Shuffle, Save, UserCircle2, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { AlienSpeciesAvatar } from "@/features/species/AlienSpeciesAvatar";
 import { SpeciesBadge } from "@/features/species/SpeciesBadge";
@@ -18,7 +18,6 @@ import { updateMyProfile } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/Spinner";
 import { formatRelative, useNow } from "@/lib/format";
-import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
 import { configFromSaved, getSavedAvatar, saveAvatarDesign, uploadAvatarImage } from "./api";
 import { renderPortraitPng } from "./export";
@@ -79,18 +78,6 @@ function designCode(handle: string, c: AvatarConfig) {
   return (h >>> 0).toString(36).toUpperCase().padStart(7, "0").slice(0, 7);
 }
 
-export function AvatarTabBar({ tab, onTab }: { tab: "photo" | "illustrated"; onTab: (t: "photo" | "illustrated") => void }) {
-  const cls = (on: boolean) => `flex h-9 items-center justify-center gap-1.5 rounded-full text-[14px] font-bold transition-colors ${on ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:text-ab-text"}`;
-  return (
-    <div className="sticky top-[53px] z-30 flex items-center justify-center gap-3 border-b border-ab-line bg-ab-bg/90 px-3 py-2 backdrop-blur-xl md:top-0">
-      <div role="tablist" aria-label="Avatar type" className="grid w-full max-w-[560px] grid-cols-2 gap-1 rounded-full border border-ab-line bg-ab-surf p-1">
-        <button role="tab" aria-selected={tab === "photo"} onClick={() => onTab("photo")} className={cls(tab === "photo")}><ScanFace className="h-4 w-4" strokeWidth={1.75} />My photo, transformed</button>
-        <button role="tab" aria-selected={tab === "illustrated"} onClick={() => onTab("illustrated")} className={cls(tab === "illustrated")}><Palette className="h-4 w-4" strokeWidth={1.75} />Illustrated character</button>
-      </div>
-    </div>
-  );
-}
-
 export function AvatarStudio() {
   const { user, profile, refreshProfile, loading: authLoading } = useAuth();
   const now = useNow();
@@ -139,7 +126,6 @@ export function AvatarStudio() {
   const handle = profile?.handle ?? "traveler";
   const dimension = profile?.dimension_tier ? `${profile.dimension_tier}D` : null;
   const code = useMemo(() => designCode(handle, config), [handle, config]);
-  const dials = [config.marking !== "none", config.auraFx !== "none", config.frame !== "none", config.expression !== "serene", config.accessories.length > 0, config.background !== "deep-space"].filter(Boolean).length;
 
   function toggleAccessory(id: string) {
     const slot = SLOT_OF[id];
@@ -166,7 +152,7 @@ export function AvatarStudio() {
     try {
       const row = await saveAvatarDesign(config);
       setSavedAt(row.generated_at); setDirty(false);
-      toast("Design saved", `Design #${code} is stored on your account.`);
+      toast("Design saved", `It is stored on your account.`);
     } catch (e) { toast.error("Couldn't save your design", (e as AppError).message); }
     finally { setBusy(null); }
   }
@@ -202,11 +188,6 @@ export function AvatarStudio() {
     } finally { setBusy(null); }
   }
 
-  async function share() {
-    const link = profile ? `${siteUrl()}/profile/${profile.handle}` : `${siteUrl()}/avatar`;
-    try { await navigator.clipboard.writeText(link); toast("Link copied", link); } catch { toast.error("Couldn't copy the link"); }
-  }
-
   const frameCss = frameStyleFor(config.frame, config.auraColor);
   const bgCss = BACKGROUNDS.find((b) => b.key === config.background)?.css;
   const avatarProps = {
@@ -232,15 +213,15 @@ export function AvatarStudio() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-3xl font-bold text-gradient-neon">Avatar Studio</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Craft a portrait no one else in the galaxy has. Every dial matters.</p>
+          <h1 className="font-display text-3xl font-bold text-gradient-neon">Draw a character</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Pick a being, then change anything you like. The picture updates as you go.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/species" className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-ab-text/[0.06]"><Library className="h-4 w-4" />Lineages</Link>
+          <Link href="/avatar" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-ab-text/[0.06]"><ArrowLeft className="h-4 w-4" />Avatar studio</Link>
           <button
-            onClick={() => { const rolled = randomAvatarConfig(config.species); setConfig(rolled); saveAvatarConfig(rolled); setDirty(true); toast("New combination rolled"); }}
-            className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-semibold text-ab-ink"
-          ><Sparkles className="h-4 w-4" /> Unique Me</button>
+            onClick={() => { const rolled = randomAvatarConfig(config.species); setConfig(rolled); saveAvatarConfig(rolled); setDirty(true); toast("Here is a new look"); }}
+            className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 min-h-11 px-4 text-sm font-semibold text-ab-ink"
+          ><Shuffle className="h-4 w-4" /> Surprise me</button>
         </div>
       </div>
       {loadErr ? <p role="alert" className="mt-4 rounded-xl border border-ab-danger/40 bg-ab-danger/10 px-3 py-2 text-[13px] text-ab-danger">Couldn&apos;t load your saved design: {loadErr}</p> : null}
@@ -257,9 +238,6 @@ export function AvatarStudio() {
                   <span className="text-[10px] font-bold tracking-[0.28em]">ALIENBOOK</span>
                 </div>
                 <span className="rounded-full border border-white/25 bg-black/30 px-2 py-0.5 text-[9px] font-semibold tracking-widest text-white/80 backdrop-blur">#{code}</span>
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest" style={{ background: "#d3f82b22", color: "#d3f82b", border: "1px solid #d3f82b66" }}>{dials} of 6 dials tuned</span>
               </div>
               <div ref={portraitRef} className="relative mt-3 flex flex-1 items-center justify-center">
                 <div className="pointer-events-none absolute inset-0 rounded-full opacity-40" style={{ background: `radial-gradient(circle at 50% 50%, ${config.auraColor}22 0%, transparent 60%)` }} />
@@ -287,20 +265,19 @@ export function AvatarStudio() {
           </label>
 
           <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={saveDesign} disabled={!!busy} className={`${btnBase} bg-ab-accent text-ab-onaccent hover:bg-ab-accent-hover`}>
+            <button onClick={saveDesign} disabled={!!busy} className={`${btnBase} order-2 border border-border bg-card font-semibold text-foreground`}>
               {busy === "save" ? <Spinner size={5} label="Saving" /> : <Save className="h-4 w-4" />} {busy === "save" ? "Saving…" : "Save design"}
             </button>
             <button onClick={setAsProfilePicture} disabled={!!busy || !user} title={user ? "Use this portrait as your profile picture" : "Sign in to update your profile picture"}
-              className={`${btnBase} border border-primary/40 bg-primary/10 font-semibold text-ab-ink`}>
-              {busy === "profile" ? <Spinner size={5} label="Setting profile picture" /> : <UserCircle2 className="h-4 w-4" />} {busy === "profile" ? "Setting…" : "Set as profile picture"}
+              className={`${btnBase} order-1 w-full justify-center bg-ab-accent text-ab-onaccent hover:bg-ab-accent-hover`}>
+              {busy === "profile" ? <Spinner size={5} label="Setting profile picture" /> : <UserCircle2 className="h-4 w-4" />} {busy === "profile" ? "Setting…" : "Use as my picture"}
             </button>
-            <button onClick={exportPortrait} disabled={!!busy} className={`${btnBase} border border-border bg-card px-4 font-semibold text-foreground`}><Download className="h-4 w-4" /> Export</button>
-            <button onClick={share} className={`${btnBase} border border-border bg-card px-4 font-semibold text-foreground`}><Share2 className="h-4 w-4" /> Share</button>
+            <button onClick={exportPortrait} disabled={!!busy} className={`${btnBase} order-3 border border-border bg-card px-4 font-semibold text-foreground`}><Download className="h-4 w-4" /> Download</button>
           </div>
           <p className="text-center text-[11px] text-muted-foreground" aria-live="polite">
-            {!user ? <>Designing on this device. <Link href="/auth?next=/avatar" className="font-semibold text-ab-ink underline underline-offset-2">Sign in</Link> to save it to your account.</>
-              : savedAt ? <>{dirty ? "Unsaved changes · " : ""}Saved to your account · {formatRelative(savedAt, now)} · Design #{code}</>
-              : <>Not saved to your account yet · Design #{code}</>}
+            {!user ? <>Designing on this device. <Link href="/auth?next=%2Favatar%3Fmode%3Ddraw" className="font-semibold text-ab-ink underline underline-offset-2">Sign in</Link> to save it to your account.</>
+              : savedAt ? <>{dirty ? "Unsaved changes · " : ""}Saved to your account · {formatRelative(savedAt, now)}</>
+              : <>Not saved to your account yet</>}
           </p>
         </div>
 
@@ -331,7 +308,7 @@ export function AvatarStudio() {
                 </div>
               </div>
               <div>
-                <SectionLabel>Skin Tone</SectionLabel>
+                <SectionLabel>Skin</SectionLabel>
                 <div className="flex flex-wrap gap-3">
                   {info.skinVariants.map((hex, i) => {
                     const on = config.skinVariant === i;
@@ -339,7 +316,6 @@ export function AvatarStudio() {
                       style={{ background: hex, border: on ? "3px solid #d3f82b" : "3px solid transparent", boxShadow: on ? `0 0 16px ${hex}` : "none", transform: on ? "scale(1.1)" : "scale(1)" }} />;
                   })}
                 </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">Dark → Natural → Light → Neon → Metallic</p>
               </div>
               <div>
                 <SectionLabel>Eye Style</SectionLabel>
@@ -366,7 +342,7 @@ export function AvatarStudio() {
                 </div>
               </div>
               <div>
-                <SectionLabel>Aura FX</SectionLabel>
+                <SectionLabel>Aura effect</SectionLabel>
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                   {AURA_FX.map((f) => <button key={f.key} aria-pressed={config.auraFx === f.key} onClick={() => update({ auraFx: f.key })} className="rounded-xl border p-2 text-[11px] font-semibold text-foreground transition" style={config.auraFx === f.key ? ACTIVE : IDLE}>{f.label}</button>)}
                 </div>

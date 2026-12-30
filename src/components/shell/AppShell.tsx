@@ -4,7 +4,7 @@ import { CreationDock } from "@/features/avatar/CreationDock";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, List, type LucideIcon } from "lucide-react";
+import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, List, ScanFace, type LucideIcon } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
@@ -63,6 +63,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
   return [
     { href: `/profile/${handle}`, label: "Profile", icon: User },
     { href: `/profile/${handle}?edit=1`, label: "Edit profile", icon: PenLine },
+    { href: "/avatar", label: "Avatar studio", icon: ScanFace },
     { href: "/bookmarks", label: "Saved", icon: Bookmark },
     { href: "/lists", label: "Lists", icon: List },
     { href: "/stories/archive", label: "Your bursts", icon: Timer },
@@ -101,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const segCls = (on: boolean) =>
     `flex h-9 w-9 items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors xl:w-auto xl:flex-1 ${on ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:text-ab-text"}`;
   // Full-screen creation surfaces and chat have their own primary actions.
-  const hideFab = ["/messages", "/beams", "/create", "/studio"].some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const hideFab = ["/messages", "/beams", "/create", "/studio", "/avatar"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Reading surfaces have their own "Discuss" actions; the floating Create button would sit on the text (mobile).
   const readingPage = ["/wire", "/atlas", "/learn", "/channels", "/post", "/explore", "/ali", "/messages"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. Where the right rail shows (from lg)

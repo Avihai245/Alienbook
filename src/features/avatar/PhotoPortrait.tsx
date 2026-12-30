@@ -69,7 +69,11 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
       if (ac.signal.aborted) return;
       portraitJobs.patch(id, { seen: true });
       setResult(done.url ?? null); setCompare(50);
-    } catch (e) { if (!ac.signal.aborted) setErr((e as AppError).message); }
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      setErr((e as AppError).message);
+      getPortraitQuota().then(setQuota).catch(() => undefined); // a failed one is given back
+    }
     finally { if (!ac.signal.aborted) setBusy(null); }
   };
   const transform = async () => {
@@ -122,7 +126,10 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
       <input ref={camRef} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
 
       <div className="relative mx-auto aspect-square w-full max-w-[360px] overflow-hidden rounded-[28px] bg-ab-surf2" style={ring}>
-        {result && photo ? (
+        {result && !photo ? (
+          // Finished while the page was closed: the original photo is gone (we never keep it), so there is nothing to compare.
+          <img src={result} alt={`Your ${info.name} portrait`} className="absolute inset-0 h-full w-full object-cover" />
+        ) : result && photo ? (
           // Before / after: drag the handle to reveal the original.
           <div className="absolute inset-0 select-none">
             <img src={result} alt={`Your ${info.name} portrait`} className="absolute inset-0 h-full w-full object-cover" />
@@ -147,7 +154,7 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
             <span className="block h-32 w-32 overflow-hidden rounded-full" style={{ boxShadow: `0 0 0 3px ${aura}, 0 0 40px ${aura}66` }}><LineagePhoto species={species} /></span>
-            <p className="text-[15px] font-bold text-ab-text">Become {info.name}</p>
+            <p className="text-[15px] font-bold text-ab-text">See yourself as {info.name}</p>
             <p className="text-[13px] leading-4 text-ab-muted">Upload a clear, front-facing photo of yourself. We keep only the portrait — never your photo.</p>
           </div>
         )}
@@ -164,7 +171,7 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
             </button>
             <div className="flex gap-2">
               <a href={result} download={`alienbook-${species}.png`} target="_blank" rel="noreferrer" className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-ab-line2 text-[14px] font-bold text-ab-text">Save image</a>
-              <button type="button" disabled={busy !== null || left === 0} onClick={() => { setResult(null); void transform(); }} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-ab-line2 text-[14px] font-bold text-ab-text disabled:opacity-50"><RefreshCw className="h-4 w-4" />Another take</button>
+              <button type="button" disabled={busy !== null || (!!photo && left === 0)} onClick={() => { setResult(null); if (photo) void transform(); }} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-ab-line2 text-[14px] font-bold text-ab-text disabled:opacity-50"><RefreshCw className="h-4 w-4" />{photo ? "Try again" : "Use another photo"}</button>
             </div>
           </>
         ) : (
@@ -180,13 +187,13 @@ export function PhotoPortrait({ species, aura, onApplied, onSkip, skipLabel = "D
                   This is a photo of me, and I&apos;m 16 or older. I won&apos;t transform anyone else.
                 </label>
                 <button type="button" disabled={!consent || busy !== null || left === 0} onClick={transform} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-50">
-                  {busy === "gen" ? <Spinner /> : <Sparkles className="h-5 w-5" />}Transform me into {info.name}
+                  {busy === "gen" ? <Spinner /> : <Sparkles className="h-5 w-5" />}Turn me into {info.name}
                 </button>
               </>
             ) : null}
           </>
         )}
-        <p className="text-center text-[12px] text-ab-muted">40 credits per transformation (refunded if it fails) · {left} of {quota.limit} creations left today</p>
+        <p className="text-center text-[12px] text-ab-muted">{left ? `${left} of ${quota.limit} left today · 40 credits each, returned if it fails` : "You've used today's creations. New ones open within 24 hours."}</p>
         {onSkip ? <button type="button" onClick={onSkip} className="text-[14px] font-semibold text-ab-muted hover:text-ab-text">{skipLabel}</button> : null}
       </div>
     </div>

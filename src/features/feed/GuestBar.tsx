@@ -8,7 +8,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 export function GuestBar() {
   const { user } = useAuth();
   const pathname = usePathname() || "/";
-  if (user || pathname.startsWith("/auth")) return null;
+  if (user || pathname.startsWith("/auth") || pathname === "/avatar") return null; // the avatar studio has its own join button
   const next = encodeURIComponent(pathname);
   return (
     <>

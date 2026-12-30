@@ -23,9 +23,12 @@ test("new being signs up and completes onboarding", async ({ page }) => {
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/onboarding/);
-  await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What should we call you?" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("Follow a few people")).toBeVisible();
+  await page.getByRole("button", { name: "Reptilian", exact: true }).click();
+  await page.getByRole("button", { name: "Continue as Reptilian" }).click();
+  await page.getByRole("button", { name: "Use this picture" }).click();
+  await expect(page.getByRole("heading", { name: "Find your people" })).toBeVisible();
   await page.getByRole("button", { name: "Enter Alienbook" }).click();
   await page.waitForURL(/\/feed/);
   await page.goto(`/profile/${handle}`);

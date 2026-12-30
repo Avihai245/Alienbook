@@ -125,6 +125,10 @@ export const QUESTIONS: Question[] = [
   ] },
 ];
 
+/** The short version, for sign-up: five questions that together still reach every lineage. */
+const QUICK = ["animal", "dream", "child", "element", "aura"];
+export const QUICK_QUESTIONS = QUESTIONS.filter((q) => QUICK.includes(q.id));
+
 export type Answers = Record<string, string>;
 export type Strand = { key: SpeciesKey; pct: number };
 export type Reading = { primary: SpeciesKey; strands: Strand[]; hybrid: boolean; aura: string | null };

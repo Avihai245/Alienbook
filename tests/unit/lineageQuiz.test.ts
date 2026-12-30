@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { QUESTIONS, read, score } from "@/features/lineage-quiz/quiz";
+import { QUESTIONS, QUICK_QUESTIONS, read, score } from "@/features/lineage-quiz/quiz";
+import { LOOKS, LOOK_GROUPS, groupShowing } from "@/features/species/looks";
 import { SPECIES_KEYS } from "@/features/species/species";
 
 test("every option points at real lineages and ids are unique", () => {
@@ -32,4 +33,19 @@ test("close scores are flagged as hybrid", () => {
   const r = read({ sky: "pleiades", place: "ocean" });
   assert.equal(r.strands.length, 3);
   assert.equal(typeof r.hybrid, "boolean");
+});
+
+test("the short version has five questions and can still reach every being", () => {
+  assert.equal(QUICK_QUESTIONS.length, 5);
+  const reach = new Set(QUICK_QUESTIONS.flatMap((q) => q.options.flatMap((o) => o.to)));
+  for (const k of SPECIES_KEYS) assert.ok(reach.has(k), k);
+});
+
+test("every being has a plain description and can be found in a group by appearance", () => {
+  const grouped = new Set(LOOK_GROUPS.filter((g) => g.key !== "all").flatMap((g) => g.members));
+  for (const k of SPECIES_KEYS) {
+    assert.ok(LOOKS[k].length > 10 && LOOKS[k].length <= 80, k);
+    assert.ok(grouped.has(k), k);
+    assert.ok(LOOK_GROUPS.find((g) => g.key === groupShowing(k))!.members.includes(k), k);
+  }
 });

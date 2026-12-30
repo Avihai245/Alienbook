@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase/client";
 import { env } from "@/lib/env";
 import { SPECIES, type SpeciesKey } from "@/features/species/species";
-import { portraitJobs, startPortrait } from "./portrait";
+import { getPortraitQuota, portraitJobs, startPortrait } from "./portrait";
 import { FORMATS, KITS, KIT_CATS, VIBES, type Kit, type KitCat } from "./kits";
 import type { AppError } from "@/lib/errors";
 
@@ -36,6 +36,12 @@ export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: stri
   const [format, setFormat] = useState("portrait");
   const [vibe, setVibe] = useState("cinematic");
   const [busy, setBusy] = useState(false);
+  const [left, setLeft] = useState(3);
+  const [shots, setShots] = useState<number[]>([0, 1, 2]);
+  const readLeft = () => getPortraitQuota().then((q) => setLeft(Math.max(0, q.limit - q.used))).catch(() => undefined);
+  useEffect(() => { void readLeft(); }, []);
+  const openKit = (k: Kit) => { setShots([0, 1, 2].slice(0, left)); setKit(k); };
+  const toggleShot = (i: number) => setShots((s) => (s.includes(i) ? s.filter((x) => x !== i) : s.length < left ? [...s, i].sort() : s));
   const [made, setMade] = useState<Made[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const hasPortrait = !!profile?.avatar_url?.startsWith(`${env.supabaseUrl}/storage/v1/object/public/`);
@@ -46,26 +52,27 @@ export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: stri
 
   const list = useMemo(() => KITS.filter((k) => (cat === "All" || k.cat === cat) && (!q.trim() || `${k.name} ${k.why} ${k.shots.map((s) => s[0]).join(" ")}`.toLowerCase().includes(q.trim().toLowerCase()))), [cat, q]);
   const create = async () => {
-    if (!kit) return;
+    if (!kit || !shots.length) return;
     setBusy(true);
+    let started = 0;
     try {
-      for (let i = 0; i < 3; i++) await startPortrait({ species, aura, kind: "scene", scene: `${kit.id}.${i}`, vibe, format });
-      toast(`Shooting “${kit.name}”`, "Three photos are on their way. Keep exploring: they appear in the corner and below.");
+      for (const i of shots) { await startPortrait({ species, aura, kind: "scene", scene: `${kit.id}.${i}`, vibe, format }); started++; }
+      toast(`Shooting “${kit.name}”`, `${started === 1 ? "One photo is" : `${started} photos are`} on the way. Keep exploring: they appear in the corner and below.`);
       setKit(null);
-    } catch (e) { toast.error("Couldn't finish the kit", (e as AppError).message); }
-    finally { setBusy(false); }
+    } catch (e) { toast.error(started ? `${started} of ${shots.length} photos started` : "Couldn't start the photos", (e as AppError).message); }
+    finally { setBusy(false); void readLeft(); }
   };
   const chip = (on: boolean) => `h-8 shrink-0 rounded-full px-3.5 text-[13px] font-bold ${on ? "bg-ab-text text-ab-bg" : "border border-ab-line2 text-ab-muted hover:text-ab-text"}`;
 
   return (
     <div className="mt-4">
-      {!hasPortrait ? <p className="mb-4 rounded-2xl border border-dashed border-ab-accent/60 bg-ab-accent/[0.06] p-4 text-[14px] text-ab-text">Finish step 2 first and set the result as your picture. Kits are built from that portrait, so every photo is you.</p> : null}
-      <label className="flex h-10 items-center gap-2 rounded-full border border-ab-line2 px-4 focus-within:border-ab-accent"><Search className="h-4 w-4 text-ab-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${KITS.length} kits`} aria-label="Search kits" className="h-full w-full bg-transparent text-[14px] text-ab-text placeholder:text-ab-muted focus:outline-none" /></label>
+      {!hasPortrait ? <p className="mb-4 rounded-2xl border border-dashed border-ab-accent/60 bg-ab-accent/[0.06] p-4 text-[14px] text-ab-text">Choose your picture first (step 2). These photos are made from it.</p> : null}
+      <label className="flex h-10 items-center gap-2 rounded-full border border-ab-line2 px-4 focus-within:border-ab-accent"><Search className="h-4 w-4 text-ab-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${KITS.length} themes`} aria-label="Search themes" className="h-full w-full bg-transparent text-[14px] text-ab-text placeholder:text-ab-muted focus:outline-none" /></label>
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{(["All", ...KIT_CATS] as const).map((c) => <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c} className={chip(cat === c)}>{c}</button>)}</div>
       <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {list.map((k) => (
           <li key={k.id}>
-            <button onClick={() => setKit(k)} className={`group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-ab-line bg-gradient-to-br ${CAT_BG[k.cat]} to-transparent text-left transition-colors hover:border-ab-accent`}>
+            <button onClick={() => openKit(k)} className={`group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-ab-line bg-gradient-to-br ${CAT_BG[k.cat]} to-transparent text-left transition-colors hover:border-ab-accent`}>
               <KitCover id={k.id} />
               <span className="flex flex-1 flex-col p-3">
               <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-ab-muted">{k.cat}</span>
@@ -77,7 +84,7 @@ export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: stri
           </li>
         ))}
       </ul>
-      {!list.length ? <p className="py-8 text-center text-[14px] text-ab-muted">No kit matches that search.</p> : null}
+      {!list.length ? <p className="py-8 text-center text-[14px] text-ab-muted">No theme matches that search.</p> : null}
 
       {kit ? (
         <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={kit.name} onClick={() => !busy && setKit(null)}>
@@ -87,13 +94,13 @@ export function SceneStudio({ species, aura }: { species: SpeciesKey; aura: stri
               <button onClick={() => setKit(null)} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-ab-text/[0.08]"><X className="h-5 w-5" /></button>
             </div>
             <div className="mt-3 overflow-hidden rounded-2xl"><KitCover id={kit.id} /></div>
-            <ol className="mt-4 space-y-2">{kit.shots.map((s, i) => <li key={i} className="flex gap-3 rounded-xl border border-ab-line p-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ab-accent text-[12px] font-black text-ab-onaccent">{i + 1}</span><span><span className="block text-[14px] font-bold text-ab-text">{s[0]}</span><span className="block text-[13px] leading-5 text-ab-muted">You, {s[1]}.</span></span></li>)}</ol>
+            <ol className="mt-4 space-y-2">{kit.shots.map((s, i) => <li key={i}><button type="button" aria-pressed={shots.includes(i)} disabled={!shots.includes(i) && shots.length >= left} onClick={() => toggleShot(i)} className={`flex w-full gap-3 rounded-xl border p-3 text-left disabled:opacity-50 ${shots.includes(i) ? "border-ab-accent" : "border-ab-line"}`}><span aria-hidden className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${shots.includes(i) ? "bg-ab-accent text-ab-onaccent" : "border border-ab-line2"}`}>{shots.includes(i) ? <Check className="h-4 w-4" strokeWidth={3} /> : null}</span><span><span className="block text-[14px] font-bold text-ab-text">{s[0]}</span><span className="block text-[13px] leading-5 text-ab-muted">You, {s[1]}.</span></span></button></li>)}</ol>
             <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-muted">Shape</p>
             <div className="mt-1.5 flex flex-wrap gap-2">{Object.entries(FORMATS).map(([id, f]) => <button key={id} onClick={() => setFormat(id)} aria-pressed={format === id} className={chip(format === id)}>{f.label}</button>)}</div>
             <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-muted">Look</p>
             <div className="mt-1.5 flex flex-wrap gap-2">{Object.keys(VIBES).map((v) => <button key={v} onClick={() => setVibe(v)} aria-pressed={vibe === v} className={`${chip(vibe === v)} capitalize`}>{v}</button>)}</div>
-            <button disabled={busy || !hasPortrait} onClick={create} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent disabled:opacity-50">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}{hasPortrait ? "Create these 3 photos" : "Make your portrait first (step 2)"}</button>
-            <p className="mt-2 text-center text-[12px] text-ab-muted">60 credits for the three photos (refunded if one fails). About a minute each, in the background.</p>
+            <button disabled={busy || !hasPortrait || !left || !shots.length} onClick={create} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent disabled:opacity-50">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}{!hasPortrait ? "Choose your picture first (step 2)" : !left ? "Today's photos are used" : shots.length ? `Create ${shots.length} ${shots.length === 1 ? "photo" : "photos"}` : "Choose at least one photo"}</button>
+            <p className="mt-2 text-center text-[12px] text-ab-muted">{left ? `${shots.length * 20} credits, returned if a photo fails. You can make ${left} more today.` : "New ones open within 24 hours."}</p>
           </div>
         </div>
       ) : null}
