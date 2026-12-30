@@ -84,14 +84,14 @@ async function being(key: string): Promise<QaUser> {
 const adsOn = () => sql(`update app_settings set value = 'true' where key = 'features.ads' and value <> 'true'::jsonb`);
 
 /** page.goto that survives the dev server dropping a connection while it recompiles (shared, busy machine), and waits until
- *  the signed-in app has hydrated: until then the server-rendered shell shows the guest "Sign in to join" card and a spinner.
+ *  the signed-in app has hydrated: until then the server-rendered shell shows the guest "Join Alienbook" button and a spinner.
  *  On this loaded machine hydration occasionally stalls past a minute while other agents make the dev server compile; one
  *  reload gets it going again (test-only flakiness — a real lost session would keep the guest card and fail here). */
 async function go(page: Page, url: string) {
   for (let i = 0; ; i++) {
     try {
       const r = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180_000 });
-      try { await expect(page.getByRole("link", { name: "Sign in to join" })).toHaveCount(0, { timeout: 90_000 }); } catch (e) {
+      try { await expect(page.getByRole("button", { name: "Join Alienbook" })).toHaveCount(0, { timeout: 90_000 }); } catch (e) {
         if (i >= 2) throw e;
         continue;
       }

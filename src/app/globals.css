@@ -112,3 +112,39 @@ html[data-theme="light"] { --ab-ali-lime: #1f1c33; --ab-ali-spark: #9a7a12; --ab
 /* A stored session hides guest-only blocks before first paint (THEME_BOOT sets data-auth), so a signed-in
    visitor never sees the welcome flash while auth loads. Crawlers and first-time visitors get the full markup. */
 html[data-auth="1"] .guest-only { display: none; }
+
+/* Learning sky: lines draw themselves, lit stars breathe */
+.ab-sky-line { stroke-dasharray: 1; animation: ab-sky-draw .9s ease-out both; }
+.ab-sky-glow { transform-box: fill-box; transform-origin: center; animation: ab-sky-glow 3.6s ease-in-out infinite; }
+.ab-sky-demo { animation: ab-sky-lit .8s ease-out both; }
+@keyframes ab-sky-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ab-sky-glow { 0%, 100% { transform: scale(.8); } 50% { transform: scale(1.35); } }
+@keyframes ab-sky-lit { from { opacity: .3; } to { opacity: 1; } }
+
+/* Room scenes (communities) */
+.ab-room-fly { animation: ab-room-fly 11s linear infinite; }
+.ab-room-lock { transform-box: fill-box; transform-origin: center; animation: ab-room-lock 11s ease-out infinite; }
+.ab-room-bar { transform-box: fill-box; transform-origin: right; animation: ab-room-bar 8s cubic-bezier(.7,0,.2,1) infinite; }
+.ab-room-scan { animation: ab-room-scan 8s linear infinite; }
+.ab-room-rise { transform: translate(200px, 50px); animation: ab-room-rise 9s ease-in-out infinite alternate; }
+.ab-room-rays { animation: ab-orbit 60s linear infinite; }
+.ab-room-wedge { animation: ab-room-wedge 4.2s ease-in-out infinite; }
+.ab-room-turn { animation: ab-orbit 90s linear infinite; }
+.ab-room-pulse { transform-box: fill-box; transform-origin: center; animation: ab-sky-glow 3.6s ease-in-out infinite; }
+.ab-room-breath { transform-box: fill-box; transform-origin: center; animation: ab-room-breath 8s ease-in-out infinite; }
+.ab-room-wave { animation: ab-room-wave 8s linear infinite; }
+@keyframes ab-room-fly { from { transform: translate(-30px, 128px); } to { transform: translate(480px, -18px); } }
+@keyframes ab-room-lock { 0%, 18% { opacity: 0; transform: scale(2.4); } 26%, 100% { opacity: 1; transform: scale(1); } }
+@keyframes ab-room-bar { 0%, 12% { transform: scaleX(1); } 30%, 84% { transform: scaleX(0); } 96%, 100% { transform: scaleX(1); } }
+@keyframes ab-room-scan { from { transform: translateY(-40px); } to { transform: translateY(260px); } }
+@keyframes ab-room-rise { from { transform: translate(200px, 84px); } to { transform: translate(200px, 44px); } }
+@keyframes ab-room-wedge { 0%, 100% { opacity: .22; } 50% { opacity: .95; } }
+@keyframes ab-room-breath { 0%, 100% { transform: scale(.62); } 50% { transform: scale(1.06); } }
+@keyframes ab-room-wave { to { transform: translateX(100px); } }
+/* Karma levels: every wave travels, higher levels faster */
+.ab-karma-wave { animation: ab-karma-wave 20s linear infinite; }
+@keyframes ab-karma-wave { to { transform: translateX(-600px); } }
+@media (prefers-reduced-motion: reduce) {
+  .ab-karma-wave, .ab-sky-line, .ab-sky-glow, .ab-sky-demo, .ab-room-fly, .ab-room-lock, .ab-room-bar, .ab-room-scan, .ab-room-rise, .ab-room-rays, .ab-room-wedge, .ab-room-turn, .ab-room-pulse, .ab-room-breath, .ab-room-wave { animation: none; }
+  .ab-room-fly { transform: translate(250px, 48px); } .ab-room-bar:nth-child(n) { transform: scaleX(.3); }
+}

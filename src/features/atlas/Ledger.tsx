@@ -2,7 +2,7 @@
 import type { Ledger } from "./types";
 
 export const LEDGER: Record<Ledger, { label: string; cls: string; hint: string }> = {
-  documented: { label: "Documented", cls: "bg-emerald-500/15 text-emerald-500 border-emerald-500/30", hint: "Official record, archive or peer-reviewed science" },
+  documented: { label: "Documented", cls: "bg-ab-accent/15 text-ab-ink border-ab-accent/40", hint: "Official record, archive or peer-reviewed science" },
   testimony: { label: "Testimony", cls: "bg-sky-500/15 text-sky-500 border-sky-500/30", hint: "First-person accounts, on record or under oath" },
   tradition: { label: "Tradition", cls: "bg-amber-500/15 text-amber-500 border-amber-500/30", hint: "Myth, scripture and folklore" },
   channelled: { label: "Channelled", cls: "bg-violet-500/15 text-violet-500 border-violet-500/30", hint: "Received through mediums or contactees" },

@@ -32,7 +32,7 @@ export function TimelineView() {
         <span aria-hidden className="absolute bottom-4 left-[27px] top-4 w-px bg-ab-line2 md:left-[43px]" />
         {items.map((e) => (
           <li key={e.date + e.title} className="relative flex gap-4 pb-6">
-            <span aria-hidden className={`relative z-10 mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-ab-bg ${e.kind === "documented" ? "bg-emerald-500" : "bg-sky-500"}`} />
+            <span aria-hidden className={`relative z-10 mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-ab-bg ${e.kind === "documented" ? "bg-ab-accent" : e.kind === "tradition" ? "bg-amber-500" : "bg-sky-500"}`} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><time dateTime={e.date} className="text-[13px] font-bold text-ab-ink">{eventDate(e.date)}</time><LedgerBadge kind={e.kind} /></div>
               <h2 className="mt-1 text-[17px] font-extrabold leading-6 text-ab-text"><Link href={`/atlas/timeline/${timelineSlug(e)}`} className="hover:underline">{e.title}</Link></h2>

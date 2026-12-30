@@ -7,6 +7,7 @@
 - The Record: /atlas, /atlas/archive/{id}, /atlas/timeline/{id} — documented cases, files and hearings since 1947, each labelled documented, testimony or tradition.
 - Learn: /learn and /channels/{course}/{lesson} — short lessons with questions.
 - How we write: /about/editorial. About: /about.
+- Arrival file: /arrival — enter a birth date to see that day's Moon, the star whose light is as old, and the nearest entry on the Record.
 
 ## Public social content
 - Posts: /post/{id} — public posts and their public replies.
