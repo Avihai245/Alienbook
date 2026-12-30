@@ -1,5 +1,5 @@
 "use client";
-// /learn — the learning hub: your streak and karma from learning, today's three-part quest, and paths that take you
+// /learn — the learning hub: your streak and karma from learning, today's quest, and paths that take you
 // through Alienbook's knowledge step by step. Everything here opens inside Alienbook.
 import Link from "next/link";
 import { Award, Check, Flame, Sparkles } from "lucide-react";
@@ -31,7 +31,7 @@ export function LearnHome() {
           <Stat icon={<Award className="h-5 w-5 text-ab-ink" />} value={user ? String(l.total) : "–"} label="learning karma" />
         </div>
         <p className="mt-4 text-[14px] leading-6 text-ab-muted">
-          Read to the end: +1 karma. Each right answer in a quick check: +2. Up to {DAILY_CAP} learning karma a day, and karma raises how far your own posts reach.
+          Read to the end: +1 karma. Each right answer in a quick check: +2. Up to {DAILY_CAP} learning karma a day.
           {!user ? <> <Link href="/auth?mode=signup&next=/learn" className="font-bold text-ab-ink hover:underline">Join to start your streak.</Link></> : null}
         </p>
       </section>
@@ -39,7 +39,7 @@ export function LearnHome() {
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
         <div className="flex items-center justify-between">
           <h2 className="text-[20px] font-extrabold text-ab-text">Today&apos;s quest</h2>
-          <span className="text-[13px] font-bold text-ab-muted">{questDone}/{quest.length || 3}</span>
+          <span className="text-[13px] font-bold text-ab-muted">{quest.length ? `${questDone}/${quest.length}` : null}</span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ab-surf"><div className="h-full rounded-full bg-ab-accent transition-all" style={{ width: `${(questDone / Math.max(1, quest.length)) * 100}%` }} /></div>
         <ul className="mt-4 grid gap-2">
