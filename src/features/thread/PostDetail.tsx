@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { isSection } from "@/components/shell/nav";
 import { ArrowLeft } from "lucide-react";
 import { getThread, getReactors } from "@/lib/api";
 import { getPostContext, getSortedReplies, type PostContext, type ReplySort } from "@/features/social/api";
@@ -23,9 +24,10 @@ import type { Post, Profile, ReactionType } from "@/lib/types";
 
 export function BackHeader({ title, sub }: { title: string; sub?: string }) {
   const router = useRouter();
+  const section = isSection(usePathname() || "");
   return (
-    <div className="sticky top-[53px] z-20 flex h-[53px] items-center gap-6 bg-ab-bg/75 px-4 backdrop-blur-xl md:top-0">
-      <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/feed"))} aria-label="Back" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></button>
+    <div className="sticky top-[53px] z-20 flex h-[53px] items-center gap-3 bg-ab-bg/75 px-4 backdrop-blur-xl md:top-0">
+      {section ? null : <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/feed"))} aria-label="Back" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></button>}
       <div className="min-w-0"><h1 className="truncate text-[20px] font-bold leading-6 text-ab-text">{title}</h1>{sub ? <p className="text-[13px] leading-4 text-ab-muted">{sub}</p> : null}</div>
     </div>
   );

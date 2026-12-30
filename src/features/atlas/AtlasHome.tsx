@@ -72,7 +72,7 @@ export function AtlasHome() {
             <button key={f.key} role="tab" aria-selected={fam === f.key} onClick={() => setFam(f.key)} className={`h-8 shrink-0 rounded-full px-3.5 text-[13px] font-bold ${fam === f.key ? "bg-ab-text text-ab-bg" : "border border-ab-line2 text-ab-muted hover:text-ab-text"}`}>{f.name}</button>
           ))}
         </div>
-        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {list.map((d) => (
             <li key={d.key}>
               <Link href={`/atlas/${d.key}`} className="group flex h-full flex-col gap-1 rounded-2xl border border-ab-line bg-ab-surf p-4 transition-colors hover:border-ab-accent/60">
