@@ -6,6 +6,7 @@ import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent,
 import {
   ChevronRight, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, Bookmark, Link as LinkIcon,
   Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
+import { AliGlyph } from "@/components/brand/AliGlyph";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -305,6 +306,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
             <div className="-mr-1 flex shrink-0 items-center gap-1 self-start">
               {showFollow ? <button onClick={toggleFollowAuthor} className="h-9 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">Follow</button> : null}
               {showFollowing ? <button onClick={toggleFollowAuthor} className="group/f h-9 min-w-[100px] rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger"><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></button> : null}
+              {!post.deleted && !isReply ? <Link href={`/ali?post=${post.id}`} aria-label="Ask Ali about this post" title="Ask Ali: explain, check or find more" className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><AliGlyph size={22} still /></Link> : null}
               {!post.deleted ? (
                 <div className="relative">
                   <button aria-label="More" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? null : "more")} className={`flex items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-text/[0.08] hover:text-ab-text ${isReply ? "h-8 w-8" : "h-10 w-10"}`}><MoreHorizontal className="h-5 w-5" strokeWidth={2} /></button>
