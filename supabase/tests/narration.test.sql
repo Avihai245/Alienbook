@@ -11,6 +11,7 @@ create function pg_temp.check(_name text, _ok boolean) returns void language sql
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u::uuid, 'authenticated', 'authenticated', h || '@test.local', '', now(), '{"provider":"email"}', json_build_object('handle', h, 'display_name', h)::jsonb, now(), now()
   from (values ('a0000000-0000-4000-8000-0000000000f1', 'listener_a'), ('a0000000-0000-4000-8000-0000000000f2', 'listener_b')) x(u, h);
+delete from public.lesson_audio;   -- today's real recordings would count against the budget
 update public.app_settings set value = '1000' where key = 'limits.narration_chars_per_day';
 update public.app_settings set value = '2' where key = 'limits.narrations_per_member_per_day';
 
