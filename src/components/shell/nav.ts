@@ -3,7 +3,7 @@ import {
   User, AudioLines, Gamepad2, CircleEllipsis, Bookmark, CalendarDays, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 
-export type NavGroup = "main" | "discover" | "create" | "grow";
+export type NavGroup = "main" | "practice" | "discover" | "create" | "grow";
 export type NavItem = {
   to: string; label: string; icon: LucideIcon | "ali"; exact?: boolean; badge?: "notifications" | "messages"; staff?: boolean;
   /** Only for signed-in members (guests would only meet a sign-in wall). */
@@ -12,11 +12,13 @@ export type NavItem = {
   offRail?: boolean;
   /** Also active on these path prefixes. */
   also?: string[];
+  /** One line under the label, on the tiles at the top of the mobile drawer (group "practice"). */
+  say?: string;
   /** Drawer section (mobile). */
   group?: NavGroup;
 };
 
-export const NAV_GROUP_LABEL: Record<NavGroup, string> = { main: "", discover: "Discover", create: "Create", grow: "Yours" };
+export const NAV_GROUP_LABEL: Record<NavGroup, string> = { main: "", practice: "Practice", discover: "Discover", create: "Create", grow: "Yours" };
 
 // Primary navigation: a social network first, as on X. Home, Explore, the inbox, Ali, Communities; then what is ours
 // to learn from and practise with (Learn, the Record, Sound, Games). The newsroom (the Wire) lives in Explore's sections and in the drawer. The rail shows
@@ -31,8 +33,8 @@ export const NAV_V2: NavItem[] = [
   { to: "/communities", label: "Communities", icon: Users, group: "main" },
   { to: "/learn", label: "Learn", icon: GraduationCap, also: ["/channels"], group: "discover" },
   { to: "/atlas", label: "The Record", icon: Landmark, group: "discover" },
-  { to: "/sound", label: "Sound", icon: AudioLines, group: "discover" },
-  { to: "/games", label: "Games", icon: Gamepad2, group: "discover" },
+  { to: "/sound", label: "Sound", say: "Meditate, rest, focus", icon: AudioLines, group: "practice" },
+  { to: "/games", label: "Games", say: "Train your mind", icon: Gamepad2, group: "practice" },
   { to: "/wire", label: "The Wire", icon: Newspaper, offRail: true, group: "discover" },
   { to: "/bookmarks", label: "Saved", icon: Bookmark, member: true, also: ["/history"], group: "grow" },
   { to: "/channels", label: "Courses", icon: GraduationCap, offRail: true, group: "discover" },
