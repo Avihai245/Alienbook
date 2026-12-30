@@ -48,7 +48,18 @@ const terms: LegalDoc = {
     ] },
     { id: "karma", h: "6. Karma, levels and virtual items", blocks: [
       { p: "Karma, frequency levels (3D to 12D) and similar indicators are calculated from your real activity as described on the [Frequency](/karma) page. They are not money, have no cash value, cannot be sold or transferred, and may be recalculated if we detect manipulation or fix a counting error." },
-      { p: "Alienbook does not currently sell paid features or process payments. If paid features are introduced, they will be offered under separate terms that you must accept before purchasing." },
+    ] },
+    { id: "membership", h: "6a. Paid memberships", blocks: [
+      { p: "Alienbook is free to use. A paid [membership](/membership) adds a verified check and higher limits; the plan page lists the current price and what each plan gives. Until plans are on sale, the page only offers a waitlist and nothing is charged." },
+      { ul: [
+        "Payments are handled by Stripe. We never see or store your full card number.",
+        "A membership renews automatically every month or every year, at the price shown when you joined, until you cancel. If the price changes we will tell you at least 30 days before it applies to you.",
+        "You can cancel at any time from the membership page. You keep the plan until the end of the period you paid for. Payments already made are not refunded, except where the law gives you that right, for example a statutory withdrawal period.",
+        "Moving to a higher plan takes effect at once, and you pay the difference for the time left. If a renewal fails, Stripe tries the card again for a while; after that the plan ends.",
+        "The check shows that an account has a membership. It is not proof of identity, and it may not be used to impersonate anyone.",
+        "Members' posts get additional weight in the For You ranking, as stated on the plan page. The Community Guidelines, reports and enforcement apply to members in the same way as to everyone. If we close your account for breaking these Terms, the membership ends.",
+        "Deleting your account ends the membership at once.",
+      ] },
     ] },
     { id: "moderation", h: "7. Moderation, enforcement and appeals", blocks: [
       { p: "We may remove or limit content, restrict features, or suspend or terminate accounts that break these Terms or the Community Guidelines, or where required by law. Where we act on your content or account we will tell you what we did and why (a \"statement of reasons\"), unless the law prevents it or it would compromise safety or an investigation." },
@@ -96,7 +107,7 @@ const privacy: LegalDoc = {
       { ul: [
         "To provide Alienbook — your account, profile, feeds, search, notifications, communities and messaging (performance of our contract with you).",
         "To keep the network safe — enforcing our rules, rate-limiting spam, investigating reports, preventing fraud and securing accounts (legitimate interests; legal obligations where they apply).",
-        "To rank feeds and suggestions — ranking uses engagement on transmissions and whom you follow; we do not build advertising profiles (legitimate interests). Your privacy settings control whether you appear in search and suggestions.",
+        "To rank feeds and suggestions — ranking uses engagement on transmissions, whom you follow and whether the author has a paid membership; we do not build advertising profiles (legitimate interests). Your privacy settings control whether you appear in search and suggestions.",
         "To communicate with you — security alerts, confirmations and, where you allow it, notifications (contract; consent where required).",
         "To comply with law — responding to valid legal requests and keeping records we are required to keep (legal obligation).",
       ] },
@@ -118,6 +129,7 @@ const privacy: LegalDoc = {
     { id: "processors", h: "5. Service providers (processors)", blocks: [
       { table: { head: ["Provider", "What they do for us", "Data involved"], rows: [
         ["Supabase, Inc.", "Database, authentication, file storage, realtime delivery and server functions (including fetching link previews)", "All categories above; hosted in [AWS region] on Amazon Web Services infrastructure"],
+        ["Stripe, Inc. and its affiliates", "Taking payment for memberships, invoices, preventing payment fraud (only if you buy a membership)", "Email address, handle, account id, payment details you give to Stripe, billing history"],
         ["Amazon Web Services (AWS Amplify Hosting, Amazon CloudFront)", "Hosting and delivering the Alienbook web app, TLS termination, content delivery", "IP address, user agent, requested URLs in access logs"],
         ["[Email delivery provider]", "Sending sign-up confirmations, password resets and security emails", "Email address, email content"],
         ["[Google / X — only if you choose to sign in with them]", "Single sign-on", "Identifiers they return to us, such as your email address"],

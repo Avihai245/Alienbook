@@ -14,7 +14,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Features that have not launched (NOT_LAUNCHED in src/components/shell/nav.ts) answer 404 to everyone, so a direct
 // link can never reach a half-built page or a paid tool.
 export const config = {
-  matcher: ["/admin", "/admin/:path*", "/membership/:path*", "/creator/:path*", "/creators/:path*", "/business/:path*", "/ads/:path*", "/shop/:path*", "/dating/:path*", "/spaces/:path*", "/calls/:path*", "/avatar/:path*", "/reading/:path*"],
+  matcher: ["/admin", "/admin/:path*", "/creator/:path*", "/creators/:path*", "/business/:path*", "/ads/:path*", "/shop/:path*", "/dating/:path*", "/spaces/:path*", "/calls/:path*", "/avatar/:path*", "/reading/:path*"],
 };
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";

@@ -7,6 +7,7 @@ import type { InboxMember } from "./types";
 import type { Safety } from "./useSafetyNumber";
 import { DM_MEMBERS_CHANGED } from "./members";
 import { GuideBadge } from "@/components/ui/GuideBadge";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 
 const sw = (on: boolean) => ({
   track: "relative h-6 w-11 shrink-0 rounded-full transition-colors " + (on ? "bg-ab-accent" : "bg-ab-line2"),
@@ -61,7 +62,7 @@ export function ChatInfoDrawer({ members, muted, pinned, safety, deviceFp, membe
                 <li key={m.id} className="flex items-center gap-3">
                   <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={m} /></span>
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-bold text-ab-text">{m.display_name}{m.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</span>
+                    <span className="block truncate text-[15px] font-bold text-ab-text">{m.display_name}<NameMark being={m} className="ml-1 align-[-3px]" size={14} /></span>
                     <Link href={`/profile/${m.handle}`} className="block truncate text-[13px] text-ab-muted hover:underline">@{m.handle}</Link>
                   </span>
                 </li>

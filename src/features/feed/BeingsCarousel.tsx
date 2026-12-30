@@ -9,7 +9,7 @@ import { emitFollowChanged, onFollowChanged } from "@/features/posts/events";
 import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
-import { GuideBadge } from "@/components/ui/GuideBadge";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 
 type FollowState = "none" | "following" | "requested";
 
@@ -90,7 +90,7 @@ export function BeingsCarousel({ beings }: { beings: Profile[] }) {
               <Link href={`/profile/${p.handle}`} tabIndex={-1} aria-hidden className="block h-[68px] w-[68px] overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} size="lg" /></Link>
               <Link href={`/profile/${p.handle}`} className="mt-2 flex min-h-6 w-full min-w-0 items-center justify-center gap-1 text-[15px] font-bold text-ab-text hover:underline">
                 <span className="truncate">{p.display_name || p.handle}</span>
-                {p.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}
+                <NameMark being={p} className="ml-1 align-[-3px]" size={14} />
               </Link>
               <span className="w-full truncate text-[12px] text-ab-muted">@{p.handle}</span>
               <span className="w-full truncate text-[12px] text-ab-ink">{reasonFor(p, profile?.species)}</span>

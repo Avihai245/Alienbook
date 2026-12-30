@@ -28,7 +28,7 @@ import { MembersList } from "./MembersList";
 import { ModTools } from "./ModTools";
 import { joinLabel, joinStateOf, useJoin, type JoinState } from "./useJoin";
 import type { CommunityDetail, Member } from "./types";
-import { GuideBadge } from "@/components/ui/GuideBadge";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 
 type Tab = "posts" | "members" | "about" | "moderation";
 
@@ -139,7 +139,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-[14px] font-semibold text-white">{compact(memberCount) || "0"} {memberCount === 1 ? "member" : "members"}</span>
-            <span className="text-[13px] text-white/60">{c.post_count != null ? `· ${pluralize(c.post_count, "post")} ` : ""}{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link>{c.owner.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</> : null}</span>
+            <span className="text-[13px] text-white/60">{c.post_count != null ? `· ${pluralize(c.post_count, "post")} ` : ""}{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link><NameMark being={c.owner} className="ml-1 align-[-3px]" size={14} /></> : null}</span>
             <span className="ml-auto flex gap-2">
               {join.state === "owner" ? <button onClick={() => setTab("moderation")} className="h-10 rounded-full border border-white/40 px-5 text-[14px] font-bold text-white hover:bg-white/10">Manage</button>
                 : join.state === "banned" ? <span className="flex h-10 items-center rounded-full border border-white/25 px-4 text-[13px] font-semibold text-white/70">You can&apos;t join this community</span>

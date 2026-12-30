@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { User, PenLine, LogOut, LogIn, KeyRound, ShieldCheck, Lock, Ban, Bell, Palette, Download, FileText, Shield, BarChart3, Bookmark, LifeBuoy, Scale, MessageCircle } from "lucide-react";
+import { BadgeCheck, User, PenLine, LogOut, LogIn, KeyRound, ShieldCheck, Lock, Ban, Bell, Palette, Download, FileText, Shield, BarChart3, Bookmark, LifeBuoy, Scale, MessageCircle } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
 import { ScreenHeader } from "@/features/discovery/ui";
 import { CenterSpinner } from "@/components/ui/Spinner";
 import { listMySafety } from "@/lib/api";
+import { membershipLine } from "@/features/membership/plans";
 import { LinkRow, SectionTitle } from "./ui";
 
 /** /settings — the design's account block (M:1304-1318) plus links to every settings area. */
@@ -34,6 +35,7 @@ export function SettingsHome() {
               <div className="min-w-0"><p className="truncate text-[15px] text-ab-text">@{profile.handle}</p><p className="truncate text-[13px] text-ab-muted">{user.email}</p></div>
             </div>
             <LinkRow href={`/profile/${profile.handle}?edit=1`} icon={PenLine} label="Edit your profile" sub="Name, handle, bio, picture, cover, lineage and links" />
+            <LinkRow href="/membership" icon={BadgeCheck} label="Membership" sub={profile.membership?.tier ? membershipLine(profile.membership) : "Get the check and higher limits"} />
             <LinkRow href="/insights" icon={BarChart3} label="Insights" sub="Views, reach, engagement and follower growth for your posts" />
             <LinkRow href="/bookmarks" icon={Bookmark} label="Saved" sub="Posts you saved and what you read. Only you can see them" />
             <button onClick={async () => { await signOut(); router.push("/feed"); }} className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-ab-text/[0.03]">

@@ -5,6 +5,7 @@ import { BellRing, CheckCheck, UserPlus, Heart, MessageCircle, Repeat2, AtSign, 
 import { useAuth } from "@/features/auth/AuthProvider";
 import { describeNotification } from "@/features/notifications/describe";
 import { useSentinel } from "@/features/feed/useFeed";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner } from "@/components/ui/Spinner";
@@ -170,7 +171,7 @@ export function Requests({ messageRequests, standalone }: { messageRequests: num
               <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
                 <Link href={`/profile/${p.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></Link>
                 <Link href={`/profile/${p.handle}`} className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center text-[15px] font-bold leading-5 text-ab-text"><span className="truncate">{p.display_name}</span>{p.is_demo ? <DemoTag /> : null}</span>
+                  <span className="flex min-w-0 items-center text-[15px] font-bold leading-5 text-ab-text"><span className="truncate">{p.display_name}</span>{p.is_demo ? <DemoTag /> : <NameMark being={p} />}</span>
                   <span className="block truncate text-[13px] leading-4 text-ab-muted">@{p.handle} · {formatRelative(p.requested_at)}</span>
                 </Link>
                 <button disabled={busy === p.id} onClick={() => respond(p, true)} aria-label={`Approve @${p.handle}`} className="flex h-8 items-center gap-1 rounded-full bg-ab-text px-3.5 text-[14px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85 disabled:opacity-60"><Check className="h-4 w-4" strokeWidth={2.5} /><span className="hidden sm:inline">Approve</span></button>

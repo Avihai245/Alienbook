@@ -4,7 +4,7 @@ import { CreationDock } from "@/features/avatar/CreationDock";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, LifeBuoy, WifiOff, Timer, List, type LucideIcon } from "lucide-react";
+import { Feather, Plus, CalendarClock, Moon, Sun, MoreHorizontal, Settings, X, Bell, LogOut, MessageCircle, User, PenLine, Bookmark, BarChart3, ShieldCheck, BadgeCheck, LifeBuoy, WifiOff, Timer, List, type LucideIcon } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { SpaceBackground } from "./SpaceBackground";
@@ -36,7 +36,7 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
 const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/communities", "/learn", "/atlas", "/sound", "/games", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/ali", "/profile", "/bookmarks"];
+const RAIL_BY_PRIORITY = ["/ali", "/membership", "/profile", "/bookmarks"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
 // (1-based) is shown from a viewport height of 270 + 52 × n; 8 and 9 occur only for guests, who also have the 64 px
 // join bar at the bottom. Static strings so Tailwind generates them.
@@ -70,6 +70,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
     { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/messages", label: "Messages", icon: MessageCircle },
     { href: "/insights", label: "Insights", icon: BarChart3 },
+    { href: "/membership", label: "Membership", icon: BadgeCheck },
     { href: "/settings", label: "Settings and privacy", icon: Settings },
     { href: "/safety", label: "Safety and appeals", icon: ShieldCheck },
     { href: "/support", label: "Support", icon: LifeBuoy },
