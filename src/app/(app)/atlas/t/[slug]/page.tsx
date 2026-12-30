@@ -5,6 +5,8 @@ import { TOPICS, topicBySlug } from "@/features/topics/topics";
 import { topicContent, type TopicItem } from "@/features/topics/server";
 import { ShareButton } from "@/features/share/ShareButton";
 import { siteUrl } from "@/lib/site";
+import { ReadingLinks } from "@/features/readings/parts";
+import { readingsAbout } from "@/features/readings/readings";
 
 export const revalidate = 3600;
 export function generateStaticParams() { return TOPICS.map((t) => ({ slug: t.slug })); }
@@ -51,6 +53,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
         <p className={`${mono} mt-4 text-ab-muted`}>{c.record.length} in the Record · {c.wire.length} on the Wire · {c.lessons.length} lessons</p>
         <div className="mt-4"><ShareButton url={`${siteUrl()}/atlas/t/${t.slug}`} text={`${t.title}: everything on the record, with sources`} /></div>
       </header>
+      <ReadingLinks list={readingsAbout(`/atlas/t/${t.slug}`)} title="Original documents" className="border-b border-ab-line px-5 py-6 md:px-8" />
       {c.record.length ? (
         <section aria-labelledby="rec-h">
           <h2 id="rec-h" className={`${mono} px-5 pb-2 pt-6 text-ab-muted md:px-8`}>The Record, in order</h2>

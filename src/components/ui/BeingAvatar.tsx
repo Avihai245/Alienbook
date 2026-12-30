@@ -1,6 +1,8 @@
 "use client";
 import { memo } from "react";
 import { LineagePhoto } from "@/features/species/LineagePhoto";
+import { OrderMark } from "@/features/guides/OrderArt";
+import { orderOf } from "@/features/guides/guides";
 
 type Being = { handle?: string | null; species?: string | null; aura_color?: string | null; avatar_url?: string | null; display_name?: string | null; is_demo?: boolean | null } | null | undefined;
 
@@ -13,11 +15,13 @@ export function initialsOf(being: Being): string {
   return two.toUpperCase();
 }
 
-/** A Guide's picture: its own species portrait, or the lineage photo, inside a thin lime ring that marks Alienbook's accounts. */
+/** A Guide's picture: its own species portrait, or the lineage photo, inside a thin lime ring that marks Alienbook's accounts.
+ * A Guide of human lineage shows the mark of its order: an automated account never wears a human face. */
 function GuidePortrait({ being }: { being: NonNullable<Being> }) {
   return (
     <div className="relative h-full w-full overflow-hidden rounded-full bg-ab-surf2">
-      {being.avatar_url ? <img src={being.avatar_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <LineagePhoto species={being.species} />}
+      {being.species === "human" ? <span className="flex h-full w-full items-center justify-center bg-[#05070a]"><OrderMark order={orderOf({ handle: being.handle ?? "", species: being.species }).key} size="62%" /></span>
+        : being.avatar_url ? <img src={being.avatar_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <LineagePhoto species={being.species} />}
       <span aria-hidden className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-inset ring-[#d3f82b]" />
     </div>
   );
