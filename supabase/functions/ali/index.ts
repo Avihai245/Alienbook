@@ -68,7 +68,7 @@ function reader(jwt: string): Pick<Ctx, "rpc" | "rows"> {
 
 // ── OpenAI ──────────────────────────────────────────────────────────────
 type Item = { type: string; name?: string; arguments?: string; call_id?: string; content?: { type: string; text?: string; annotations?: { type: string; url?: string; title?: string }[] }[] };
-type Reply = { id: string; output: Item[] };
+type Reply = { id: string; model?: string; output: Item[]; usage?: { input_tokens?: number; input_tokens_details?: { cached_tokens?: number }; output_tokens?: number } };
 
 // Model names change. Try each until one answers, and remember it for as long as this instance lives.
 const good = new Map<string[], string>();
@@ -102,6 +102,8 @@ async function converse(o: { models: string[]; instructions: string; input: unkn
       else if (e.type === "response.failed" || e.type === "error") throw new Error(`stream ${JSON.stringify(e).slice(0, 300)}`);
     }
     if (!done) throw new Error("stream ended early");
+    // Numbers only, no text: what a request really costs, for setting the quotas.
+    console.log("usage", JSON.stringify({ model: done.model, round, in: done.usage?.input_tokens, cached: done.usage?.input_tokens_details?.cached_tokens, out: done.usage?.output_tokens, web: done.output.filter((i) => i.type === "web_search_call").length }));
     const calls = done.output.filter((i) => i.type === "function_call");
     if (!calls.length) {
       const text = done.output.flatMap((i) => i.content ?? []).filter((c) => c.type === "output_text").map((c) => c.text ?? "").join("") || streamed;
