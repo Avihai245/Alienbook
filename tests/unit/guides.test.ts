@@ -21,7 +21,8 @@ test("every note the desk can post names a Guide on the roster and a page that e
   const sql = readFileSync(new URL("../../supabase/migrations/20261230170000_guide_notes.sql", import.meta.url), "utf8");
   const rows = [...sql.matchAll(/^  \('([a-z0-9-]+)', '(everyday|document)', '([a-z_]+)', '((?:[^']|'')+)', (?:null|'([^']+)'), (?:null|'(?:[^']|'')+'), (?:null|'https:\/\/alienbook\.io(\/[^']+)')\)/gm)];
   assert.ok(rows.length >= 50 && rows.length === (sql.match(/^  \('/gm) ?? []).length);
-  for (const [, ref, , handle, , path, image] of rows) {
+  for (const [, ref, kind, handle, body, path, image] of rows) {
+    if (kind === "everyday") assert.ok(body.length < 220, `${ref} would be shown as a teaching`);
     assert.ok(DESK[handle], ref);
     const m = path && /^\/(?:atlas\/readings|learn\/scripts)\/(.+)$/.exec(path);
     if (path) assert.ok(path === "/learn/cipher" || (m && (readingById(m[1]) || lessonById(m[1]))), `${ref}: ${path}`);
@@ -46,10 +47,11 @@ test("a dispatch is split into summary and question; people's posts never become
 });
 
 test("only a Guide's own top-level words are a teaching", () => {
-  assert.equal(isTeaching(post({ link_url: null })), true);
+  assert.equal(isTeaching(post({ link_url: null, content: "word ".repeat(60) })), true);
   assert.equal(isTeaching(post()), false);
-  assert.equal(isTeaching(post({ link_url: null, parent_id: "q" })), false);
-  assert.equal(isTeaching(post({ link_url: null, author: { handle: "x", is_demo: false } })), false);
+  assert.equal(isTeaching(post({ link_url: null, content: "How is your morning?" })), false);
+  assert.equal(isTeaching(post({ link_url: null, content: "word ".repeat(60), parent_id: "q" })), false);
+  assert.equal(isTeaching(post({ link_url: null, content: "word ".repeat(60), author: { handle: "x", is_demo: false } })), false);
 });
 
 test("orders and callings", () => {

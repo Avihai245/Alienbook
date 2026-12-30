@@ -82,9 +82,9 @@ export function dispatchOf(post: Post): Dispatch | null {
   return { ref, path, title, body: question ? parts.slice(0, -1).join("\n\n") : post.content, question };
 }
 
-/** A Guide's own words, with nothing attached: a story or a practice, never a report. */
+/** A Guide's own longer words, with nothing attached: a story or a practice, never a report. Short ones are small talk. */
 export const isTeaching = (post: Post): boolean =>
-  !!post.author?.is_demo && !post.deleted && !post.parent_id && !post.link_url && !post.media_urls?.length && !post.poll && !post.quote && !!post.content.trim();
+  !!post.author?.is_demo && !post.deleted && !post.parent_id && !post.link_url && !post.media_urls?.length && !post.poll && !post.quote && post.content.trim().length >= 220;
 
 /** Sources a reader can open. Google News redirects are not sources of their own. */
 export const realSources = (s: { title: string; url: string }[] | null | undefined) =>
