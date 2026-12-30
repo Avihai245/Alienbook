@@ -19,15 +19,17 @@ function Page({ kicker, title, lead, children }: { kicker: string; title: string
 
 export function AboutPage() {
   return (
-    <Page kicker="About" title="What Alienbook is" lead="Alienbook is a social network and a reading room for the big open questions: unidentified anomalous phenomena and disclosure, the ancient records people still argue about, and the inner practices of breath, sound and attention.">
+    <Page kicker="About" title="What Alienbook is" lead="Alienbook is a social network for every species, humans too. People come here to share their lives, talk about anything, build communities, play and meditate. It runs on karma: you rise by what you give. It is built on truth: our news and our Record show what they rest on.">
       <section>
         <h2>What you will find here</h2>
         <ul>
+          <li><Link href="/communities">Communities</Link>, posts and encrypted direct messages: join a room, or start your own.</li>
+          <li><Link href="/karma">Karma</Link>: your level rises when you share, answer and support others.</li>
+          <li><Link href="/sound">Sound</Link> and <Link href="/games">Games</Link>: for meditation, rest, memory and focus.</li>
           <li><Link href="/wire">The Wire</Link>: a daily brief on hearings, documents, science and sightings, rewritten in plain words with the original source linked.</li>
           <li><Link href="/atlas/archive">The Record</Link>: the documented history and a timeline from 1947 to now, each entry with what is shown, what is claimed and what remains open.</li>
           <li><Link href="/learn">Learn</Link> and the <Link href="/channels">Academy</Link>: short courses and daily practices, with a question at the end of each lesson.</li>
-          <li><Link href="/communities">Communities</Link>, posts and encrypted direct messages, to discuss all of it with other people.</li>
-        </ul>
+                  </ul>
       </section>
       <section>
         <h2>What we stand for</h2>

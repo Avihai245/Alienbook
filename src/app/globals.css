@@ -161,6 +161,14 @@ html[data-auth="1"] .guest-only { display: none; }
 }
 @keyframes ab-rise { from { opacity: 0; transform: translateY(56px); } to { opacity: 1; transform: none; } }
 .ab-say { animation: ab-say .45s ease-out; }
+/* The example feed: a post drops in from above, karma floats up; the row of species drifts by one full set */
+.ab-drop { animation: ab-drop .6s cubic-bezier(.2,.8,.2,1); }
+.ab-gain { animation: ab-gain 1.6s ease-out both; }
+.ab-faces { animation: ab-faces 48s linear infinite; }
+.ab-faces:hover { animation-play-state: paused; }
+@keyframes ab-drop { from { opacity: 0; transform: translateY(-22px); } }
+@keyframes ab-gain { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 20%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+@keyframes ab-faces { to { transform: translateX(-25%); } }
 @keyframes ab-say { from { opacity: 0; transform: translateY(8px); } }
 
 /* The gathering: people shift their weight; the visitor's place glows; one of them turns round now and then */
@@ -170,7 +178,7 @@ html[data-auth="1"] .guest-only { display: none; }
 @keyframes ab-stand { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
 @keyframes ab-peek { 0%, 30% { opacity: 0; } 36%, 58% { opacity: 1; } 60% { opacity: .1; } 62%, 80% { opacity: 1; } 86%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .ab-logo-eye, .ab-rise, .ab-say, .ab-stand, .ab-you, .ab-peek { animation: none; } .ab-peek { opacity: 1; }
+  .ab-logo-eye, .ab-rise, .ab-say, .ab-stand, .ab-you, .ab-peek, .ab-drop, .ab-gain, .ab-faces { animation: none; } .ab-peek { opacity: 1; }
 }
 
 /* Guides: the portrait on a dispatch breathes slowly, the drawn art behind it turns. */
