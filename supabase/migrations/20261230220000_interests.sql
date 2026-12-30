@@ -189,8 +189,8 @@ grant execute on function private.post_interest(uuid[], text[], double precision
 insert into private.ranking_params (key, grp, label, description, def, min, max, step, sort) values
   ('ranking.interest_weight',  'Interests', 'Interest weight', 'How strongly subjects a being likes or dislikes move a post (multiplier e^(weight × score); 0 = off).', 0.9, 0, 2, 0.05, 55),
   ('ranking.interest_stretch', 'Interests', 'Longer life for liked subjects', 'Unseen posts about a loved subject age this many times slower, so good older posts still appear.', 6, 0, 30, 0.5, 56),
-  ('ranking.topic_decay',      'Interests', 'Same-subject decay', 'Each further post about the same liked subject keeps this share of its score, so For you stays varied.', 0.9, 0.1, 1, 0.05, 57),
-  ('ranking.topic_floor',      'Interests', 'Same-subject floor', 'Lowest multiplier the same-subject decay can reach.', 0.45, 0, 1, 0.05, 58)
+  ('ranking.topic_decay',      'Interests', 'Same-subject decay', 'Each further post about the same liked subject keeps this share of its score, so For you stays varied.', 0.7, 0.1, 1, 0.05, 57),
+  ('ranking.topic_floor',      'Interests', 'Same-subject floor', 'Lowest multiplier the same-subject decay can reach.', 0.3, 0, 1, 0.05, 58)
 on conflict (key) do update set grp = excluded.grp, label = excluded.label, description = excluded.description,
   def = excluded.def, min = excluded.min, max = excluded.max, step = excluded.step, sort = excluded.sort;
 

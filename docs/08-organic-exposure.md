@@ -70,7 +70,7 @@ Follows and affinity say *who* someone likes. Interests say *what*:
 3. **Use.** For you: multiplier `e^(0.9 × fit)`, and a source of unseen posts (120 days) about liked subjects which age
    slower, so a small network has something to show. Beams (`get_beams`), Who to follow, and, in the browser, knowledge
    cards, the Reading Room, courses, communities and popular posts follow the same scores.
-4. **Not a bubble.** Same-subject decay, the exploration slots and everything else stay, so other subjects keep appearing.
+4. **Not a bubble.** Same-subject decay (each further post keeps 70 %, never below 30 %), the exploration slots and everything else stay, so other subjects keep appearing.
 5. **Private.** Reading is stored as a daily total per subject, never as a list. The being can see, change, reset or turn
    it all off; it is in their data export and is never used for ads.
 

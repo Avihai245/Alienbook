@@ -41,7 +41,7 @@ export function InterestPicker({ onDone, onClose }: { onDone: () => void; onClos
       <div role="group" aria-labelledby="pick-h" className="mt-3 flex flex-wrap gap-2">
         {INTERESTS.map((t) => {
           const y = on.includes(t.key);
-          return <button key={t.key} aria-pressed={y} onClick={() => setOn((x) => (y ? x.filter((k) => k !== t.key) : [...x, t.key]))} className={`inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold transition-colors ${y ? "bg-ab-accent text-ab-onaccent" : "bg-ab-surf2 text-ab-text hover:bg-ab-line"}`}>{y ? <Check className="h-4 w-4" strokeWidth={3} /> : null}{t.label}</button>;
+          return <button key={t.key} aria-pressed={y} onClick={() => setOn((x) => (y ? x.filter((k) => k !== t.key) : [...x, t.key]))} className={`inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold transition-colors ${y ? "bg-ab-accent text-ab-onaccent" : "bg-ab-surf2 text-ab-text hover:bg-ab-line"}`}>{y ? <Check className="h-4 w-4" strokeWidth={3} /> : null}{t.label}</button>;
         })}
       </div>
       <button onClick={save} disabled={!on.length || busy} className="mt-4 inline-flex h-11 min-w-[140px] items-center justify-center rounded-full bg-ab-text px-5 text-[15px] font-bold text-ab-bg transition-opacity disabled:opacity-40">{busy ? <Spinner size={5} /> : "Show me these"}</button>

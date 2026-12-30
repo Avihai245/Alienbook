@@ -70,7 +70,7 @@ select pg_temp.check('"Not interested" lowers the subject', pg_temp.s('space') <
 select public.toggle_reaction(pg_temp.p('space', n), 'dissonance', null, false) from generate_series(1, 2) n;
 select pg_temp.check('undoing it undoes the lesson', pg_temp.s('space') = 0);
 select public.set_interests('{"space": 1, "dreams": -1}');
-select pg_temp.check('chosen subjects win, before any like', pg_temp.pct('space', 5) >= 4, pg_temp.pct('space', 5)::text);
+select pg_temp.check('chosen subjects lead before any like: most of the first five, not all', pg_temp.pct('space', 5) between 3 and 4, pg_temp.pct('space', 5)::text);
 select pg_temp.check('subjects asked for less of go last', (select min(rn) from pg_temp.ids(50) where id::text like '5a%') > 5);
 select public.set_interests('{"space": 0, "dreams": 0}');
 select pg_temp.check('a choice can be taken back', pg_temp.s('space') = 0 and not (public.my_interests() ->> 'chosen')::boolean);
@@ -94,7 +94,7 @@ insert into public.post_views (transmission_id, viewer_id) select pg_temp.p('dre
 select pg_temp.as_user(pg_temp.u(1));
 select pg_temp.check('a subject scrolled past while others are liked sinks softly', pg_temp.s('space') < 0 and pg_temp.s('space') > -0.5, pg_temp.s('space')::text);
 select pg_temp.check('older unseen posts of a loved subject still rank above seen ones',
-  (select min(rn) from pg_temp.ids(50) where id = pg_temp.p('dream', 9)) < (select min(rn) from pg_temp.ids(50) where id = pg_temp.p('space', 2)));
+  (select min(rn) from pg_temp.ids(50) where id = pg_temp.p('dream', 6)) < (select min(rn) from pg_temp.ids(50) where id = pg_temp.p('space', 2)));
 
 -- 6. control and privacy
 select public.set_interest_learning(false);
