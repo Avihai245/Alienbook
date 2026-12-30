@@ -15,7 +15,7 @@ export function ArrivalPage({ title, lead, children }: { title: string; lead?: s
         <div className="mt-9">{children}</div>
         <section aria-labelledby="arr-join" className="mt-20 border-t border-white/15 pt-10">
           <h2 id="arr-join" className="text-[28px] leading-8 text-white">Meet the others who look up</h2>
-          <p className="mt-2 max-w-[560px] text-[17px] leading-[26px] text-white/75">Alienbook is the social network for open minds: big questions, communities, games, meditation and karma.</p>
+          <p className="mt-2 max-w-[560px] text-[17px] leading-[26px] text-white/75">Alienbook is the social network for every species, humans too. Share your life, find your people and raise your karma.</p>
           <div className="mt-5 flex flex-wrap items-center gap-3"><JoinLink>Join free</JoinLink><Link href="/" className="px-3 py-3 text-[16px] font-bold text-white hover:text-white hover:underline">What is Alienbook?</Link></div>
         </section>
       </main>

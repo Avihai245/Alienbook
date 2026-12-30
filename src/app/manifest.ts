@@ -9,9 +9,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Alienbook — Not from here. Made for humans too.",
+    name: "Alienbook: The social network for every species. Humans too.",
     short_name: "Alienbook",
-    description: "The social network for open minds. Talk about the big questions, find your people, play, meditate and raise your karma. With UFO files, ancient records and the night sky, every story with its sources.",
+    description: "Share your life, find your people and talk about anything, on a social network powered by karma and built on truth. Communities, messages, games, sound for meditation, and news with its sources.",
     start_url: "/feed",
     scope: "/",
     display: "standalone",

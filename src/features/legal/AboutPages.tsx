@@ -19,7 +19,7 @@ function Page({ kicker, title, lead, children }: { kicker: string; title: string
 
 export function AboutPage() {
   return (
-    <Page kicker="About" title="What Alienbook is" lead="Alienbook is a social network for open minds. People come here to talk about the big questions, build communities, play, meditate and grow by karma. It is also a reading room for UFO files, ancient records and the night sky, with the sources on the table.">
+    <Page kicker="About" title="What Alienbook is" lead="Alienbook is a social network for every species, humans too. People come here to share their lives, talk about anything, build communities, play and meditate. It runs on karma: you rise by what you give. It is built on truth: our news and our Record show what they rest on.">
       <section>
         <h2>What you will find here</h2>
         <ul>

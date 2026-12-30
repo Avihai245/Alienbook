@@ -2,15 +2,16 @@
 // Everything on Alienbook, in orbit around the mark. Point at a planet (or just wait) and the middle says what it is.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Gamepad2, GraduationCap, Home, Landmark, Newspaper, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { AudioLines, Gamepad2, GraduationCap, Home, Landmark, Mail, Newspaper, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { reducedMotion } from "@/features/brand/useCanvasLoop";
 
 const PLACES: { name: string; say: string; href: string; icon: LucideIcon | "ali" }[] = [
-  { name: "Feed", say: "Say what is on your mind.", href: "/feed", icon: Home },
+  { name: "Feed", say: "Share your day. See your friends' day.", href: "/feed", icon: Home },
   { name: "Communities", say: "Join one, or start your own.", href: "/communities", icon: Users },
+  { name: "Messages", say: "Private and end-to-end encrypted.", href: "/messages", icon: Mail },
   { name: "Karma", say: "You rise by what you give.", href: "/karma", icon: Sparkles },
-  { name: "News", say: "Disclosure, space and ancient finds, with sources.", href: "/wire", icon: Newspaper },
+  { name: "News", say: "What is happening, with its sources.", href: "/wire", icon: Newspaper },
   { name: "The Record", say: "What is documented, told and handed down.", href: "/atlas", icon: Landmark },
   { name: "Learn", say: "Short lessons on our history and our sky.", href: "/learn", icon: GraduationCap },
   { name: "Ali", say: "An AI guide you can ask anything.", href: "/ali", icon: "ali" },

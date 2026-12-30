@@ -7,15 +7,15 @@ import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
-  title: { default: "Alienbook — Not from here. Made for humans too.", template: "%s | Alienbook" },
-  description: "The social network for open minds. Talk about the big questions, find your people, play, meditate and raise your karma. With UFO files, ancient records and the night sky, every story with its sources.",
+  title: { default: "Alienbook: The social network for every species. Humans too.", template: "%s | Alienbook" },
+  description: "Share your life, find your people and talk about anything, on a social network powered by karma and built on truth. Communities, messages, games, sound for meditation, and news with its sources.",
   applicationName: "Alienbook",
   // Installed web app (manifest: src/app/manifest.ts). No service worker: nothing signed-in is cached offline.
   appleWebApp: { capable: true, title: "Alienbook", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
-  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook — Not from here. Made for humans too.", description: "The social network for open minds. Talk about the big questions, find your people, play, meditate and raise your karma. Free to join.", images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", title: "Alienbook — Not from here. Made for humans too.", description: "The social network for open minds. Talk about the big questions, find your people, play, meditate and raise your karma. Free to join." },
+  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook: The social network for every species. Humans too.", description: "Share your life, find your people and talk about anything. Powered by karma, built on truth. Free to join.", images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", title: "Alienbook: The social network for every species. Humans too.", description: "Share your life, find your people and talk about anything. Powered by karma, built on truth. Free to join." },
   robots: { index: true, follow: true },
 };
 

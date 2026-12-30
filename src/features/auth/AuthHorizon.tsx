@@ -60,17 +60,17 @@ export function Telemetry({ compact = false }: { compact?: boolean }) {
 export function AuthHorizon() {
   return (
     <aside className="relative hidden overflow-hidden border-r border-ab-line bg-black lg:flex lg:flex-col lg:justify-between lg:px-14 lg:py-12">
-      <Eclipse desktop={{ x: 0.7, y: 0.21, r: 0.155 }} />
+      <Eclipse desktop={{ x: 0.76, y: 0.17, r: 0.12 }} />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#010202] to-transparent" />
 
       <div className="relative"><AlienbookWordmark size={56} /></div>
 
       <div className="relative">
-        <h2 className="max-w-[560px] text-[56px] font-extrabold leading-[1.0] tracking-[-0.045em] text-white" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>
-          Not from here.<br />Made for <span className="whitespace-nowrap text-ab-accent">humans too.</span>
+        <h2 className="max-w-[560px] text-[50px] font-extrabold leading-[1.0] tracking-[-0.045em] text-white" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>
+          The social network for every species. <span className="block text-ab-accent">Humans too.</span>
         </h2>
         <p className="mt-5 max-w-[480px] text-[17px] leading-7 text-white/70">
-          The social network for every open mind on Earth. Talk about the big questions, find your people, play, meditate and raise your karma.
+          Share your life, find your people, talk about anything. Powered by karma. Built on truth.
         </p>
       </div>
 
