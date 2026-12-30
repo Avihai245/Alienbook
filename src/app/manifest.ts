@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 /**
  * Web app manifest: makes Alienbook installable ("Install app" / "Add to Home Screen").
- * There is deliberately no service worker: nothing a signed-in being sees is cached for offline use, so a
- * shared device can never show one being's feed, messages or notifications to the next.
+ * The only service worker (public/sw.js) shows chat notifications. It caches nothing for offline use, so a shared
+ * device can never show one being's feed, messages or notifications to the next.
  * Icons are rendered from public/favicon.svg (see public/icons/).
  */
 export default function manifest(): MetadataRoute.Manifest {

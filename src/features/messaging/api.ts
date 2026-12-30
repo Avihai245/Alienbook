@@ -5,11 +5,11 @@ import { supabase } from "@/lib/supabase/client";
 import { toAppError } from "@/lib/errors";
 import type { BackupMethod, KdfParams, SealedBackup } from "./backup";
 import type { KeyCopy } from "./crypto";
-import type { InboxConversation, MessageReaction, MessageRow } from "./types";
+import type { Channel, ChannelPost, ChatEvent, InboxConversation, MessageReaction, MessageRow, Trust } from "./types";
 
 export { startConversation, respondMessageRequest, markConversationRead, setBlock, reportContent, search, getFollowList } from "@/lib/api";
 
-const MESSAGE_COLS = "id, conversation_id, sender_id, ciphertext, nonce, media_path, media_nonce, media_type, created_at";
+const MESSAGE_COLS = "id, conversation_id, sender_id, ciphertext, nonce, media_path, media_nonce, media_type, created_at, deleted_at, expires_at";
 export const PAGE_SIZE = 50;
 const BUCKET = "chat-media";
 
@@ -142,6 +142,40 @@ export async function saveKeyCopies(userId: string, rows: { message_id: string; 
     .upsert(rows.map((r) => ({ user_id: userId, message_id: r.message_id, wrapped: r.copy.wrapped, key_fingerprint: r.copy.key_fingerprint })), { onConflict: "user_id,message_id" });
   if (error) throw toAppError(error);
 }
+
+const call = async <T,>(fn: string, args: Record<string, unknown> = {}): Promise<T> => {
+  const { data, error } = await supabase().rpc(fn, args);
+  if (error) throw toAppError(error);
+  return data as T;
+};
+
+// ── Groups (end-to-end encrypted like direct messages: every message is wrapped for each member). ──
+export const createGroup = (title: string, members: string[]) => call<{ id: string; skipped: string[] }>("create_group", { _title: title, _members: members });
+export const addGroupMembers = (id: string, members: string[]) => call<{ skipped: string[] }>("add_group_members", { _conversation: id, _members: members });
+export const removeGroupMember = (id: string, user: string) => call<null>("remove_group_member", { _conversation: id, _user: user });
+export const setGroupAdmin = (id: string, user: string, on: boolean) => call<null>("set_group_admin", { _conversation: id, _user: user, _on: on });
+export const renameGroup = (id: string, title: string) => call<null>("rename_group", { _conversation: id, _title: title });
+export const fetchLog = (id: string) => call<ChatEvent[]>("conversation_log", { _conversation: id });
+export const setMessageTimer = (id: string, seconds: number) => call<null>("set_message_timer", { _conversation: id, _seconds: seconds });
+export const deleteForEveryone = (messageId: string) => call<null>("delete_message", { _message: messageId });
+export const fetchTrust = (user: string) => call<Trust | null>("chat_trust", { _user: user });
+export async function setChatMuted(conversationId: string, userId: string, muted: boolean): Promise<void> {
+  const { error } = await supabase().from("conversation_members").update({ muted }).eq("conversation_id", conversationId).eq("user_id", userId);
+  if (error) throw toAppError(error);
+}
+
+// ── Broadcast channels (public, not end-to-end encrypted). ──
+export const myChannels = () => call<Channel[]>("my_channels");
+export const getChannel = (slug: string) => call<Channel | null>("get_channel", { _slug: slug });
+export const discoverChannels = (q: string) => call<Channel[]>("discover_channels", { _q: q });
+export const channelPosts = (id: string, before?: string) => call<ChannelPost[]>("channel_posts", { _channel: id, _before: before ?? null });
+export const createChannel = (name: string, slug: string, about: string) => call<Channel>("create_channel", { _name: name, _slug: slug, _about: about });
+export const followChannel = (id: string, on: boolean) => call<null>("follow_channel", { _channel: id, _on: on });
+export const channelSeen = (id: string) => call<null>("channel_seen", { _channel: id });
+export const muteChannel = (id: string, on: boolean) => call<null>("mute_channel", { _channel: id, _on: on });
+export const postToChannel = (id: string, body: string, imageUrl: string | null) => call<ChannelPost>("post_to_channel", { _channel: id, _body: body, _image_url: imageUrl });
+export const deleteChannelPost = (id: string) => call<null>("delete_channel_post", { _post: id });
+export const closeChannel = (id: string) => call<null>("close_channel", { _channel: id });
 
 /** Public feature flag (app_settings.is_public). Defaults to off when missing or unreadable. */
 export async function featureEnabled(key: string): Promise<boolean> {

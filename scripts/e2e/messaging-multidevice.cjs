@@ -28,7 +28,7 @@ const API = "http://127.0.0.1:54321";
 const BASE = process.env.E2E_BASE || "http://localhost:3000";
 const ANON = env.ANON_KEY;
 const stamp = Date.now().toString(36).slice(-6);
-const T = { timeout: 150_000 }; // the dev server is shared with other agents and can be very slow
+const T = { timeout: 25_000 }; // the dev server is shared with other agents and can be very slow
 
 const sql = (q) => execFileSync("psql", ["-h", "127.0.0.1", "-p", "54322", "-U", "postgres", "-d", "postgres", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", q], { env: { ...process.env, PGPASSWORD: "postgres" }, encoding: "utf8" }).trim();
 const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
@@ -41,6 +41,7 @@ async function newUser(prefix) {
   if (!j.access_token) throw new Error("signup failed " + JSON.stringify(j));
   created.push(j.user.id);
   sql(`update profiles set is_test = true, onboarding_complete = true where id = ${lit(j.user.id)}`);
+  sql(`update broadcast_followers set last_read_at = now() where user_id = ${lit(j.user.id)}`); // the welcome counts as unread; these steps count DMs only
   return { ...u, id: j.user.id };
 }
 
@@ -143,8 +144,7 @@ async function step(name, fn) {
     await d.page.getByRole("button", { name: "New chat" }).first().click();
     const dlg = d.page.getByRole("dialog", { name: "New chat" });
     await dlg.getByLabel("Search people").fill(other.handle);
-    await dlg.getByRole("button", { name: new RegExp(`@${other.handle}`) }).click();
-    await dlg.getByRole("button", { name: "Start chat" }).click();
+    await dlg.getByRole("button", { name: new RegExp(`@${other.handle}`) }).click(); // one tap opens the chat
     await d.page.waitForURL(/\/messages\/[0-9a-f-]{36}/, { ...T, waitUntil: "commit" });
     return d.page.url().split("/").pop();
   }
@@ -157,6 +157,20 @@ async function step(name, fn) {
     }
     await expect(dlg.getByTestId("backup-status")).toBeVisible(T);
     return dlg;
+  }
+  // Saving a code is offered in the "Encryption and devices" panel; it never stands before Chat.
+  async function openCode(d) {
+    await expect(d.page.getByRole("heading", { name: "Save your recovery code" })).toHaveCount(0);
+    const dlg = await panel(d);
+    await dlg.getByRole("button", { name: "Create a recovery code" }).click();
+    return dlg;
+  }
+  async function setUpCode(d) {
+    const dlg = await openCode(d);
+    const s = await saveCode(d, { button: "Save recovery code", scope: dlg });
+    await s.finish();
+    await dlg.getByRole("button", { name: "Close" }).click();
+    return s;
   }
   const safetyNumber = async (d) => {
     const btn = d.page.getByRole("button", { name: "Encryption details" });
@@ -173,15 +187,16 @@ async function step(name, fn) {
 
     // ───────────────────────── 1. first-time setup on the laptop ─────────────────────────
     const laptop = await device("laptop", A, { width: 1440, height: 900 });
-    await step("laptop: first visit to Chat asks to save a recovery code (chat is gated)", async () => {
+    await step("laptop: Chat opens at once; the recovery code waits in the encryption panel", async () => {
       await laptop.page.goto(BASE + "/messages");
-      await expect(laptop.page.getByRole("heading", { name: "Save your recovery code" })).toBeVisible(T);
-      await expect(laptop.page.getByLabel("Encrypted message")).toHaveCount(0);
+      await expect(laptop.page.getByText("Select a message")).toBeVisible(T);
+      await openCode(laptop);
       if (sql(`select count(*) from key_backups where user_id = ${lit(A.id)}`) !== "0") throw new Error("backup stored before confirmation");
       await shot(laptop, "01-laptop-save-code");
     });
     await step("laptop: download and copy give the code; backup is stored only after confirming", async () => {
-      const s = await saveCode(laptop);
+      const dlg = laptop.page.getByRole("dialog", { name: "Encryption and devices" });
+      const s = await saveCode(laptop, { button: "Save recovery code", scope: dlg });
       code1 = s.code;
       const [dl] = await Promise.all([laptop.page.waitForEvent("download"), laptop.page.getByRole("button", { name: "Download" }).click()]);
       const file = fs.readFileSync(await dl.path(), "utf8");
@@ -190,6 +205,7 @@ async function step(name, fn) {
       const clip = await laptop.page.evaluate(() => navigator.clipboard.readText());
       if (clip !== code1) throw new Error("clipboard does not contain the code");
       await s.finish();
+      await dlg.getByRole("button", { name: "Close" }).click();
       await expect(laptop.page.getByText("Select a message")).toBeVisible(T);
       const row = sql(`select method || '|' || version || '|' || (kdf->>'alg') || '|' || length(ciphertext) || '|' || (ciphertext like 'abk1:%') from key_backups where user_id = ${lit(A.id)}`);
       const raw = sql(`select ciphertext || encode(auth_hash, 'hex') || kdf::text from key_backups where user_id = ${lit(A.id)}`);
@@ -201,8 +217,7 @@ async function step(name, fn) {
     const peer = await device("peer", B, { width: 1440, height: 900 });
     await step("peer: sets up and saves their own code", async () => {
       await peer.page.goto(BASE + "/messages");
-      await expect(peer.page.getByRole("heading", { name: "Save your recovery code" })).toBeVisible(T);
-      const s = await saveCode(peer); await s.finish();
+      await setUpCode(peer);
       await expect(peer.page.getByText("Select a message")).toBeVisible(T);
     });
     keyRow0 = sql(`select public_key || '|' || created_at from user_keys where user_id = ${lit(A.id)}`);
@@ -434,14 +449,14 @@ async function step(name, fn) {
       await shot(fresh, "11-newphone-reset-confirm");
       if (sql(`select public_key || '|' || created_at from user_keys where user_id = ${lit(A.id)}`) !== keyRow0) throw new Error("key changed before confirming");
     });
-    await step("new phone: reset publishes a new key, deletes the old backup, then makes the being save a new code", async () => {
+    await step("new phone: reset publishes a new key, deletes the old backup, and a new code can be saved", async () => {
       await fresh.page.getByLabel(/I understand that my earlier messages/).check();
       await fresh.page.getByRole("button", { name: "Reset encryption key" }).click();
-      await expect(fresh.page.getByRole("heading", { name: "Save your recovery code" })).toBeVisible(T);
+      await expect(fresh.page.getByRole("heading", { name: "Reset your encryption key?" })).toHaveCount(0, T);
       const now = sql(`select public_key from user_keys where user_id = ${lit(A.id)}`);
       if (now === keyRow0.split("|")[0]) throw new Error("key not replaced");
       if (sql(`select count(*) from key_backups where user_id = ${lit(A.id)}`) !== "0") throw new Error("old backup survived the reset");
-      const s = await saveCode(fresh); code3 = s.code; await s.finish();
+      const s = await setUpCode(fresh); code3 = s.code;
       await fresh.page.goto(`${BASE}/messages/${conv}`);
       await expect(log(fresh)).toContainText("Can't decrypt this message on this device", T);
       await expect(log(fresh)).not.toContainText(`hello from the laptop ${stamp}`);
@@ -500,7 +515,7 @@ async function step(name, fn) {
     await retire(phone);
     await step("message request declined: requester is told, cannot send or re-create the chat", async () => {
       await third.page.goto(BASE + "/messages");
-      const s = await saveCode(third); await s.finish();
+      await setUpCode(third);
       const conv2 = await startChat(third, B);
       await send(third, `request to decline ${stamp}`);
       await peer.page.goto(BASE + "/messages?tab=requests");

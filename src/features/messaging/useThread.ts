@@ -4,15 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
 import { encryptMessage, fingerprintOfText, isUsableKey, ownFingerprints, type DeviceIdentity } from "./crypto";
-import { decryptRows, rememberSent } from "./decrypt";
+import { decryptRows, describe, forgetMessage, rememberSent } from "./decrypt";
 import { ackPeerKeyChange, notePeerKey } from "./keystore";
-import { onMessageInsert } from "./useInbox";
+import { onMessageInsert, onResync } from "./useInbox";
 import { imageSize, kindOf } from "./media";
 import { DM_MEMBERS_CHANGED, dmMembersChanged } from "./members";
 import {
-  PAGE_SIZE, addReaction, fetchMessages, fetchReactions, insertMessage, markConversationRead, mediaPathFor, removeReaction, removeUpload, uploadEncrypted,
+  PAGE_SIZE, addReaction, deleteForEveryone, fetchLog, fetchMessage, fetchMessages, fetchReactions, insertMessage, markConversationRead, mediaPathFor, removeReaction, removeUpload, uploadEncrypted,
 } from "./api";
-import type { ChatMessage, InboxConversation, MediaMeta, MessageReaction, MessageRow } from "./types";
+import type { ChatEvent, ChatMessage, InboxConversation, ReplyRef, MediaMeta, MessageReaction, MessageRow } from "./types";
 
 type Args = { conv: InboxConversation; identity: DeviceIdentity; uid: string; onRead: () => void; onMembersChanged: () => void };
 
@@ -26,6 +26,7 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
   const [readAt, setReadAt] = useState<Record<string, string>>({});
+  const [events, setEvents] = useState<ChatEvent[]>([]);
   const [typing, setTyping] = useState<string | null>(null);
   const [keyChanged, setKeyChanged] = useState<string[]>([]);
   const oldest = useRef<{ created_at: string; id: string } | null>(null);
@@ -116,6 +117,58 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
     finally { setLoadingOlder(false); }
   }, [conv.id, identity, hasMore, loadingOlder]);
 
+  // Lines about the chat itself (who joined, timer changes…).
+  const loadLog = useCallback(() => { fetchLog(conv.id).then(setEvents).catch(() => undefined); }, [conv.id]);
+  useEffect(() => { setEvents([]); loadLog(); }, [loadLog]);
+
+  // A phone that slept, or a dropped connection, misses live messages: fetch the newest page again and merge it in.
+  const ready = status === "ready";
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    const off = onResync(() => {
+      fetchMessages(conv.id).then(async (rows) => {
+        const fresh = await decryptRows(rows.slice().reverse(), identity, trusted.current);
+        if (!alive || !fresh.length) return;
+        const from = fresh[0].createdAt;
+        const ids = new Set(fresh.map((m) => m.id));
+        setMessages((cur) => {
+          // A gap wider than one page: start again from the newest page, so nothing in between looks missing.
+          const joined = rows.length < PAGE_SIZE || cur.some((m) => ids.has(m.id));
+          if (!joined) { setHasMore(true); oldest.current = { created_at: rows[rows.length - 1].created_at, id: rows[rows.length - 1].id }; }
+          const keep = cur.filter((m) => !ids.has(m.id) && (m.status !== "sent" || (joined && m.createdAt < from)));
+          return [...keep, ...fresh.map((m) => { const had = cur.find((x) => x.id === m.id); return had?.localFile && !m.deleted ? { ...m, localFile: had.localFile } : m; })].sort(byTime);
+        });
+        const r = await fetchReactions(rows.map((x) => x.id));
+        if (alive) setReactions((cur) => [...cur.filter((x) => !ids.has(x.message_id)), ...r]);
+        markRead();
+      }).catch(() => undefined);
+      loadLog();
+    });
+    return () => { alive = false; off(); };
+  }, [ready, conv.id, identity, markRead, loadLog]);
+
+  // Disappearing messages leave the screen when their time is up (the database stops serving them at the same moment).
+  const nextExpiry = messages.reduce<number>((min, m) => (m.expiresAt ? Math.min(min, Date.parse(m.expiresAt)) : min), Infinity);
+  useEffect(() => {
+    if (nextExpiry === Infinity) return;
+    const t = setTimeout(() => {
+      setMessages((cur) => cur.filter((m) => { const gone = !!m.expiresAt && Date.parse(m.expiresAt) <= Date.now(); if (gone) forgetMessage(m.id); return !gone; }));
+    }, Math.min(Math.max(0, nextExpiry - Date.now()) + 50, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [nextExpiry]);
+
+  const markDeleted = useCallback((id: string) => {
+    forgetMessage(id);
+    setMessages((cur) => cur.map((m) => (m.id === id ? { ...m, deleted: true, text: "", media: null, mediaPath: null, mediaNonce: null, reply: null, localFile: null, locked: null, keyWarning: false } : m)));
+    setReactions((cur) => cur.filter((r) => r.message_id !== id));
+  }, []);
+  const removeForAll = useCallback(async (m: ChatMessage) => {
+    await deleteForEveryone(m.id);
+    if (m.mine && m.mediaPath) void removeUpload(m.mediaPath);
+    markDeleted(m.id);
+  }, [markDeleted]);
+
   // New messages for this conversation (from the shared inbox stream).
   useEffect(() => onMessageInsert(async (row: MessageRow) => {
     if (row.conversation_id !== conv.id) return;
@@ -162,6 +215,8 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
       const id = (payload as { id?: string })?.id;
       if (id) setReactions((cur) => cur.filter((c) => c.id !== id));
     });
+    ch.on("broadcast", { event: "deleted" }, ({ payload }) => { const id = (payload as { id?: string })?.id; if (id) markDeleted(id); });
+    ch.on("broadcast", { event: "members" }, () => { loadLog(); onMembersRef.current(); });
     ch.on("broadcast", { event: "typing" }, ({ payload }) => {
       const who = (payload as { uid?: string; on?: boolean })?.uid;
       if (!who || who === uid) return;
@@ -172,7 +227,7 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
     }).subscribe();
     typingCh.current = ch;
     return () => { typingCh.current = null; if (typingTimer.current) clearTimeout(typingTimer.current); void supabase().removeChannel(ch); };
-  }, [conv.id, uid]);
+  }, [conv.id, uid, markDeleted, loadLog]);
 
   const notifyTyping = useCallback((on = true) => {
     if (!acceptedRef.current || membersChangedRef.current) return; // a pending request doesn't reveal that it was opened
@@ -185,13 +240,19 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
   const recipients = conv.members.filter((m) => isUsableKey(m.public_key)).map((m) => ({ userId: m.id, publicKey: m.public_key! }));
   const missingKeys = conv.members.filter((m) => !isUsableKey(m.public_key));
 
-  const send = useCallback(async (input: { text: string; file?: Blob | null; fileName?: string; durationSec?: number }) => {
+  /** The short excerpt that travels with an answer. */
+  const refOf = useCallback((m: ChatMessage): ReplyRef => ({ id: m.id, u: m.senderId, x: describe(m.text, m.media?.kind ?? null).slice(0, 140) }), []);
+
+  const send = useCallback(async (input: { text: string; file?: Blob | null; fileName?: string; durationSec?: number; reply?: ReplyRef | null; id?: string }) => {
     const text = input.text.slice(0, 4000);
     const file = input.file ?? null;
     if (!text.trim() && !file) return;
     if (membersChangedRef.current) throw new Error(DM_MEMBERS_CHANGED);
-    if (missingKeys.length) throw new Error("recipient-has-no-key");
-    const id = uuid();
+    // In a group, members who have no key yet are left out of the message; the chat says who they are.
+    if (conv.type === "dm" && missingKeys.length) throw new Error("recipient-has-no-key");
+    // A retry keeps its id: if the first try did arrive and only the answer was lost, nothing is sent twice.
+    const id = input.id ?? uuid();
+    const reply = input.reply ?? null;
     let meta: MediaMeta | null = null;
     if (file) {
       const mime = file.type || "application/octet-stream";
@@ -201,22 +262,31 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
     }
     const optimistic: ChatMessage = {
       id, senderId: uid, mine: true, createdAt: new Date().toISOString(), status: "sending", locked: null,
-      text, media: meta, mediaPath: null, mediaNonce: null, keyWarning: false, localFile: file,
+      text, reply, media: meta, mediaPath: null, mediaNonce: null, keyWarning: false, localFile: file,
     };
     setMessages((cur) => [...cur, optimistic]);
     notifyTyping(false);
     let uploaded: string | null = null;
     try {
+      if (input.id) {
+        const there = await fetchMessage(id);
+        if (there) {
+          const [m] = await decryptRows([there], identity, trusted.current);
+          setMessages((cur) => cur.map((x) => (x.id === id ? { ...m, localFile: file } : x)).sort(byTime));
+          return;
+        }
+        if (file) await removeUpload(mediaPathFor(conv.id, uid, id));
+      }
       const enc = await encryptMessage({
         conversationId: conv.id, messageId: id, sender: identity, recipients,
-        payload: { ...(text ? { t: text } : {}), ...(meta ? { m: meta } : {}) }, media: file ? await file.arrayBuffer() : null,
+        payload: { ...(text ? { t: text } : {}), ...(meta ? { m: meta } : {}), ...(reply ? { r: reply } : {}) }, media: file ? await file.arrayBuffer() : null,
       });
       if (enc.media) { uploaded = mediaPathFor(conv.id, uid, id); await uploadEncrypted(uploaded, enc.media.data); }
       const row = await insertMessage({
         id, conversation_id: conv.id, sender_id: uid, ciphertext: enc.ciphertext, nonce: enc.nonce,
         media_path: uploaded, media_nonce: enc.media?.nonce ?? null, media_type: meta?.kind ?? null,
       });
-      const done: ChatMessage = { ...optimistic, createdAt: row.created_at, status: "sent", mediaPath: uploaded, mediaNonce: enc.media?.nonce ?? null };
+      const done: ChatMessage = { ...optimistic, createdAt: row.created_at, expiresAt: row.expires_at ?? null, status: "sent", mediaPath: uploaded, mediaNonce: enc.media?.nonce ?? null };
       rememberSent(done, identity.fingerprint, enc.messageKey);
       setMessages((cur) => cur.map((m) => (m.id === id ? done : m)).sort(byTime));
     } catch (e) {
@@ -230,8 +300,17 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
   const retry = useCallback(async (m: ChatMessage) => {
     if (membersChangedRef.current) throw new Error(DM_MEMBERS_CHANGED);
     setMessages((cur) => cur.filter((x) => x.id !== m.id));
-    await send({ text: m.text, file: m.localFile ?? null, fileName: m.media?.name, durationSec: m.media?.dur });
+    await send({ text: m.text, file: m.localFile ?? null, fileName: m.media?.name, durationSec: m.media?.kind === "audio" ? m.media.dur : undefined, reply: m.reply, id: m.id });
   }, [send]);
+
+  // Written while offline: goes out by itself when the connection returns.
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  useEffect(() => {
+    const go = async () => { for (const m of messagesRef.current.filter((x) => x.status === "failed")) await retry(m).catch(() => undefined); };
+    window.addEventListener("online", go);
+    return () => window.removeEventListener("online", go);
+  }, [retry]);
 
   const discard = useCallback((id: string) => setMessages((cur) => cur.filter((x) => x.id !== id)), []);
 
@@ -256,6 +335,6 @@ export function useThread({ conv, identity, uid, onRead, onMembersChanged }: Arg
 
   return {
     messages, status, error, hasMore, loadingOlder, loadOlder, reactions, readAt, typing, keyChanged, dismissKeyChange,
-    send, retry, discard, toggleReaction, notifyTyping, missingKeys, markRead, membersChanged,
+    events, refOf, removeForAll, send, retry, discard, toggleReaction, notifyTyping, missingKeys, markRead, membersChanged,
   };
 }
