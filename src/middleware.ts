@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { MEMBER_COOKIE, openWhileLocked, readLock, waitlistHref } from "@/lib/waitlist-lock";
 
 // Staff console gate (QA-19): anyone who is not staff gets a real HTTP 404 for /admin/*, so the
 // console's existence is not revealed and nothing of it is served.
@@ -13,9 +14,12 @@ import { NextResponse, type NextRequest } from "next/server";
 //
 // Features that have not launched (NOT_LAUNCHED in src/components/shell/nav.ts) answer 404 to everyone, so a direct
 // link can never reach a half-built page or a paid tool.
+//
+// It also holds the site lock: while registration.waitlist_only is on, visitors are sent to /waitlist (src/lib/waitlist-lock.ts).
 export const config = {
-  matcher: ["/admin", "/admin/:path*", "/membership/:path*", "/creator/:path*", "/creators/:path*", "/business/:path*", "/ads/:path*", "/shop/:path*", "/dating/:path*", "/spaces/:path*", "/calls/:path*"],
+  matcher: ["/((?!_next/|api/|.*\\..*).*)"],   // every page; not files
 };
+const HIDDEN = ["/membership", "/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls"];
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
@@ -53,9 +57,29 @@ async function isStaff(token: string): Promise<boolean> {
   }
 }
 
+// Asked at most every 30 seconds per server instance. If the database does not answer, the last answer stands.
+let lock = { on: false, at: 0 };
+async function locked(): Promise<boolean> {
+  if (Date.now() - lock.at > 30_000) lock = { on: (await readLock(SUPABASE_URL, ANON_KEY)) ?? lock.on, at: Date.now() };
+  return lock.on;
+}
+
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  if (path !== "/admin" && !path.startsWith("/admin/")) return notFound(req);
+  const under = (p: string) => path === p || path.startsWith(p + "/");
+  const isLocked = !openWhileLocked(path) && (await locked());
+  if (isLocked && !req.cookies.has(MEMBER_COOKIE)) {
+    const res = NextResponse.redirect(new URL(waitlistHref(path, req.nextUrl.search), req.nextUrl.origin), 307);
+    res.headers.set("Cache-Control", "private, no-store");
+    return res;
+  }
+  if (HIDDEN.some(under)) return notFound(req);
+  if (!under("/admin")) {
+    const res = NextResponse.next();
+    // A page made for a member must not be kept by the CDN and handed to the next visitor.
+    if (isLocked) res.headers.set("Cache-Control", "private, no-store");
+    return res;
+  }
   const token = req.cookies.get("ab_staff")?.value ?? "";
   if (!JWT.test(token) || token.length > 4096) return notFound(req);
   if (!(await isStaff(token))) return notFound(req);

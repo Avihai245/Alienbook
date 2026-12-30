@@ -18,6 +18,8 @@ import { rememberInvite } from "./links";
 import { placeholderUsername } from "./names";
 import { lookAroundHref } from "./OnboardingGate";
 import { setupLater } from "@/lib/setup-gate";
+import { readLock } from "@/lib/waitlist-lock";
+import { NOT_IN_YET } from "@/features/waitlist/visit";
 
 const inputCls = "h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text placeholder:text-ab-muted transition-colors focus:border-ab-accent focus:outline-none focus:ring-1 focus:ring-ab-accent";
 type Provider = "google" | "apple" | "azure" | "facebook" | "twitter";
@@ -52,6 +54,9 @@ export function AuthScreen() {
     fetch(`${env.supabaseUrl}/auth/v1/settings`, { headers: { apikey: env.supabaseAnonKey } }).then((r) => (r.ok ? r.json() : null))
       .then((j: { external?: Record<string, boolean> } | null) => setSocial(PROVIDERS.filter((p) => j?.external?.[p.id] === true))).catch(() => setSocial([]));
   }, []);
+  // While the site is locked, new accounts are for people who were let in from the waitlist (the database enforces it).
+  const [locked, setLocked] = useState(false);
+  useEffect(() => { void readLock(env.supabaseUrl, env.supabaseAnonKey, 8000).then((v) => setLocked(v === true)); }, []);
   const next = safeNext(params.get("next"));
   const { user, profile, loading } = useAuth();
   useTheme(); // applies the saved theme; the switch itself lives inside the app
@@ -103,7 +108,7 @@ export function AuthScreen() {
       // The name is chosen next, with help. Until then the account has a neutral one, so the email address never shows in it.
       const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: placeholderUsername(), birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString(), ...(inviteRef ? { ref: inviteRef } : {}) }, emailRedirectTo: redirectTo } });
       setBusy(false);
-      if (error) return setError(friendly(error.message));
+      if (error) return setError(locked && /database error saving new user|waitlist/i.test(error.message) ? NOT_IN_YET : friendly(error.message));
       try { localStorage.setItem("alienbook_last_email", email.trim()); } catch { /* ignore */ }
       if (!data.session) { setSent(email.trim()); return; }
       return;
@@ -148,7 +153,7 @@ export function AuthScreen() {
   };
 
   const heading = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
-  const sub = mode === "signup" ? "Free, and quick. Ali helps you choose a name and a character next." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to today's Wire and your reading.";
+  const sub = mode === "signup" && locked ? "For people who were let in from the waitlist. Use the same email." : mode === "signup" ? "Free, and quick. Ali helps you choose a name and a character next." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to today's Wire and your reading.";
 
   return (
     <>
@@ -226,7 +231,7 @@ export function AuthScreen() {
                   </span>
                 </button>
               </div>
-              <Link href="/feed" className="mt-5 inline-block text-[15px] text-ab-muted transition-colors hover:text-ab-text hover:underline">Browse as a guest</Link>
+              <Link href={locked ? "/waitlist" : "/feed"} className="mt-5 inline-block text-[15px] text-ab-muted transition-colors hover:text-ab-text hover:underline">{locked ? "Not on the list yet? Join the waitlist" : "Browse as a guest"}</Link>
             </>
           )}
         </div>

@@ -15,11 +15,12 @@ function install() {
 }
 
 /**
- * The design's <ab-game> canvas element. `demo` plays itself (bot) for cards and the hero.
+ * The design's <ab-game> canvas element. `demo` plays itself (bot) for cards and the hero. `bare` leaves the score and
+ * the start and end text off the canvas, for pages that draw their own.
  * Fires onScore while playing and onOver with the final score.
  */
-export function AbGame({ game, demo, label, onScore, onOver, onReady }: {
-  game: string; demo?: boolean; label?: string;
+export function AbGame({ game, demo, bare, label, onScore, onOver, onReady }: {
+  game: string; demo?: boolean; bare?: boolean; label?: string;
   onScore?: (score: number) => void; onOver?: (score: number) => void; onReady?: (api: { restart: () => void }) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -30,6 +31,7 @@ export function AbGame({ game, demo, label, onScore, onOver, onReady }: {
     install();
     const el = document.createElement("ab-game") as GameEl;
     if (demo) el.setAttribute("demo", "");
+    if (bare) el.setAttribute("bare", "");
     el.setAttribute("game", game);
     const s = (e: Event) => cb.current.onScore?.((e as CustomEvent<{ score: number }>).detail.score);
     const o = (e: Event) => cb.current.onOver?.((e as CustomEvent<{ score: number }>).detail.score);
@@ -38,12 +40,12 @@ export function AbGame({ game, demo, label, onScore, onOver, onReady }: {
     host.current?.appendChild(el);
     if (!demo) {
       const cv = el.querySelector("canvas");
-      cv?.setAttribute("aria-label", `${label ?? game}: press Space or tap to start`);
+      cv?.setAttribute("aria-label", `${label ?? game}${bare ? "" : ": press Space or tap to start"}`);
       cv?.setAttribute("role", "img");
     }
     cb.current.onReady?.({ restart: () => el.start?.() });
     return () => { el.removeEventListener("score", s); el.removeEventListener("gameover", o); el.remove(); };
-  }, [game, demo, label]);
+  }, [game, demo, bare, label]);
 
   return <div ref={host} className="h-full w-full" aria-hidden={demo ? true : undefined} />;
 }

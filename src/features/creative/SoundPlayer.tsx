@@ -5,6 +5,7 @@ import { Play, Pause, AudioLines, Heart, Shuffle, SkipBack, SkipForward, Repeat,
 import { useAuth } from "@/features/auth/AuthProvider";
 import { LivingScene } from "./LivingScene";
 import { SCENES } from "./scenes";
+import { SoundArt, kindOf, soundCover } from "./SoundArt";
 import { LAYERS, VIDEOS, trackArt, trackColor, trackScene } from "./sound-engine";
 import { SESSION_LENGTHS, breath, close, level, play, seek, setLayer, setMinutes, setOpen, setScene, setVolume, setWatch, step, toggle, toggleLike, toggleRepeat, toggleShuffle, usePlayer } from "./player";
 
@@ -78,24 +79,24 @@ export default function SoundPlayer() {
         </button>
       ) : (
         <section aria-label="Sound player" className={`fixed left-3 right-[84px] z-[45] md:left-1/2 md:right-auto md:w-[420px] md:-translate-x-1/2 ${user ? "bottom-[calc(70px+env(safe-area-inset-bottom))] md:bottom-5" : "bottom-[calc(138px+env(safe-area-inset-bottom))] md:bottom-[92px]"}`}>
-          <div className="relative flex h-14 items-center gap-1 overflow-hidden rounded-2xl border border-ab-line bg-ab-surf2/95 pl-1.5 pr-1 shadow-[0_10px_40px_rgba(0,0,0,0.5)] backdrop-blur-xl">
+          <div className="ab-sheet relative flex h-16 items-center gap-1 overflow-hidden rounded-2xl border border-ab-line bg-ab-surf2/95 pl-1.5 pr-1 shadow-[0_10px_40px_rgba(0,0,0,0.5)] backdrop-blur-xl">
             <button onClick={show} aria-label={`Open player: ${track.title}`} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-              <span className="h-11 w-11 shrink-0 rounded-xl" style={art} />
-              <span className="min-w-0"><span className="block truncate text-[14px] font-bold text-ab-text">{track.title}</span><span className="block truncate text-[12px] tabular-nums text-ab-muted">{status}</span></span>
+              <span className={`h-12 w-12 shrink-0 overflow-hidden rounded-xl`}><SoundArt key={track.id} track={track} eager /></span>
+              <span className="min-w-0"><span className="block truncate text-[15px] font-bold text-ab-text">{track.title}</span><span className="block truncate text-[13px] tabular-nums text-ab-muted">{status} · {kindOf(track).label}</span></span>
             </button>
             <button onClick={toggle} aria-label={playing ? "Pause sound" : "Play sound"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/10">{playing ? <Pause className="h-5 w-5" strokeWidth={2.5} /> : <Play className="h-5 w-5" strokeWidth={2.5} />}</button>
             <button onClick={close} aria-label="Stop and close player" className="flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-ab-muted hover:bg-ab-text/10"><X className="h-4 w-4" strokeWidth={2.5} /></button>
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-ab-line"><span className="block h-full bg-ab-accent" style={{ width: pct + "%" }} /></span>
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-ab-line"><span className="block h-full bg-ab-accent" style={{ width: pct + "%" }} /></span>
           </div>
         </section>
       )}
 
       {open ? (
-        <div ref={dialog} className="fixed inset-0 z-[90] overflow-y-auto overflow-x-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Now playing">
-          <div aria-hidden className="absolute inset-0 scale-110 opacity-40 blur-3xl" style={art} /><div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/70 to-black" />
+        <div ref={dialog} className="ab-fade fixed inset-0 z-[90] overflow-y-auto overflow-x-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Now playing">
+          <div aria-hidden className="ab-stage-bg fixed inset-[-10%] opacity-70" style={{ backgroundImage: `url(${soundCover(track.id)})` }} /><div aria-hidden className="absolute inset-0 bg-black/60" />
           <div className="relative mx-auto flex min-h-full w-full max-w-[1100px] flex-col gap-8 px-5 py-5 lg:flex-row lg:items-center lg:gap-14 lg:px-10">
             <div className="flex w-full flex-col lg:max-w-[520px]">
-              <div className="flex items-center justify-between"><button autoFocus onClick={() => setOpen(false)} aria-label="Close player" className={`${round} h-11 w-11`}><ChevronDown className="h-6 w-6" strokeWidth={2} /></button><p className="text-[12px] font-bold uppercase tracking-[0.18em] text-white/70">{pacing ? "Breathe with the sound" : "Now playing"}</p><span className="w-11" /></div>
+              <div className="flex items-center justify-between"><button autoFocus onClick={() => setOpen(false)} aria-label="Close player" className={`${round} h-11 w-11`}><ChevronDown className="h-6 w-6" strokeWidth={2} /></button><p className="text-[14px] font-bold text-white/75">{pacing ? "Breathe with the picture" : "Now playing"}</p><span className="w-11" /></div>
               {watch ? <div className="mt-4 aspect-square w-full max-w-[420px]" /> : (
                 <button onClick={() => setWatch(true)} aria-label="Watch full screen" className="group relative mx-auto mt-4 block aspect-square w-full max-w-[420px] overflow-hidden rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
                   <LivingScene scene={pic} color={trackColor(track)} playing={playing} level={level} breath={breath} breathe className="h-full w-full" />
@@ -106,7 +107,7 @@ export default function SoundPlayer() {
                 {SCENES.map((x) => <button key={x.key} aria-pressed={pic === x.key} onClick={() => setScene(x.key)} className={`h-10 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${pic === x.key ? "bg-white text-black" : "bg-white/10 text-white/80 hover:bg-white/20"}`}>{x.label}</button>)}
               </div>
               <div className="mt-6 flex items-start gap-3">
-                <div className="min-w-0 flex-1"><p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">{track.title}</p><p className="mt-1 text-[15px] text-white/75">{track.desc}</p><p className="mt-1 text-[13px] text-white/60">{track.hzLabel}{track.song ? " · Made with AI" : ""}</p></div>
+                <div className="min-w-0 flex-1"><p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">{track.title}</p><p className="mt-1 text-[15px] text-white/75">{track.desc}</p><p className="mt-1 text-[14px] text-white/70">{kindOf(track).label} · {track.hzLabel}{track.song ? " · Made with AI" : ""}</p></div>
                 <button onClick={toggleLike} aria-label={like ? "Unlike" : "Like"} aria-pressed={like} className={`${round} h-11 w-11 ${like ? "text-ab-accent" : "text-white/80"}`}><Heart className="h-6 w-6" strokeWidth={2} fill={like ? "currentColor" : "none"} /></button>
               </div>
               <div className="mt-5">
@@ -140,7 +141,7 @@ export default function SoundPlayer() {
               <div className="flex flex-col gap-1">
                 {queue.map((t) => (
                   <button key={t.id} onClick={() => play(t, queue)} className={`flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-white/10 ${t.id === track.id ? "bg-white/10" : ""}`}>
-                    <span className="h-12 w-12 shrink-0 rounded-md" style={{ background: trackArt(t) }} /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{t.title}</span><span className="block truncate text-[12px] text-white/65">{t.hzLabel}</span></span>
+                    <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl"><SoundArt track={t} /></span><span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-[19px]">{t.title}</span><span className="block truncate text-[13px] text-white/70">{kindOf(t).label} · {t.durLabel}</span></span>
                     {t.id === track.id && playing ? <AudioLines className="h-5 w-5 text-ab-accent" strokeWidth={2} /> : null}
                   </button>
                 ))}
