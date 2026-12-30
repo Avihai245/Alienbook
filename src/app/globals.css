@@ -197,3 +197,61 @@ html[data-neuro-typing] body { padding-bottom: 380px; }
 .ab-neuro-aim { transition: transform var(--hold) linear; }
 .ab-neuro-aim[data-hold] { transform: scale(.72); }
 @media (prefers-reduced-motion: reduce) { .ab-neuro-aim { transition: none; } .ab-neuro-aim[data-hold] { transform: none; } }
+
+/* ── Motion: one quiet vocabulary for the whole site. Everything here stops for reduced motion. ── */
+.ab-in { animation: ab-in .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ab-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.ab-late { animation: ab-fade .5s ease-out .9s both; }
+.ab-fade { animation: ab-fade .25s ease-out both; }
+@keyframes ab-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Sections rise as they scroll in, where the browser can tie animation to scroll. Elsewhere they are simply there. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) { .ab-reveal { animation: ab-in linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; } }
+}
+
+/* Games */
+.ab-hero-art { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
+.ab-stage-bg { background-size: cover; background-position: center; filter: blur(60px) saturate(1.3); animation: ab-card-drift 26s ease-in-out infinite; }
+.ab-play { box-shadow: 0 0 0 0 rgba(211,248,43,.55); animation: ab-play 2.2s ease-out infinite; }
+@keyframes ab-play { 0% { box-shadow: 0 0 0 0 rgba(211,248,43,.5); } 70%, 100% { box-shadow: 0 0 0 20px rgba(211,248,43,0); } }
+.ab-count { animation: ab-count .48s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes ab-count { 0% { opacity: 0; transform: scale(1.9); } 40% { opacity: 1; transform: scale(1); } 100% { opacity: .1; transform: scale(.8); } }
+.ab-bump { display: inline-block; animation: ab-bump .28s cubic-bezier(.2,.9,.3,1.4); }
+@keyframes ab-bump { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.ab-sheet { animation: ab-sheet .5s cubic-bezier(.2,.9,.25,1.08) both; }
+@keyframes ab-sheet { from { opacity: 0; transform: translateY(70px) scale(.97); } to { opacity: 1; transform: none; } }
+.ab-live { animation: ab-arr-pulse 1.4s ease-in-out infinite; }
+.ab-confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 3px; animation: ab-confetti linear both; }
+@keyframes ab-confetti { from { transform: translateY(0) rotate(0); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(105vh) rotate(900deg); opacity: 0; } }
+.ab-flip-in { transform-style: preserve-3d; transition: transform .42s cubic-bezier(.3,.8,.3,1); }
+.ab-flip[data-up] .ab-flip-in { transform: rotateY(180deg); }
+.ab-flip-side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ab-flip-back { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .ab-in, .ab-late, .ab-fade, .ab-stage-bg, .ab-play, .ab-count, .ab-bump, .ab-sheet, .ab-live { animation: none; }
+  .ab-confetti { display: none; } .ab-flip-in { transition: none; }
+}
+/* Sound: three bars that dance while a track plays */
+.ab-bars i { display: block; width: 4px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: ab-bars 1s ease-in-out infinite alternate; }
+.ab-bars i:nth-child(2) { animation-duration: .7s; animation-delay: -.3s; } .ab-bars i:nth-child(3) { animation-duration: .85s; animation-delay: -.6s; }
+@keyframes ab-bars { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .ab-bars i { animation: none; transform: scaleY(.7); } }
+/* The shell: the menu slides in, dialogs and menus open from where they are, and pressing a main button is felt. */
+.ab-drawer { animation: ab-drawer .32s cubic-bezier(.2,.9,.25,1) backwards; }
+@keyframes ab-drawer { from { transform: translateX(-100%); } }
+.ab-dialog { animation: ab-dialog .28s cubic-bezier(.2,.9,.25,1) backwards; }
+@keyframes ab-dialog { from { opacity: 0; transform: translateY(24px) scale(.985); } }
+.ab-menu { transform-origin: bottom left; animation: ab-menu .18s cubic-bezier(.2,.9,.25,1) backwards; }
+@keyframes ab-menu { from { opacity: 0; transform: scale(.94); } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme] :is(a, button).bg-ab-accent { transition: background-color .15s, scale .18s cubic-bezier(.2,.9,.3,1.3), transform .2s; }
+  html[data-theme] :is(a, button).bg-ab-accent:active { scale: .96; }
+  nav[aria-label="Primary"] li a svg, nav[aria-label="Primary"] li a img { transition: scale .25s cubic-bezier(.2,.9,.3,1.5); }
+  nav[aria-label="Primary"] li a:hover :is(svg, img) { scale: 1.14; }
+  nav[aria-label="Primary"] li a:active :is(svg, img) { scale: .92; }
+}
+@media (prefers-reduced-motion: reduce) { .ab-drawer, .ab-dialog, .ab-menu { animation: none; } }
+.ab-hero-pic { -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); }
+@media (min-width: 640px) { .ab-hero-pic { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); } }
+.ab-tile-pic { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
+@media (min-width: 640px) { li:not(.col-span-2) .ab-tile-pic { right: 50%; top: -4px; height: 110px; translate: 50% 0; -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); } }

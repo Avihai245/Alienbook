@@ -28,6 +28,7 @@ type NavGroup = { key: string; label: string; items: NavItem[] };
 // One place per job. `needs` marks pages another workstream owns: they appear once its backend answers.
 export const NAV: NavGroup[] = [
   { key: "overview", label: "Overview", items: [{ href: "/admin", label: "Overview", perm: "dashboard" }] },
+  { key: "waitlist", label: "Waitlist", items: [{ href: "/admin/waitlist", label: "Waitlist", perm: "settings" }] },
   { key: "people", label: "People", items: [
     { href: "/admin/users", label: "Users", perm: "users" },
     { href: "/admin/restrictions", label: "Restrictions", perm: "restrictions" },

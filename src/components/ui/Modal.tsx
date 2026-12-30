@@ -31,9 +31,9 @@ export function Modal({ open, onClose, title, children, width = 600, footer, lab
   }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ab-muted/40 md:pt-[5vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="ab-fade fixed inset-0 z-50 flex items-start justify-center bg-ab-muted/40 md:pt-[5vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={labelledBy ? undefined : title} aria-labelledby={labelledBy}
-        className="flex h-full w-full flex-col overflow-hidden bg-ab-bg md:h-auto md:max-h-[90vh] md:rounded-2xl" style={{ maxWidth: width }}>
+        className="ab-dialog flex h-full w-full flex-col overflow-hidden bg-ab-bg md:h-auto md:max-h-[90vh] md:rounded-2xl" style={{ maxWidth: width }}>
         <div className="flex h-[53px] shrink-0 items-center gap-6 px-4">
           <button onClick={onClose} aria-label="Close" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><X className="h-5 w-5" strokeWidth={2} /></button>
           {title ? <h2 className="truncate text-[20px] font-bold leading-6 text-ab-text">{title}</h2> : null}

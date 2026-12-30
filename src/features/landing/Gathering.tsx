@@ -32,7 +32,8 @@ function Figure({ o, lit }: { o: One; lit?: boolean }) {
   );
 }
 
-export function Gathering({ className = "" }: { className?: string }) {
+/** `you` false leaves the lit place empty (the waitlist, before someone joins). */
+export function Gathering({ className = "", you = true }: { className?: string; you?: boolean }) {
   return (
     <svg viewBox="0 0 1000 260" preserveAspectRatio="xMidYMax slice" aria-hidden className={`pointer-events-none w-full ${className}`}>
       <defs>
@@ -41,8 +42,8 @@ export function Gathering({ className = "" }: { className?: string }) {
         <linearGradient id="gt-hill" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#1a2206" /><stop offset=".25" stopColor="#040502" /><stop offset="1" stopColor="#010202" /></linearGradient>
       </defs>
       {ROW.map((o) => <Figure key={o.x} o={o} />)}
-      <ellipse cx="500" cy="160" rx="62" ry="86" fill="url(#gt-you)" className="ab-you" /><Figure o={{ x: 500, h: 94, look: "plain" }} lit />
-      <text x="500" y="92" textAnchor="middle" fill="#d3f82b" fontSize="17" fontWeight="700" fontFamily="Figtree, sans-serif">You</text>
+      <ellipse cx="500" cy="160" rx="62" ry="86" fill="url(#gt-you)" className="ab-you" />{you ? <Figure o={{ x: 500, h: 94, look: "plain" }} lit /> : null}
+      {you ? <text x="500" y="92" textAnchor="middle" fill="#d3f82b" fontSize="17" fontWeight="700" fontFamily="Figtree, sans-serif">You</text> : null}
       <path d="M0 212 Q500 180 1000 212 V260 H0 Z" fill="url(#gt-hill)" />
     </svg>
   );
