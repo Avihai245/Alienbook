@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BadgeCheck, UserPlus, ShieldCheck, KeyRound, Languages, LifeBuoy, Landmark, Telescope, BookOpen, Bookmark, CalendarClock, Hash, Send, Search,
-  History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon, List, ScrollText } from "lucide-react";
+  History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon, List, ScrollText, Star } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { ScreenHeader } from "./ui";
@@ -37,7 +37,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   ] },
   { title: "You and friends", rows: [
     { label: "Membership", href: "/membership", icon: BadgeCheck, say: "The verified check and more room" },
-    { label: "Your arrival file", href: "/arrival", icon: Telescope, say: "The sky on the day you were born" }, { label: "Who to follow", href: "/follow", icon: UserPlus, say: "People you may like" },
+    { label: "Find your star", href: "/star", icon: Star, say: "The star whose light set out on your day" }, { label: "Your arrival file", href: "/arrival", icon: Telescope, say: "The sky on the day you were born" }, { label: "Who to follow", href: "/follow", icon: UserPlus, say: "People you may like" },
     { label: "Reading history", href: "/history", icon: History, say: "What you opened" }, { label: "Saved", href: "/bookmarks", icon: Bookmark, member: true, say: "Posts you kept" },
     { label: "Lists", href: "/lists", icon: List, member: true, say: "Your own small feeds" }, { label: "Insights", href: "/insights", icon: BarChart3, member: true, say: "How your posts do" },
     { label: "Scheduled", href: "/scheduled", icon: CalendarClock, member: true, say: "Posts waiting to go out" }, { label: "Invite a friend", href: "/invite", icon: Send, member: true, say: "Share your link" },

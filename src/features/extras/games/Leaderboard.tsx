@@ -5,20 +5,20 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useAsync } from "@/features/extras/shared/api";
 import { DemoBadge, Skeleton } from "@/features/extras/shared/ui";
 import { GameArt } from "./GameCard";
-import { GAMES, GAME_BY_KEY, formatScore } from "./catalog";
+import { EVERY_WORLD, GAMES, GAME_BY_KEY, formatScore } from "./catalog";
 import { gameLeaderboard } from "./api";
 
 /** Best score per real being for one game. Demo beings are excluded by the server (and labeled if ever present). */
 export function Leaderboard({ game, onGame, onPlay }: { game: string; onGame: (k: string) => void; onPlay: (k: string) => void }) {
-  const g = GAME_BY_KEY.get(game);
+  const g = game === EVERY_WORLD.key ? EVERY_WORLD : GAME_BY_KEY.get(game);
   const q = useAsync(() => gameLeaderboard(game, 50), [game]);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3 border-b border-ab-line px-4 py-3">
         <label htmlFor="lb-game" className="text-[14px] font-semibold text-ab-text">Game</label>
-        <span aria-hidden className="h-12 w-12 shrink-0 overflow-hidden rounded-xl"><GameArt game={game} cat={g?.cat ?? GAMES[0].cat} eager /></span>
+        <span aria-hidden className="h-12 w-12 shrink-0 overflow-hidden rounded-xl">{g === EVERY_WORLD ? <img src="/games/every-world.webp" alt="" className="h-full w-full object-cover object-[42%_50%]" /> : <GameArt game={game} cat={g?.cat ?? GAMES[0].cat} eager />}</span>
         <select id="lb-game" value={game} onChange={(e) => onGame(e.target.value)} className="h-10 min-w-0 flex-1 rounded-xl border border-ab-line2 bg-ab-bg px-3 text-[15px] text-ab-text sm:max-w-[320px]">
-          {GAMES.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
+          {[EVERY_WORLD, ...GAMES].map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
         </select>
         {q.data ? <p className="text-[13px] text-ab-muted">{q.data.players.toLocaleString("en-US")} {q.data.players === 1 ? "player" : "players"}{g?.lowerIsBetter ? " · fewest moves wins" : ""}</p> : null}
       </div>

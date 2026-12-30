@@ -23,6 +23,7 @@ import { ageOn, MIN_AGE } from "./age";
 import { AliGuide, type Help } from "./AliGuide";
 import { freeUsername, isPlaceholder, MOODS, suggestNames, usernameFrom, usernameProblem, type Mood } from "./names";
 import { lookAroundHref } from "./OnboardingGate";
+import { setupDraft } from "./remember";
 import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
@@ -98,20 +99,36 @@ export function Onboarding() {
   // Google and other sign-ins cannot carry an invite code in the account itself, so it is credited here, on the welcome:
   // the code is only good for a day, and someone who looks around first may set up later than that.
   useEffect(() => { if (!user) return; const code = takeInvite(); if (code) void supabase().rpc("claim_invite", { _code: code }).then(() => undefined, () => undefined); }, [user]);
+  const [ready, setReady] = useState(false); // the form holds this person's own details, so it may be saved
+  const loadPeople = useCallback(async () => {
+    const [people, list] = await Promise.all([suggestBeings(4).catch(() => []), listCommunities("trending", { limit: 6 }).catch(() => ({ items: [] as CommunityCard[] }))]);
+    setWho(people); setRooms(list.items.filter((r) => r.visibility === "public"));
+  }, []);
   // Fill the form once per person: the profile is fetched again in the background and must not undo what is being typed.
   const filled = useRef<string | null>(null);
   useEffect(() => {
     if (!profile || filled.current === profile.id) return;
     filled.current = profile.id;
+    // Someone who left partway carries on from the same step, with what they had typed.
+    const draft = setupDraft.get(profile.id);
+    const at = typeof draft?.step === "number" ? draft.step : 0;
+    if (profile.onboarding_complete && at < 2) { setupDraft.clear(profile.id); router.replace(next); return; } // already set up
     // A name nobody chose (it can come from the start of the email address) is never offered as if it were theirs.
-    if (!isPlaceholder(profile)) { setName(profile.display_name); setHandle(profile.handle); setOwn(true); }
+    if (draft && (draft.name !== profile.display_name || draft.handle !== profile.handle)) { setName(draft.name ?? ""); setHandle(draft.handle ?? ""); setOwn(draft.own ?? !!draft.handle); }
+    else if (!isPlaceholder(profile)) { setName(profile.display_name); setHandle(profile.handle); setOwn(true); }
+    setChosen(Array.isArray(draft?.chosen) ? draft.chosen : []);
+    if (profile.onboarding_complete) { setStep(at === 2 ? 2 : 3); void loadPeople(); }
+    else if (at > 0) setStep(1);
+    setReady(true);
     const wanted = next.startsWith("/avatar") ? new URLSearchParams(next.split("?")[1] ?? "").get("species") : profile.species;
     if (isSpeciesKey(wanted)) setSpecies(wanted);
-  }, [profile, next]);
+  }, [profile, next, router, loadPeople]);
+  useEffect(() => { if (ready && myId) setupDraft.save(myId, { step, name, handle, own, chosen }); }, [ready, myId, step, name, handle, own, chosen]);
 
   const isFree = useCallback((h: string) => isHandleAvailable(h, myId), [myId]);
   // The username follows the name until it is edited, and is always one that is free.
   useEffect(() => {
+    if (!ready) return; // before the form is filled this would wipe the username that is about to be put in
     const wanted = own ? handle : usernameFrom(name);
     if (!own && !wanted) setHandle("");
     if (!wanted || (own && usernameProblem(wanted))) { setStatus("idle"); return; }
@@ -123,7 +140,7 @@ export function Onboarding() {
         .catch(() => { if (!on) return; if (!own) setHandle(wanted); setStatus("idle"); }); // checked again when saving
     }, 350);
     return () => { on = false; clearTimeout(t); };
-  }, [name, own, own ? handle : "", isFree]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, name, own, own ? handle : "", isFree]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lookAround = () => {
     if (!user) return;
@@ -150,12 +167,11 @@ export function Onboarding() {
       if (bad) { setBusy(false); return setErr(bad); }
       if (own && h !== profile.handle && !(await isFree(h))) { setBusy(false); setStatus("taken"); return setErr(`@${h} is taken. Try another.`); }
       setHandle(h);
-      if (needsAge) await supabase().auth.updateUser({ data: { birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString() } });
+      if (needsAge) { const { error } = await supabase().auth.updateUser({ data: { birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString() } }); if (error) throw error; }
       await updateMyProfile(profile.id, { display_name: name.trim(), handle: h, onboarding_complete: true });
       setupLater.clear(profile.id);
       await refreshProfile();
-      const [people, list] = await Promise.all([suggestBeings(4).catch(() => []), listCommunities("trending", { limit: 6 }).catch(() => ({ items: [] as CommunityCard[] }))]);
-      setWho(people); setRooms(list.items.filter((r) => r.visibility === "public"));
+      await loadPeople();
       go(2);
     } catch (e) { setErr((e as AppError).message); }
     finally { setBusy(false); }
@@ -166,6 +182,7 @@ export function Onboarding() {
     const r = await Promise.allSettled(chosen.map((id) => joinCommunity(id)));
     setBusy(false);
     if (r.some((x) => x.status === "rejected")) toast.error("Some rooms couldn't be joined", "You can join them any time under Communities.");
+    if (myId) { setReady(false); setupDraft.clear(myId); }
     toast(`Welcome, ${name.trim()}`);
     router.replace(next.startsWith("/avatar") ? "/feed" : next); // the avatar studio's work was just done here
   };

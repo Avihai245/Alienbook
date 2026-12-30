@@ -38,6 +38,8 @@ export const GAMES: GameEntry[] = [
   ...INNER.map((c) => ({ ...c, kind: "arcade" as const, icon: CAT_ICON[c.cat] ?? "Eye", unit: c.unit ?? "pts" })),
   ...ARCADE_CATALOG.map((c) => ({ ...c, kind: "arcade" as const, icon: CAT_ICON[c.cat] ?? "Zap", unit: "pts" })),
 ];
+/** The open world game. It has a page of its own and is not one of the quick games, but it shares the leaderboard. */
+export const EVERY_WORLD: GameEntry = { key: "every_world", kind: "arcade", icon: "Rocket", name: "Every World", desc: "An open world for every being. Drive, work for credits, buy ships and fly through a black hole.", cat: "Open world", help: "Play it on its own page.", unit: "credits earned" };
 export const GAME_BY_KEY = new Map(GAMES.map((g) => [g.key, g]));
 export const CATEGORIES = Array.from(new Set(GAMES.map((g) => g.cat)));
 /** Arcade games render a live bot demo on their card; the rest use the animated cover. */

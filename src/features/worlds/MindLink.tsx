@@ -1,0 +1,47 @@
+"use client";
+// The mind link: jobs, ships, upgrades and your home, over the paused game.
+import { useState } from "react";
+import { BriefcaseBusiness, Check, Coins, House, Rocket, Sparkles } from "lucide-react";
+import type { Save, WorldKey } from "./data";
+import { WORLDS } from "./data";
+import { HOMES, PERKS, SHIPS, karmaName, karmaOk, priceFor, rent } from "./economy";
+import type { Game } from "./engine/game";
+
+type Tab = "jobs" | "ships" | "upgrades" | "home";
+const TABS: [Tab, string, typeof Rocket][] = [["jobs", "Jobs", BriefcaseBusiness], ["ships", "Ships", Rocket], ["upgrades", "Upgrades", Sparkles], ["home", "Home", House]];
+const n = (v: number) => v.toLocaleString("en-US");
+const lime = "bg-[#d3f82b] text-[#0b0e0a]", soft = "bg-white/12 text-white hover:bg-white/20", pill = "flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 text-[15px] font-extrabold transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 disabled:opacity-45";
+const need = (k?: number) => (k === undefined ? null : k > 0 ? `Needs ${k} karma or more` : `Needs ${k} karma or less`);
+const Bar = ({ label, v }: { label: string; v: number }) => <span className="flex items-center gap-2 text-[13px] font-bold text-white/75"><span className="w-[52px]">{label}</span><span aria-hidden className="h-1.5 flex-1 rounded-full bg-white/15"><span className="block h-full rounded-full bg-white" style={{ width: `${Math.min(100, v * 100)}%` }} /></span></span>;
+
+export function MindLink({ game, onClose }: { game: Game; onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>("jobs"), [why, setWhy] = useState<string | null>(null), [, again] = useState(0);
+  const s: Save = game.save, world = game.world as WorldKey | null, home = world ? s.homes[world] : undefined, k = s.karma;
+  const run = (f: () => string | null, close = false) => { const e = f(); setWhy(e); again((x) => x + 1); if (!e && close) onClose(); };
+  const price = (v: number, ok = true) => <span className={`flex items-center gap-1 text-[16px] font-extrabold tabular-nums ${ok && s.credits >= v ? "text-white" : "text-white/55"}`}><Coins aria-hidden className="h-4 w-4 text-[#d3f82b]" />{n(v)}</span>;
+  return (
+    <div className="flex max-h-[min(720px,calc(100dvh-32px))] w-full max-w-[860px] flex-col overflow-hidden rounded-3xl bg-[#101018] ring-1 ring-white/15">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-3 px-5 pt-5 sm:px-7 sm:pt-6">
+        <p className="flex items-center gap-2 text-[28px] font-extrabold tabular-nums tracking-[-0.02em]"><Coins aria-hidden className="h-6 w-6 text-[#d3f82b]" />{n(s.credits)}<span className="sr-only"> credits</span></p>
+        <div className="order-last flex basis-full flex-col gap-1 sm:order-none sm:basis-auto sm:flex-1"><p className="text-[14px] font-bold">{karmaName(k)}<span className="ml-2 text-white/65">karma {k}</span></p>
+          <span aria-hidden className="relative block h-2 max-w-[280px] rounded-full bg-gradient-to-r from-[#ff4a5a] via-white/25 to-[#d3f82b]"><span className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_3px_#101018]" style={{ left: `${(k + 100) / 2}%` }} /></span></div>
+        <button autoFocus onClick={onClose} className={`${pill} ${soft}`}>Back to the game</button>
+      </header>
+      <div role="tablist" aria-label="Mind link" className="mt-4 flex shrink-0 gap-1 overflow-x-auto px-3 sm:px-5">{TABS.map(([t, label, Icon]) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setWhy(null); }} className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-t-2xl px-3 text-[15px] font-extrabold sm:text-[16px] ${tab === t ? "bg-[#1b1b26] text-[#d3f82b]" : "text-white/75 hover:text-white"}`}><Icon aria-hidden className="hidden h-[18px] w-[18px] sm:block" />{label}</button>)}</div>
+      <div key={tab} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#1b1b26] px-5 py-5 sm:px-7" style={{ touchAction: "pan-y" }}>
+        {why ? <p role="alert" className="mb-4 rounded-xl bg-[#ff4a5a]/20 px-4 py-3 text-[15px] font-bold">{why}</p> : null}
+        {tab === "jobs" ? <>
+          {game.job ? <div className="mb-4 flex items-center gap-4 rounded-2xl bg-[#d3f82b] p-4 text-[#0b0e0a]"><p className="min-w-0 flex-1"><b className="block text-[18px]">{game.job.j.name}</b><span className="text-[15px] font-semibold">You are on this job now.</span></p><button onClick={() => run(() => { game.dropJob(); return null; })} className={`${pill} bg-black/15`}>Drop it</button></div> : null}
+          {game.offers.length && world ? <ul className="divide-y divide-white/12">{game.offers.map((j, i) => <li key={j.name} className="flex items-center gap-4 py-4 first:pt-0"><div className="min-w-0 flex-1"><p className="text-[18px] font-extrabold">{j.name}</p><p className="mt-0.5 text-[15px] leading-[21px] text-white/80">{j.line}</p><p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] font-bold text-white/75">{price(j.pay)}{j.within ? <span>{j.within} seconds</span> : null}{j.karma ? <span className={j.karma > 0 ? "text-[#d3f82b]" : "text-[#ff8a94]"}>{j.karma > 0 ? "+" : ""}{j.karma} karma</span> : null}</p></div><button onClick={() => run(() => game.startJob(i), true)} className={`${pill} ${lime}`}>Take it</button></li>)}</ul> : <p className="text-[16px] leading-6 text-white/80">There is no work out here. Land on a world and look again.</p>}
+        </> : null}
+        {tab === "ships" ? <ul className="grid gap-3 sm:grid-cols-2">{SHIPS.map((x) => { const own = game.owns(x.key), now = game.flying === x.key, ok = karmaOk(x.karma, k), cost = priceFor(x.price, k); return <li key={x.key} className={`flex flex-col overflow-hidden rounded-2xl bg-black/35 ${now ? "ring-2 ring-[#d3f82b]" : ""}`}><img src={`/games/worlds/ships/${x.key}.webp`} alt="" loading="lazy" width={640} height={360} className={`aspect-video w-full object-cover ${own || ok ? "" : "opacity-45"}`} /><div className="flex flex-1 flex-col gap-1.5 p-4"><p className="text-[19px] font-extrabold leading-6">{x.name}</p><p className="min-h-[42px] text-[15px] leading-[21px] text-white/80">{x.line}</p><Bar label="Speed" v={x.speed / 1.8} /><Bar label="Turning" v={x.turn / 2} /><Bar label="Armour" v={x.hull / 3} /><div className="mt-2 flex items-center justify-between gap-3">{own ? <span className="flex items-center gap-1.5 text-[15px] font-bold text-[#d3f82b]"><Check aria-hidden className="h-4 w-4" />Yours</span> : ok ? price(cost) : <span className="text-[14px] font-bold text-white/65">{need(x.karma)}</span>}<button disabled={now && own} onClick={() => run(() => (own ? game.useShip(x.key) : game.buyShip(x.key)))} className={`${pill} ${own ? soft : ok && s.credits >= cost ? lime : soft}`}>{now && own ? "Flying it" : own ? "Fly it" : "Buy"}</button></div></div></li>; })}</ul> : null}
+        {tab === "upgrades" ? <ul className="divide-y divide-white/12">{PERKS.map((x) => { const own = s.perks.includes(x.key), ok = karmaOk(x.karma, k), cost = priceFor(x.price, k); return <li key={x.key} className="flex items-center gap-4 py-4 first:pt-0"><div className="min-w-0 flex-1"><p className="text-[18px] font-extrabold">{x.name}</p><p className="mt-0.5 text-[15px] leading-[21px] text-white/80">{x.line}</p>{own ? null : <p className="mt-1.5 text-[14px] font-bold text-white/65">{ok ? price(cost) : need(x.karma)}</p>}</div>{own ? <span className="flex items-center gap-1.5 text-[15px] font-bold text-[#d3f82b]"><Check aria-hidden className="h-4 w-4" />Yours</span> : <button onClick={() => run(() => game.buyPerk(x.key))} className={`${pill} ${ok && s.credits >= cost ? lime : soft}`}>Buy</button>}</li>; })}</ul> : null}
+        {tab === "home" ? <>
+          <p className="max-w-[56ch] text-[16px] leading-6 text-white/85">{world ? home ? `You have a home on ${WORLDS[world].name}. It saves up credits while you play. Go there to collect them.` : `You have no home on ${WORLDS[world].name} yet. Stand on open ground and build one in front of you.` : "Land on a world to build a home there."} You can have one on every world.</p>
+          {s.safe > 0 ? <p className="mt-2 text-[16px] font-bold text-[#d3f82b]">{n(s.safe)} credits are waiting at home.</p> : null}
+          <ol className="mt-4 divide-y divide-white/12">{HOMES.map((h, i) => { const have = (home?.level ?? 0) > i, next = (home?.level ?? 0) === i, cost = priceFor(h.price, k); return <li key={h.name} className={`flex items-center gap-4 py-4 ${have || next ? "" : "opacity-55"}`}><div className="min-w-0 flex-1"><p className="text-[18px] font-extrabold">{h.name}</p><p className="mt-0.5 text-[15px] leading-[21px] text-white/80">{h.line}</p><p className="mt-1.5 flex gap-4 text-[14px] font-bold text-white/75">{have ? null : price(cost)}<span>{rent(i + 1)} credits a minute</span></p></div>{have ? <span className="flex items-center gap-1.5 text-[15px] font-bold text-[#d3f82b]"><Check aria-hidden className="h-4 w-4" />Built</span> : next && world ? <button onClick={() => run(() => game.growHome(), true)} className={`${pill} ${s.credits >= cost ? lime : soft}`}>Build</button> : null}</li>; })}</ol>
+        </> : null}
+      </div>
+    </div>
+  );
+}

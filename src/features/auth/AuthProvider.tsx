@@ -6,6 +6,7 @@ import { getMyProfile, getUnreadCounts, touchActivity } from "@/lib/api";
 import { disablePush } from "@/features/messaging/push";
 import { closeUserTopic, subscribeUserTopic } from "@/lib/userTopic";
 import type { MyProfile, UnreadCounts } from "@/lib/types";
+import { lastAccount } from "./remember";
 
 type AuthState = {
   session: Session | null;
@@ -26,6 +27,9 @@ type AuthState = {
 const EMPTY: UnreadCounts = { notifications: 0, messages: 0, message_requests: 0, follow_requests: 0 };
 const Ctx = createContext<AuthState | null>(null);
 const STAFF = ["super_admin", "admin", "moderator", "support", "analyst"];
+
+/** supabase-js deletes a session the server refused, so one still stored after a failed start only needs a connection. */
+const sessionStored = () => { try { return !!localStorage.getItem("alienbook-auth"); } catch { return false; } };
 
 function aalOf(session: Session | null): "aal1" | "aal2" | null {
   if (!session) return null;
@@ -52,8 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Keeps the pre-paint hint (THEME_BOOT) in step with the real session: guest-only blocks hide while signed in
   // and come back after signing out, without a reload.
   useEffect(() => {
-    if (loading) return;
-    if (session) document.documentElement.setAttribute("data-auth", "1");
+    if (loading && !sessionStored()) return;
+    if (session || loading) document.documentElement.setAttribute("data-auth", "1");
     else document.documentElement.removeAttribute("data-auth");
   }, [session, loading]);
 
@@ -81,16 +85,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const sb = supabase();
     let alive = true;
     const apply = (s: Session | null) => { sessionRef.current = s; setSession(s); };
-    sb.auth.getSession().then(async ({ data }) => {
-      if (!alive) return;
+    let again: ReturnType<typeof setTimeout> | null = null, tries = 0;
+    // A stored session that could not be renewed (weak connection) is not "signed out": stay in loading and try again.
+    const start = async () => {
+      if (again) { clearTimeout(again); again = null; }
+      const { data, error } = await sb.auth.getSession().catch((e: unknown) => ({ data: { session: null }, error: e }));
+      if (!alive || sessionRef.current) return;
+      if (!data.session && error && sessionStored()) {
+        setOffline(true);
+        if (again) clearTimeout(again);
+        again = setTimeout(() => void start(), Math.min(30000, 1500 * 2 ** Math.min(tries++, 5)));
+        return;
+      }
       apply(data.session);
-      if (data.session) await refreshProfile();
-      setLoading(false);
-    }).catch(() => { if (alive) { setOffline(true); setLoading(false); } });
-    const { data: sub } = sb.auth.onAuthStateChange((_event, s) => {
+      if (data.session) await refreshProfile(); else setOffline(false);
+      if (alive) setLoading(false);
+    };
+    void start();
+    const { data: sub } = sb.auth.onAuthStateChange((event, s) => {
+      if (!s && event === "INITIAL_SESSION") return; // start() decides, it knows why there is none
       apply(s);
-      if (s) { void refreshProfile(); }
+      if (again) { clearTimeout(again); again = null; }
+      if (s) { void refreshProfile(); setLoading(false); }
       else {
+        setLoading(false);
         if (retry.current.timer) { clearTimeout(retry.current.timer); retry.current.timer = null; }
         setProfile(null); setProfileMissing(false); setUnread(EMPTY); closeUserTopic();
       }
@@ -100,8 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const recover = () => {
       if (typeof navigator !== "undefined" && navigator.onLine === false) { setOffline(true); return; }
       if (!sessionRef.current) {
-        sb.auth.getSession().then(({ data }) => { if (alive && data.session && !sessionRef.current) { apply(data.session); void refreshProfile(); } }).catch(() => undefined);
-        setOffline(false);
+        tries = 0;
+        void start();
       } else if (retry.current.timer || retry.current.n > 0) {
         retry.current.n = 0;
         void refreshProfile();
@@ -117,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const timers = retry.current;
     return () => {
       alive = false; sub.subscription.unsubscribe();
+      if (again) clearTimeout(again);
       if (timers.timer) { clearTimeout(timers.timer); timers.timer = null; }
       window.removeEventListener("online", recover);
       window.removeEventListener("offline", onOffline);
@@ -124,6 +143,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refreshProfile]);
+
+  // The sign-in page greets the last person here by name. Forgotten when the account itself is gone.
+  useEffect(() => {
+    if (session && profile?.id === session.user.id) lastAccount.save(session.user, session.access_token, profile);
+    else if (session && profileMissing) lastAccount.forget();
+  }, [session, profile, profileMissing]);
 
   const uid = session?.user.id ?? null;
   useEffect(() => {
@@ -155,7 +180,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await disablePush().catch(() => undefined);
-    await supabase().auth.signOut();
+    // Only this browser: the default would also sign the person out on their phone and every other device.
+    await supabase().auth.signOut({ scope: "local" });
     setProfile(null); setProfileMissing(false);
     setUnread(EMPTY);
     // Drop any per-user cached views so the next being never sees them.

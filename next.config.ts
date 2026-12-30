@@ -52,7 +52,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { unoptimized: true },
   // Share cards (next/og) read their fonts from disk at request time.
-  outputFileTracingIncludes: { "/**/*": ["./src/assets/og/*.ttf"] },
+  outputFileTracingIncludes: { "/**/*": ["./src/assets/og/*.ttf", "./src/assets/og/games/*.jpg"] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

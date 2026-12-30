@@ -12,7 +12,7 @@ export function canUseDirectGoogle(clientId: string, host: string): boolean {
   return clientId !== "" && HOSTS.includes(host);
 }
 
-export function googleAuthUrl(o: { clientId: string; origin: string; state: string; hashedNonce: string }): string {
+export function googleAuthUrl(o: { clientId: string; origin: string; state: string; hashedNonce: string; loginHint?: string }): string {
   const q = new URLSearchParams({
     client_id: o.clientId,
     redirect_uri: `${o.origin}/auth/google`,
@@ -20,7 +20,8 @@ export function googleAuthUrl(o: { clientId: string; origin: string; state: stri
     scope: "openid email profile",
     state: o.state,
     nonce: o.hashedNonce,
-    prompt: "select_account",
+    // Someone coming back goes straight to the account they used here; everyone else chooses one.
+    ...(o.loginHint ? { login_hint: o.loginHint } : { prompt: "select_account" }),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
 }
@@ -48,12 +49,12 @@ const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 
 /** Leaves the page for Google. With `waitlist`, the reply only fills in an email on the waitlist: no account is made. Google gets only the hash of the nonce; Supabase checks it against the original. */
-export async function startGoogleSignIn(clientId: string, next: string, waitlist = false): Promise<void> {
+export async function startGoogleSignIn(clientId: string, next: string, waitlist = false, loginHint?: string): Promise<void> {
   const nonce = random();
   const pending: PendingGoogle = { state: random(), nonce, next, at: Date.now(), waitlist };
   const hashedNonce = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce))));
   sessionStorage.setItem(KEY, JSON.stringify(pending));
-  window.location.assign(googleAuthUrl({ clientId, origin: window.location.origin, state: pending.state, hashedNonce }));
+  window.location.assign(googleAuthUrl({ clientId, origin: window.location.origin, state: pending.state, hashedNonce, loginHint }));
 }
 
 /** The request this tab started, removed on read so a reply can be used once. */

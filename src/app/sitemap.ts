@@ -13,7 +13,7 @@ export const revalidate = 3600;
 // public communities. Demo/automated profiles and their posts are excluded from indexing.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = env.siteUrl;
-  const out: MetadataRoute.Sitemap = ["", "/feed", "/arrival", "/waitlist", "/explore", "/communities", "/channels", "/species", "/guides", "/atlas", "/atlas/readings", "/learn/scripts", "/learn/cipher", "/atlas/tracker", "/atlas/timeline", "/atlas/archive", "/atlas/2027", "/wire", "/wire/today", "/wire/s/disclosure", "/wire/s/space", "/wire/s/frontier", "/learn", "/membership", "/about", "/connect", "/about/editorial", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
+  const out: MetadataRoute.Sitemap = ["", "/feed", "/arrival", "/every-world", "/star", "/waitlist", "/explore", "/communities", "/channels", "/species", "/guides", "/atlas", "/atlas/readings", "/learn/scripts", "/learn/cipher", "/atlas/tracker", "/atlas/timeline", "/atlas/archive", "/atlas/2027", "/wire", "/wire/today", "/wire/s/disclosure", "/wire/s/space", "/wire/s/frontier", "/learn", "/membership", "/about", "/connect", "/about/editorial", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
     .map((p) => ({ url: `${base}${p}`, changeFrequency: "daily", priority: p === "" ? 1 : 0.6 }));
   const sb = anonServerClient();
   if (!sb) return out;

@@ -1,4 +1,5 @@
 "use client";
+import { env } from "@/lib/env";
 import { uuid } from "@/lib/uuid";
 // Typed data-access layer. Components never call supabase.from()/rpc() directly; they go through
 // these functions so authorization rules, shapes and error handling live in one place.
@@ -174,7 +175,7 @@ const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
  * the camera's rotation, and caps the long side at 2560 px. GIFs go up as they are (animation; they carry no position).
  * MP4 and MOV videos keep every frame but lose their metadata boxes. A file that cannot be cleaned is not uploaded.
  */
-const CLEAN_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+const CLEAN_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/heic", "image/heif"];
 export async function cleanImage(file: File | Blob): Promise<File | Blob> {
   if (typeof document === "undefined" || typeof createImageBitmap !== "function" || !CLEAN_TYPES.includes(file.type)) {
     if (file.type === "video/mp4" || file.type === "video/quicktime") return stripVideo(file).catch(() => { throw toAppError({ code: "22023", message: "We couldn't read that video. Try exporting it as MP4." }); });
@@ -187,13 +188,34 @@ export async function cleanImage(file: File | Blob): Promise<File | Blob> {
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext("2d")?.drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close();
-    const out = await new Promise<Blob | null>((res) => c.toBlob(res, file.type === "image/avif" ? "image/jpeg" : file.type, 0.9));
+    const as = (type: string) => new Promise<Blob | null>((res) => c.toBlob(res, type, 0.9));
+    let out = await as(/avif|hei[cf]/.test(file.type) ? "image/jpeg" : file.type);
+    // A photo saved as PNG can stay huge even at this size: a smaller format instead of turning the person away.
+    if (out && out.size > 6 * 1024 * 1024) { const small = await as("image/webp"); if (small?.type === "image/webp" && small.size > 0) out = small; else if (out.size > 10 * 1024 * 1024) out = await as("image/jpeg"); }
     if (out && out.size > 0) return out;
   } catch { /* told below */ }
   throw toAppError({ code: "22023", message: "We couldn't read that photo. Try saving it as JPG or PNG." });
 }
 
-export async function uploadMedia(userId: string, original: File | Blob, bucket: "post-media" | "profile-images" = "post-media"): Promise<string> {
+/** The same upload as storage.upload(), through XMLHttpRequest because fetch cannot say how much has been sent. */
+async function putWithProgress(bucket: string, path: string, file: File | Blob, type: string, onProgress: (share: number) => void): Promise<{ error: { message: string } | null }> {
+  const { data } = await supabase().auth.getSession();
+  return new Promise((resolve) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", `${env.supabaseUrl}/storage/v1/object/${bucket}/${path}`);
+    x.setRequestHeader("Authorization", `Bearer ${data.session?.access_token ?? env.supabaseAnonKey}`);
+    x.setRequestHeader("apikey", env.supabaseAnonKey);
+    x.setRequestHeader("Content-Type", type);
+    x.setRequestHeader("Cache-Control", "max-age=31536000");
+    x.setRequestHeader("x-upsert", "false");
+    x.upload.onprogress = (e) => { if (e.lengthComputable && e.total) onProgress(e.loaded / e.total); };
+    x.onload = () => { if (x.status < 300) onProgress(1); resolve({ error: x.status < 300 ? null : { message: `${x.status} ${x.responseText}` } }); };
+    x.onerror = x.onabort = x.ontimeout = () => resolve({ error: { message: "network" } });
+    x.send(file);
+  });
+}
+
+export async function uploadMedia(userId: string, original: File | Blob, bucket: "post-media" | "profile-images" = "post-media", onProgress?: (share: number) => void): Promise<string> {
   const file = await cleanImage(original);
   const type = file.type || "application/octet-stream";
   const isImage = IMAGE_TYPES.includes(type), isVideo = VIDEO_TYPES.includes(type);
@@ -202,7 +224,8 @@ export async function uploadMedia(userId: string, original: File | Blob, bucket:
   if (file.size > max) throw toAppError({ code: "22023", message: `Files must be under ${isVideo ? 50 : 10} MB.` });
   const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as Record<string, string>)[type];
   const path = `${userId}/${uuid()}.${ext}`;
-  const { error } = await supabase().storage.from(bucket).upload(path, file, { contentType: type, upsert: false, cacheControl: "31536000" });
+  const { error } = onProgress ? await putWithProgress(bucket, path, file, type, onProgress)
+    : await supabase().storage.from(bucket).upload(path, file, { contentType: type, upsert: false, cacheControl: "31536000" });
   if (error) {
     logClientEvent("upload_failed", bucket, file.size, error.message.slice(0, 200));
     throw toAppError({ code: "22023", message: "Upload failed. Please try again." });
