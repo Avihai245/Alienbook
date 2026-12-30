@@ -112,7 +112,7 @@ function Menu({ goal, log, onGoal, onPlay }: { goal: Goal | null; log: TrainingL
         </div>}
       </div>
       {/* Compact tiles so the whole arcade fits on one screen */}
-      <div className="grid grid-cols-3 gap-2.5 px-4 pb-8 pt-3 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2.5 px-4 pb-8 pt-3 sm:grid-cols-4 lg:grid-cols-5">
         {filtered.map((g) => {
           const I = ICONS[g.icon];
           const b = (bests.data as Record<string, { best: number }> | null)?.[g.key];
