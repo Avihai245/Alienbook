@@ -47,6 +47,8 @@
 @keyframes ab-glow { 0%, 100% { filter: drop-shadow(0 0 18px rgba(211, 248, 43, .35)) } 50% { filter: drop-shadow(0 0 42px rgba(211, 248, 43, .75)) } }
 
 html, body { margin: 0; }
+/* Short and long pages keep the same width: the scrollbar has its place even when there is nothing to scroll. */
+html { scrollbar-gutter: stable; }
 html[data-theme], html[data-theme] body { background: var(--ab-bg); color: var(--ab-text); }
 a { text-decoration: none; }
 a:hover { color: inherit; }

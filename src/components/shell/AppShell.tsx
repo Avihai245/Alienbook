@@ -14,7 +14,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
 import { RightRail } from "@/features/feed/RightRail";
 import { GuestBar } from "@/features/feed/GuestBar";
-import { NAV_GROUP_LABEL, NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, tabHref, type NavGroup, type NavItem } from "./nav";
+import { NAV_GROUP_LABEL, NAV_V2, TABS_GUEST, TABS_MEMBER, isActive, isWide, tabHref, type NavGroup, type NavItem } from "./nav";
 import { createSheet } from "./compose-store";
 import { ComposeModal } from "@/features/posts/ComposeModal";
 import { CreateSheet } from "./CreateSheet";
@@ -76,8 +76,6 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
   ];
 }
 
-const RAIL_PAGES = ["/feed", "/explore", "/post", "/profile", "/notifications", "/bookmarks", "/lists", "/history", "/follow", "/communities", "/wire", "/more", "/karma", "/atlas/t", "/atlas/topics", "/atlas/tracker"];
-
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
@@ -106,9 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const readingPage = ["/wire", "/atlas", "/learn", "/channels", "/post", "/explore", "/ali", "/messages"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. Where the right rail shows (from lg)
   // it has Ask, so the stack shows only between md and lg there.
-  const isFeed = pathname === "/" || pathname === "/feed";
-  // Timeline pages get the classic three columns: navigation, a centre column about 600 px wide, and the right rail.
-  const withRail = isFeed || RAIL_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const withRail = !isWide(pathname);
   const fabCircle = "flex h-12 w-12 items-center justify-center rounded-full border border-ab-line bg-ab-bg text-ab-text shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition-colors hover:bg-ab-surf2";
 
   return (
@@ -189,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </aside>
 
-        <div className={`flex w-full min-w-0 flex-1 flex-col ${withRail ? "lg:max-w-[1010px]" : ""}`}>
+        <div className={`flex w-full min-w-0 flex-1 flex-col lg:max-w-[1010px]`}>
           {/* Mobile top bar */}
           <header className={`sticky top-0 z-30 h-[53px] items-center border-b border-ab-line bg-ab-bg/80 px-4 backdrop-blur-xl md:hidden ${pathname === "/beams" ? "hidden" : "flex"}`}>
             <button onClick={() => setDrawer(true)} aria-label={profile ? `Open menu for @${profile.handle}` : "Open menu"} className="-ml-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">

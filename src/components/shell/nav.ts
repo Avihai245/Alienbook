@@ -72,3 +72,12 @@ export function isActive(pathname: string, item: NavItem) {
   const on = (to: string) => pathname === to || pathname.startsWith(to + "/");
   return item.exact ? pathname === item.to : on(item.to) || (item.also ?? []).some(on);
 }
+
+// One frame for the whole site: the menu, then 1010 px of content, always in the same place, so nothing jumps when you
+// move between sections. Inside it every page is a centre column with the right rail beside it; only these tools, which
+// need the room, use the full 1010 px (chat has its own two panes).
+export const WIDE_PAGES = ["/messages", "/beams", "/create", "/studio", "/avatar", "/calls", "/admin", "/ads", "/business", "/creator"];
+export const isWide = (pathname: string) => WIDE_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+
+/** A section of the menu itself. Its header has no back arrow, so every section's title starts at the same place. */
+export const isSection = (pathname: string) => NAV_V2.some((n) => !n.offRail && n.to === pathname);

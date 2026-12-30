@@ -36,7 +36,7 @@ export function GatheringsPage() {
         {err ? <EmptyState tone="error" title="Gatherings didn't load" body={err} />
           : list === null ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="ab-skeleton h-[110px] rounded-2xl" />)}</div>
           : list.length === 0 ? <EmptyState title={tab === "past" ? "No past gatherings yet" : tab === "mine" ? "You haven't joined any gatherings yet" : "No upcoming gatherings yet"} body="Be the first: host a circle for your lineage or for everyone." action="Host a gathering" href="/gatherings/new" />
-          : <div className="grid gap-2 lg:grid-cols-2">{list.map((g) => <GatheringCard key={g.id} g={g} />)}</div>}
+          : <div className="grid gap-2">{list.map((g) => <GatheringCard key={g.id} g={g} />)}</div>}
       </div>
     </main>
   );
