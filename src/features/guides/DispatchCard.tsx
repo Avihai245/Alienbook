@@ -11,6 +11,7 @@ import type { Profile } from "@/lib/types";
 import { useDispatchBrief } from "./briefs";
 import { orderOf, realSources, type Dispatch } from "./guides";
 import { OrderArt, OrderMark } from "./OrderArt";
+import { photoFor } from "./photos";
 
 const SLIDE_MS = 5000;
 const KIND: Record<string, string> = { wire: "News", archive: "Case file", timeline: "From the timeline", lesson: "Lesson" };
@@ -21,7 +22,9 @@ export function DispatchCard({ author, dispatch, postId }: { author: Profile; di
   const brief = useDispatchBrief(dispatch.ref);
   const points = (brief?.key_points ?? []).filter(Boolean).slice(0, 4);
   const sources = realSources(brief?.sources);
-  const count = 1 + points.length + (sources.length ? 1 : 0);
+  const photo = photoFor(dispatch.title, dispatch.body);
+  const lead = photo ? 2 : 1;   // slides before the key points
+  const count = lead + points.length + (sources.length ? 1 : 0);
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -59,8 +62,17 @@ export function DispatchCard({ author, dispatch, postId }: { author: Profile; di
           </Link>
           {author.species === "human" ? null : <span className="absolute right-3 top-6 rounded bg-black/55 px-1.5 py-0.5 text-[11px] leading-4 text-white/85">Guide portrait, AI art</span>}
         </div>
+        {photo ? (
+          <figure role="group" aria-label={`2 of ${count}`} className={`${slide} m-0`}>
+            <img src={photo.src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+            <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent px-4 pb-14 pt-16 sm:px-6 sm:pb-16">
+              <span className="block text-[17px] font-bold leading-6">{photo.caption}</span>
+              <span className="block text-[13px] leading-[18px] text-white/85">File photo, not of the event. <a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline!">{photo.credit}</a></span>
+            </figcaption>
+          </figure>
+        ) : null}
         {points.map((p, i) => (
-          <div key={i} role="group" aria-label={`${i + 2} of ${count}`} className={`${slide} flex flex-col justify-center bg-black/45 px-6 pb-12 pt-8 sm:px-14`}>
+          <div key={i} role="group" aria-label={`${lead + i + 1} of ${count}`} className={`${slide} flex flex-col justify-center bg-black/45 px-6 pb-12 pt-8 sm:px-14`}>
             <span className={kicker} style={{ color: order.color }}>Key point {i + 1} of {points.length}</span>
             <p dir="auto" className="mt-3 text-[22px] font-bold leading-[1.3] sm:text-[27px]">{p}</p>
           </div>

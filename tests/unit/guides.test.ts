@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { briefRefOf, callingOf, DESK, dispatchOf, isPlaceholderBio, isTeaching, orderOf, realSources } from "@/features/guides/guides";
+import { photoFor } from "@/features/guides/photos";
 import type { Post } from "@/lib/types";
 
 const id = "716c0da2-b587-48bf-8a6c-2ae7fb8c44f0";
@@ -46,4 +47,16 @@ test("orders and callings", () => {
 
 test("Google News redirects are not counted as sources", () => {
   assert.equal(realSources([{ title: "a", url: "https://news.google.com/rss/x" }, { title: "b", url: "https://nasa.gov/x" }, { title: "c", url: "javascript:1" }]).length, 1);
+});
+
+test("a real photo appears only when the article names its subject", () => {
+  assert.match(photoFor("SOHO’s apparent ‘UFO’ turn fits a sunlit-debris model")!.src, /sun/);
+  assert.match(photoFor("A young star draws gas inward", "Hubble observations show hydrogen")!.src, /hubble/);
+  assert.match(photoFor("Congressman’s new UFO adviser faces scrutiny")!.src, /capitol/);
+  assert.equal(photoFor("A 1979 blue glow near a fish farm", "Reported on a Sunday by a representative witness."), null);
+});
+
+test("every file photo exists", () => {
+  const src = readFileSync(new URL("../../src/features/guides/photos.ts", import.meta.url), "utf8");
+  for (const [, file] of src.matchAll(/ p\("(\w+)"/g)) assert.ok(readFileSync(new URL(`../../public/guides/photos/${file}.jpg`, import.meta.url)).length > 1000, file);
 });
