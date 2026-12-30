@@ -37,7 +37,7 @@ export function InviteScreen() {
 
   const link = code.data && origin ? `${origin}/auth?mode=signup&ref=${encodeURIComponent(code.data)}` : "";
   const shown = link.replace(/^https?:\/\//, "");
-  const text = "Join me on Alienbook, the social network for every species. Humans too.";
+  const text = "Join me on Alienbook, where you share your life with the universe.";
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); toast("Invite link copied"); }
     catch { toast.error("Couldn't copy", "Select the link and copy it manually."); }
