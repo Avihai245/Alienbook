@@ -48,9 +48,10 @@ test("S01 signup → onboarding lands on the feed with the chosen identity", asy
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/onboarding/);
-  await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What should we call you?" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("Follow a few people")).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now" }).click(); // the character can wait
+  await expect(page.getByRole("heading", { name: "Find your people" })).toBeVisible();
   await page.getByRole("button", { name: "Enter Alienbook" }).click();
   await page.waitForURL(/\/feed/);
   const row = sql(`select onboarding_complete::text || '|' || display_name from profiles where handle = ${lit(h)}`);
