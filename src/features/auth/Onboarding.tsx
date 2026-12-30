@@ -1,13 +1,12 @@
 "use client";
-// Setting up a profile: name, being, picture, people. One question per screen; only the name is required, and everything is
+// Setting up a profile: name, character, people. One question per screen; only the name is required, and everything is
 // saved as you go, so leaving halfway loses nothing.
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
-import { SPECIES, isSpeciesKey, type SpeciesKey } from "@/features/species/species";
-import { ChooseBeing } from "@/features/species/ChooseBeing";
-import { PicturePicker } from "@/features/avatar/PicturePicker";
+import { isSpeciesKey, type SpeciesKey } from "@/features/species/species";
+import { BeingStudio } from "@/features/avatar/BeingStudio";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "./AuthProvider";
 import { followUser, isHandleAvailable, joinCommunity, suggestBeings, updateMyProfile } from "@/lib/api";
@@ -80,15 +79,6 @@ export function Onboarding() {
     finally { setBusy(false); }
   };
 
-  // A guest who picked a being before joining keeps it: the choice travels in the address they come back to.
-  const saveBeing = async (k: SpeciesKey) => {
-    if (!profile) return;
-    setBusy(true);
-    try { await updateMyProfile(profile.id, { species: k, ...(aura ? { aura_color: aura } : {}) }); await refreshProfile(); go(3); }
-    catch (e) { toast.error("Couldn't save your being", (e as AppError).message); }
-    finally { setBusy(false); }
-  };
-
   const finish = async () => {
     setBusy(true);
     const r = await Promise.allSettled(chosen.map((id) => joinCommunity(id)));
@@ -100,18 +90,17 @@ export function Onboarding() {
 
   const btn = "h-12 w-full rounded-full bg-ab-accent text-[16px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-60";
   const field = "h-14 w-full rounded-xl border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none";
-  const steps = ["Your name", "Your being", "Your picture", "Your people"];
-  const title = ["What should we call you?", "Choose your being", "Choose your picture", "Find your people"][step - 1];
-  const sub = ["You can change this any time.", "Who are you here? You can change it any time.", "It shows next to your name and on everything you post.", "Join a room or follow someone, and your feed starts full."][step - 1];
+  const steps = ["Your name", "Your character", "Your people"];
+  const title = step === 1 ? "What should we call you?" : "Find your people";
+  const sub = step === 1 ? "You can change this any time." : "Join a room or follow someone, and your feed starts full.";
   return (
     <main className="mx-auto min-h-screen w-full max-w-[560px] px-4 pb-8 pt-6 sm:pt-10">
       <div className="flex items-center justify-between"><AlienbookWordmark size={32} /><p className="text-[14px] font-semibold text-ab-muted">Step {step} of {steps.length}</p></div>
       <ol className="mt-4 flex gap-2" aria-label="Progress">
         {steps.map((s, i) => <li key={s} className={`h-1.5 flex-1 rounded-full ${i < step ? "bg-ab-accent" : "bg-ab-line2"}`} aria-current={i === step - 1 ? "step" : undefined}><span className="sr-only">{s}</span></li>)}
       </ol>
-      {step === 2 || step === 3 ? <button type="button" onClick={() => go(step - 1)} className="mt-3 flex h-11 items-center gap-2 text-[14px] font-bold text-ab-text"><ArrowLeft className="h-4 w-4" />Back</button> : <div className="h-6" />}
-      <h1 className="text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">{title}</h1>
-      <p className="mb-6 mt-1 text-[15px] leading-5 text-ab-muted">{sub}</p>
+      <div className="h-6" />
+      {step !== 2 ? <><h1 className="text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">{title}</h1><p className="mb-6 mt-1 text-[15px] leading-5 text-ab-muted">{sub}</p></> : null}
 
       {step === 1 ? (
         <form onSubmit={(e) => { e.preventDefault(); void finishIdentity(); }} className="space-y-4" noValidate>
@@ -132,11 +121,10 @@ export function Onboarding() {
         </form>
       ) : null}
 
-      {step === 2 ? <ChooseBeing value={species} busy={busy} onChange={(k, a) => { setSpecies(k); if (a) setAura(a); }} onConfirm={(k) => void saveBeing(k)} skip={{ label: "Skip for now", onClick: () => go(4) }} /> : null}
+      {/* A guest who picked a being before joining keeps it: the choice travels in the address they come back to. */}
+      {step === 2 ? <BeingStudio species={species} aura={aura} onSpecies={(k, a) => { setSpecies(k); if (a) setAura(a); }} onDone={() => go(3)} skip={{ label: "Skip for now", onClick: () => go(3) }} /> : null}
 
-      {step === 3 && species ? <PicturePicker species={species} aura={aura ?? SPECIES[species].defaultAura} onDone={() => go(4)} skip={{ label: "Skip for now", onClick: () => go(4) }} /> : null}
-
-      {step === 4 ? (
+      {step === 3 ? (
         <section>
           {rooms.length ? (
             <>

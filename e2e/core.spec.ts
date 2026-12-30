@@ -25,7 +25,12 @@ test("new being signs up and completes onboarding", async ({ page }) => {
   await page.waitForURL(/\/onboarding/);
   await expect(page.getByRole("heading", { name: "What should we call you?" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Reptilian", exact: true }).click();
+  // with the photo transformation switched on, the studio first asks: with a photo or without
+  const without = page.getByRole("button", { name: "Without a photo" });
+  const reptilian = page.getByRole("button", { name: "Reptilian", exact: true });
+  await expect(without.or(reptilian)).toBeVisible();
+  if (await without.isVisible()) await without.click();
+  await reptilian.click();
   await page.getByRole("button", { name: "Continue as Reptilian" }).click();
   await page.getByRole("button", { name: "Use this picture" }).click();
   await expect(page.getByRole("heading", { name: "Find your people" })).toBeVisible();

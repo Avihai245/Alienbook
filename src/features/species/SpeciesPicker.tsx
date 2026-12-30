@@ -4,12 +4,14 @@
 // that confirms names the being it will save.
 import { useState } from "react";
 import { Check, HelpCircle } from "lucide-react";
+import { Stage } from "@/features/avatar/Stage";
 import { LineagePhoto } from "./LineagePhoto";
 import { SPECIES, type SpeciesKey } from "./species";
 import { LOOKS, LOOK_GROUPS, groupShowing } from "./looks";
 
-export function SpeciesPicker({ value, onChange, onHelp }: {
+export function SpeciesPicker({ value, photoUrl, onChange, onHelp }: {
   value: SpeciesKey | null;
+  photoUrl?: string;
   onChange: (k: SpeciesKey) => void;
   /** Opens the short quiz for people who are not sure. */
   onHelp?: () => void;
@@ -20,14 +22,17 @@ export function SpeciesPicker({ value, onChange, onHelp }: {
   const s = value ? SPECIES[value] : null;
   return (
     <div>
-      <div aria-live="polite" className="flex items-center gap-4 rounded-3xl border border-ab-line bg-ab-surf p-3">
-        <span className="block h-28 w-28 shrink-0 overflow-hidden rounded-2xl bg-ab-surf2 sm:h-36 sm:w-36">{value ? <LineagePhoto key={value} species={value} alt={s!.name} /> : <span aria-hidden className="flex h-full w-full items-center justify-center text-[44px] font-black text-ab-muted">?</span>}</span>
-        <span className="min-w-0">
-          <span className="block text-[13px] font-semibold text-ab-muted">{s ? "Your being" : "No being chosen yet"}</span>
-          <span className="block text-[26px] font-black leading-8 tracking-[-0.02em] text-ab-text">{s ? s.name : "Tap a face"}</span>
-          <span className="mt-1 block text-[14px] leading-5 text-ab-text2">{value ? LOOKS[value] : "You will see it here, with what it looks like."}</span>
-        </span>
-      </div>
+      <Stage species={value} className="aspect-[5/4] w-full sm:aspect-[16/10]" over={
+        <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/95 via-black/60 to-transparent p-4 pt-20">
+          <span className="min-w-0">
+            <span className="block text-[30px] font-black leading-9 tracking-[-0.02em] text-white">{s ? s.name : "Tap a face"}</span>
+            <span className="mt-0.5 block text-[14px] leading-5 text-white/85">{value ? LOOKS[value] : "You will see your being here, in its own world."}</span>
+          </span>
+          {photoUrl ? <img src={photoUrl} alt="Your photo" className="h-20 w-16 shrink-0 rounded-xl border-2 border-white/80 object-cover" /> : null}
+        </div>
+      }>
+        {value ? <span key={value} className="block h-full w-full animate-rise motion-reduce:animate-none"><LineagePhoto species={value} alt={s!.name} className="object-[50%_25%]" /></span> : <span aria-hidden className="flex h-full w-full items-center justify-center pb-16 text-[96px] font-black text-white/25">?</span>}
+      </Stage>
       <div role="group" aria-label="Kinds of beings" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
         {LOOK_GROUPS.map((g) => (
           <button type="button" key={g.key} aria-pressed={group === g.key} onClick={() => setGroup(g.key)}

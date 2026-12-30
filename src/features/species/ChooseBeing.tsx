@@ -6,8 +6,10 @@ import { LineageQuiz } from "@/features/lineage-quiz/LineageQuiz";
 import { SPECIES, type SpeciesKey } from "./species";
 import { SpeciesPicker } from "./SpeciesPicker";
 
-export function ChooseBeing({ value, onChange, onConfirm, busy, confirmLabel, skip }: {
+export function ChooseBeing({ value, photoUrl, onChange, onConfirm, busy, confirmLabel, skip }: {
   value: SpeciesKey | null;
+  /** The photo that will be turned into the being, shown beside it. */
+  photoUrl?: string;
   onChange: (k: SpeciesKey, aura?: string | null) => void;
   onConfirm: (k: SpeciesKey) => void;
   busy?: boolean;
@@ -30,7 +32,7 @@ export function ChooseBeing({ value, onChange, onConfirm, busy, confirmLabel, sk
   }
   return (
     <div>
-      <SpeciesPicker value={value} onChange={(k) => onChange(k)} onHelp={() => setQuiz(true)} />
+      <SpeciesPicker value={value} photoUrl={photoUrl} onChange={(k) => onChange(k)} onHelp={() => setQuiz(true)} />
       <div className="sticky bottom-[var(--being-bar,0px)] z-20 -mx-4 mt-4 border-t border-ab-line bg-ab-bg/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl">
         <button type="button" disabled={!value || busy} onClick={() => value && onConfirm(value)} className={main}>{busy ? "Saving…" : value ? (confirmLabel?.(SPECIES[value].name) ?? `Continue as ${SPECIES[value].name}`) : "Choose a being to continue"}</button>
         {skip ? <button type="button" onClick={skip.onClick} className="mt-1 h-11 w-full text-[14px] font-bold text-ab-muted hover:text-ab-text">{skip.label}</button> : null}
