@@ -1,10 +1,11 @@
 "use client";
-// The sign-in page's left side: a planet's horizon in Alienbook lime, the brand line, and a live readout built only
+// The sign-in page's left side: the Eclipse (the brand scene), the brand line, and a live readout built only
 // from real data (briefs written in the last 24 hours, tonight's moon computed on the device, the next full moon).
 import { useEffect, useState } from "react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
 import { supabase } from "@/lib/supabase/client";
 import { moonPhase, nextMoon } from "@/features/sky/sky";
+import { Eclipse } from "@/features/brand/Eclipse";
 
 const mono = "font-mono text-[11px] font-medium uppercase tracking-[0.12em]";
 
@@ -59,13 +60,8 @@ export function Telemetry({ compact = false }: { compact?: boolean }) {
 export function AuthHorizon() {
   return (
     <aside className="relative hidden overflow-hidden border-r border-ab-line bg-black lg:flex lg:flex-col lg:justify-between lg:px-14 lg:py-12">
-      {/* perspective grid fading into the dark */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] opacity-40 [mask-image:linear-gradient(to_top,black,transparent)]"
-        style={{ backgroundImage: "linear-gradient(rgba(211,248,43,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(211,248,43,0.18) 1px, transparent 1px)", backgroundSize: "56px 56px", transform: "perspective(600px) rotateX(60deg)", transformOrigin: "bottom" }} />
-      {/* the planet's rim */}
-      <div aria-hidden className="pointer-events-none absolute left-1/2 top-[62%] h-[1400px] w-[1400px] -translate-x-1/2 rounded-full"
-        style={{ background: "radial-gradient(circle at 50% 0%, rgba(211,248,43,0.22), rgba(211,248,43,0.04) 18%, transparent 40%)", boxShadow: "0 -1px 0 rgba(211,248,43,0.75), 0 -24px 80px rgba(211,248,43,0.18)" }} />
-      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full border border-dashed border-white/[0.06] motion-safe:animate-[ab-orbit_120s_linear_infinite]" />
+      <Eclipse desktop={{ x: 0.7, y: 0.21, r: 0.155 }} />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#010202] to-transparent" />
 
       <div className="relative"><AlienbookWordmark size={56} /></div>
 

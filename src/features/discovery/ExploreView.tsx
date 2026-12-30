@@ -7,6 +7,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
 import { useFeed, useSentinel } from "@/features/feed/useFeed";
 import { FeedSkeleton } from "@/features/feed/FeedView";
+import { GuestWelcome } from "@/features/feed/GuestWelcome";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner } from "@/components/ui/Spinner";
 import { DB_SPECIES, TRIBES } from "@/features/species/tribes";
@@ -64,7 +65,7 @@ function useSearchResult(q: string, kind: "all" | "beings" | "posts" | "communit
 export function ExploreView() {
   const router = useRouter();
   const params = useSearchParams();
-  const { loading: authLoading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const q = (params.get("q") ?? "").trim().slice(0, 100);
   const freqParam = params.get("frequency");
   const frequency = FREQUENCIES.find((f) => f.toLowerCase() === (freqParam ?? "").toLowerCase()) ?? null;
@@ -129,6 +130,7 @@ export function ExploreView() {
       ) : null}
 
       {mode === "badtribe" ? <EmptyState title="Unknown tribe" body="That lineage isn't one Alienbook knows. Pick one of the tribes below." action="Browse tribes" href="/explore" /> : null}
+      {showHome && !user ? <GuestWelcome /> : null}
       {showHome ? <ExploreForYou /> : null}
       {mode === "browse" && tab === "trending" ? <TrendingList /> : null}
       {section ? <SectionTab topic={section} /> : null}
