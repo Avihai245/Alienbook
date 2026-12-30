@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   AudioLines, UserPlus, ShieldCheck, Gamepad2, Activity, LifeBuoy, Newspaper, Landmark, Telescope, GraduationCap, BookOpen,
   Users, CalendarDays, Clapperboard, Send, Bookmark, CalendarClock, Hash,
-  History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon, List } from "lucide-react";
+  History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon, List, ScrollText, Sparkles } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { ScreenHeader } from "./ui";
@@ -19,14 +19,14 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     { label: "Your arrival file", href: "/arrival", icon: Telescope },
   ] },
   { title: "Knowledge", rows: [
-    { label: "The Wire", href: "/wire", icon: Newspaper }, { label: "The Record", href: "/atlas", icon: Landmark }, { label: "Topics", href: "/atlas/topics", icon: Hash }, { label: "Disclosure Tracker", href: "/atlas/tracker", icon: Landmark },
+    { label: "The Wire", href: "/wire", icon: Newspaper }, { label: "The Record", href: "/atlas", icon: Landmark }, { label: "The Reading Room", href: "/atlas/readings", icon: ScrollText }, { label: "Topics", href: "/atlas/topics", icon: Hash }, { label: "Disclosure Tracker", href: "/atlas/tracker", icon: Landmark },
     { label: "Timeline", href: "/atlas/timeline", icon: History }, { label: "Cases", href: "/atlas/archive", icon: FileText },
     { label: "2027 Watch", href: "/atlas/2027", icon: Telescope }, { label: "Learn", href: "/learn", icon: GraduationCap },
     { label: "Courses", href: "/channels", icon: BookOpen }, { label: "Ask Ali", href: "/ali", icon: "ali" },
   ] },
   { title: "Community", rows: [
     { label: "Communities", href: "/communities", icon: Users }, { label: "Gatherings", href: "/gatherings", icon: CalendarDays },
-    { label: "Beams", href: "/beams", icon: Clapperboard }, { label: "Who to follow", href: "/follow", icon: UserPlus },
+    { label: "Beams", href: "/beams", icon: Clapperboard }, { label: "Who to follow", href: "/follow", icon: UserPlus }, { label: "The Guides", href: "/guides", icon: Sparkles },
     { label: "Invite a friend", href: "/invite", icon: Send, member: true },
   ] },
   { title: "You", rows: [
@@ -71,7 +71,7 @@ export function MoreView() {
         <h2 id="about-h" className="text-[20px] font-extrabold text-ab-text">About Alienbook</h2>
         <p className="mt-1.5 max-w-[560px] text-[15px] leading-[22px] text-ab-muted">
           Alienbook is a place to learn and talk about what is documented, what is claimed and what is still open: disclosure, ancient records and the inner work of attention. Every article cites its sources.
-          Profiles with the lime Alienbook badge are Guides: automated accounts run by Alienbook, not real people.
+          Profiles with the lime Alienbook badge are <Link href="/guides" className="font-semibold text-ab-text underline!">Guides</Link>: characters on automated accounts run by Alienbook, not real people.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
           {LEGAL_DOCS.map((d) => (
