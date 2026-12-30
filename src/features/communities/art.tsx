@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from "react";
 import type { CoverPreset } from "./types";
+import { RoomScene, ROOM_SCENES } from "./RoomScene";
 
 // Cover presets from the design's Community studio (coverBg in Alienbook v2.dc.html, script L5015).
 export const COVER_PRESETS: { key: CoverPreset; label: string }[] = [
@@ -64,7 +65,7 @@ function hexPoints(cx: number, cy: number, r: number) {
   return Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 3) * i + Math.PI / 6; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(" ");
 }
 
-/** Cover block: uploaded image when present, otherwise the preset gradient with art. */
+/** Cover block: uploaded image when present, then the room's own scene, otherwise the preset gradient with art. */
 export function CommunityCover({ slug, accent, preset, coverUrl, className = "", children }: {
   slug: string; accent: string | null; preset: CoverPreset | null; coverUrl: string | null; className?: string; children?: ReactNode;
 }) {
@@ -72,6 +73,7 @@ export function CommunityCover({ slug, accent, preset, coverUrl, className = "",
   return (
     <div className={`relative overflow-hidden ${className}`} style={{ background: coverBackground(p, accent) }}>
       {coverUrl ? <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" />
+        : ROOM_SCENES[slug] ? <RoomScene slug={slug} className="absolute inset-0 h-full w-full" />
         : <CosmicArt seed={slug} color={accent} preset={p} className="absolute inset-0 h-full w-full opacity-90 mix-blend-screen" />}
       {children}
     </div>

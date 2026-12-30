@@ -10,6 +10,7 @@ import { TIMELINE } from "./timeline";
 import { ARCHIVE } from "./archive";
 import { LedgerBadge, LedgerLegend } from "./Ledger";
 import { eventDate } from "./format";
+import { RecordGalaxy } from "./RecordGalaxy";
 
 export function AtlasHome() {
   const [q, setQ] = useState("");
@@ -21,22 +22,21 @@ export function AtlasHome() {
   }), [q, fam]);
   const latest = TIMELINE.slice(-3).reverse();
   const sections = [
-    { href: "/atlas/timeline", icon: Clock3, title: "The Record", body: `${TIMELINE.length} turning points from 1947 to this month`, tone: "from-sky-500/25" },
-    { href: "/atlas/archive", icon: Archive, title: "The Archive", body: `${ARCHIVE.length} essential videos, files, hearings and films`, tone: "from-emerald-500/25" },
-    { href: "/atlas/2027", icon: Hourglass, title: "Horizon 2027", body: "What's scheduled, what's claimed, how to prepare", tone: "from-violet-500/30" },
+    { href: "/atlas/timeline", icon: Clock3, title: "Timeline", body: `All ${TIMELINE.length} entries in order, from ${TIMELINE[0].year} to this year`, tone: "from-ab-accent/20" },
+    { href: "/atlas/archive", icon: Archive, title: "The Archive", body: `${ARCHIVE.length} essential videos, files, hearings and films`, tone: "from-ab-accent/20" },
+    { href: "/atlas/2027", icon: Hourglass, title: "Horizon 2027", body: "What's scheduled, what's claimed, how to prepare", tone: "from-ab-accent/20" },
   ];
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title="The Record" sub="Cases · Timeline · Lineages" />
-      <section className="relative overflow-hidden border-b border-ab-line px-5 pb-7 pt-8 md:px-8">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(211,248,43,0.12),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(211,248,43,0.06),transparent_55%)]" />
-        <p className="relative text-[12px] font-bold uppercase tracking-[0.22em] text-ab-ink">Alienbook knowledge base</p>
-        <h2 className="relative mt-2 max-w-[22ch] text-[32px] font-black leading-[1.05] text-ab-text md:text-[40px]">Everything we know, and how we know it.</h2>
-        <p className="relative mt-3 max-w-[56ch] text-[15px] leading-6 text-ab-muted">The full disclosure record, the files and footage, the ancient sources and the road to 2027. Every line carries a ledger, so you always know if you’re reading a document, testimony, tradition or channelled teaching.</p>
-        <div className="relative mt-5 flex flex-wrap gap-2">
-          <Link href="/atlas/topics" className="inline-flex h-11 items-center rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Browse by topic</Link>
-          <Link href="/atlas/tracker" className="inline-flex h-11 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Disclosure Tracker</Link>
-          <Link href="/atlas/2027" className="inline-flex h-11 items-center rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">2027 Watch</Link>
+      <section className="border-b border-ab-line bg-[#030504]">
+        <h2 className="px-5 pt-6 text-[34px] leading-[36px] text-white sm:px-8 md:text-[44px] md:leading-[46px]" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" }}>Everything we know, and how we know it.</h2>
+        <p className="mt-2 max-w-[62ch] px-5 text-[16px] leading-6 text-white/75 sm:px-8">Every light is an entry. Its colour says what it rests on: a record, a witness or a tradition.</p>
+        <RecordGalaxy className="mt-4" />
+        <div className="flex flex-wrap gap-2 px-5 pb-6 sm:px-8">
+          <Link href="/atlas/topics" className="inline-flex h-11 items-center rounded-full bg-[#d3f82b] px-5 text-[15px] font-bold text-black hover:bg-[#c2e620] hover:text-black">Browse by topic</Link>
+          <Link href="/atlas/tracker" className="inline-flex h-11 items-center rounded-full border border-white/35 px-5 text-[15px] font-bold text-white hover:bg-white/10 hover:text-white">Disclosure Tracker</Link>
+          <Link href="/atlas/2027" className="inline-flex h-11 items-center rounded-full border border-white/35 px-5 text-[15px] font-bold text-white hover:bg-white/10 hover:text-white">2027 Watch</Link>
         </div>
       </section>
 

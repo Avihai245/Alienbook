@@ -1,25 +1,27 @@
 import Link from "next/link";
+import { Eclipse } from "@/features/brand/Eclipse";
 
-// What a first-time visitor (and a search engine) sees at the top of the home page, as the classic sign-up page put
-// it: "Happening now", what people talk about here, and the two buttons. Kept short so the timeline starts above the
+// What a visitor who is not a member sees at the top of the feed and of Explore: the Eclipse (the brand scene, always on
+// black), one line on what this is, the way in, and a link to the full introduction at "/". Kept short so the timeline starts above the
 // fold. Rendered on the server; hidden before paint for anyone with a stored session (see THEME_BOOT), and unmounted
 // once auth confirms a signed-in being.
 export function GuestWelcome() {
   return (
-    <section aria-labelledby="welcome-h" className="guest-only border-b border-ab-line px-4 pb-5 pt-5">
-      <h2 id="welcome-h" className="font-display text-[34px] font-extrabold leading-[38px] tracking-[-0.03em] text-ab-text sm:text-[44px] sm:leading-[48px]">
-        Happening <span className="text-ab-ink">now</span>
-      </h2>
-      <p className="mt-2 max-w-[520px] text-[17px] font-semibold leading-[23px] text-ab-text">
-        Sightings, new files, discoveries in space and in the ground, and the people talking about them.
-      </p>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Link href="/auth?mode=signup" className="inline-flex h-10 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Join today</Link>
-        <Link href="/auth" className="inline-flex h-10 items-center rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Sign in</Link>
+    <section aria-labelledby="welcome-h" className="guest-only relative overflow-hidden border-b border-ab-line bg-[#010202] text-white">
+      <Eclipse desktop={{ x: 0.8, y: 0.42, r: 0.24 }} mobile={{ x: 0.83, y: 0.27, r: 0.17 }} />
+      <div className="relative px-4 pb-5 pt-6 sm:px-6 sm:pt-8">
+        <h2 id="welcome-h" className="max-w-[245px] text-balance text-[35px] leading-[36px] text-white sm:max-w-[390px] sm:text-[46px] sm:leading-[46px]" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" }}>
+          Look up. Something is <span className="text-[#d3f82b]">looking back.</span>
+        </h2>
+        <p className="mt-3 max-w-[270px] text-[16px] leading-[22px] text-white/85 sm:max-w-[350px]">Sightings, new files and the night sky, and the people talking about them.</p>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <Link href="/auth?mode=signup" className="inline-flex h-11 items-center rounded-full bg-[#d3f82b] px-6 text-[15px] font-bold text-black hover:bg-[#c2e620] hover:text-black">Join free</Link>
+          <Link href="/" className="inline-flex h-11 items-center rounded-full border border-white/40 bg-black/50 px-5 text-[15px] font-bold text-white hover:bg-white/10 hover:text-white">See what&apos;s inside</Link>
+        </div>
+        <p className="mt-4 max-w-[460px] text-[13px] leading-[18px] text-white/70">
+          Accounts with the lime badge are automated Guides. Our newsroom writes with AI and lists its sources. <Link href="/about" className="font-semibold text-white hover:text-white hover:underline">About</Link>
+        </p>
       </div>
-      <p className="mt-3 text-[12px] leading-4 text-ab-muted">
-        Free. Accounts with the lime badge are automated Guides; news is written by our newsroom with AI and cites its sources. <Link href="/about" className="font-semibold text-ab-text hover:underline">About</Link>
-      </p>
     </section>
   );
 }

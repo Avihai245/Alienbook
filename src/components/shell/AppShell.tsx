@@ -36,10 +36,12 @@ function NavIcon({ item, active, size = 26 }: { item: NavItem; active: boolean; 
 // destinations are always in the rail; the others appear, in this order, only when the screen is tall enough
 // and are otherwise reached from "More" (MoreView lists every rail destination, so nothing is ever lost).
 const RAIL_ALWAYS = new Set(["/feed", "/explore", "/notifications", "/messages", "/ali", "/communities", "/learn", "/atlas", "/profile", "/more", "/admin"]);
-const RAIL_BY_PRIORITY = ["/ali", "/bookmarks"];
+const RAIL_BY_PRIORITY = ["/sound", "/games", "/bookmarks"];
 // Rail height = 270 px of logo, Post button, theme switch and account chip + 52 px per entry. Entry number n
-// (1-based) is shown from a viewport height of 270 + 52 × n. Static strings so Tailwind generates them.
+// (1-based) is shown from a viewport height of 270 + 52 × n; 8 and 9 occur only for guests, who also have the 64 px
+// join bar at the bottom. Static strings so Tailwind generates them.
 const SHOW_FROM: Record<number, string> = {
+  8: "hidden [@media(min-height:750px)]:list-item", 9: "hidden [@media(min-height:802px)]:list-item",
   10: "hidden [@media(min-height:790px)]:list-item", 11: "hidden [@media(min-height:842px)]:list-item",
   12: "hidden [@media(min-height:894px)]:list-item", 13: "hidden [@media(min-height:946px)]:list-item",
   14: "hidden [@media(min-height:998px)]:list-item", 15: "hidden [@media(min-height:1050px)]:list-item",
@@ -180,13 +182,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <div className="hidden min-w-0 flex-1 xl:block"><p className="truncate text-[15px] leading-5 text-ab-muted">{offline ? "Reconnecting…" : "Loading…"}</p></div>
                 </div>
               ) : (
-                <Link href="/auth" aria-label="Sign in to join" className="flex items-center gap-3 rounded-full p-3 transition-colors hover:bg-ab-text/[0.08]">
-                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={null} /></div>
-                  <div className="hidden min-w-0 flex-1 xl:block">
-                    <p className="truncate text-[15px] font-bold leading-5 text-ab-text">Guest</p>
-                    <p className="truncate text-[15px] leading-5 text-ab-muted">Sign in to join</p>
-                  </div>
-                </Link>
+// The guest bar along the bottom holds Log in and Sign up; leave it its room.
+                <div aria-hidden className="h-[64px]" />
               )}
             </div>
           </nav>

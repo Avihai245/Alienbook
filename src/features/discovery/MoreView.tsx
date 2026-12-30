@@ -26,6 +26,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     { label: "Invite a friend", href: "/invite", icon: Send, member: true },
   ] },
   { title: "Practice", rows: [
+    { label: "Your arrival file", href: "/arrival", icon: Telescope },
     { label: "Breath & Sound", href: "/sound", icon: AudioLines }, { label: "Games", href: "/games", icon: Gamepad2 },
   ] },
   { title: "You", rows: [
@@ -60,7 +61,7 @@ export function MoreView() {
         {isStaff ? <Link href="/admin" className={row}><ShieldCheck className="h-[22px] w-[22px] shrink-0" strokeWidth={1.75} />Admin<ChevronRight className="ml-auto h-5 w-5 text-ab-muted" strokeWidth={2} /></Link> : null}
       </nav>
       {user ? (
-        <button onClick={async () => { await signOut(); router.push("/"); }} className="flex w-full items-center gap-4 border-b border-ab-line px-4 py-4 text-[17px] font-semibold text-ab-danger transition-colors hover:bg-ab-text/[0.03]">
+        <button onClick={async () => { await signOut(); router.push("/feed"); }} className="flex w-full items-center gap-4 border-b border-ab-line px-4 py-4 text-[17px] font-semibold text-ab-danger transition-colors hover:bg-ab-text/[0.03]">
           <LogOut className="h-6 w-6" strokeWidth={1.75} />Sign out
         </button>
       ) : (
