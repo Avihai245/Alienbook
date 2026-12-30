@@ -6,6 +6,7 @@ import { PrivacySettings } from "@/features/settings/PrivacySettings";
 import { BlockedSettings } from "@/features/settings/BlockedSettings";
 import { NotificationSettings } from "@/features/settings/NotificationSettings";
 import { DisplaySettings } from "@/features/settings/DisplaySettings";
+import { InterestsSettings } from "@/features/interests/InterestsSettings";
 import { DataSettings } from "@/features/settings/DataSettings";
 
 const SECTIONS = {
@@ -15,6 +16,7 @@ const SECTIONS = {
   blocked: { title: "Mute and block", C: BlockedSettings },
   notifications: { title: "Notification settings", C: NotificationSettings },
   display: { title: "Display", C: DisplaySettings },
+  interests: { title: "Your interests", C: InterestsSettings },
   data: { title: "Your data", C: DataSettings },
 } as const;
 type Props = { params: Promise<{ section: string }> };

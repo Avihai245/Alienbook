@@ -56,6 +56,24 @@ Same-author decay `0.25 + 0.75 × 0.6^n` for the n-th post of an author on a pag
 in-network and out-of-network; "Following" remains a pure chronological feed, and Hot / New / Rising / Top are
 explicit sorts the user controls.
 
+## Interests: what each being likes
+Migration `20261230220000_interests.sql`, tests `supabase/tests/interests.test.sql`, browser code `src/features/interests/`.
+Follows and affinity say *who* someone likes. Interests say *what*:
+
+1. **Subjects.** A post is matched to subjects (17: Space, Dreams and sleep, Consciousness …) by word patterns when it is
+   written (`private.transmission_topics`). No AI call, no cost per post. On the live posts of Dec 2026, 91 % matched at
+   least one subject. The browser holds the same list (`topics.ts`; a unit test keeps them equal) for articles and courses.
+2. **A score per subject and being**, computed on request, so a like changes the next page and an undo takes it back.
+   Repost 2 · reply 2 · own post 1.5 · save 1.5 · like 1 · opened 0.8 · really read 0.4 · "Show more like this" 3 ·
+   "Not interested" −2, each split over the post's subjects and halved every 21 days. Scrolling past a subject counts
+   softly against it, and only when the being does like other things. A choice in `/settings/interests` wins.
+3. **Use.** For you: multiplier `e^(0.9 × fit)`, and a source of unseen posts (120 days) about liked subjects which age
+   slower, so a small network has something to show. Beams (`get_beams`), Who to follow, and, in the browser, knowledge
+   cards, the Reading Room, courses, communities and popular posts follow the same scores.
+4. **Not a bubble.** Same-subject decay, the exploration slots and everything else stay, so other subjects keep appearing.
+5. **Private.** Reading is stored as a daily total per subject, never as a list. The being can see, change, reset or turn
+   it all off; it is in their data export and is never used for ads.
+
 ## Tuning without a deploy
 Every number above is a row in `private.ranking_params` (default, min, max). Staff change them in
 **Admin → Ranking** (`admin_set_ranking`, audited; reset = default), preview "the feed as this being sees it" with
@@ -75,8 +93,9 @@ dissonance and report rates.
 ~180 candidates). Scale behaviour of the candidate indexes: `docs/reports/performance.md`.
 
 ## Known limits
-- Impressions are per being per day (`post_views`), not per feed position; dwell time and link clicks are not logged
-  yet, so "quality" uses explicit reactions and views only.
+- Impressions are per being per day (`post_views`), not per feed position. Reading time feeds the reader's own interests
+  only; a post's "quality" still uses explicit reactions and views.
+- Subjects come from words, so irony and pictures without text are not understood.
 - Reputation is a formula, not a graph algorithm, until the network is large enough for PageRank to be meaningful.
 - Affinity and social proof are computed per request with caps (400 reactions, 300 follows); beyond that they need
   a maintained table.

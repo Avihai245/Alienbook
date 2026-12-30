@@ -5,7 +5,7 @@ import { CipherCard } from "@/features/readings/ScriptsHome";
 import { ReadingCard } from "@/features/readings/parts";
 import { feedReadings } from "@/features/readings/readings";
 import { useKnowledge } from "@/features/learn/knowledge";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Composer } from "@/features/posts/Composer";
@@ -23,6 +23,9 @@ import { GuestWelcome } from "./GuestWelcome";
 import { SponsoredCard } from "@/features/business/SponsoredCard";
 import { getFeedAds, type FeedAd } from "@/features/business/api";
 import { getListFeed, myLists, onListsChanged, type ListSummary } from "@/features/social/api";
+import { InterestPicker, useAskInterests } from "@/features/interests/InterestPicker";
+import { useInterestScores } from "@/features/interests/store";
+import { orderByInterest } from "@/features/interests/topics";
 import { PagedPosts } from "@/features/social/PagedPosts";
 
 // Sponsored cards sit between organic posts: before the 4th card, then every 12, at most 3 per feed session.
@@ -62,7 +65,10 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   const knowledge = useFeedKnowledge(useKnowledge());
   // One knowledge card every 10 posts on For you, never above the fold.
   // A document from the Reading Room before the 2nd post, then every 10: the first differs from day to day.
-  const [readings] = useState(() => feedReadings(Math.floor(Date.now() / 86_400_000)));
+  const scores = useInterestScores();
+  const [today] = useState(() => Math.floor(Date.now() / 86_400_000));
+  const readings = useMemo(() => orderByInterest(feedReadings(today), (r) => `${r.title} ${r.lede}`, scores), [today, scores]);
+  const { ask, close: closeAsk } = useAskInterests();
   const readAt = (i: number) => (tab === "foryou" && i % 10 === 1 ? readings[Math.floor(i / 10)] : undefined);
   const kAt = (i: number) => (tab === "foryou" && i > 0 && i % 10 === 7 ? knowledge[Math.floor(i / 10) % Math.max(1, knowledge.length)] : undefined);
   // My newest post stays at the top of the page until I leave, so it is left out of the list below.
@@ -140,7 +146,8 @@ export function FeedView({ initial }: { initial?: Post[] }) {
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
                 {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
                 {tab === "foryou" && !authLoading && i === (user ? 2 : 3) ? <TodayCard /> : null}
-                {readAt(i) ? <ReadingCard r={readAt(i)!} /> : null}
+                {ask && tab === "foryou" && i === 1 ? <InterestPicker onClose={closeAsk} onDone={() => { feed.reload(); window.scrollTo({ top: 0, behavior: "smooth" }); }} /> : null}
+                {readAt(i) && !(ask && i === 1) ? <ReadingCard r={readAt(i)!} /> : null}
                 {tab === "foryou" && i === 6 ? <div className="ab-card"><CipherCard /></div> : null}
                 {kAt(i) ? <KnowledgeCard k={kAt(i)!} /> : null}
                 <TransmissionCard post={p} />

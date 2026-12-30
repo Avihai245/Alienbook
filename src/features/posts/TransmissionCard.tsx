@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
   ChevronRight, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, Bookmark, Link as LinkIcon,
-  User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
+  User, Frown, Smile, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
@@ -16,6 +16,8 @@ import { compact, useNow } from "@/lib/format";
 import { segments } from "@/lib/text";
 import { deleteTransmission, editTransmission, followUser, isVideoUrl, setBlock, setMute, toggleReaction, unfollowUser } from "@/lib/api";
 import { queueView } from "@/lib/api-extra";
+import { interestsOf } from "@/features/interests/topics";
+import { moreLike, useReadSignal } from "@/features/interests/store";
 import type { AppError } from "@/lib/errors";
 import type { Post, ReactionType, ResonateVariant } from "@/lib/types";
 import { emitFollowChanged, emitPostPatched, emitPostRemoved, onFollowChanged, onPostPatched } from "./events";
@@ -111,6 +113,8 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     return () => { io.disconnect(); if (t) clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post.id, user]);
+
+  useReadSignal(ref, post);
 
   const a = post.author;
   // A Guide sharing one of our articles: its summary stays text, the article becomes a briefing, the question a prompt.
@@ -246,6 +250,9 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     ...(user && threadAuthorId === user.id && post.parent_id ? [{ icon: hiddenReply ? Eye : MessageCircleOff, label: hiddenReply ? "Unhide reply" : "Hide reply", cls: item, click: close(async () => {
       try { await hideReply(post.id, !hiddenReply); toast(hiddenReply ? "Reply is visible again" : "Reply hidden", hiddenReply ? undefined : "Anyone can still open it under Hidden replies."); onHiddenChange?.(post.id, !hiddenReply); }
       catch (e) { toast.error("Couldn't update", (e as AppError).message); }
+    }) }] : []),
+    ...(user && !post.parent_id && interestsOf(post.content).length ? [{ icon: Smile, label: "Show more like this", cls: item, click: close(async () => {
+      try { await moreLike(post); toast("You'll see more like this"); } catch (e) { toast.error("Couldn't save", (e as AppError).message); }
     }) }] : []),
     { icon: Frown, label: "Not interested in this post", cls: item, click: close(async () => { if (await react("dissonance", undefined, true)) { setHidden(true); toast("Thanks — you'll see fewer posts like this"); } }) },
     ...(tags[0] ? [{ icon: Hash, label: `Mute #${tags[0]}`, cls: item, click: close(async () => { if (!requireAuth()) return; try { await setMute("keyword", "#" + tags[0], true); toast(`#${tags[0]} muted`); } catch (e) { toast.error("Couldn't mute", (e as AppError).message); } }) }] : []),

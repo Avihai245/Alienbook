@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { hrefFor, isDone, useLearning } from "./learning";
+import { orderByInterest } from "@/features/interests/topics";
+import { useInterestScores } from "@/features/interests/store";
 import { KIND_LABEL, type Knowledge } from "./knowledge";
 
 export function KnowledgeCard({ k }: { k: Knowledge }) {
@@ -23,8 +25,9 @@ export function KnowledgeCard({ k }: { k: Knowledge }) {
   );
 }
 
-/** Picks knowledge cards for the feed, skipping what the being has already read. */
+/** Picks knowledge cards for the feed: subjects the being likes first, skipping what they have already read. */
 export function useFeedKnowledge(pool: Knowledge[]) {
   const l = useLearning();
-  return useMemo(() => pool.filter((k) => !isDone(l, k.ref)), [pool, l]);
+  const scores = useInterestScores();
+  return useMemo(() => orderByInterest(pool.filter((k) => !isDone(l, k.ref)), (k) => `${k.title} ${k.summary ?? ""}`, scores, 40), [pool, l, scores]);
 }

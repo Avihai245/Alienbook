@@ -2,6 +2,8 @@
 // /beams — vertical short-video feed (design M:1455-1490, S:5239-5271) over REAL video posts.
 // The design's generated "kin" scene beams, fake counts and canned insights are intentionally gone.
 import { queueView } from "@/lib/api-extra";
+import { orderByInterest } from "@/features/interests/topics";
+import { useInterestScores, useWatchSignal } from "@/features/interests/store";
 import { compose } from "@/components/shell/compose-store";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -73,6 +75,7 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
     const t = setTimeout(() => { beamViewed.add(post.id); queueView(post.id); }, 1500);
     return () => clearTimeout(t);
   }, [active, post.id]);
+  useWatchSignal(active, post);
   const vref = useRef<HTMLVideoElement>(null);
   const video = post.media_urls.find(isVideoUrl);
   const a = post.author;
@@ -199,28 +202,21 @@ export function BeamsFeed() {
   const [tab, setTab] = useState<"foryou" | "following">("foryou");
   const [muted, setMuted] = useState(true);
   const [active, setActive] = useState<string | null>(null);
-  const forYou = useFeed("media", { tag: "video", enabled: tab === "foryou" });
+  // For you comes ordered for this viewer (get_beams): two Frequency Cards (words over a living aura), then a video.
+  const forYou = useFeed("beams", { enabled: tab === "foryou" });
   const following = useFeed("following", { enabled: tab === "following" && !!user });
   const src = tab === "foryou" ? forYou : following;
-  const cards = useFeed("hashtag", { tag: CARD_TAG, enabled: tab === "foryou" });
-  // For you mixes Frequency Cards (words over a living aura) with videos: two cards, then a video.
-  const items = useMemo(() => {
-    const vids = src.items.filter((p) => !p.deleted && p.media_urls?.some(isVideoUrl));
-    if (tab !== "foryou") return vids;
-    const cs = cards.items.filter((p) => !p.deleted && !p.media_urls?.length && p.content.length <= 220);
-    const out: Post[] = []; let v = 0, c = 0;
-    while (v < vids.length || c < cs.length) { for (let k = 0; k < 2 && c < cs.length; k++) out.push(cs[c++]); if (v < vids.length) out.push(vids[v++]); }
-    return out;
-  }, [src.items, cards.items, tab]);
+  const items = useMemo(() => src.items.filter((p) => !p.deleted && (tab === "foryou" || p.media_urls?.some(isVideoUrl))), [src.items, tab]);
   // Knowledge reels (a 60-second read with one question) join For you after every fourth beam.
-  const knowledge = useKnowledge();
+  const pool = useKnowledge(), scores = useInterestScores();
+  const knowledge = useMemo(() => orderByInterest(pool, (k) => `${k.title} ${k.summary ?? ""}`, scores, 40), [pool, scores]);
   const stream = useMemo(() => {
     const out: ({ t: "p"; p: Post } | { t: "k"; k: Knowledge })[] = [];
     items.forEach((p, i) => { out.push({ t: "p", p }); if (tab === "foryou" && knowledge.length && i % 4 === 3) out.push({ t: "k", k: knowledge[Math.floor(i / 4) % knowledge.length] }); });
     return out;
   }, [items, knowledge, tab]);
   const scroller = useRef<HTMLDivElement>(null);
-  const more = useSentinel(useCallback(() => { void src.loadMore(); if (tab === "foryou" && !cards.done) void cards.loadMore(); }, [src, cards, tab]), (!src.done || (tab === "foryou" && !cards.done)) && !src.loading && !cards.loading && !src.error);
+  const more = useSentinel(useCallback(() => { void src.loadMore(); }, [src]), !src.done && !src.loading && !src.error);
 
   // The beam that fills most of the viewport is the active one.
   useEffect(() => {
@@ -247,7 +243,7 @@ export function BeamsFeed() {
   }, []);
 
   const pill = (on: boolean) => `relative py-1 text-[17px] font-extrabold tracking-[-0.01em] transition-colors [text-shadow:0_1px_4px_rgba(0,0,0,.5)] ${on ? "text-white after:absolute after:inset-x-1 after:-bottom-0.5 after:h-[2px] after:rounded-full after:bg-white" : "text-white/55 hover:text-white/80"}`;
-  const empty = !src.loading && !cards.loading && !src.error && items.length === 0 && (src.done || tab === "following");
+  const empty = !src.loading && !src.error && items.length === 0 && (src.done || tab === "following");
   const needsSignIn = tab === "following" && !user;
 
   return (

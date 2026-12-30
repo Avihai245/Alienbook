@@ -3,7 +3,7 @@
 // popular posts, who to follow, communities, and courses to take together.
 // Everything here is real: Wire stories, counted topics, real members and real posts.
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GraduationCap } from "lucide-react";
 import { CommunityCover } from "@/features/communities/art";
 import { getFeed, suggestBeings } from "@/lib/api";
@@ -13,6 +13,8 @@ import { NewsRow, TrendRow } from "@/features/trends/WhatsHappening";
 import { useHappening } from "@/features/trends/useHappening";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
 import type { Post, Profile } from "@/lib/types";
+import { useInterestScores } from "@/features/interests/store";
+import { orderByInterest } from "@/features/interests/topics";
 import { newestCommunities, type CommunityCard } from "./api";
 import { BeingRow, useFollowStates } from "./ui";
 
@@ -36,11 +38,17 @@ export function ExploreForYou() {
     suggestBeings(3).then(setWho).catch(() => setWho([]));
     supabase().rpc("get_academy").then(({ data }) => {
       const list = ((data as { channels?: Course[] } | null)?.channels ?? []).filter((c) => c.price === 0);
-      setCourses(list.sort((a, b) => b.learners - a.learners || b.created_at.localeCompare(a.created_at)).slice(0, 3));
+      setCourses(list.sort((a, b) => b.learners - a.learners || b.created_at.localeCompare(a.created_at)).slice(0, 24));
     }, () => setCourses([]));
-    newestCommunities(8).then(setRooms).catch(() => setRooms([]));
-    getFeed("top", null, { limit: 12 }).then((r) => setPosts(r.items.filter((p) => !p.deleted && (p.content?.length ?? 0) > 40).slice(0, 5))).catch(() => setPosts([]));
+    newestCommunities(40).then(setRooms).catch(() => setRooms([]));
+    getFeed("top", null, { limit: 12 }).then((r) => setPosts(r.items.filter((p) => !p.deleted && (p.content?.length ?? 0) > 40))).catch(() => setPosts([]));
   }, []);
+
+  // The same lists for everyone, in an order that follows what this being likes.
+  const scores = useInterestScores();
+  const myRooms = useMemo(() => orderByInterest(rooms ?? [], (c) => `${c.name} ${c.description ?? ""}`, scores, 20).slice(0, 8), [rooms, scores]);
+  const myCourses = useMemo(() => orderByInterest(courses ?? [], (c) => `${c.title} ${c.teaser ?? ""}`, scores).slice(0, 3), [courses, scores]);
+  const myPosts = useMemo(() => orderByInterest(posts ?? [], (p) => p.content, scores, 6).slice(0, 5), [posts, scores]);
 
   const lead = h ? h.top.find((s) => s.topic === "disclosure") ?? h.top[0] : undefined;
   const news = (h?.top ?? []).filter((s) => s.id !== lead?.id).slice(0, 2);
@@ -49,11 +57,11 @@ export function ExploreForYou() {
   return (
     <div>
       {/* Communities */}
-      {rooms && rooms.length ? (
+      {myRooms.length ? (
         <section aria-labelledby="ex-rooms" className="ab-card !px-0">
           <div className="flex items-baseline justify-between px-4"><h2 id="ex-rooms" className={h2}>Communities for you</h2><Link href="/communities" className="text-[15px] font-semibold text-ab-ink hover:underline">See all</Link></div>
           <div className="ab-noscroll mt-3 flex gap-3 overflow-x-auto px-4">
-            {rooms.map((c) => (
+            {myRooms.map((c) => (
               <Link key={c.id} href={`/communities/${c.slug}`} className="group w-[200px] shrink-0 overflow-hidden rounded-2xl bg-ab-surf2">
                 <CommunityCover slug={c.slug} name={c.name} accent={c.accent} preset={null} coverUrl={c.cover_url} className="h-[130px]" />
                 <span className="block p-3">
@@ -75,10 +83,10 @@ export function ExploreForYou() {
       ) : null}
 
       {/* Posts */}
-      {posts && posts.length ? (
+      {myPosts.length ? (
         <section aria-labelledby="ex-posts">
           <h2 id="ex-posts" className={`${h2} px-4 pt-3 md:px-6`}>Popular posts</h2>
-          {posts.map((p) => <TransmissionCard key={p.id} post={p} />)}
+          {myPosts.map((p) => <TransmissionCard key={p.id} post={p} />)}
           <Link href="/explore?tab=latest" className="block px-4 py-3 text-[15px] md:px-6 text-ab-ink transition-colors hover:bg-ab-text/[0.03]">See the latest posts</Link>
         </section>
       ) : null}
@@ -104,11 +112,11 @@ export function ExploreForYou() {
       ) : null}
 
       {/* Learn together */}
-      {courses && courses.length ? (
+      {myCourses.length ? (
         <section aria-labelledby="ex-learn" className="ab-card !px-0 !pb-1">
           <h2 id="ex-learn" className={`${h2} px-4`}>Learn together</h2>
           <p className="px-4 pb-2 text-[13px] text-ab-muted">Free courses in short lessons, three questions each.</p>
-          {courses.map((c) => (
+          {myCourses.map((c) => (
             <Link key={c.id} href={`/channels/${c.id}`} className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ab-accent/15 text-ab-ink"><GraduationCap className="h-5 w-5" strokeWidth={1.75} /></span>
               <span className="min-w-0 flex-1">

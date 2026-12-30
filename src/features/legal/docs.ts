@@ -97,6 +97,7 @@ const privacy: LegalDoc = {
         ["Profile", "Handle, display name, species/lineage, aura colour, bio, mission, links, location you choose to add, avatar and banner images", "You"],
         ["Content", "Transmissions, replies, quotes, polls and votes, photos and videos, link previews of URLs you attach", "You"],
         ["Activity", "Reactions (resonate, activate, repost, bookmark, dissonance), follows and follow requests, community memberships, view counts on transmissions, days on which you were active", "Your use of the service"],
+        ["Interests", "Subjects you asked to see more or less of, and a daily total per subject from posts and articles you read (not a list of what you read). You can see, change, reset or turn this off in Settings, under Your interests", "You; your use of the service"],
         ["Direct messages and groups", "End-to-end encrypted message content (we store ciphertext only), your public encryption keys, conversation and group membership, group names, send times, read status, encrypted attachments", "You and the people you message"],
         ["Chat channels", "Posts and pictures in public channels (not end-to-end encrypted), the channels you follow", "Channel owners and you"],
         ["Chat notifications (only if you turn them on)", "An address given by your browser's push service, used to wake your device. The notification carries no name and no text", "Your browser"],
@@ -110,7 +111,7 @@ const privacy: LegalDoc = {
       { ul: [
         "To provide Alienbook — your account, profile, feeds, search, notifications, communities and messaging (performance of our contract with you).",
         "To keep the network safe — enforcing our rules, rate-limiting spam, investigating reports, preventing fraud and securing accounts (legitimate interests; legal obligations where they apply).",
-        "To rank feeds and suggestions — ranking uses engagement on transmissions, whom you follow and whether the author has a paid membership; we do not build advertising profiles (legitimate interests). Your privacy settings control whether you appear in search and suggestions.",
+        "To rank feeds and suggestions — ranking uses engagement on transmissions, whom you follow, the subjects you like, read or mark as not interesting, and whether the author has a paid membership; your interests are never used for advertising (legitimate interests). Your privacy settings control whether you appear in search and suggestions.",
         "To communicate with you — security alerts, confirmations and, where you allow it, notifications (contract; consent where required).",
         "To comply with law — responding to valid legal requests and keeping records we are required to keep (legal obligation).",
       ] },
