@@ -65,7 +65,7 @@ function Replies({ parent, depth, sort, authorId, hidden = false, onHidden }: { 
   );
   if (items === null) return failed ? retry : <div className="flex justify-center py-6"><Spinner size={5} label="Loading replies" /></div>;
   return (
-    <div className={depth > 0 ? "border-l-2 border-ab-line ml-9" : undefined}>
+    <div className={depth > 0 ? "ml-10" : undefined}>
       {items.map((r) => <ReplyNode key={r.id} post={r} depth={depth} sort={sort} authorId={authorId} hidden={hidden} onHidden={moved} />)}
       {failed ? retry : next ? <button disabled={busy} onClick={() => load(next)} className="w-full px-4 py-3 text-left text-[15px] font-semibold text-ab-ink hover:bg-ab-text/[0.03]">{busy ? "Loading…" : "Show more replies"}</button> : null}
     </div>
@@ -79,12 +79,12 @@ function ReplyNode({ post, depth, sort, authorId, hidden, onHidden }: { post: Po
       <TransmissionCard post={post} compactCard threadAuthorId={authorId} hiddenReply={hidden} onHiddenChange={onHidden} />
       {post.counts.replies > 0 && depth < 4 ? (
         <>
-          <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full border-b border-ab-line px-4 py-2 pl-[68px] text-left text-[14px] font-semibold text-ab-ink hover:bg-ab-text/[0.03]">
+          <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full px-4 pb-2 pl-[72px] text-left text-[14px] font-semibold text-ab-ink hover:bg-ab-text/[0.03]">
             {open ? "Hide" : "Show"} {post.counts.replies === 1 ? "1 reply" : `${post.counts.replies} replies`}
           </button>
           {open ? <Replies parent={post} depth={depth + 1} sort={sort} authorId={authorId} /> : null}
         </>
-      ) : post.counts.replies > 0 ? <Link href={`/post/${post.id}`} className="block border-b border-ab-line px-4 py-2 pl-[68px] text-[14px] font-semibold text-ab-ink">Continue this thread →</Link> : null}
+      ) : post.counts.replies > 0 ? <Link href={`/post/${post.id}`} className="block px-4 pb-2 pl-[72px] text-[14px] font-semibold text-ab-ink">Continue this thread →</Link> : null}
     </div>
   );
 }
@@ -124,7 +124,7 @@ export function PostDetail({ id }: { id: string }) {
   const openWho = async (type: ReactionType) => { setWho({ type, list: null }); setWho({ type, list: await getReactors(id, type).catch(() => []) }); };
 
   return (
-    <main className="min-h-screen border-ab-line md:border-x">
+    <main className="ab-page min-h-screen border-ab-line md:border-x">
       <BackHeader title="Post" />
       {state === "loading" ? <CenterSpinner /> : null}
       {state === "missing" ? <EmptyState title="This post is unavailable" body="It may have been deleted, or its author limits who can see it." action="Back to feed" href="/feed" /> : null}
@@ -134,7 +134,7 @@ export function PostDetail({ id }: { id: string }) {
           {ancestors.map((a) => <TransmissionCard key={a.id} post={a} showThreadLine />)}
           <TransmissionCard post={post} showThreadLine={!!ctx?.thread.length} threadAuthorId={ctx?.root_author_id} />
           <CosmicNotes postId={post.id} authorId={post.author?.id} />
-          <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-ab-line px-4 py-3 text-[15px]">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-2 text-[14px] md:px-7">
             <time className="w-full text-ab-muted" dateTime={post.created_at}>{fullDate(post.created_at)}{post.edited_at ? <> · <button onClick={() => setHistory(true)} className="text-ab-ink hover:underline">Edited {fullDate(post.edited_at)}</button></> : null}</time>
             <span><b className="text-ab-text">{(post.counts.views ?? 0).toLocaleString()}</b> <span className="text-ab-muted">Views</span></span>
             {([["transmit", "Reposts"], ["resonate", "Likes"], ["codex", "Saves"]] as [ReactionType, string][]).map(([k, label]) => (
@@ -146,10 +146,10 @@ export function PostDetail({ id }: { id: string }) {
           </div>
           {ctx?.thread.map((t, i) => <TransmissionCard key={t.id} post={t} showThreadLine={i < ctx.thread.length - 1} />)}
           {post.deleted ? null : user && ctx && !ctx.can_reply ? (
-            <p className="border-b border-ab-line px-4 py-4 text-[15px] text-ab-muted">{replyLimit(post.reply_scope, post.author?.handle) ?? "You can't reply to this conversation"}.</p>
+            <p className="px-4 py-4 text-[15px] text-ab-muted md:px-7">{replyLimit(post.reply_scope, post.author?.handle) ?? "You can't reply to this conversation"}.</p>
           ) : <Composer variant="reply" replyTo={post} />}
           {post.counts.replies > 1 ? (
-            <div role="group" aria-label="Sort replies" className="flex items-center gap-1 border-b border-ab-line px-4 py-2">
+            <div role="group" aria-label="Sort replies" className="flex items-center gap-1 px-4 pt-2 md:px-6">
               {([["top", "Top"], ["new", "Newest"], ["old", "Oldest"]] as [ReplySort, string][]).map(([k, label]) => (
                 <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={`h-8 rounded-full px-3 text-[14px] font-bold ${sort === k ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:bg-ab-text/[0.06] hover:text-ab-text"}`}>{label}</button>
               ))}
@@ -158,7 +158,7 @@ export function PostDetail({ id }: { id: string }) {
           <Replies key={`${sort}:${replyVersion}`} parent={post} depth={0} sort={sort} authorId={ctx?.root_author_id ?? null} onHidden={onHidden} />
           {ctx && ctx.hidden_replies > 0 ? (
             <>
-              <button onClick={() => setShowHidden((v) => !v)} aria-expanded={showHidden} className="w-full border-b border-ab-line px-4 py-3 text-left text-[14px] font-semibold text-ab-muted hover:bg-ab-text/[0.03]">{showHidden ? "Close hidden replies" : `Show ${pluralize(ctx.hidden_replies, "hidden reply", "hidden replies")}`}</button>
+              <button onClick={() => setShowHidden((v) => !v)} aria-expanded={showHidden} className="w-full px-4 py-3 text-left text-[14px] font-semibold text-ab-muted md:px-7 hover:bg-ab-text/[0.03]">{showHidden ? "Close hidden replies" : `Show ${pluralize(ctx.hidden_replies, "hidden reply", "hidden replies")}`}</button>
               {showHidden ? <Replies parent={post} depth={0} sort="old" authorId={ctx.root_author_id} hidden onHidden={onHidden} /> : null}
             </>
           ) : null}

@@ -9,7 +9,8 @@ import { toast } from "@/components/ui/toast";
 import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
 import { addRule, createCommunity, isSlugTaken, postWelcome } from "./api";
-import { ACCENTS, COVER_PRESETS, CosmicArt, coverBackground, initialOf } from "./art";
+import { ACCENTS, COVER_PRESETS, CommunityBadge, CommunityCover, coverBackground } from "./art";
+import { roomPicFor } from "./rooms";
 import type { CoverPreset, Visibility } from "./types";
 
 // Categories, name ideas, rule presets and copy from the design's Community studio (script L5076-5081).
@@ -137,7 +138,8 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
     else void copy();
   };
 
-  const prev = { name: f.name.trim() || "Your community", desc: f.desc.trim() || "Say what it is about.", style: { background: coverBackground(f.cover, f.color) } };
+  const prev = { name: f.name.trim() || "Your community", desc: f.desc.trim() || "Say what it is about." };
+  const room = roomPicFor({ slug: f.slug, name: f.name, topic: f.topic });
   const toggle = (on: boolean) => (
     <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-ab-accent" : "bg-ab-line2"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></span>
   );
@@ -199,16 +201,15 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
             <>
               <h3 className="text-[26px] font-extrabold leading-8 text-ab-text">Make it look official</h3>
               <p className="mt-1 text-[14px] text-ab-muted">Pick a cover and a color. This is what people see first.</p>
-              <div className="relative mt-4 overflow-hidden rounded-2xl border border-ab-line" style={prev.style}>
-                {coverPreview ? <img src={coverPreview} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <CosmicArt seed={f.slug || "preview"} color={f.color} preset={f.cover} className="absolute inset-0 h-full w-full opacity-90 mix-blend-screen" />}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                <div className="relative flex items-end gap-3 p-5 pt-14">
-                  {avatarPreview ? <img src={avatarPreview} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover" /> :
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-[26px] font-extrabold" style={{ background: f.color, color: "#0a0a0a" }}>{initialOf(f.name || "Y")}</span>}
-                  <div className="min-w-0"><p className="truncate text-[22px] font-extrabold leading-6 text-white">{prev.name}</p><p className="line-clamp-1 text-[13px] text-white/75">{prev.desc}</p></div>
+              <div className="mt-4 overflow-hidden rounded-2xl border border-ab-line bg-ab-surf">
+                <CommunityCover slug={f.slug || "preview"} name={f.name} topic={f.topic} accent={f.color} preset={f.cover} coverUrl={coverPreview} className="h-36" />
+                <div className="flex items-center gap-3 p-4">
+                  <CommunityBadge name={f.name || "Y"} slug={f.slug} topic={f.topic} accent={f.color} avatarUrl={avatarPreview} size={56} />
+                  <div className="min-w-0"><p className="truncate text-[20px] font-extrabold leading-6 text-ab-text">{prev.name}</p><p className="line-clamp-1 text-[14px] text-ab-muted">{prev.desc}</p></div>
                 </div>
               </div>
               <p className="mb-2 mt-5 text-[13px] font-semibold text-ab-text">Cover</p>
+              {room ? <p className="text-[14px] leading-5 text-ab-muted">We picked this picture from your community&apos;s name. Upload your own photo to replace it.</p> : (
               <div className="grid grid-cols-3 gap-2">
                 {COVER_PRESETS.map((c) => (
                   <button key={c.key} type="button" aria-pressed={!f.coverFile && f.cover === c.key} onClick={() => set({ cover: c.key, coverFile: null })}
@@ -216,6 +217,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
                     className={`h-16 rounded-xl border-2 p-1.5 text-left text-[11px] font-bold text-white ${!f.coverFile && f.cover === c.key ? "border-ab-accent" : "border-transparent"}`}>{c.label}</button>
                 ))}
               </div>
+              )}
               <div className="mt-2 flex flex-wrap gap-2">
                 <label className={`flex h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-[13px] font-bold ${f.coverFile ? "border-ab-accent text-ab-ink" : "border-ab-line2 text-ab-text hover:bg-ab-text/[0.06]"}`}>
                   <ImagePlus className="h-4 w-4" />{f.coverFile ? "Cover photo selected" : "Upload a cover photo"}
@@ -270,9 +272,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
               <h3 className="text-[26px] font-extrabold leading-8 text-ab-text">Ready to launch</h3>
               <p className="mt-1 text-[14px] text-ab-muted">Here is how it will look in Communities.</p>
               <div className="mt-4 overflow-hidden rounded-2xl border border-ab-line bg-ab-surf">
-                <div className="relative h-24 overflow-hidden" style={prev.style}>
-                  {coverPreview ? <img src={coverPreview} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <CosmicArt seed={f.slug || "preview"} color={f.color} preset={f.cover} className="absolute inset-0 h-full w-full opacity-90 mix-blend-screen" />}
-                </div>
+                <CommunityCover slug={f.slug || "preview"} name={f.name} topic={f.topic} accent={f.color} preset={f.cover} coverUrl={coverPreview} className="h-32" />
                 <div className="p-4">
                   <p className="flex items-center gap-2 text-[18px] font-extrabold text-ab-text"><span className="h-2.5 w-2.5 rounded-full" style={{ background: f.color }} />{prev.name}</p>
                   <p className="mt-1 text-[14px] leading-5 text-ab-muted">{prev.desc}</p>

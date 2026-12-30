@@ -15,14 +15,14 @@ export function TopicsRow() {
   }, []);
   if (!topics?.length) return null;
   return (
-    <div className="border-b border-ab-line py-3">
+    <div className="ab-card !px-0">
       <div className="flex items-baseline justify-between px-4">
-        <h2 className="text-[15px] font-bold text-ab-text">Topics for you</h2>
-        <span className="text-[12px] text-ab-muted">Tap a topic to tune in</span>
+        <h2 className="text-[20px] font-extrabold tracking-[-0.01em] text-ab-text">Topics for you</h2>
+        
       </div>
-      <div className="ab-noscroll ab-fade-x mt-2 flex gap-2 overflow-x-auto px-4">
+      <div className="ab-noscroll ab-fade-x mt-3 flex gap-2 overflow-x-auto px-4">
         {topics.map((t) => (
-          <Link key={t.label} href={t.href} className="shrink-0 rounded-full border border-ab-line2 px-3.5 py-1.5 text-[14px] font-bold text-ab-text transition-colors hover:border-ab-accent">+ {t.label}</Link>
+          <Link key={t.label} href={t.href} className="flex h-10 shrink-0 items-center rounded-full bg-ab-surf2 px-4 text-[15px] font-semibold text-ab-text transition-colors hover:bg-ab-line">{t.label}</Link>
         ))}
       </div>
     </div>

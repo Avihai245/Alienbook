@@ -127,7 +127,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const remaining = MAX - text.length;
   const pollValid = !poll || (poll.filter((o) => o.trim()).length >= 2 && poll.every((o) => o.trim().length <= 80));
   const canPost = !!user && !busy && remaining >= 0 && pollValid && extras.every((x) => x.text.trim() && x.text.length <= MAX) && (text.trim().length > 0 || media.length > 0 || !!quote);
-  const placeholder = replyTo ? "Post your reply" : user ? (variant === "inline" ? "Share something you learned today" : "What's happening?") : "Share something with the community…";
+  const placeholder = replyTo ? "Post your reply" : user ? "What's on your mind?" : "Share something with the community…";
   const linkUrl = useMemo(() => firstUrl(text), [text]);
 
   const addFiles = (files: FileList | null) => {
@@ -224,7 +224,8 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   // (only the audience pill waits for focus). Replies keep their compact collapsed state.
   // In the dialog a floating menu would be cut off by its edge, so the menu takes its own space there.
   const menuPos = variant === "modal" ? "relative" : "absolute left-0 top-full";
-  const showTools = expanded || variant === "inline";
+  const showTools = expanded;
+  const calm = variant === "inline" && !expanded;      // the first thing on Home: one question and three plain choices
   // Editor (/create) and Beam (/beams/create) start a new post elsewhere, so they are offered only
   // for a plain new post.
   const studioLinks = !replyTo && !quote && !communityId;
@@ -233,12 +234,12 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const counterCls = remaining < 0 ? "text-[13px] font-bold text-ab-danger" : remaining < 100 ? "text-[13px] font-semibold text-ab-danger" : "text-[13px] text-ab-muted";
 
   return (
-    <div className={variant === "inline" ? "hidden border-b border-ab-line px-4 pb-2 pt-3 md:block" : variant === "reply" ? "border-b border-ab-line px-4 pb-2 pt-3" : "px-4 pb-3"}>
+    <div className={variant === "inline" ? "ab-card !pb-2" : variant === "reply" ? "border-b border-ab-line px-4 pb-2 pt-3" : "px-4 pb-3"}>
       {replyTo && variant !== "reply" ? (
         <p className="mb-2 pl-[52px] text-[15px] text-ab-muted">Replying to <Link href={`/profile/${replyTo.author?.handle}`} className="text-ab-ink">@{replyTo.author?.handle}</Link></p>
       ) : null}
       <div className="flex gap-3">
-        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></div>
+        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></div>
         <div className="min-w-0 flex-1">
           <label className="sr-only" htmlFor={`composer-${variant}`}>{placeholder}</label>
           <textarea dir="auto" id={`composer-${variant}`} ref={taRef} autoFocus={autoFocus} value={text} onFocus={() => setFocused(true)}
@@ -247,8 +248,8 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
             onBlur={() => setTimeout(mention.close, 150)}
             onKeyDown={(e) => { if (mention.onKeyDown(e)) return; if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submit(); }}
             {...mention.aria}
-            placeholder={placeholder} rows={variant === "modal" ? 4 : expanded ? 3 : 1} maxLength={MAX + 200}
-            className="w-full resize-none bg-transparent py-2 text-[20px] leading-7 text-ab-text placeholder:text-ab-muted focus:outline-none" />
+            placeholder={calm && profile?.display_name ? `What's on your mind, ${profile.display_name.split(" ")[0]}?` : placeholder} rows={variant === "modal" ? 4 : expanded ? 3 : 1} maxLength={MAX + 200}
+            className={`w-full resize-none text-ab-text placeholder:text-ab-muted focus:outline-none ${calm ? "block h-11 cursor-pointer overflow-hidden whitespace-nowrap rounded-full bg-ab-surf2 px-5 py-2.5 text-[17px] leading-6 transition-colors hover:bg-ab-line" : "bg-transparent py-2 text-[20px] leading-7"}`} />
           {mention.list}
           {restored && (text || extras.length > 0) ? (
             <p className="flex items-center gap-2 text-[13px] text-ab-muted">Draft restored.
@@ -454,6 +455,13 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
           ) : null}
         </div>
       </div>
+      {calm ? (
+        <div className="mt-3 flex border-t border-ab-line pt-1.5">
+          {([[ImageIcon, "Photo", "#19c37d", "Add a photo or video", { pickMedia: true }], [ListTodo, "Poll", "#ff8a3d", "Ask with a poll", { poll: true }], [Timer, "Burst", "#ff4a97", "Share for 24 hours", { burst: true, pickMedia: true }]] as const).map(([I, label, color, title, opts]) => (
+            <button key={label} onClick={() => compose.open(opts)} aria-label={title} title={title} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold text-ab-text2 transition-colors hover:bg-ab-text/[0.06]"><I aria-hidden className="h-[22px] w-[22px]" style={{ color }} strokeWidth={2.1} />{label}</button>
+          ))}
+        </div>
+      ) : null}
       {media.some((m) => m.kind === "video") || media.length > 0 ? null : linkUrl && expanded ? (
         <p className="mt-1 pl-[52px] text-[13px] text-ab-muted">A preview of {isVideoUrl(linkUrl) ? "this video" : new URL(linkUrl).hostname} will be attached.</p>
       ) : null}

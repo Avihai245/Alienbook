@@ -86,7 +86,7 @@ export const MessageBubble = memo(function MessageBubble({
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
   }, [menu]);
 
-  const cls = `relative max-w-[78%] rounded-2xl px-3.5 py-2 text-[15px] leading-[21px] ${big ? "bg-transparent !px-0 text-ab-text" : ""} ${
+  const cls = `relative max-w-[78%] rounded-[20px] px-4 py-2.5 text-[16px] leading-[22px] ${big ? "bg-transparent !px-0 text-ab-text" : ""} ${
     m.locked ? "border border-ab-line italic text-ab-muted" : big ? "" : m.mine ? "rounded-br-md bg-ab-accent text-ab-onaccent" : "rounded-bl-md bg-ab-surf2 text-ab-text"
   } ${m.status === "sending" ? "opacity-70" : ""}`;
   const linkCls = m.mine && !big ? "underline decoration-current/50 underline-offset-2" : "text-ab-ink hover:underline";
