@@ -85,13 +85,13 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   await a.page.getByRole("region", { name: "Bursts" }).getByRole("button", { name: "Share a burst" }).click();
   await (await chooser).setFiles(media("story.png"));
   const dialog = a.page.getByRole("dialog", { name: "New post" });
-  await expect(dialog.getByRole("button", { name: /Burst/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: "Story", exact: true })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Add description to photo 1" }).click();
   await dialog.getByLabel(/Description of photo 1/).fill("A colourful test pattern");
   await dialog.getByLabel("What's on your mind?").fill(text);
   await shot(a.page, "01-compose-burst-1440");
   await dialog.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(a.page.getByText("Burst shared for 24 hours")).toBeVisible({ timeout: 60_000 });
+  await expect(a.page.getByText("Story shared for 24 hours")).toBeVisible({ timeout: 60_000 });
   const sid = sql(`select id from transmissions where content = ${lit(text)}`);
   expect(sql(`select is_burst::text || '|' || (expires_at between now() + interval '23 hours' and now() + interval '25 hours')::text || '|' || media_alt[1] || '|' || post_type from transmissions where id = ${lit(sid)}`))
     .toBe("true|true|A colourful test pattern|image");
@@ -234,13 +234,13 @@ test("story viewer: text + video bursts, keyboard navigation, reduced motion, de
   await a.page.goto("/feed");
   const box = a.page.getByLabel("What's on your mind?");
   await box.click(); await box.fill(`CS text burst ${stamp}`);
-  await a.page.getByRole("button", { name: /^Burst$/ }).click();
+  await a.page.getByRole("button", { name: "Story", exact: true }).click();
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
   await expect.poll(() => count(`select count(*) from transmissions where content = ${lit(`CS text burst ${stamp}`)} and is_burst`), { timeout: 60_000 }).toBe(1);
   await expect(box).toHaveValue("");
   await box.click(); await box.fill(`CS video burst ${stamp}`);
   await a.page.locator('input[type="file"]').first().setInputFiles(media("clip.webm"));
-  await a.page.getByRole("button", { name: /^Burst$/ }).click();
+  await a.page.getByRole("button", { name: "Story", exact: true }).click();
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
   await expect.poll(() => count(`select count(*) from transmissions where content = ${lit(`CS video burst ${stamp}`)} and is_burst`), { timeout: 60_000 }).toBe(1);
   const vid = sql(`select id from transmissions where content = ${lit(`CS video burst ${stamp}`)}`);
@@ -330,7 +330,7 @@ test("post with photo + alt text, @mention autocomplete, hashtag; edit shows “
   await a.page.locator('input[type="file"]').first().setInputFiles(media("photo.jpg"));
   await a.page.getByRole("button", { name: "Add description to photo 1" }).click();
   await a.page.getByLabel(/Description of photo 1/).fill("A fractal coastline in blue and gold");
-  await a.page.getByRole("button", { name: "Done" }).click();
+  await a.page.getByRole("button", { name: "Done", exact: true }).click();
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
   await expect(a.page.getByText("Your post was sent")).toBeVisible({ timeout: 60_000 });
   const pid = sql(`select id from transmissions where content like ${lit(`CS photo ${stamp}%`)}`);
@@ -642,13 +642,13 @@ test("save/unsave → Bookmarks; repost and quote; share menu; report a post and
   expect(notif(A, B, "repost")).toBe(1);
   expect(notif(A, B, "quote")).toBe(1);
   await c.getByRole("button", { name: "Share", exact: true }).click();
-  await b.page.getByRole("menuitem", { name: "Copy link" }).click();
+  await b.page.getByRole("dialog", { name: "Share" }).getByRole("button", { name: "Copy link" }).click();
   expect(await b.page.evaluate(() => navigator.clipboard.readText())).toContain(`/post/${pid}`);
   // native share sheet: offered only when the browser supports it, and called with the post link
   await b.page.addInitScript(() => { (window as unknown as { __shared: unknown[] }).__shared = []; Object.defineProperty(navigator, "share", { configurable: true, value: async (d: unknown) => { (window as unknown as { __shared: unknown[] }).__shared.push(d); } }); });
   await b.page.reload();
   await card(b.page, `CS save me ${stamp}`).getByRole("button", { name: "Share", exact: true }).click();
-  await b.page.getByRole("menuitem", { name: "Share via…" }).click();
+  await b.page.getByRole("dialog", { name: "Share" }).getByRole("button", { name: "More apps" }).click();
   expect(JSON.stringify(await b.page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared))).toContain(`/post/${pid}`);
 
   // report the post and the comment → staff queue rows; the reporter's view hides them

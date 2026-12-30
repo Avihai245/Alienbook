@@ -2,10 +2,10 @@
 import { TranslateLink } from "./Translate";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
   ChevronRight, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, Bookmark, Link as LinkIcon,
-  Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
+  User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
@@ -26,9 +26,10 @@ import { SPECIES, type SpeciesKey } from "@/features/species/species";
 import { ReportDialog } from "@/features/safety/ReportDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EditPostDialog } from "./EditPostDialog";
-import { ShareToFriendDialog } from "./ShareToFriendDialog";
+import { ShareSheet } from "@/features/share/ShareSheet";
+import { answerOf, answersHref } from "@/features/prompts/questions";
 import { siteUrl, timeUntil } from "@/lib/site";
-import { canNativeShare, copyLink, nativeShare } from "./share";
+import { copyLink } from "./share";
 import { markStorySeen } from "@/features/stories/api";
 import { StoryViewersSheet } from "@/features/stories/StoryViewersSheet";
 import { NameMark } from "@/components/ui/VerifiedBadge";
@@ -61,7 +62,7 @@ const RANK_REASONS: Partial<Record<NonNullable<Post["rank_reason"]>, string>> = 
 // `underline!`: globals.css resets `a { text-decoration: none }` outside the Tailwind layers.
 const textLink = "font-medium text-ab-ink underline! decoration-ab-ink/60 decoration-1 underline-offset-2 hover:decoration-2";
 
-type Menu = null | "more" | "repost" | "share";
+type Menu = null | "more" | "repost";
 
 export const TransmissionCard = memo(function TransmissionCard({ post: initial, showThreadLine, compactCard, onRemoved, threadAuthorId, hiddenReply, onHiddenChange }: {
   post: Post; showThreadLine?: boolean; compactCard?: boolean; onRemoved?: (id: string) => void;
@@ -79,14 +80,12 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const [pop, setPop] = useState<false | "hover" | "sticky">(false);
   const [altOpen, setAltOpen] = useState<number | null>(null);
   const [viewersOpen, setViewersOpen] = useState(false);
-  const [shareSheet, setShareSheet] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
   const heartRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState<boolean | null>(null);
   const [dialog, setDialog] = useState<null | "report" | "block" | "delete" | "edit" | "share" | "scope" | "list">(null);
-  useEffect(() => { setShareSheet(canNativeShare()); }, []);
   const [hidden, setHidden] = useState(false);
   const [muted, setMuted] = useState(false);
   const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -116,6 +115,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const a = post.author;
   // A Guide sharing one of our articles: its summary stays text, the article becomes a briefing, the question a prompt.
   const dispatch = dispatchOf(post);
+  const answer = post.parent_id ? null : answerOf(post.content);
   const mine = !!user && post.author_id === user.id;
   const url = `${siteUrl()}/post/${post.id}`;
   const tags = segments(post.content).filter((s) => s.kind === "hashtag").map((s) => (s as { tag: string }).tag);
@@ -133,9 +133,20 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   // A reply is a bubble under a post; everything else is a full card.
   const isReply = !!post.parent_id;
   const lineage = !a?.is_demo && a?.species ? SPECIES[a.species as SpeciesKey] : undefined;
-  const big = !isReply && !post.media_urls?.length && !post.link_url && !post.quote && !post.poll && !dispatch && !!post.content && post.content.length <= 110 && !post.content.includes("\n\n");
+  const big = !isReply && !post.media_urls?.length && !post.link_url && !post.quote && !post.poll && !dispatch && !!post.content && (answer?.text ?? post.content).length <= 110 && !(answer?.text ?? post.content).includes("\n\n");
   const act = isReply ? "flex h-8 items-center gap-1 rounded-lg px-2 text-[13.5px] font-bold transition-colors hover:text-ab-text hover:underline" : "flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold transition-colors hover:bg-ab-text/[0.06] hover:text-ab-text max-sm:gap-1 max-sm:text-[13px] [&>svg]:shrink-0";
   const [zoom, setZoom] = useState<number | null>(null);
+  // On a touch screen two quick taps on a photo like the post; one tap opens it, a moment later.
+  const [heart, setHeart] = useState<{ i: number; n: number } | null>(null);
+  const tap = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapPhoto = (i: number, touch: boolean) => {
+    if (!touch) { setZoom(i); return; }
+    if (!tap.current) { tap.current = setTimeout(() => { tap.current = null; setZoom(i); }, 260); return; }
+    clearTimeout(tap.current); tap.current = null;
+    if (!user) { setZoom(i); return; }
+    setHeart({ i, n: Date.now() }); setTimeout(() => setHeart(null), 820);
+    if (!resonated) void react("resonate", "resonate", true);
+  };
 
   const requireAuth = () => { if (!user) { router.push("/auth?next=" + encodeURIComponent(location.pathname)); return false; } return true; };
 
@@ -210,7 +221,6 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
 
   const close = (fn: () => unknown) => () => { setMenu(null); void fn(); };
   const copy = async () => { await copyLink(url); };
-  const shareVia = async () => { if (!(await nativeShare({ url, title: a ? `${a.display_name} on Alienbook` : "Alienbook", text: post.content.slice(0, 120) || undefined }))) await copyLink(url); };
   const openPost = () => router.push(`/post/${post.id}`);
 
   const menuItems: { icon: typeof User; label: string; cls: string; click: () => void; divider?: boolean }[] = mine ? [
@@ -222,7 +232,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
     }) }] : []),
     ...(post.is_burst && !post.parent_id ? [
       { icon: Eye, label: "See who viewed", cls: item, click: close(() => setViewersOpen(true)) },
-      { icon: Archive, label: "Burst archive", cls: item, click: close(() => router.push("/stories/archive")) },
+      { icon: Archive, label: "Story archive", cls: item, click: close(() => router.push("/stories/archive")) },
     ] : []),
     ...(!post.parent_id && !post.deleted && post.reply_scope ? [{ icon: MessageCircle, label: "Change who can reply", cls: item, click: close(() => setDialog("scope")) }] : []),
     ...(!post.deleted ? [{ icon: BarChart3, label: "View insights", cls: item, click: close(() => router.push(`/insights/post/${post.id}`)) }] : []),
@@ -258,7 +268,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
 
   // Context badges: a Burst, or a post that is really trending (engagement counts come only from real reactions).
   // The default frequency tag no longer shows a badge on every card.
-  const badge = post.is_burst ? { label: "Burst", icon: Timer, cls: "text-ab-ink" }
+  const badge = post.is_burst ? { label: "Story", icon: Timer, cls: "text-ab-ink" }
     : post.counts.resonate > 500 && Date.now() - new Date(post.created_at).getTime() < 3 * 86400_000 ? { label: "Trending", icon: TrendingUp, cls: "text-ab-ink" }
     : null;
   const visLabel = post.visibility === "followers" ? "Followers" : null;
@@ -293,14 +303,14 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[14px] leading-[19px] text-ab-muted">
                 {[
-                  a ? <span key="h" className="max-w-[180px] truncate">@{a.handle}</span> : null,
+                  a ? <span key="h" className={`max-w-[180px] truncate ${lineage && !isReply && !compactCard ? "max-sm:hidden" : ""}`}>@{a.handle}</span> : null,
                   lineage && !isReply && !compactCard ? <span key="l" className="flex items-center gap-1"><span aria-hidden className="h-2 w-2 rounded-full" style={{ background: lineage.badgeColor }} />{lineage.name}</span> : null,
                   <Link key="t" href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 hover:underline"><Ago iso={post.created_at} title /></Link>,
                   post.edited_at ? <span key="e">Edited</span> : null,
                   !compactCard && visLabel ? <span key="v" className="flex items-center gap-1"><Lock className="h-3.5 w-3.5" strokeWidth={2} />{visLabel}</span> : null,
                   !compactCard && badge ? <span key="b" className={`flex items-center gap-1 font-semibold ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span> : null,
                   !compactCard && why && !post.reposted_by ? <span key="w" className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span> : null,
-                ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`s${i}`} aria-hidden>·</span>, el] : [el]))}
+                ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`s${i}`} aria-hidden className={i === 1 && lineage && !isReply && !compactCard ? "max-sm:hidden" : ""}>·</span>, el] : [el]))}
               </div>
               {a?.is_demo && !compactCard ? <GuideLine being={a} /> : null}
             </div>
@@ -338,10 +348,11 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
             <p className="mt-2 text-[15px] leading-5 text-ab-muted">This post was deleted by its author.</p>
           ) : (
             <>
+              {answer ? <Link href={answersHref(answer.question)} className="mt-3 flex items-center gap-2 rounded-2xl bg-ab-surf2 px-4 py-2.5 text-[15px] font-bold leading-5 text-ab-text transition-colors hover:bg-ab-line"><span className="min-w-0 flex-1">{answer.question.q}</span><ChevronRight aria-label="See all answers" className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2.4} /></Link> : null}
               <TeachingFrame post={post}>
-              {post.content ? (
+              {(answer ? answer.text : post.content) ? (
                 <p dir="auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className={`cursor-pointer whitespace-pre-wrap break-words text-ab-text ${isReply ? "mt-0.5 text-[15.5px] leading-[21px]" : big ? "mt-3 text-[23px] font-semibold leading-[31px] tracking-[-0.01em] [text-wrap:pretty]" : "mt-3 text-[16.5px] leading-[24px]"} ${clamped ? "line-clamp-[10]" : ""}`}>
-                  {segments(dispatch?.body ?? post.content).map((s, i) =>
+                  {segments(answer ? answer.text : dispatch?.body ?? post.content).map((s, i) =>
                     s.kind === "text" ? <span key={i}>{s.text}</span>
                     : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className={textLink}>{s.text}</Link>
                     : s.kind === "mention" ? <Link key={i} href={`/profile/${s.handle}`} className={textLink}>{s.text}</Link>
@@ -357,11 +368,12 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 <div className={`${isReply ? "mt-2 overflow-hidden rounded-xl" : "ab-bleed mt-3"} ${images.length > 1 ? "grid grid-cols-2 gap-[3px]" : ""}`}>
                   {images.slice(0, 4).map((src, i) => (
                     <div key={src} className={`relative overflow-hidden bg-ab-surf2 ${images.length === 3 && i === 0 ? "col-span-2" : ""}`}>
-                      <button type="button" onClick={() => setZoom(i)} aria-label={`Open photo ${i + 1}${images.length > 1 ? ` of ${images.length}` : ""}`} className="block w-full">
+                      <button type="button" onClick={(e) => tapPhoto(i, (e.nativeEvent as globalThis.PointerEvent).pointerType === "touch")} style={{ touchAction: "manipulation" }} aria-label={`Open photo ${i + 1}${images.length > 1 ? ` of ${images.length}` : ""}`} className="block w-full">
                         <img src={src} alt={altOf(src) || (images.length > 1 ? `Photo ${i + 1} of ${images.length}, no description` : a ? `Photo by ${a.display_name}, no description` : "Photo, no description")} loading="lazy" decoding="async"
                           className={`w-full object-cover transition-transform duration-500 hover:scale-[1.015] ${images.length === 1 ? "max-h-[640px] min-h-[200px]" : images.length === 3 && i === 0 ? "aspect-[2/1]" : "aspect-square"}`} />
                         {i === 3 && images.length > 4 ? <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-[30px] font-extrabold text-white">+{images.length - 4}</span> : null}
                       </button>
+                      {heart?.i === i ? <Heart key={heart.n} aria-hidden className="ab-heart" fill="currentColor" strokeWidth={0} /> : null}
                       {altOf(src) ? <AltBadge open={altOpen === i} onToggle={() => setAltOpen(altOpen === i ? null : i)} n={i + 1} /> : null}
                     </div>
                   ))}
@@ -490,22 +502,9 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 ) : null}
               </div>
                 <div className={isReply ? "relative flex" : "relative flex min-w-0 flex-1 max-sm:flex-auto"}>
-                  <button onClick={(e) => { setDown(e.currentTarget.getBoundingClientRect().top < 460); setMenu(menu === "share" ? null : "share"); }} aria-label="Share" aria-haspopup="menu" className={act}>
+                  <button onClick={() => { setMenu(null); setDialog("share"); }} aria-label="Share" aria-haspopup="dialog" className={act}>
                     <Share2 className={isReply ? "h-[17px] w-[17px]" : "h-[20px] w-[20px]"} strokeWidth={1.9} /><span className={isReply ? "sr-only" : ""}>Share</span>
                   </button>
-                  {menu === "share" ? (
-                    <>
-                      <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-                      <div role="menu" className={`absolute ${down ? "top-full mt-1" : "bottom-full mb-1"} right-0 z-50 w-60 ab-menu-r overflow-hidden rounded-2xl border border-ab-line bg-ab-surf py-1 ${SHADOW}`}>
-                        <button role="menuitem" onClick={close(copy)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />Copy link</button>
-                        {shareSheet ? <button role="menuitem" onClick={close(shareVia)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Share2 className="h-[18px] w-[18px]" strokeWidth={1.75} />Share via…</button> : null}
-                        <button role="menuitem" onClick={close(() => { if (requireAuth()) setDialog("share"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Send className="h-[18px] w-[18px]" strokeWidth={1.75} />Send to a friend</button>
-                        <ShareOut href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}`} icon={Twitter} label="Share to X" onDone={() => setMenu(null)} />
-                        <ShareOut href={`https://wa.me/?text=${encodeURIComponent(url)}`} icon={MessageSquare} label="WhatsApp" onDone={() => setMenu(null)} />
-                        <ShareOut href={`https://t.me/share/url?url=${encodeURIComponent(url)}`} icon={Send} label="Telegram" onDone={() => setMenu(null)} />
-                      </div>
-                    </>
-                  ) : null}
                 </div>
                 <button onClick={async () => { if (await react("codex")) toast(saved ? "Removed from Bookmarks" : "Saved to Bookmarks"); }} aria-label={saved ? "Remove from Bookmarks" : "Save to Bookmarks"} aria-pressed={saved}
                   className={`flex shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-ab-text/[0.06] hover:text-ab-text ${isReply ? "h-8 w-8" : "h-11 w-11"} ${saved ? "text-ab-ink" : ""}`}>
@@ -532,19 +531,17 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       {dialog === "edit" ? <EditPostDialog post={post} onClose={() => setDialog(null)} onSaved={(content) => setPost((p) => ({ ...p, content, edited_at: new Date().toISOString() }))} /> : null}
       {dialog === "scope" ? <ReplyScopeDialog id={post.id} value={post.reply_scope ?? "everyone"} onClose={() => setDialog(null)} onSaved={(s) => { setPost((p) => ({ ...p, reply_scope: s })); emitPostPatched({ id: post.id, patch: { reply_scope: s } }); }} /> : null}
       {dialog === "list" && a ? <AddToListDialog member={a} onClose={() => setDialog(null)} /> : null}
-      {dialog === "share" ? <ShareToFriendDialog url={url} onClose={() => setDialog(null)} /> : null}
-      {zoom !== null ? <PhotoViewer images={images.map((src) => ({ src, alt: altOf(src) }))} start={zoom} onClose={() => setZoom(null)} /> : null}
+      {dialog === "share" ? (
+        <ShareSheet url={url} title={a ? `${a.display_name} on Alienbook` : "A post on Alienbook"} text={(answer?.text || post.content || "").replace(/\s+/g, " ").slice(0, 140)}
+          note={post.visibility === "followers" || a?.is_protected ? "Only people who are allowed to see this post can open the link." : undefined}
+          picture={a && post.visibility !== "followers" && !a.is_protected ? { name: a.display_name, handle: a.handle, avatar: a.avatar_url, text: answer ? answer.text : dispatch?.body ?? post.content ?? "", photo: images[0] ?? null, question: answer?.question.q ?? null } : null}
+          onClose={() => setDialog(null)} />
+      ) : null}
+      {zoom !== null ? <PhotoViewer images={images.map((src) => ({ src, alt: altOf(src) }))} start={zoom} liked={!!resonated} onLike={user && !resonated ? () => { void react("resonate", "resonate", true); } : undefined} onClose={() => setZoom(null)} /> : null}
       {viewersOpen ? <StoryViewersSheet tone="app" postId={post.id} onClose={() => setViewersOpen(false)} onCount={(n) => setPost((p) => ({ ...p, story: { seen: true, views: n } }))} /> : null}
     </article>
   );
 });
-
-function ShareOut({ href, icon: I, label, onDone }: { href: string; icon: typeof Send; label: string; onDone: () => void }) {
-  return (
-    <a role="menuitem" href={href} target="_blank" rel="noopener noreferrer" onClick={(e: MouseEvent) => { e.stopPropagation(); onDone(); }}
-      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><I className="h-[18px] w-[18px]" strokeWidth={1.75} />{label}</a>
-  );
-}
 
 /** "ALT" chip on a photo that has a description: toggles the text for sighted readers too. */
 function AltBadge({ open, onToggle, n }: { open: boolean; onToggle: () => void; n: number }) {

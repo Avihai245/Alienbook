@@ -2,9 +2,9 @@
 import { authHref } from "@/features/auth/links";
 import { usePathname } from "next/navigation";
 import { uuid } from "@/lib/uuid";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
-import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Sparkles, Timer, WandSparkles, Clapperboard, CalendarClock, Moon, Orbit } from "lucide-react";
+import { Image as ImageIcon, ListTodo, Smile, X, Plus, Globe, Users, ChevronDown, Check, Tag, CircleDashed, WandSparkles, Clapperboard, CalendarClock, Moon, Orbit, ChevronLeft, ChevronRight, Ellipsis, ListPlus, MessageCircle } from "lucide-react";
 import { nextMoon } from "@/features/sky/sky";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -40,12 +40,14 @@ const AUDIENCES: { key: Visibility; label: string; sub: string; icon: typeof Glo
 
 type Media = { file: File; url: string; kind: "image" | "video"; alt: string; uploaded?: string };
 const ALT_MAX = 1000;
-const VIDEO_MAX_MB = 50, IMAGE_MAX_MB = 10;      // same limits as the post-media bucket
+const VIDEO_MAX_MB = 50, GIF_MAX_MB = 10;      // same limits as the post-media bucket
+const IMAGE_MAX_MB = 80;                       // photos are made smaller before they are sent, so a big camera file is fine
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/heic", "image/heif"];
 const newId = () => uuid();
 const THREAD_MAX = 25;
 const showMenu = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "nearest" });
 
-export function Composer({ variant, replyTo, quote, communityId, startPoll, startMedia, startBurst, initialText = "", initialMedia, onDone, autoFocus }: {
+export function Composer({ variant, replyTo, quote, communityId, startPoll, startMedia, startBurst, initialText = "", initialMedia, prompt = null, onDone, onClose, dirty, autoFocus }: {
   variant: "inline" | "modal" | "reply";
   replyTo?: Post | null;
   quote?: Post | null;
@@ -56,7 +58,13 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   initialText?: string;
   /** Already-hosted image URLs (e.g. a generated scene) to attach without re-uploading. */
   initialMedia?: string[];
+  /** The question this post answers. Its hashtag is added when the post is sent. */
+  prompt?: { q: string; tag: string } | null;
   onDone?: (id: string) => void;
+  /** Dialog only: the header (Close, title, Post) belongs to the composer, so Post stays above the phone keyboard. */
+  onClose?: () => void;
+  /** Tells the dialog whether closing would lose attached photos (text is kept as a draft). */
+  dirty?: RefObject<boolean>;
   autoFocus?: boolean;
 }) {
   const { user, profile } = useAuth();
@@ -70,7 +78,11 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const [audience, setAudience] = useState<Visibility>(() => (profile?.privacy?.default_post_audience === "followers" ? "followers" : "public"));
   const [audOpen, setAudOpen] = useState(false);
   const [freq, setFreq] = useState<FrequencyTag>("StarMessage");
-  const [freqOpen, setFreqOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const [ask, setAsk] = useState(prompt);
+  const [sent, setSent] = useState<number[] | null>(null);      // how much of each attachment has been uploaded
+  const [over, setOver] = useState(false);
+  const dragFrom = useRef<number | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [burst, setBurst] = useState(!!startBurst);
   // Scheduling (top-level posts only): a local date-time, or null to post now.
@@ -91,7 +103,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const postId = useRef(newId());
   const [altOpen, setAltOpen] = useState<number | null>(null);
   const [restored, setRestored] = useState(false);
-  const dKey = user ? draftKey(user.id, { replyTo: replyTo?.id, quote: quote?.id, communityId }) : null;
+  const dKey = user ? draftKey(user.id, { replyTo: replyTo?.id, quote: quote?.id, communityId: prompt ? `ask:${prompt.tag}` : communityId }) : null;
   const mention = useMentionSuggest({ taRef, text, setText, listId: `mention-${variant}`, excludeId: user?.id });
 
   // Drafts: text survives closing the composer, navigation and reloads (this browser, this being).
@@ -122,16 +134,19 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   useEffect(() => { if (startMedia) setTimeout(() => fileRef.current?.click(), 80); }, [startMedia]);
   const mediaRef = useRef<Media[]>([]);
   mediaRef.current = media;
+  if (dirty) dirty.current = media.length > 0;
   useEffect(() => () => mediaRef.current.forEach((m) => URL.revokeObjectURL(m.url)), []);
 
-  const remaining = MAX - text.length;
+  const suffix = ask ? `\n\n#${ask.tag}` : "";
+  const body = () => `${text.trim()}${text.trim() ? suffix : suffix.trim()}`;
+  const remaining = MAX - text.length - suffix.length;
   const pollValid = !poll || (poll.filter((o) => o.trim()).length >= 2 && poll.every((o) => o.trim().length <= 80));
   const canPost = !!user && !busy && remaining >= 0 && pollValid && extras.every((x) => x.text.trim() && x.text.length <= MAX) && (text.trim().length > 0 || media.length > 0 || !!quote);
   const placeholder = replyTo ? "Post your reply" : user ? "What's on your mind?" : "Share something with the community…";
   const linkUrl = useMemo(() => firstUrl(text), [text]);
 
-  const addFiles = (files: FileList | null) => {
-    if (!files) return;
+  const addFiles = async (files: FileList | File[] | null) => {
+    if (!files?.length) return;
     const list = Array.from(files);
     const next = [...media];
     for (const f of list) {
@@ -141,25 +156,32 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
       if (next.some((m) => m.kind === "video")) { toast.error("One video per post"); continue; }
       if (next.length >= 4) { toast.error("Up to 4 photos"); break; }
       if (kind === "video" && !["video/mp4", "video/webm", "video/quicktime"].includes(f.type)) { toast.error("Unsupported video", "Use MP4, WebM or MOV."); continue; }
-      if (kind === "image" && !["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(f.type)) { toast.error("Unsupported photo", "Use JPG, PNG, WebP or GIF."); continue; }
-      if (f.size > (kind === "video" ? VIDEO_MAX_MB : IMAGE_MAX_MB) * 1024 * 1024) { toast.error("File too large", kind === "video" ? `Videos up to ${VIDEO_MAX_MB} MB.` : `Photos up to ${IMAGE_MAX_MB} MB.`); continue; }
+      if (kind === "image" && !PHOTO_TYPES.includes(f.type)) { toast.error("Unsupported photo", "Use JPG, PNG, WebP or GIF."); continue; }
+      // iPhone photos (HEIC) open in Safari only; elsewhere say so now, not after the person has written the post.
+      if (/hei[cf]/.test(f.type)) { try { (await createImageBitmap(f)).close(); } catch { toast.error("This browser can't open that photo", "It is an iPhone HEIC photo. Save it as JPG and try again."); continue; } }
+      if (f.size > (kind === "video" ? VIDEO_MAX_MB : f.type === "image/gif" ? GIF_MAX_MB : IMAGE_MAX_MB) * 1024 * 1024) { toast.error("File too large", kind === "video" ? `Videos up to ${VIDEO_MAX_MB} MB.` : f.type === "image/gif" ? `GIFs up to ${GIF_MAX_MB} MB.` : `Photos up to ${IMAGE_MAX_MB} MB.`); continue; }
       next.push({ file: f, url: URL.createObjectURL(f), kind, alt: "" });
     }
     setMedia(next);
-    setPoll(null);
+    if (next.length) { setPoll(null); setFocused(true); }
   };
+  const move = (from: number, to: number) => { if (to < 0 || to >= media.length || from === to) return; const m = [...media]; m.splice(to, 0, ...m.splice(from, 1)); setMedia(m); setAltOpen(null); };
 
   const submit = async () => {
     if (!user || !canPost) return;
     setBusy(true);
     try {
       // Uploads are remembered per attachment, so a retry after a failed publish does not upload them again.
-      const urls: string[] = [];
-      for (const m of media) { m.uploaded ??= await uploadMedia(user.id, m.file); urls.push(m.uploaded); }
+      const share: number[] = media.map((m) => (m.uploaded ? 1 : 0));
+      if (share.some((x) => !x)) setSent([...share]);
+      const urls = await Promise.all(media.map(async (m, i) => {
+        m.uploaded ??= await uploadMedia(user.id, m.file, "post-media", (x) => { share[i] = x; setSent([...share]); });
+        return m.uploaded;
+      }));
       const alts = media.map((m) => (m.kind === "image" ? m.alt.trim() : ""));
       if (schedule && !replyTo && !quote && !poll && !burst) {
         const at = new Date(schedule);
-        const { error } = await supabase().rpc("schedule_transmission", { _content: text.trim(), _media_urls: urls, _media_alt: alts.some(Boolean) ? alts : [], _frequency_tag: freq, _visibility: audience, _community_id: community, _publish_at: at.toISOString() });
+        const { error } = await supabase().rpc("schedule_transmission", { _content: body(), _media_urls: urls, _media_alt: alts.some(Boolean) ? alts : [], _frequency_tag: freq, _visibility: audience, _community_id: community, _publish_at: at.toISOString() });
         if (error) throw toAppError(error);
         media.forEach((m) => URL.revokeObjectURL(m.url));
         setText(""); setMedia([]); setSchedule(null); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
@@ -171,11 +193,11 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
       const pollData = poll && !replyTo ? { options: poll.map((o) => o.trim()).filter(Boolean), closes_at: new Date(Date.now() + pollDays * 86400_000).toISOString() } : null;
       const chain = extras.map((x) => ({ id: x.id, content: x.text.trim(), link_url: firstUrl(x.text) }));
       const { id } = !replyTo && (chain.length > 0 || scope !== "everyone" || flair) ? await publishPosts(
-        [{ id: postId.current, content: text.trim(), media_urls: urls, media_alt: alts.some(Boolean) ? alts : [], link_url: urls.length === 0 ? linkUrl : null }, ...chain],
+        [{ id: postId.current, content: body(), media_urls: urls, media_alt: alts.some(Boolean) ? alts : [], link_url: urls.length === 0 ? linkUrl : null }, ...chain],
         { frequency_tag: freq, visibility: audience, community_id: community, quote_of: quote?.id ?? null, is_burst: burst && !chain.length, poll_options: pollData?.options, poll_closes_at: pollData?.closes_at, reply_scope: scope, flair_id: flair },
       ) : await createPost({
         id: postId.current,
-        content: text.trim(),
+        content: body(),
         frequency_tag: freq,
         visibility: replyTo ? undefined : audience,
         parent_id: replyTo?.id ?? null,
@@ -197,15 +219,15 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
           .catch(() => undefined);
       }
       media.forEach((m) => URL.revokeObjectURL(m.url));
-      setText(""); setExtras([]); setScope("everyone"); setFlair(null); setMedia([]); setPoll(null); setBurst(false); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
+      setText(""); setExtras([]); setScope("everyone"); setFlair(null); setMedia([]); setPoll(null); setBurst(false); setAsk(null); setMore(false); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
       if (dKey) { latest.current = { dKey, text: "", extras: [] }; clearDraft(dKey); }
       emitPostCreated({ id, parentId: replyTo?.id ?? null });
-      toast(replyTo ? "Your reply was sent" : burst ? "Burst shared for 24 hours" : chain.length ? "Your thread was sent" : "Your post was sent");
+      toast(replyTo ? "Your reply was sent" : burst ? "Story shared for 24 hours" : chain.length ? "Your thread was sent" : "Your post was sent");
       onDone?.(id);
     } catch (e) {
       toast.error("Couldn't send", (e as AppError).message);
     } finally {
-      setBusy(false);
+      setBusy(false); setSent(null);
     }
   };
 
@@ -233,23 +255,100 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const AudIcon = audience === "followers" ? Users : Globe;
   const counterCls = remaining < 0 ? "text-[13px] font-bold text-ab-danger" : remaining < 100 ? "text-[13px] font-semibold text-ab-danger" : "text-[13px] text-ab-muted";
 
+  const modal = variant === "modal";
+  const pct = sent?.length ? Math.round((sent.reduce((a, b) => a + b, 0) / sent.length) * 100) : null;
+  const sendLabel = busy ? (pct !== null && pct < 100 ? `${pct}%` : "Sending…") : replyTo ? "Reply" : schedule && !quote && !poll && !burst ? "Schedule" : extras.length ? "Post all" : "Post";
+  const sendButton = <button onClick={submit} disabled={!canPost} className={`${modal ? "h-10 px-5" : "h-9 px-4"} min-w-[72px] whitespace-nowrap rounded-full bg-ab-accent text-[15px] font-bold tabular-nums text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-50`}>{sendLabel}</button>;
+  const counter = text.length > MAX * 0.8 || remaining < 0 ? <span className={counterCls} aria-live="polite">{remaining}</span> : null;
+  const tool = "flex h-14 min-w-[52px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[12px] font-semibold leading-none text-ab-text2 transition-colors hover:bg-ab-text/[0.06] disabled:opacity-35 sm:flex-none sm:px-3";
+  const row = "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold text-ab-text transition-colors hover:bg-ab-text/[0.06]";
+
+  // Who sees it. In the dialog it sits under your name, elsewhere under the text.
+  const audienceRow = expanded && !replyTo ? (
+            <div className="relative mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button onClick={() => setAudOpen((v) => !v)} aria-haspopup="menu" aria-expanded={audOpen} className="-ml-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-[14px] font-bold text-ab-ink transition-colors hover:bg-ab-accent/10">
+                {community ? <Orbit className="h-4 w-4" strokeWidth={2} /> : <AudIcon className="h-4 w-4" strokeWidth={2} />}<span className="max-w-[180px] truncate">{community ? myCommunities?.find((c) => c.id === community)?.name ?? "Community" : AUDIENCES.find((a) => a.key === audience)?.label}</span><ChevronDown className="h-3.5 w-3.5" />
+              </button>
+              {audOpen ? (
+                <>
+                  <div className="fixed inset-0 z-[55]" onClick={() => setAudOpen(false)} />
+                  <div role="menu" ref={showMenu} className={`${menuPos} z-[60] mt-1 max-h-[340px] w-72 overflow-y-auto rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]`}>
+                    <p className="px-4 pb-1 pt-2 text-[15px] font-bold text-ab-text">Who can see this?</p>
+                    {AUDIENCES.map((a) => (
+                      <button key={a.key} role="menuitemradio" aria-checked={!community && audience === a.key} onClick={() => { setAudience(a.key); setCommunity(null); setFlair(null); setAudOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-ab-text/[0.04]">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><a.icon className="h-5 w-5" strokeWidth={2} /></span>
+                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold text-ab-text">{a.label}</span><span className="block text-[13px] text-ab-muted">{a.sub}</span></span>
+                        {!community && audience === a.key ? <Check className="h-5 w-5 text-ab-ink" strokeWidth={2.25} /> : null}
+                      </button>
+                    ))}
+                    {!burst && myCommunities?.length ? (
+                      <>
+                        <p className="border-t border-ab-line px-4 pb-1 pt-3 text-[13px] font-bold text-ab-muted">Your communities</p>
+                        {myCommunities.map((c) => (
+                          <button key={c.id} role="menuitemradio" aria-checked={community === c.id} onClick={() => { setCommunity(c.id); setAudience("public"); setFlair(null); setAudOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-ab-text/[0.04]">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ab-onaccent" style={{ background: c.accent || "var(--ab-accent)" }}><Orbit className="h-5 w-5" strokeWidth={2} /></span>
+                            <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-[15px] font-bold text-ab-text">{c.name}</span></span>
+                            {community === c.id ? <Check className="h-5 w-5 text-ab-ink" strokeWidth={2.25} /> : null}
+                          </button>
+                        ))}
+                      </>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
+              {community && room?.flair.length && !schedule ? (
+                <select aria-label="Flair" value={flair ?? ""} onChange={(e) => setFlair(e.target.value || null)} className="h-8 max-w-[170px] rounded-full border border-ab-line2 bg-ab-bg px-2 text-[13px] font-semibold text-ab-text">
+                  <option value="">Add flair</option>{room.flair.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                </select>
+              ) : null}
+              {community && room?.rules.length ? <button onClick={() => setRulesOpen((v) => !v)} aria-expanded={rulesOpen} className="text-[13px] font-semibold text-ab-muted underline underline-offset-2 hover:text-ab-text">Community rules</button> : null}
+              {community && rulesOpen && room?.rules.length ? (
+                <ol className="w-full list-decimal space-y-1 rounded-xl border border-ab-line py-2 pl-8 pr-3 text-[13px] leading-5 text-ab-text">{room.rules.map((r) => <li key={r.id}><b>{r.title}</b>{r.body ? <span className="block text-ab-muted">{r.body}</span> : null}</li>)}</ol>
+              ) : null}
+            </div>
+          ) : null;
+
   return (
-    <div className={variant === "inline" ? "ab-card !pb-2" : variant === "reply" ? "border-b border-ab-line px-4 pb-2 pt-3" : "px-4 pb-3"}>
-      {replyTo && variant !== "reply" ? (
-        <p className="mb-2 pl-[52px] text-[15px] text-ab-muted">Replying to <Link href={`/profile/${replyTo.author?.handle}`} className="text-ab-ink">@{replyTo.author?.handle}</Link></p>
+    <div className={variant === "inline" ? "ab-card relative !pb-2" : variant === "reply" ? "relative border-b border-ab-line px-4 pb-2 pt-3" : "relative flex min-h-full flex-col px-4 pb-3"}
+      onDragOver={(e) => { if (dragFrom.current === null && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }}
+      onDrop={(e) => { setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); void addFiles(e.dataTransfer.files); } }}>
+      {over ? <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-ab-accent bg-ab-bg/85 text-[18px] font-bold text-ab-text">Drop to add</div> : null}
+      {modal ? (
+        <div className="sticky top-0 z-[5] -mx-4 mb-2 flex h-[57px] shrink-0 items-center gap-2 border-b border-ab-line bg-ab-bg px-3">
+          <button onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><X className="h-5 w-5" strokeWidth={2} /></button>
+          <p aria-hidden className="min-w-0 flex-1 truncate text-[18px] font-extrabold text-ab-text">{replyTo ? "Comment" : burst ? "New story" : quote ? "Quote" : ask ? "Your answer" : "New post"}</p>
+          {counter}{sendButton}
+          {pct !== null ? <span role="progressbar" aria-label="Uploading" aria-valuenow={pct} className="absolute inset-x-0 bottom-0 h-[3px] bg-ab-line"><span className="block h-full bg-ab-accent transition-[width] duration-200" style={{ width: `${pct}%` }} /></span> : null}
+        </div>
       ) : null}
-      <div className="flex gap-3">
-        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></div>
+      {replyTo && variant !== "reply" ? (
+        <p className="mb-2 text-[15px] text-ab-muted">Replying to <Link href={`/profile/${replyTo.author?.handle}`} className="text-ab-ink">@{replyTo.author?.handle}</Link></p>
+      ) : null}
+      <div className={modal ? "" : "flex gap-3"}>
+        {modal ? (
+          <div className="mb-1 flex items-center gap-3">
+            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></div>
+            <div className="min-w-0 flex-1"><p dir="auto" className="truncate text-[16px] font-bold leading-5 text-ab-text">{profile?.display_name}</p>{audienceRow}</div>
+          </div>
+        ) : <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></div>}
         <div className="min-w-0 flex-1">
+          {ask ? (
+            <div className="mb-1 flex items-start gap-2 rounded-2xl bg-ab-surf2 py-2.5 pl-4 pr-2">
+              <p className="min-w-0 flex-1 text-[16px] font-bold leading-[22px] text-ab-text">{ask.q}</p>
+              <button onClick={() => setAsk(null)} aria-label="Remove the question" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ab-muted hover:text-ab-text"><X className="h-4 w-4" /></button>
+            </div>
+          ) : null}
           <label className="sr-only" htmlFor={`composer-${variant}`}>{placeholder}</label>
           <textarea dir="auto" id={`composer-${variant}`} ref={taRef} autoFocus={autoFocus} value={text} onFocus={() => setFocused(true)}
             onChange={(e) => { setText(e.target.value); mention.sync(e.target.value); }}
             onClick={() => mention.sync()} onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) mention.sync(); }}
             onBlur={() => setTimeout(mention.close, 150)}
             onKeyDown={(e) => { if (mention.onKeyDown(e)) return; if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submit(); }}
+            onPaste={(e) => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); void addFiles(f); } }}
             {...mention.aria}
             placeholder={calm && profile?.display_name ? `What's on your mind, ${profile.display_name.split(" ")[0]}?` : placeholder} rows={variant === "modal" ? 4 : expanded ? 3 : 1} maxLength={MAX + 200}
-            className={`w-full resize-none text-ab-text placeholder:text-ab-muted focus:outline-none ${calm ? "block h-11 cursor-pointer overflow-hidden whitespace-nowrap rounded-full bg-ab-surf2 px-5 py-2.5 text-[17px] leading-6 transition-colors hover:bg-ab-line" : "bg-transparent py-2 text-[20px] leading-7"}`} />
+            className={`w-full resize-none text-ab-text !outline-none placeholder:text-ab-muted ${calm ? "block h-11 cursor-pointer overflow-hidden whitespace-nowrap rounded-full bg-ab-surf2 px-5 py-2.5 text-[17px] leading-6 transition-colors hover:bg-ab-line" : "bg-transparent py-2 text-[20px] leading-7"}`} />
           {mention.list}
           {restored && (text || extras.length > 0) ? (
             <p className="flex items-center gap-2 text-[13px] text-ab-muted">Draft restored.
@@ -258,17 +357,27 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
           ) : null}
 
           {media.length > 0 ? (
-            <div className={`mt-2 grid gap-2 ${media.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+            <div className={`mt-2 grid gap-1.5 ${media.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
               {media.map((m, i) => (
-                <div key={m.url} className={`relative overflow-hidden rounded-2xl border border-ab-line bg-black ${media.length === 1 ? "h-72" : "h-40"}`}>
-                  {m.kind === "video" ? <video src={m.url} className="h-full w-full object-cover" muted playsInline controls /> : <img src={m.url} alt={m.alt} className="h-full w-full object-cover" />}
-                  <button onClick={() => { URL.revokeObjectURL(m.url); setMedia(media.filter((_, j) => j !== i)); setAltOpen(null); }} aria-label={`Remove ${m.kind === "video" ? "video" : "photo"} ${i + 1}`} className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur"><X className="h-4 w-4" /></button>
+                <div key={m.url} draggable={media.length > 1} onDragStart={(e) => { dragFrom.current = i; e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { dragFrom.current = null; }}
+                  onDragOver={(e) => { if (dragFrom.current !== null) e.preventDefault(); }} onDrop={(e) => { if (dragFrom.current !== null) { e.preventDefault(); e.stopPropagation(); move(dragFrom.current, i); dragFrom.current = null; } }}
+                  className={`relative overflow-hidden rounded-2xl bg-ab-surf2 ${media.length === 1 ? "" : media.length === 3 && i === 0 ? "col-span-2 aspect-[2/1]" : "aspect-square"} ${media.length > 1 ? "sm:cursor-grab" : ""}`}>
+                  {m.kind === "video" ? <video src={m.url} className="mx-auto max-h-[420px] w-full bg-black object-contain" muted playsInline controls />
+                    : <img src={m.url} alt={m.alt} draggable={false} className={media.length === 1 ? "mx-auto max-h-[420px] w-auto max-w-full" : "h-full w-full object-cover"} />}
+                  {busy && sent && (sent[i] ?? 1) < 1 ? <span aria-hidden className="absolute inset-0 flex items-end bg-black/45"><span className="block h-1 bg-ab-accent transition-[width] duration-200" style={{ width: `${Math.round((sent[i] ?? 0) * 100)}%` }} /></span> : null}
+                  {!busy ? <button onClick={() => { URL.revokeObjectURL(m.url); setMedia(media.filter((_, j) => j !== i)); setAltOpen(null); }} aria-label={`Remove ${m.kind === "video" ? "video" : "photo"} ${i + 1}`} className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur"><X className="h-4 w-4" /></button> : null}
                   {m.kind === "image" ? (
                     <button onClick={() => setAltOpen(altOpen === i ? null : i)} aria-expanded={altOpen === i} aria-controls={`alt-${variant}-${i}`}
                       aria-label={m.alt.trim() ? `Edit description of photo ${i + 1}` : `Add description to photo ${i + 1}`}
                       className="absolute bottom-2 left-2 flex h-8 items-center gap-1 rounded-full bg-black/70 px-3 text-[13px] font-bold text-white backdrop-blur">
                       {m.alt.trim() ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Plus className="h-3.5 w-3.5" strokeWidth={3} />}ALT
                     </button>
+                  ) : null}
+                  {media.length > 1 && !busy ? (
+                    <span className="absolute bottom-2 right-2 flex gap-1">
+                      {i > 0 ? <button onClick={() => move(i, i - 1)} aria-label={`Move photo ${i + 1} earlier`} className="flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur"><ChevronLeft className="h-4 w-4" strokeWidth={2.5} /></button> : null}
+                      {i < media.length - 1 ? <button onClick={() => move(i, i + 1)} aria-label={`Move photo ${i + 1} later`} className="flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur"><ChevronRight className="h-4 w-4" strokeWidth={2.5} /></button> : null}
+                    </span>
                   ) : null}
                 </div>
               ))}
@@ -326,68 +435,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
             </div>
           ) : null}
 
-          {/* Audience (design M:981-999): after the text and attachments, once the composer is in use. */}
-          {expanded && !replyTo ? (
-            <div className="relative mt-1 flex flex-wrap items-start gap-x-3 gap-y-1 border-b border-ab-line pb-3">
-              <button onClick={() => setAudOpen((v) => !v)} aria-haspopup="menu" aria-expanded={audOpen} className="-ml-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-[14px] font-bold text-ab-ink transition-colors hover:bg-ab-accent/10">
-                {community ? <Orbit className="h-4 w-4" strokeWidth={2} /> : <AudIcon className="h-4 w-4" strokeWidth={2} />}<span className="max-w-[180px] truncate">{community ? myCommunities?.find((c) => c.id === community)?.name ?? "Community" : AUDIENCES.find((a) => a.key === audience)?.label}</span><ChevronDown className="h-3.5 w-3.5" />
-              </button>
-              {audOpen ? (
-                <>
-                  <div className="fixed inset-0 z-[55]" onClick={() => setAudOpen(false)} />
-                  <div role="menu" ref={showMenu} className={`${menuPos} z-[60] mt-1 max-h-[340px] w-72 overflow-y-auto rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]`}>
-                    <p className="px-4 pb-1 pt-2 text-[15px] font-bold text-ab-text">Who can see this?</p>
-                    {AUDIENCES.map((a) => (
-                      <button key={a.key} role="menuitemradio" aria-checked={!community && audience === a.key} onClick={() => { setAudience(a.key); setCommunity(null); setFlair(null); setAudOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-ab-text/[0.04]">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><a.icon className="h-5 w-5" strokeWidth={2} /></span>
-                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold text-ab-text">{a.label}</span><span className="block text-[13px] text-ab-muted">{a.sub}</span></span>
-                        {!community && audience === a.key ? <Check className="h-5 w-5 text-ab-ink" strokeWidth={2.25} /> : null}
-                      </button>
-                    ))}
-                    {!burst && myCommunities?.length ? (
-                      <>
-                        <p className="border-t border-ab-line px-4 pb-1 pt-3 text-[13px] font-bold text-ab-muted">Your communities</p>
-                        {myCommunities.map((c) => (
-                          <button key={c.id} role="menuitemradio" aria-checked={community === c.id} onClick={() => { setCommunity(c.id); setAudience("public"); setFlair(null); setAudOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-ab-text/[0.04]">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ab-onaccent" style={{ background: c.accent || "var(--ab-accent)" }}><Orbit className="h-5 w-5" strokeWidth={2} /></span>
-                            <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-[15px] font-bold text-ab-text">{c.name}</span></span>
-                            {community === c.id ? <Check className="h-5 w-5 text-ab-ink" strokeWidth={2.25} /> : null}
-                          </button>
-                        ))}
-                      </>
-                    ) : null}
-                  </div>
-                </>
-              ) : null}
-              {!schedule ? (
-                <div className="relative">
-                  <button onClick={() => setScopeOpen((v) => !v)} aria-haspopup="menu" aria-expanded={scopeOpen} className="flex items-center gap-1.5 rounded-full px-2 py-1 text-[14px] font-bold text-ab-ink transition-colors hover:bg-ab-accent/10">{REPLY_SCOPES.find((s) => s.key === scope)?.short}<ChevronDown className="h-3.5 w-3.5" /></button>
-                  {scopeOpen ? (
-                    <>
-                      <div className="fixed inset-0 z-[55]" onClick={() => setScopeOpen(false)} />
-                      <div role="menu" ref={showMenu} className={`${menuPos} z-[60] mt-1 w-64 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]`}>
-                        <p className="px-4 pb-1 pt-2 text-[15px] font-bold text-ab-text">Who can reply?</p>
-                        {REPLY_SCOPES.map((s) => (
-                          <button key={s.key} role="menuitemradio" aria-checked={scope === s.key} onClick={() => { setScope(s.key); setScopeOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]">
-                            <s.icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden /><span className="flex-1">{s.label}</span>{scope === s.key ? <Check className="h-4 w-4 text-ab-ink" /> : null}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
-                </div>
-              ) : null}
-              {community && room?.flair.length && !schedule ? (
-                <select aria-label="Flair" value={flair ?? ""} onChange={(e) => setFlair(e.target.value || null)} className="h-8 max-w-[170px] rounded-full border border-ab-line2 bg-ab-bg px-2 text-[13px] font-semibold text-ab-text">
-                  <option value="">Add flair</option>{room.flair.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                </select>
-              ) : null}
-              {community && room?.rules.length ? <button onClick={() => setRulesOpen((v) => !v)} aria-expanded={rulesOpen} className="text-[13px] font-semibold text-ab-muted underline underline-offset-2 hover:text-ab-text">Community rules</button> : null}
-              {community && rulesOpen && room?.rules.length ? (
-                <ol className="w-full list-decimal space-y-1 rounded-xl border border-ab-line py-2 pl-8 pr-3 text-[13px] leading-5 text-ab-text">{room.rules.map((r) => <li key={r.id}><b>{r.title}</b>{r.body ? <span className="block text-ab-muted">{r.body}</span> : null}</li>)}</ol>
-              ) : null}
-            </div>
-          ) : null}
+          {modal ? null : audienceRow}
 
           {emojiOpen ? (
             <div className="mt-2 grid grid-cols-9 gap-1 rounded-2xl border border-ab-line p-2">
@@ -395,69 +443,56 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
             </div>
           ) : null}
 
-          {showTools ? (
-            <div className={`flex items-center justify-between gap-2 ${(expanded && !replyTo) || variant === "inline" ? "pt-2" : "mt-1 border-t border-ab-line pt-3"}`}>
-              <div className="-ml-2 flex min-w-0 flex-wrap items-center text-ab-ink">
-                <input ref={fileRef} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-                <button onClick={() => fileRef.current?.click()} disabled={!!poll} aria-label="Add photo or video" title="Media" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10 disabled:opacity-40"><ImageIcon className="h-5 w-5" strokeWidth={1.75} /></button>
-                {studioLinks ? (
-                  <>
-                    <Link href="/create" onClick={leaveForStudio} aria-label="Edit photos and video" title="Edit: crop, filters, multiple photos" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><WandSparkles className="h-5 w-5" strokeWidth={1.75} /></Link>
-                    <Link href="/beams/create" onClick={leaveForStudio} aria-label="Make a beam" title="Make a beam" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><Clapperboard className="h-5 w-5" strokeWidth={1.75} /></Link>
-                  </>
-                ) : null}
-                {!replyTo ? <button onClick={() => setPoll(poll ? null : ["", ""])} disabled={media.length > 0} aria-label="Add poll" aria-pressed={!!poll} className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10 disabled:opacity-40"><ListTodo className="h-5 w-5" strokeWidth={1.75} /></button> : null}
-                <button onClick={() => setEmojiOpen((v) => !v)} aria-label="Emoji" aria-pressed={emojiOpen} className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><Smile className="h-5 w-5" strokeWidth={1.75} /></button>
-                {!replyTo ? (
-                  <div className="relative">
-                    <button onClick={() => setFreqOpen((v) => !v)} aria-label="Frequency category" aria-haspopup="menu" className="flex h-9 items-center gap-1 rounded-full px-2 text-[13px] font-bold transition-colors hover:bg-ab-accent/10"><Sparkles className="h-4 w-4" strokeWidth={1.75} />{FREQUENCIES.find((f) => f.key === freq)?.label}</button>
-                    {freqOpen ? (
-                      <>
-                        <div className="fixed inset-0 z-[55]" onClick={() => setFreqOpen(false)} />
-                        <div role="menu" className="absolute left-0 top-10 z-[60] w-56 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
-                          {FREQUENCIES.map((f) => (
-                            <button key={f.key} role="menuitemradio" aria-checked={freq === f.key} onClick={() => { setFreq(f.key); setFreqOpen(false); }} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]">{f.label}{freq === f.key ? <Check className="h-4 w-4 text-ab-ink" /> : null}</button>
-                          ))}
-                        </div>
-                      </>
-                    ) : null}
-                  </div>
-                ) : null}
-                {!replyTo && !quote && !poll && !burst && !extras.length && scope === "everyone" && !flair ? (
-                  <div className="relative">
-                    <button onClick={() => setSchedOpen((v) => !v)} aria-label="Schedule" aria-pressed={!!schedule} title="Schedule for later" className={`flex h-9 items-center gap-1 rounded-full px-2 text-[13px] font-bold transition-colors hover:bg-ab-accent/10 ${schedule ? "bg-ab-accent/15" : ""}`}><CalendarClock className="h-4 w-4" strokeWidth={1.75} />{schedule ? new Date(schedule).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null}</button>
-                    {schedOpen ? (
-                      <>
-                        <div className="fixed inset-0 z-[55]" onClick={() => setSchedOpen(false)} />
-                        <div className="absolute left-0 top-10 z-[60] w-72 rounded-xl border border-ab-line bg-ab-bg p-3 shadow-[0_0_15px_rgba(255,255,255,0.2)]">
-                          <p className="text-[14px] font-bold text-ab-text">Schedule this post</p>
-                          <input type="datetime-local" aria-label="Publish at" value={schedule ?? ""} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + 120000).toISOString().slice(0, 16)} onChange={(e) => setSchedule(e.target.value || null)} className="mt-2 h-10 w-full rounded-lg border border-ab-line2 bg-transparent px-2 text-[14px] text-ab-text" />
-                          <button type="button" onClick={() => { const d = nextMoon("full"); d.setHours(20, 0, 0, 0); setSchedule(new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)); }} className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[12px] font-bold text-ab-text"><Moon className="h-3.5 w-3.5" />Next full moon, 8 pm</button>
-                          <div className="mt-3 flex justify-between">
-                            <button type="button" onClick={() => { setSchedule(null); setSchedOpen(false); }} className="text-[13px] font-semibold text-ab-muted">Post now instead</button>
-                            <button type="button" onClick={() => setSchedOpen(false)} className="h-8 rounded-full bg-ab-text px-3 text-[13px] font-bold text-ab-bg">Done</button>
-                          </div>
-                        </div>
-                      </>
-                    ) : null}
-                  </div>
-                ) : null}
-                {!replyTo && !burst && !schedule && extras.length < THREAD_MAX - 1 ? <button onClick={() => { setFocused(true); setExtras([...extras, { id: newId(), text: "" }]); }} disabled={!text.trim() && !media.length} aria-label="Add another post" title="Add another post (thread)" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10 disabled:opacity-40"><Plus className="h-5 w-5" strokeWidth={2} /></button> : null}
-                {!replyTo && !quote && !community && !extras.length ? <button onClick={() => setBurst((v) => !v)} aria-pressed={burst} title="Burst: disappears after 24 hours" className={`flex h-9 items-center gap-1 rounded-full px-2 text-[13px] font-bold transition-colors hover:bg-ab-accent/10 ${burst ? "bg-ab-accent/15" : ""}`}><Timer className="h-4 w-4" strokeWidth={1.75} />Burst</button> : null}
-              </div>
-              <div className="flex items-center gap-3">
-                {text.length > 0 ? <span className={counterCls} aria-live="polite">{remaining}</span> : null}
-                <button onClick={submit} disabled={!canPost} className="h-9 whitespace-nowrap rounded-full bg-ab-accent px-4 text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-50">
-                  {busy ? "Sending…" : replyTo ? "Reply" : schedule && !quote && !poll && !burst ? "Schedule" : extras.length ? "Post all" : "Post"}
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
       </div>
+      {showTools ? (
+        <div className={modal ? "sticky bottom-0 -mx-4 -mb-3 mt-auto bg-ab-bg px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-3" : "pt-2"}>
+          <input ref={fileRef} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+          {more && !replyTo ? (
+            <div className="mb-2 grid gap-x-2 rounded-2xl border border-ab-line p-1.5 sm:grid-cols-2">
+              {!burst && !schedule && extras.length < THREAD_MAX - 1 ? <button onClick={() => { setFocused(true); setExtras([...extras, { id: newId(), text: "" }]); }} disabled={!text.trim() && !media.length} aria-label="Add another post" className={`${row} disabled:opacity-40`}><ListPlus className="h-5 w-5 text-ab-muted" strokeWidth={1.9} />Add another post below</button> : null}
+              {!quote && !poll && !burst && !extras.length && scope === "everyone" && !flair ? <button onClick={() => setSchedOpen((v) => !v)} aria-label="Schedule" aria-expanded={schedOpen} className={row}><CalendarClock className="h-5 w-5 text-ab-muted" strokeWidth={1.9} /><span className="flex-1">Post later</span>{schedule ? <span className="text-[13px] text-ab-ink">{new Date(schedule).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span> : null}</button> : null}
+              {!schedule ? <button onClick={() => setScopeOpen((v) => !v)} aria-expanded={scopeOpen} className={row}><MessageCircle className="h-5 w-5 text-ab-muted" strokeWidth={1.9} /><span className="min-w-0 flex-1 truncate">{REPLY_SCOPES.find((s) => s.key === scope)?.short}</span><ChevronDown className="h-4 w-4 text-ab-muted" /></button> : null}
+              {scopeOpen && !schedule ? (
+                <div role="group" aria-label="Who can reply?" className="sm:col-span-2">
+                  {REPLY_SCOPES.map((s) => <button key={s.key} role="menuitemradio" aria-checked={scope === s.key} onClick={() => { setScope(s.key); setScopeOpen(false); }} className={`${row} pl-11`}><s.icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden /><span className="flex-1">{s.label}</span>{scope === s.key ? <Check className="h-4 w-4 text-ab-ink" /> : null}</button>)}
+                </div>
+              ) : null}
+              {schedOpen ? (
+                <div className="px-3 pb-3 sm:col-span-2">
+                  <input type="datetime-local" aria-label="Publish at" value={schedule ?? ""} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + 120000).toISOString().slice(0, 16)} onChange={(e) => setSchedule(e.target.value || null)} className="h-11 w-full rounded-xl border border-ab-line2 bg-transparent px-3 text-[15px] text-ab-text" />
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <button type="button" onClick={() => { const d = nextMoon("full"); d.setHours(20, 0, 0, 0); setSchedule(new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)); }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[13px] font-bold text-ab-text"><Moon className="h-3.5 w-3.5" />Next full moon, 8 pm</button>
+                    {schedule ? <button type="button" onClick={() => { setSchedule(null); setSchedOpen(false); }} className="text-[13px] font-semibold text-ab-muted">Post now instead</button> : null}
+                  </div>
+                </div>
+              ) : null}
+              {studioLinks ? (
+                <>
+                  <Link href="/create" onClick={leaveForStudio} aria-label="Edit photos and video" className={row}><WandSparkles className="h-5 w-5 text-ab-muted" strokeWidth={1.9} />Crop, filters and text</Link>
+                  <Link href="/beams/create" onClick={leaveForStudio} aria-label="Make a reel" className={row}><Clapperboard className="h-5 w-5 text-ab-muted" strokeWidth={1.9} />Make a reel</Link>
+                </>
+              ) : null}
+              <label className={`${row} relative cursor-pointer`}><Tag className="h-5 w-5 text-ab-muted" strokeWidth={1.9} /><span className="flex-1">Category</span>
+                <select aria-label="Category" value={freq} onChange={(e) => setFreq(e.target.value as FrequencyTag)} className="h-9 max-w-[150px] cursor-pointer bg-ab-bg text-right text-[14px] font-semibold text-ab-muted focus:outline-none">{FREQUENCIES.map((f) => <option key={f.key} value={f.key}>{f.key === "StarMessage" ? "None" : f.label}</option>)}</select>
+              </label>
+            </div>
+          ) : null}
+          <div className="flex items-center gap-3 border-t border-ab-line pt-1.5">
+            <div className="-mx-1 flex min-w-0 flex-1 items-center">
+              <button onClick={() => fileRef.current?.click()} disabled={!!poll} aria-label="Add photo or video" title="Photo or video" className={tool}><ImageIcon className="h-[22px] w-[22px]" style={{ color: "#19c37d" }} strokeWidth={2} />Photo</button>
+              {!replyTo && !quote && !community && !extras.length && !ask ? <button onClick={() => setBurst((v) => !v)} aria-pressed={burst} title="A story disappears after 24 hours" className={`${tool} ${burst ? "bg-ab-accent/15 !text-ab-text" : ""}`}><CircleDashed className="h-[22px] w-[22px]" style={{ color: "#ff4a97" }} strokeWidth={2} />Story</button> : null}
+              {!replyTo ? <button onClick={() => { setPoll(poll ? null : ["", ""]); setSchedule(null); }} disabled={media.length > 0} aria-label="Add poll" aria-pressed={!!poll} className={tool}><ListTodo className="h-[22px] w-[22px]" style={{ color: "#ff8a3d" }} strokeWidth={2} />Poll</button> : null}
+              <button onClick={() => setEmojiOpen((v) => !v)} aria-label="Emoji" aria-pressed={emojiOpen} className={tool}><Smile className="h-[22px] w-[22px]" style={{ color: "#f5b82e" }} strokeWidth={2} />Emoji</button>
+              {!replyTo ? <button onClick={() => setMore((v) => !v)} aria-label="More options" aria-expanded={more} className={`${tool} ${more ? "bg-ab-text/[0.06]" : ""}`}><Ellipsis className="h-[22px] w-[22px]" strokeWidth={2} />More</button> : null}
+            </div>
+            {modal ? null : <div className="flex items-center gap-3">{counter}{sendButton}</div>}
+          </div>
+        </div>
+      ) : null}
       {calm ? (
         <div className="mt-3 flex border-t border-ab-line pt-1.5">
-          {([[ImageIcon, "Photo", "#19c37d", "Add a photo or video", { pickMedia: true }], [ListTodo, "Poll", "#ff8a3d", "Ask with a poll", { poll: true }], [Timer, "Burst", "#ff4a97", "Share for 24 hours", { burst: true, pickMedia: true }]] as const).map(([I, label, color, title, opts]) => (
+          {([[ImageIcon, "Photo", "#19c37d", "Add a photo or video", { pickMedia: true }], [ListTodo, "Poll", "#ff8a3d", "Ask with a poll", { poll: true }], [CircleDashed, "Story", "#ff4a97", "Share for 24 hours", { burst: true, pickMedia: true }]] as const).map(([I, label, color, title, opts]) => (
             <button key={label} onClick={() => compose.open(opts)} aria-label={title} title={title} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold text-ab-text2 transition-colors hover:bg-ab-text/[0.06]"><I aria-hidden className="h-[22px] w-[22px]" style={{ color }} strokeWidth={2.1} />{label}</button>
           ))}
         </div>
