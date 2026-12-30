@@ -4,22 +4,17 @@
 // marked Trending only when it has more stories this week than last.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { FileSearch, Hash, Landmark, Telescope, TrendingUp } from "lucide-react";
+import { Hash, Landmark, TrendingUp } from "lucide-react";
 import { PlateTile } from "@/components/ui/PlateTile";
 import { getTrending } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
+import { StoryPhoto } from "@/features/wire/StoryPhoto";
 import { SECTION } from "@/features/wire/sections";
 import { trendCount, type Story, type Trend } from "./trends";
 import { useHappening } from "./useHappening";
 
-const ICON = { disclosure: FileSearch, space: Telescope, frontier: Landmark } as const;
 const row = "flex w-full gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.03]";
 const meta = "block truncate text-[13px] leading-4 text-ab-muted";
-
-export function StoryTile({ topic, size = 68 }: { topic: string; size?: number }) {
-  return <PlateTile icon={ICON[topic as keyof typeof ICON] ?? FileSearch} size={size} />;
-}
-
 
 export function NewsRow({ s, summary, now }: { s: Story; summary?: boolean; now?: number }) {
   return (
@@ -29,7 +24,7 @@ export function NewsRow({ s, summary, now }: { s: Story; summary?: boolean; now?
         <span className="mt-0.5 line-clamp-2 block text-[15px] font-bold leading-5 text-ab-text">{s.title}</span>
         {summary && s.summary ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{s.summary}</span> : null}
       </span>
-      <StoryTile topic={s.topic} size={summary ? 76 : 68} />
+      <StoryPhoto title={s.title} body={s.summary} topic={s.topic} id={s.id} size={summary ? 80 : 68} />
     </Link>
   );
 }
@@ -107,8 +102,8 @@ export function TrendingList({ topic }: { topic?: string }) {
   );
 }
 
-/** One section (UFO & UAP, Space, Archaeology): what is trending in it, then its stories of the last two weeks. */
-export function SectionTab({ topic }: { topic: "disclosure" | "space" | "frontier" }) {
+/** One section (UFO & UAP, Space, Archaeology, Tech): what is trending in it, then its stories of the last two weeks. */
+export function SectionTab({ topic }: { topic: "disclosure" | "space" | "frontier" | "tech" }) {
   const h = useHappening();
   const list = (h?.stories ?? []).filter((s) => s.topic === topic);
   const trends = (h?.trends ?? []).filter((t) => t.topic === topic).slice(0, 4);

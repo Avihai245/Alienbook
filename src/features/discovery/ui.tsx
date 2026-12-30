@@ -110,7 +110,7 @@ export function BeingRow({ being, state, right }: { being: Profile; state?: Foll
     <div className="flex items-start gap-3 border-b border-ab-line px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
       <Link href={`/profile/${being.handle}`} className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-ab-surf2" aria-hidden tabIndex={-1}><BeingAvatar being={being} /></Link>
       <Link href={`/profile/${being.handle}`} className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1 text-[15px] font-bold leading-5 text-ab-text hover:underline"><span className="truncate">{being.display_name}</span>{being.is_demo ? <DemoTag /> : <NameMark being={being} />}</span>
+        <span className="flex min-w-0 items-center gap-1 text-[15px] font-bold leading-5 text-ab-text hover:underline"><span className="truncate">{being.display_name}</span><NameMark being={being} /></span>
         <span className="block truncate text-[15px] leading-5 text-ab-muted">@{being.handle}</span>
         {being.bio ? <span className="mt-1 line-clamp-2 block text-[15px] leading-5 text-ab-text">{being.bio}</span> : null}
       </Link>

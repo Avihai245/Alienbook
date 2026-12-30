@@ -1,5 +1,5 @@
 // wire — keeps public.wire_items fresh with headlines from a fixed list of public RSS feeds (disclosure, space,
-// frontier science). Stores only the title, link, source name and date; readers open the original article.
+// frontier science, technology). Stores only the title, link, source name and date; readers open the original article.
 // Run by pg_cron only (fromScheduler). Self-throttled: does nothing if the last fetch was under 20 minutes ago.
 // The feed list is fixed here (no caller-supplied URLs). Headlines with a finished article are kept for good; the
 // rest are pruned after 21 days by the alienbook-wire-prune cron job.
@@ -8,7 +8,7 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://alienbook.io,https://www.alienbook.io,http://localhost:3000").split(",").map((s) => s.trim());
 // Google News search, in many languages and regions, so the newsroom reads the world and not one agency.
 const g = (q: string, hl = "en-US", gl = "US", ceid = "US:en") => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=${hl}&gl=${gl}&ceid=${ceid}`;
-const FEEDS: { url: string; topic: "disclosure" | "space" | "frontier"; source?: string }[] = [
+const FEEDS: { url: string; topic: "disclosure" | "space" | "frontier" | "tech"; source?: string; max?: number }[] = [
   // Disclosure: hearings, files, programs and sightings, worldwide.
   { url: g("UAP OR UFO disclosure when:7d"), topic: "disclosure" },
   { url: g("Pentagon UAP files OR AARO OR \"non-human intelligence\" when:7d"), topic: "disclosure" },
@@ -26,6 +26,10 @@ const FEEDS: { url: string; topic: "disclosure" | "space" | "frontier"; source?:
   { url: g("Sumer OR Mesopotamia OR cuneiform discovery when:14d"), topic: "frontier" },
   { url: g("ancient Egypt OR pyramid OR tomb discovery when:7d"), topic: "frontier" },
   { url: g("archaeoastronomy OR \"ancient astronomy\" OR Göbekli Tepe when:14d"), topic: "frontier" },
+  // Technology that changes what is possible. Few stories on purpose: this subject has endless headlines.
+  { url: g("humanoid robot OR \"brain-computer interface\" OR exoskeleton breakthrough when:3d"), topic: "tech", max: 1 },
+  { url: g("fusion energy OR \"quantum computer\" OR \"room-temperature\" scientists when:3d"), topic: "tech", max: 1 },
+  { url: g("\"ion thruster\" OR \"plasma propulsion\" OR hypersonic OR \"new propulsion\" when:7d"), topic: "tech", max: 1 },
 ];
 
 function cors(origin: string | null) {
@@ -46,7 +50,7 @@ async function read(feed: (typeof FEEDS)[number]) {
   if (!r || !r.ok) return [];
   const xml = (await r.text()).slice(0, 1_500_000);
   const out: { url: string; title: string; source: string; topic: string; published_at: string }[] = [];
-  for (const item of xml.split(/<item[\s>]/i).slice(1, 9)) {
+  for (const item of xml.split(/<item[\s>]/i).slice(1, 1 + (feed.max ?? 8))) {
     let title = tag(item, "title");
     const url = tag(item, "link");
     const src = feed.source ?? tag(item, "source");

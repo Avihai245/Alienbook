@@ -1,30 +1,32 @@
 "use client";
-// A Guide's dispatch: the article it shares, told as a short briefing. Cover, one key point at a time, then the sources.
+// A news post: the article it shares, told as a short briefing. A real photo with the headline, one key point at a time,
+// then the sources. The photo is a file photo and says so.
 // Swipe it, step through it, or press Play and it runs by itself. Every word comes from the article.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Pause, Play } from "lucide-react";
 import { reducedMotion } from "@/features/brand/useCanvasLoop";
-import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { hostOf } from "@/features/briefs/text";
 import type { Profile } from "@/lib/types";
 import { useDispatchBrief } from "./briefs";
 import { orderOf, realSources, type Dispatch } from "./guides";
-import { OrderArt, OrderMark } from "./OrderArt";
-import { photoFor } from "./photos";
+import { photoFor, type Pool } from "./photos";
+import { pageOf } from "@/features/pages/pages";
 
 const SLIDE_MS = 5000;
-const KIND: Record<string, string> = { wire: "News", archive: "Case file", timeline: "From the timeline", lesson: "Lesson" };
+const KIND: Record<string, string> = { wire: "News", archive: "Case file", timeline: "On this subject, from history", lesson: "Learn" };
+const PAGE_KIND: Record<string, string> = { aliennews: "UFO news", alienspace: "Space news", alienresearch: "Discovery", alientech: "Tech news" };
+const ORDER_POOL: Record<string, Pool> = { navigators: "space", keepers: "news", tuners: "ancient" };
 const arrow = "absolute top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/85 sm:flex";
 
-export function DispatchCard({ author, dispatch, postId }: { author: Profile; dispatch: Dispatch; postId: string }) {
-  const order = orderOf(author);
+export function DispatchCard({ author, dispatch }: { author: Profile; dispatch: Dispatch }) {
+  const page = pageOf(author), order = orderOf(author);
+  const color = page?.color ?? order.color, kind = dispatch.ref.split(":")[0];
   const brief = useDispatchBrief(dispatch.ref);
   const points = (brief?.key_points ?? []).filter(Boolean).slice(0, 4);
   const sources = realSources(brief?.sources);
-  const photo = photoFor(dispatch.title, dispatch.body);
-  const lead = photo ? 2 : 1;   // slides before the key points
-  const count = lead + points.length + (sources.length ? 1 : 0);
+  const photo = photoFor(dispatch.title, dispatch.body, kind === "wire" ? page?.pool ?? ORDER_POOL[order.key] : "record", dispatch.ref);
+  const count = 1 + points.length + (sources.length ? 1 : 0);
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -46,40 +48,29 @@ export function DispatchCard({ author, dispatch, postId }: { author: Profile; di
   return (
     <section aria-roledescription="carousel" aria-label={`Briefing: ${dispatch.title}`} data-dispatch={dispatch.ref}
       className="relative mt-3 aspect-[4/5] w-full overflow-hidden rounded-2xl border border-ab-line bg-[#05070a] text-white sm:aspect-[16/11]">
-      <OrderArt order={order.key} seed={postId} className="absolute inset-0 h-full w-full" />
+      <img src={photo.src} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
       <div ref={track} onPointerDown={() => setPlaying(false)} onWheel={() => setPlaying(false)}
         onScroll={(e) => { const el = e.currentTarget; setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}
         className="ab-noscroll relative flex h-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden">
         <div className={slide} role="group" aria-label={`1 of ${count}`}>
-          {/* The Guide presents the story. Its portrait is character art and says so, so nobody takes it for the news photo. */}
-          <div aria-hidden className="ab-guide-face absolute inset-y-0 right-0 w-full sm:w-[58%]">
-            {author.species === "human" ? null : author.avatar_url ? <img src={author.avatar_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" /> : <LineagePhoto species={author.species} className="object-top" />}
-          </div>
-          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#05070a] via-[#05070a]/70 via-40% to-transparent sm:bg-gradient-to-r sm:via-[#05070a]/80 sm:via-45%" />
-          <Link href={dispatch.path} className="absolute inset-0 flex flex-col justify-end p-4 pb-14 sm:w-[72%] sm:p-6 sm:pb-16">
-            <span className={`flex items-center gap-2 ${kicker}`} style={{ color: order.color }}><OrderMark order={order.key} />{KIND[dispatch.ref.split(":")[0]]}</span>
-            <span dir="auto" className="mt-2 line-clamp-5 font-display text-[23px] font-extrabold leading-[1.15] tracking-[-0.015em] sm:text-[28px]">{dispatch.title}</span>
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black via-black/55 via-45% to-black/10" />
+          <Link href={dispatch.path} className="absolute inset-0 flex flex-col justify-end p-4 pb-[60px] sm:p-6 sm:pb-[72px]">
+            <span className={`self-start rounded-md px-2 py-1 text-[#07090c] ${kicker}`} style={{ background: color }}>{(kind === "wire" && page && PAGE_KIND[page.handle]) || KIND[kind]}</span>
+            <span dir="auto" className="mt-2.5 line-clamp-5 font-display text-[25px] font-extrabold leading-[1.14] tracking-[-0.015em] text-white [text-shadow:0_1px_18px_rgb(0_0_0/.55)] sm:text-[31px]">{dispatch.title}</span>
           </Link>
-          {author.species === "human" ? null : <span className="absolute right-3 top-6 rounded bg-black/55 px-1.5 py-0.5 text-[11px] leading-4 text-white/85">Guide portrait, AI art</span>}
+          <p className="pointer-events-none absolute inset-x-3 top-5 m-0 text-[12px] leading-4 text-white/90 [text-shadow:0_1px_3px_rgb(0_0_0/.9)] sm:inset-x-5">
+            {photo.art ? "Illustration" : "File photo"}: {photo.caption}. <a href={photo.page} target="_blank" rel="noopener noreferrer" className="pointer-events-auto underline!">{photo.credit}</a>
+          </p>
         </div>
-        {photo ? (
-          <figure role="group" aria-label={`2 of ${count}`} className={`${slide} m-0`}>
-            <img src={photo.src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-            <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent px-4 pb-14 pt-16 sm:px-6 sm:pb-16">
-              <span className="block text-[17px] font-bold leading-6">{photo.caption}</span>
-              <span className="block text-[13px] leading-[18px] text-white/85">File photo, not of the event. <a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline!">{photo.credit}</a></span>
-            </figcaption>
-          </figure>
-        ) : null}
         {points.map((p, i) => (
-          <div key={i} role="group" aria-label={`${lead + i + 1} of ${count}`} className={`${slide} flex flex-col justify-center bg-black/45 px-6 pb-12 pt-8 sm:px-14`}>
-            <span className={kicker} style={{ color: order.color }}>Key point {i + 1} of {points.length}</span>
+          <div key={i} role="group" aria-label={`${i + 2} of ${count}`} className={`${slide} flex flex-col justify-center bg-black/80 px-6 pb-12 pt-8 sm:px-14`}>
+            <span className={kicker} style={{ color }}>Key point {i + 1} of {points.length}</span>
             <p dir="auto" className="mt-3 text-[22px] font-bold leading-[1.3] sm:text-[27px]">{p}</p>
           </div>
         ))}
         {sources.length ? (
-          <div role="group" aria-label={`${count} of ${count}`} className={`${slide} flex flex-col justify-center bg-black/60 px-6 pb-12 pt-8 sm:px-14`}>
-            <span className={kicker} style={{ color: order.color }}>Check it yourself</span>
+          <div role="group" aria-label={`${count} of ${count}`} className={`${slide} flex flex-col justify-center bg-black/85 px-6 pb-12 pt-8 sm:px-14`}>
+            <span className={kicker} style={{ color }}>Check it yourself</span>
             <ul className="mt-2">
               {sources.slice(0, 3).map((s) => (
                 <li key={s.url} className="border-b border-white/15"><a href={s.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 py-2.5 hover:underline">

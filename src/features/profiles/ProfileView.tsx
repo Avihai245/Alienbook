@@ -3,6 +3,8 @@ import { authHref } from "@/features/auth/links";
 import { SeekerBadge } from "@/features/learn/SeekerBadge";
 import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
+import { PageIntro } from "@/features/pages/PageParts";
+import { pageOf } from "@/features/pages/pages";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3, Sparkles, Bell, BellRing, ListPlus } from "lucide-react";
@@ -147,9 +149,10 @@ export function ProfileScreen({ handle }: { handle: string }) {
   // Signed-out visitors keep the buttons (they lead to sign-in); for signed-in viewers the database decides.
   const canFollow = !user || p.viewer.can_follow !== false;
   const canMessage = !p.is_demo && !p.viewer.blocked && (!user || p.viewer.can_message !== false);
+  const page = pageOf(p);
   const sp = SPECIES[speciesKeyFromName(p.species)];
   const lvl = karma != null ? levelFor(karma) : null;
-  const banner = p.banner_url ? { backgroundImage: `url("${encodeURI(p.banner_url)}")`, backgroundSize: "cover", backgroundPosition: "center" }
+  const banner = page ? { backgroundImage: `url("/guides/photos/${page.banner}.jpg")`, backgroundSize: "cover", backgroundPosition: "center" } : p.banner_url ? { backgroundImage: `url("${encodeURI(p.banner_url)}")`, backgroundSize: "cover", backgroundPosition: "center" }
     : { background: `radial-gradient(60% 120% at 82% 8%, ${sp.badgeColor}, transparent 70%), radial-gradient(70% 130% at 12% 100%, ${p.aura_color || "#7a4dff"}, transparent 72%), linear-gradient(120deg, #1b1440, #0d2b3a)` };
 
   const toggleFollow = async () => {
@@ -232,7 +235,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
             <NameMark being={p} size={20} />
             {me && !p.verified && !p.is_demo && !restricted ? <Link href="/membership" className="ml-1.5 inline-flex h-7 items-center gap-1 rounded-full border border-ab-line2 pl-1.5 pr-2.5 text-[13px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]"><CheckMark size={16} />Get verified</Link> : null}
           </div>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[16px] leading-6 text-ab-muted">@{p.handle}{limited ? null : <span className="inline-flex items-center gap-1.5">· <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: sp.badgeColor }} />{sp.name}</span>}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[16px] leading-6 text-ab-muted">@{p.handle}{limited ? null : page ? <span>· {page.subject}</span> : <span className="inline-flex items-center gap-1.5">· <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: sp.badgeColor }} />{sp.name}</span>}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
         </div>
         {memberLabel(memberNo) && !restricted ? (
           <span title="Member numbers are given once, in the order people joined" className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-bold ${isFounding(memberNo) ? "border-ab-accent/50 bg-ab-accent/10 text-ab-ink" : "border-ab-line2 text-ab-muted"}`}>
@@ -240,8 +243,8 @@ export function ProfileScreen({ handle }: { handle: string }) {
           </span>
         ) : null}
         {restricted ? <p className="mt-3 rounded-md bg-ab-danger/10 px-3 py-2 text-[14px] font-semibold text-ab-danger">{p.account_status === "deactivated" ? "This account is deactivated." : `This account is ${p.account_status} for violating the Community Guidelines.`}{me ? <> <Link href="/safety/appeal" className="underline">Appeal this decision</Link></> : null}</p> : null}
-        {p.is_demo ? <><GuideIntro being={p} /><ReadingLinks list={readingsKeptBy(p.handle)} title="Documents this Guide keeps" className="mt-5" /></> : null}
-        {p.bio && !(p.is_demo && (isPlaceholderBio(p.bio) || callingOf(p) === p.bio.trim())) ? <p dir="auto" className="mt-3 whitespace-pre-wrap text-[17px] leading-6 text-ab-text">{p.bio}</p> : null}
+        {page ? <PageIntro page={page} /> : p.is_demo ? <><GuideIntro being={p} /><ReadingLinks list={readingsKeptBy(p.handle)} title="Documents this Guide keeps" className="mt-5" /></> : null}
+        {p.bio && !page && !(p.is_demo && (isPlaceholderBio(p.bio) || callingOf(p) === p.bio.trim())) ? <p dir="auto" className="mt-3 whitespace-pre-wrap text-[17px] leading-6 text-ab-text">{p.bio}</p> : null}
         {limited ? null : <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] leading-5 text-ab-muted">
           <SeekerBadge handle={p.handle} />
           {p.location ? <span className="flex items-center gap-1"><MapPin className="h-[18px] w-[18px]" strokeWidth={1.75} />{p.location}</span> : null}
@@ -255,7 +258,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           <Link href={`/profile/${p.handle}/followers`} className="hover:underline"><span className="font-bold text-ab-text">{p.followers_count.toLocaleString()}</span> <span className="text-ab-muted">Followers</span></Link>
         </div>}
       </div>
-      {lvl && !limited ? (
+      {lvl && !limited && !page ? (
         <Link href="/karma" aria-label={`Karma: ${(karma ?? 0).toLocaleString("en-US")}, level ${lvl.level.name}`} className="mx-4 mt-4 flex items-center gap-3.5 rounded-2xl bg-ab-surf2 p-3.5 transition-colors hover:bg-ab-line sm:mx-6">
           <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[15px] font-extrabold text-[#0a0a0a]" style={{ background: lvl.level.color }}>{lvl.level.dim}</span>
           <span className="min-w-0 flex-1">

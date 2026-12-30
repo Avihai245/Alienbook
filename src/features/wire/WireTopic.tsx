@@ -16,6 +16,7 @@ import { compose } from "@/components/shell/compose-store";
 import { supabase } from "@/lib/supabase/client";
 import { search } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
+import { StoryFigure, StoryPhoto } from "./StoryPhoto";
 import { SECTION } from "./sections";
 import { ShareButton } from "@/features/share/ShareButton";
 import type { Post } from "@/lib/types";
@@ -84,6 +85,7 @@ export function WireTopic({ id, initialItem, initialBrief }: { id: string; initi
           <ShareButton url={here} text={item.title} />
         </div>
       </section>
+      <StoryFigure title={item.title} body={brief?.summary} topic={item.topic} id={item.id} />
       <section className="border-b border-ab-line pt-6">
         {brief === undefined ? <div className="space-y-3 px-5 pb-6 md:px-8"><div className="ab-skeleton h-6 w-3/4 rounded" /><div className="ab-skeleton h-40 rounded-2xl" /></div>
           : brief ? <BriefArticle brief={brief} discussText={`${brief.question ?? item.title}\n${here}\n\n`} discussNext={`/wire/${item.id}`} />
@@ -99,7 +101,7 @@ export function WireTopic({ id, initialItem, initialBrief }: { id: string; initi
         <section className="border-t border-ab-line px-5 py-5 md:px-8">
           <h2 className="text-[18px] font-extrabold text-ab-text">More on the Wire</h2>
           <ul className="mt-2 divide-y divide-ab-line">{more.map((m) => (
-            <li key={m.id}><Link href={`/wire/${m.id}`} className="block py-3 hover:bg-ab-text/[0.03]"><span className="block text-[12px] text-ab-muted">{SECTION[m.topic] ?? "Newsroom"} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span>{sums[`wire:${m.id}`] ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{sums[`wire:${m.id}`]}</span> : null}</Link></li>
+            <li key={m.id}><Link href={`/wire/${m.id}`} className="flex gap-3 py-3 hover:bg-ab-text/[0.03]"><span className="min-w-0 flex-1"><span className="block text-[12px] text-ab-muted">{SECTION[m.topic] ?? "Newsroom"} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span>{sums[`wire:${m.id}`] ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{sums[`wire:${m.id}`]}</span> : null}</span><StoryPhoto title={m.title} body={sums[`wire:${m.id}`]} topic={m.topic} id={m.id} /></Link></li>
           ))}</ul>
         </section>
       ) : null}

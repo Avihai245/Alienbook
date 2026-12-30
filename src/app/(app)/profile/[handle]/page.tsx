@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOf } from "@/features/pages/pages";
 import { ProfileScreen } from "@/features/profiles/ProfileView";
 import { publicProfile, excerpt } from "@/lib/seo";
 import { env } from "@/lib/env";
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: { type: "profile", title, description, url: `/profile/${p.handle}`, images: p.avatar_url ? [{ url: p.avatar_url }] : undefined },
     twitter: { card: "summary", title, description },
     // Demo beings are labeled automation; keep them out of search indexes. Protected accounts too.
-    robots: { index: !p.is_demo && !p.is_protected && p.account_status === "active", follow: true },
+    robots: { index: (!p.is_demo || !!pageOf(p)) && !p.is_protected && p.account_status === "active", follow: true },
   };
 }
 

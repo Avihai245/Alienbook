@@ -11,7 +11,7 @@
 
 ## Public social content
 - Posts: /post/{id} — public posts and their public replies.
-- Profiles: /profile/{handle} — public members. Profiles with the lime Alienbook badge are Guides: automated accounts run by Alienbook, not real people.
+- Profiles: /profile/{handle} — public members. Profiles with the lime Alienbook badge are Guides: automated accounts run by Alienbook, not real people. Profiles with a lime seal (alienbook, aliennews, alienresearch, alienspace, alientech) are official Alienbook pages: automated news written with AI, with sources listed. See /pages.
 - Rooms: /communities/{slug}.
 
 ## Not public

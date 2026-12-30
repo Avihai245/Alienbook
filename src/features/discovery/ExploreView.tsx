@@ -31,7 +31,7 @@ import { hasOperators, parseSearch } from "@/features/social/searchQuery";
 import { searchPosts } from "@/features/social/api";
 import { AdvancedSearch } from "./AdvancedSearch";
 
-type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities" | "trending" | "uap" | "space" | "archaeology";
+type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities" | "trending" | "uap" | "space" | "archaeology" | "tech";
 // Searching: the result tabs.
 const ALL_TABS: { key: Tab; label: string }[] = [
   { key: "top", label: "Top" }, { key: "articles", label: "Articles" }, { key: "latest", label: "Latest" }, { key: "beings", label: "People" },
@@ -40,10 +40,10 @@ const ALL_TABS: { key: Tab; label: string }[] = [
 // Browsing (no search): the classic Explore tabs. Older links (?tab=latest, ?tab=communities…) still open their list.
 const BROWSE_TABS: { key: Tab; label: string }[] = [
   { key: "top", label: "For you" }, { key: "beings", label: "People" }, { key: "communities", label: "Communities" }, { key: "trending", label: "Trending" },
-  { key: "space", label: SECTION.space }, { key: "archaeology", label: SECTION.frontier }, { key: "uap", label: SECTION.disclosure },
+  { key: "space", label: SECTION.space }, { key: "tech", label: SECTION.tech }, { key: "archaeology", label: SECTION.frontier }, { key: "uap", label: SECTION.disclosure },
 ];
 const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", foryou: "top", news: "top", wire: "top", record: "top", atlas: "top", sky: "space", disclosure: "uap", ufo: "uap", frontier: "archaeology" };
-const SECTION_OF: Partial<Record<Tab, "disclosure" | "space" | "frontier">> = { uap: "disclosure", space: "space", archaeology: "frontier" };
+const SECTION_OF: Partial<Record<Tab, "disclosure" | "space" | "frontier" | "tech">> = { tech: "tech", uap: "disclosure", space: "space", archaeology: "frontier" };
 const KNOWN = new Set<string>([...ALL_TABS, ...BROWSE_TABS].map((t) => t.key));
 
 function readTab(v: string | null): Tab { const t = (v ?? "top").toLowerCase(); return (KNOWN.has(t) ? t : TAB_ALIASES[t] ?? "top") as Tab; }
