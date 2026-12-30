@@ -169,7 +169,7 @@ select pg_temp.check('no admin-console function mentions the backup or key-copy 
 select pg_temp.check('only the backup RPCs, the key-change trigger and the owner''s data export touch key_backups',
   not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                where n.nspname in ('public', 'private') and p.prosrc ~* 'key_backups'
-                 and p.proname not in ('key_backup_put', 'key_backup_fetch', 'key_backup_remove', 'user_keys_after_change', 'export_my_data')),
+                 and p.proname not in ('key_backup_put', 'key_backup_fetch', 'key_backup_remove', 'user_keys_after_change', 'export_my_data', 'export_my_data_core')),
   (select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and p.prosrc ~* 'key_backups'));
 select pg_temp.check('no view exposes the backup table',
   not exists (select 1 from pg_views where schemaname in ('public', 'private') and definition ~* 'key_backups|message_key_copies'));

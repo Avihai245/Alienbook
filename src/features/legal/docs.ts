@@ -85,6 +85,7 @@ const privacy: LegalDoc = {
         ["Profile", "Handle, display name, species/lineage, aura colour, bio, mission, links, location you choose to add, avatar and banner images", "You"],
         ["Content", "Transmissions, replies, quotes, polls and votes, photos and videos, link previews of URLs you attach", "You"],
         ["Activity", "Reactions (resonate, activate, repost, bookmark, dissonance), follows and follow requests, community memberships, view counts on transmissions, days on which you were active", "Your use of the service"],
+        ["Truth Census", "Your answers to the [Truth Census](/census), if you choose to add them. They can show what you believe, so other members only ever see percentages, and only from 20 answers up. You can change or delete them there at any time", "You"],
         ["Direct messages", "End-to-end encrypted message content (we store ciphertext only), your public encryption keys, conversation membership, send times, read status, attachments", "You and the people you message"],
         ["Settings", "Privacy settings, notification preferences, blocks, mutes and muted words", "You"],
         ["Safety", "Reports you file and reports about you, moderation actions, appeals, and an append-only audit log of staff actions", "You, other users, our moderators"],

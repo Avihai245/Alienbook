@@ -74,7 +74,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
   ];
 }
 
-const RAIL_PAGES = ["/feed", "/explore", "/post", "/profile", "/notifications", "/bookmarks", "/lists", "/history", "/follow", "/communities", "/wire", "/more", "/karma", "/atlas/t", "/atlas/topics", "/atlas/tracker"];
+const RAIL_PAGES = ["/feed", "/explore", "/post", "/profile", "/notifications", "/bookmarks", "/lists", "/history", "/follow", "/communities", "/wire", "/more", "/karma", "/atlas/t", "/atlas/topics", "/atlas/tracker", "/census"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Full-screen creation surfaces and chat have their own primary actions.
   const hideFab = ["/messages", "/beams", "/create", "/studio"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Reading surfaces have their own "Discuss" actions; the floating Create button would sit on the text (mobile).
-  const readingPage = ["/wire", "/atlas", "/learn", "/channels", "/post", "/explore", "/ali", "/messages"].some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const readingPage = ["/wire", "/atlas", "/learn", "/channels", "/post", "/explore", "/ali", "/messages", "/census"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Desktop FAB stack (M:2745-2748, fabCls S:5823): Ali + Chat circles at md+. Where the right rail shows (from lg)
   // it has Ask, so the stack shows only between md and lg there.
   const isFeed = pathname === "/" || pathname === "/feed";

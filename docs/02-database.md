@@ -87,3 +87,12 @@ Each file has a rollback in `supabase/rollback/` (non-destructive: restores beha
 | RPCs | `publish_posts`, `set_reply_scope`, `hide_reply`, `get_post_replies`, `get_post_context`, `get_quotes`, `get_post_revisions`, `get_community_feed`, `my_lists`, `save_list`, `delete_list`, `set_list_member`, `get_list`, `get_list_feed`, `set_post_alerts`, `followers_you_know`, `search_posts` |
 
 Tests: `supabase/tests/social_core.test.sql` (62), `e2e/social-core.spec.ts`. Rollback: `supabase/rollback/20261229180000_social_core.down.sql`.
+
+## Added by 20261230040000_truth_census
+| Object | Purpose |
+|---|---|
+| `census_questions`, `census_answers` | the Truth Census (`/census`): allowed choices, and one private answer per member and question (read own; written only through the RPCs) |
+| RPCs | `census_results` (percentages only from 20 answers up; Guides and test accounts are not counted), `census_answer`, `census_forget` |
+| `export_my_data` | now wraps `private.export_my_data_core` (the previous body, unchanged) and adds `census_answers`. Change the core function when the export grows |
+
+Tests: `supabase/tests/truth_census.test.sql` (19), `e2e/census.spec.ts`. Rollback: `supabase/rollback/20261230040000_truth_census.down.sql` (deletes the answers).

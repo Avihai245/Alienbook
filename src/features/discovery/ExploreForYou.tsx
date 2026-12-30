@@ -4,12 +4,13 @@
 // Everything here is real: Wire stories, counted topics, real members and real posts.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { GraduationCap, Users } from "lucide-react";
+import { GraduationCap, ListChecks, Users } from "lucide-react";
 import { getFeed, suggestBeings } from "@/lib/api";
 import { supabase } from "@/lib/supabase/client";
 import { SECTION } from "@/features/wire/sections";
 import { NewsRow, TrendRow } from "@/features/trends/WhatsHappening";
 import { useHappening } from "@/features/trends/useHappening";
+import { PlateTile } from "@/components/ui/PlateTile";
 import { TransmissionCard } from "@/features/posts/TransmissionCard";
 import type { Post, Profile } from "@/lib/types";
 import { newestCommunities, type CommunityCard } from "./api";
@@ -66,6 +67,12 @@ export function ExploreForYou() {
           <Link href="/explore?tab=trending" className="block px-4 py-3 text-[15px] text-ab-ink transition-colors hover:bg-ab-text/[0.03]">Show more</Link>
         </section>
       ) : null}
+
+      {/* The Truth Census */}
+      <Link href="/census" className="flex items-center gap-3 border-b border-ab-line px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
+        <PlateTile icon={ListChecks} size={44} />
+        <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-5 text-ab-text">The Truth Census</span><span className="block text-[13px] leading-[18px] text-ab-muted">Do governments tell us the truth about UFOs? Ten questions, beside what the polls say</span></span>
+      </Link>
 
       {/* Posts */}
       {posts && posts.length ? (

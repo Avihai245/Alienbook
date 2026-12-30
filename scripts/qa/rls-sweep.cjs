@@ -658,6 +658,7 @@ const RULES = {
   poll_options: { parent: { poll_id: "POLL" }, read: (r, v) => (POLL_POST.has(r.poll_id) ? canSee(POLL_POST.get(r.poll_id), v) : U) },
   post_alerts: { owner: ["subscriber_id"], read: own("subscriber_id") },
   poll_votes: { owner: ["user_id"], read: own("user_id") },
+  census_questions: { read: nobody }, census_answers: { owner: ["user_id"], read: own("user_id") },
   polls: { parent: { transmission_id: "FO" }, read: (r, v) => canSee(r.transmission_id, v) },
   portrait_jobs: { owner: ["user_id"], read: own("user_id") },
   post_events: { parent: { transmission_id: "FO" }, read: (r, v) => authorOf(r.transmission_id, v) },
