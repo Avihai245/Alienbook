@@ -11,13 +11,14 @@ export function ReadByBadge({ by, className = "" }: { by: ReadBy; className?: st
   return <span title={r.hint} className={`inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-[12px] font-bold ${r.tone} ${className}`}>{r.label}</span>;
 }
 
-/** The part of the photograph one line comes from, enlarged, so the reader can compare the words with the original. */
+/** The height is set too: without it a lazy image starts 0 px tall, far above its frame, and never loads.
+ * The part of the photograph one line comes from, enlarged, so the reader can compare the words with the original. */
 export function PhotoDetail({ photo, box }: { photo: Photo; box: NonNullable<Line["box"]> }) {
   const [x, y, w, h] = box;
   return (
     <span aria-hidden className="relative block w-full overflow-hidden rounded-xl bg-ab-surf2" style={{ aspectRatio: `${(w * photo.w) / (h * photo.h)}`, maxWidth: Math.round((340 * w * photo.w) / (h * photo.h)) }}>
       { }
-      <img src={photo.src} alt="" loading="lazy" decoding="async" className="absolute max-w-none" style={{ width: `${10000 / w}%`, left: `${(-x * 100) / w}%`, top: `${(-y * 100) / h}%` }} />
+      <img src={photo.src} alt="" loading="lazy" decoding="async" className="absolute max-w-none" style={{ width: `${10000 / w}%`, height: `${10000 / h}%`, left: `${(-x * 100) / w}%`, top: `${(-y * 100) / h}%` }} />
     </span>
   );
 }

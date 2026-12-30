@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { errMessage, useAsync, useFeatureFlag } from "@/features/extras/shared/api";
 import { ScreenHeader, TabBar, chipCls } from "@/features/extras/shared/ui";
 import { MatchGame, SignalPulse, TriviaGame, BackBtn } from "./BuiltInGames";
+import { CipherCard } from "@/features/readings/ScriptsHome";
 import { Missions } from "./Missions";
 import { Leaderboard } from "./Leaderboard";
 import { CATEGORIES, COVER_OF, GAMES, GAME_BY_KEY, featuredGame, formatScore, type GameEntry } from "./catalog";
@@ -98,7 +99,7 @@ function Menu({ goal, log, onGoal, onPlay }: { goal: Goal | null; log: TrainingL
   const pillars: [LucideIcon, string, string][] = [[Zap, "Reflex", "Train your reaction speed and hand-eye coordination."], [BrainCircuit, "Memory", "Hold patterns, sequences and lineages in mind."], [Eye, "Focus", "Track motion and decide fast. The eye wakes the brain."]];
   return (
     <>
-      {goal ? <GoalPanel goal={goal} log={log} onPlay={onPlay} onBack={() => onGoal(null)} /> : <GoalCards log={log} onGoal={onGoal} />}
+      {goal ? <GoalPanel goal={goal} log={log} onPlay={onPlay} onBack={() => onGoal(null)} /> : <><GoalCards log={log} onGoal={onGoal} /><CipherCard className="mx-5 mt-6" /></>}
       <div className="px-5 pb-2 pt-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-[22px] font-extrabold leading-7 text-ab-text">{goal ? `More games for this path` : `All ${GAMES.length} games`}</p><p className="text-[14px] text-ab-muted">{user ? "Tap any game. Your best scores are saved." : "Tap any game. Sign in to save your scores."}</p></div>
