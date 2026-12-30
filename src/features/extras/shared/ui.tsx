@@ -18,10 +18,11 @@ export function ScreenHeader({ title, sub, right, children }: { title: string; s
 
 export type Tab<K extends string> = { key: K; label: string; badge?: number; icon?: ReactNode };
 
-/** Standard tab bar: active tab bold with the accent underline. */
+/** Standard tab bar: active tab bold, with an accent underline that slides to it. */
 export function TabBar<K extends string>({ tabs, active, onPick, label }: { tabs: Tab<K>[]; active: K; onPick: (k: K) => void; label: string }) {
+  const at = tabs.findIndex((t) => t.key === active);
   return (
-    <div role="tablist" aria-label={label} className="flex">
+    <div role="tablist" aria-label={label} className="relative flex">
       {tabs.map((t) => {
         const on = t.key === active;
         return (
@@ -29,10 +30,10 @@ export function TabBar<K extends string>({ tabs, active, onPick, label }: { tabs
             className={`relative flex h-[53px] min-w-0 flex-1 items-center justify-center gap-1.5 px-1 text-[15px] transition-colors hover:bg-ab-text/[0.06] ${on ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`}>
             {t.icon}<span className={t.icon ? "hidden truncate sm:inline" : "truncate"}>{t.label}</span>
             {t.badge ? <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ab-accent px-1 text-[11px] font-bold text-ab-onaccent">{t.badge > 99 ? "99+" : t.badge}</span> : null}
-            {on ? <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
           </button>
         );
       })}
+      {at >= 0 ? <span aria-hidden className="pointer-events-none absolute bottom-0 left-0 flex justify-center transition-transform duration-300 ease-[cubic-bezier(.3,.9,.3,1)] motion-reduce:transition-none" style={{ width: `${100 / tabs.length}%`, transform: `translateX(${at * 100}%)` }}><span className="h-1 w-14 rounded-full bg-ab-accent" /></span> : null}
     </div>
   );
 }

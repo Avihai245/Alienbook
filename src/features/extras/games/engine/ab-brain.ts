@@ -1,7 +1,8 @@
 /* eslint-disable */
 // @ts-nocheck
-// Vendored unchanged from the design handoff (ab-brain.js). Pure canvas code: no network, no storage.
-// Wrapped in installBrain() so it only runs in the browser, once. Do not edit by hand; regenerate instead.
+// Rules from the design handoff (ab-brain.js), drawn with the 3D kit in ./kit. Scoring is unchanged. No network, no storage.
+// Wrapped in installBrain() so it only runs in the browser, once.
+import * as sfx from "./sfx";
 let done = false;
 export function installBrain(): void {
   if (done || typeof window === "undefined") return;
@@ -9,11 +10,12 @@ export function installBrain(): void {
   // Brain games: nine new arcade games for memory, focus, logic and speed. Registered into window.ABG (see ab-arcade.js).
   (function () {
     if (!window.ABG || !ABG.reg || ABG.has("sequence")) return;
-    var h = ABG.h, W = h.W, H = h.H, R = h.R, TAU = h.TAU, cl = h.cl, ri = h.ri, sc = h.sc, bg = h.bg, gl = h.gl, ng = h.ng, txt = h.txt, hud = h.hud, rr = h.rr, bar = h.bar;
+    var h = ABG.h, W = h.W, H = h.H, R = h.R, TAU = h.TAU, cl = h.cl, ri = h.ri, sc = h.sc, bg = h.bg, gl = h.gl, ng = h.ng, txt = h.txt, hud = h.hud, rr = h.rr, bar = h.bar, tile = h.tile, halo = h.halo, spr = h.spr;
+    var ASK = "rgba(255,255,255,0.85)", NOTE = "rgba(255,255,255,0.6)", OFF = "#2b3350";
     var T = "#07090d", B = "#101620";
     var shuffle = function (a) { return a.slice().sort(function () { return R() - 0.5; }); };
-    function lives(c, n, x, y, col) { for (var i = 0; i < 3; i++) { c.fillStyle = i < n ? col : "rgba(255,255,255,0.14)"; c.beginPath(); c.arc(x + i * 22, y, 7, 0, TAU); c.fill(); } }
-    function flash(c, S, W2, H2) { if (S.fb > 0) { c.fillStyle = S.fbc; c.globalAlpha = Math.min(0.28, S.fb / 600); c.fillRect(0, 0, W2, H2); c.globalAlpha = 1; } }
+    function lives(c, n) { h.hearts(c, n); }
+    function flash(c, S, W2, H2) { if (S.fb > 0 && S.fbc === "#3fd07d") { c.fillStyle = S.fbc; c.globalAlpha = Math.min(0.14, S.fb / 900); c.fillRect(0, 0, W2, H2); c.globalAlpha = 1; } }
 
     // 1. N-BACK — working memory
     function eNBack(o) {
@@ -26,9 +28,9 @@ export function installBrain(): void {
         ptr: function (S, el, x, y, type) { if (type === "down") this.press(S, el); },
         bot: function (S, el) { if (S.match && !S.ans && S.st > 500) this.press(S, el); },
         update: function (S, el, dt) { S.t += dt; S.st += dt; S.fb = Math.max(0, S.fb - dt); if (S.st >= 2300 && S.lives > 0) { if (!S.ans) judge(S, el, false); if (S.lives > 0) next(S); } },
-        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); txt(c, S.n + "-back", W / 2, 40, 26, o.a); txt(c, "Tap when this square matches the one " + S.n + " step" + (S.n > 1 ? "s" : "") + " ago", W / 2, 72, 15, "rgba(255,255,255,0.6)");
-          for (var i = 0; i < 9; i++) { var x = 120 + (i % 3) * 82, y = 120 + Math.floor(i / 3) * 82, on = i === S.cur; if (on) gl(c, o.a, 24); c.fillStyle = on ? o.a : "rgba(255,255,255,0.09)"; rr(c, x, y, 72, 72, 14); c.fill(); ng(c); }
-          c.fillStyle = S.ans ? "rgba(255,255,255,0.12)" : o.a; rr(c, 130, 392, 220, 54, 27); c.fill(); txt(c, "MATCH", W / 2, 419, 22, S.ans ? "rgba(255,255,255,0.5)" : "#0b0e0a"); lives(c, S.lives, 40, 440, o.a); bar(c, 120, 366, 240, 6, S.st / 2300, "rgba(255,255,255,0.4)"); flash(c, S, W, H); hud(c, el); } };
+        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); txt(c, "Same square as " + S.n + " step" + (S.n > 1 ? "s" : "") + " ago?", W / 2, 58, 21, ASK); txt(c, "Match: tap. No match: wait.", W / 2, 86, 15, NOTE);
+          for (var i = 0; i < 9; i++) { var x = 120 + (i % 3) * 82, y = 108 + Math.floor(i / 3) * 82, on = i === S.cur && S.st < 1900; if (on) halo(c, x + 36, y + 36, 80, o.a, 0.6); tile(c, x, y, 74, 74, 16, on ? o.a : OFF, 0); }
+          tile(c, 110, 388, 260, 70, 35, S.ans ? OFF : "#d3f82b", S.ans ? 1 : 0); txt(c, "MATCH", W / 2, 420, 25, S.ans ? "rgba(255,255,255,0.5)" : "#0b0e0a"); lives(c, S.lives, 40, 440, o.a); bar(c, 120, 366, 240, 6, S.st / 2300, "rgba(255,255,255,0.4)"); flash(c, S, W, H); hud(c, el); } };
     }
     // 2. STROOP — cognitive control
     var COLS = [["RED", "#ff4d6d"], ["BLUE", "#4a9eff"], ["GREEN", "#3fd07d"], ["YELLOW", "#ffd24a"]];
@@ -62,22 +64,22 @@ export function installBrain(): void {
         ptr: function (S, el, x, y, type) { if (type === "down" && y > H - 170) this.pick(S, el, cl(Math.floor(x / (W / 3)), 0, 2)); },
         bot: function (S, el) { if (S.qt > 800) this.pick(S, el, S.opts.indexOf(S.ans)); },
         update: function (S, el, dt) { S.t += dt; S.qt += dt; S.left -= dt; if (S.left <= 0) el.over(); },
-        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); bar(c, 50, 28, W - 100, 8, S.left / S.tl, o.a); txt(c, "What comes next?", W / 2, 70, 20, "rgba(255,255,255,0.6)"); var s = S.shown.join("   ") + "   ?"; gl(c, o.a, 16); txt(c, s, W / 2, 190, s.length > 22 ? 34 : 46, "#fff"); ng(c);
-          for (var i = 0; i < 3; i++) { var cx = W * (i + 0.5) / 3; gl(c, o.a, 12); c.strokeStyle = o.a; c.lineWidth = 3; rr(c, cx - 66, H - 130, 132, 80, 18); c.stroke(); ng(c); txt(c, String(S.opts[i]), cx, H - 90, 38, "#fff"); } hud(c, el); } };
+        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); bar(c, 50, 28, W - 100, 8, S.left / S.tl, o.a); txt(c, "Which number comes next?", W / 2, 74, 22, ASK); var L = S.shown.length + 1, cw = Math.min(84, 420 / L), gx = W / 2 - (L * cw) / 2; for (var z = 0; z < L; z++) { var last = z === L - 1, v = last ? "?" : String(S.shown[z]), u = cl((S.qt - z * 90) / 200, 0, 1); c.save(); c.globalAlpha = u; c.translate(0, (1 - u) * 18); if (last) halo(c, gx + z * cw + cw / 2, 190, 70, o.a, 0.5); tile(c, gx + z * cw + 4, 146, cw - 8, 92, 16, last ? o.a : OFF, 0); txt(c, v, gx + z * cw + cw / 2, 189, v.length > 3 ? 21 : v.length > 2 ? 26 : 33, last ? "#0b0e0a" : "#fff"); c.restore(); }
+          for (var i = 0; i < 3; i++) { var cx = W * (i + 0.5) / 3; tile(c, cx - 70, H - 144, 140, 104, 22, o.a, 0); txt(c, String(S.opts[i]), cx, H - 96, 42, "#0b0e0a"); } hud(c, el); } };
     }
     // 4. PULSE — timing and focus
     function ePulse(o) { var TR = 62;
       function ring(S) { S.r = 200; S.v = 0.075 + Math.min(0.1, S.n * 0.004); S.tol = Math.max(8, 16 - S.n * 0.3); S.done = false; }
       return { color: o.a,
         init: function (S) { S.n = 0; S.lives = 3; S.t = 0; S.fb = 0; S.fbc = ""; S.msg = ""; ring(S); },
-        tap: function (S, el) { if (S.done) return; var d = Math.abs(S.r - TR); if (d <= S.tol) { S.n += d <= S.tol * 0.4 ? 2 : 1; S.msg = d <= S.tol * 0.4 ? "Perfect" : "Good"; S.fb = 400; S.fbc = "#3fd07d"; sc(el, S.n); ring(S); } else { this.miss(S, el); } },
+        tap: function (S, el) { if (S.done) return; var d = Math.abs(S.r - TR); if (d <= S.tol) { el.mark(240, 170, o.a, d <= S.tol * 0.4 ? "Perfect" : "Good"); S.n += d <= S.tol * 0.4 ? 2 : 1; S.msg = d <= S.tol * 0.4 ? "Perfect" : "Good"; S.fb = 400; S.fbc = "#3fd07d"; sc(el, S.n); ring(S); } else { this.miss(S, el); } },
         miss: function (S, el) { S.lives--; S.msg = "Off beat"; S.fb = 400; S.fbc = "#ff4d6d"; if (S.lives <= 0) return el.over(); ring(S); },
         key: function (S, el, k) { if (k === " " || k === "Enter" || k === "ArrowUp") this.tap(S, el); },
         ptr: function (S, el, x, y, type) { if (type === "down") this.tap(S, el); },
         bot: function (S, el) { if (Math.abs(S.r - TR) < 3) this.tap(S, el); },
         update: function (S, el, dt) { S.t += dt; S.fb = Math.max(0, S.fb - dt); S.r -= S.v * dt; if (S.r < TR - S.tol - 2) this.miss(S, el); },
         draw: function (c, S, el) { bg(c, o.t, o.b, S.t); var cx = W / 2, cy = 250; c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 4; c.beginPath(); c.arc(cx, cy, TR, 0, TAU); c.stroke(); c.strokeStyle = "rgba(255,255,255,0.1)"; c.lineWidth = S.tol * 2; c.beginPath(); c.arc(cx, cy, TR, 0, TAU); c.stroke();
-          gl(c, o.a, 22); c.strokeStyle = o.a; c.lineWidth = 6; c.beginPath(); c.arc(cx, cy, Math.max(2, S.r), 0, TAU); c.stroke(); ng(c); txt(c, S.msg, cx, 70, 24, o.a); txt(c, "Tap when the ring meets the circle", cx, 440, 16, "rgba(255,255,255,0.55)"); lives(c, S.lives, 40, 40, o.a); flash(c, S, W, H); hud(c, el); } };
+          gl(c, o.a, 22); c.strokeStyle = o.a; c.lineWidth = 6; c.beginPath(); c.arc(cx, cy, Math.max(2, S.r), 0, TAU); c.stroke(); ng(c); txt(c, S.fb > 0 ? S.msg : "", cx, 62, 28, S.fbc || o.a); txt(c, "Tap when the ring meets the circle", cx, 462, 18, ASK); halo(c, cx, cy, 90, o.a, 0.45); spr(c, "orbgreen", cx, cy, (TR - 14) * 2.4 * 0.95); lives(c, S.lives, 40, 40, o.a); flash(c, S, W, H); hud(c, el); } };
     }
     // 5. GO / NO-GO — impulse control and speed
     function eGo(o) {
@@ -89,9 +91,9 @@ export function installBrain(): void {
         ptr: function (S, el, x, y, type) { if (type === "down") this.tap(S, el); },
         bot: function (S, el) { if (S.ph === "show" && S.kind === "go" && S.p > 260) this.tap(S, el); },
         update: function (S, el, dt) { S.t += dt; S.fb = Math.max(0, S.fb - dt); S.p += dt; if (S.ph === "wait" && S.p >= S.wt) { S.ph = "show"; S.p = 0; } else if (S.ph === "show" && S.p >= S.win) { if (S.kind === "go") return el.over(); S.n++; sc(el, S.n); nxt(S); } },
-        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); txt(c, "Tap the star. Never tap the red shape.", W / 2, 50, 18, "rgba(255,255,255,0.65)"); var cx = W / 2, cy = 240;
-          if (S.ph === "show") { if (S.kind === "go") { gl(c, o.a, 30); c.fillStyle = o.a; h.star(c, cx, cy, 80, 5); c.fill(); ng(c); } else { gl(c, "#ff4d6d", 30); c.fillStyle = "#ff4d6d"; h.poly(c, cx, cy, 80, 6, 0); c.fill(); ng(c); } bar(c, 140, 360, 200, 6, 1 - S.p / S.win, "rgba(255,255,255,0.4)"); }
-          else { c.strokeStyle = "rgba(255,255,255,0.18)"; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, 60, 0, TAU); c.stroke(); txt(c, "Wait", cx, cy, 22, "rgba(255,255,255,0.4)"); }
+        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); txt(c, "Star: tap fast. Red: do not touch.", W / 2, 56, 21, ASK); var cx = W / 2, cy = 240;
+          if (S.ph === "show") { if (S.kind === "go") { var zz = 1 + 0.3 * Math.sin(Math.min(1, S.p / 160) * Math.PI); halo(c, cx, cy, 170, o.a, 0.55); spr(c, "star3", cx, cy, 200 * zz); } else { halo(c, cx, cy, 170, "#ff2e4e", 0.55); spr(c, "trap", cx, cy, 200, Math.sin(S.t / 160) * 0.15); } bar(c, 140, 372, 200, 8, 1 - S.p / S.win, "rgba(255,255,255,0.4)"); }
+          else { c.strokeStyle = "rgba(255,255,255,0.18)"; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, 60, 0, TAU); c.stroke(); txt(c, "Wait", cx, cy, 26, "rgba(255,255,255,0.7)"); }
           if (S.rt) txt(c, S.rt + " ms", W / 2, 430, 20, o.a); flash(c, S, W, H); hud(c, el); } };
     }
     // 6. ODD ONE OUT — visual attention
@@ -113,14 +115,14 @@ export function installBrain(): void {
       function box(r, c2) { return [90 + c2 * 110, 250 + r * 54, 100, 48]; }
       return { color: o.a,
         init: function (S) { S.lv = 0; S.t = 0; S.fb = 0; S.fbc = ""; lvl(S); },
-        enter: function (S, el, d) { if (S.ph !== "input") return; if (d === S.need[S.inp.length]) { S.inp.push(d); if (S.inp.length === S.need.length) { S.lv++; sc(el, S.lv); S.ph = "ok"; S.pt = 0; S.fb = 500; S.fbc = "#3fd07d"; } } else el.over(); },
+        enter: function (S, el, d) { if (S.ph !== "input") return; if (d === S.need[S.inp.length]) { S.inp.push(d); if (!el.demo) sfx.bell(S.inp.length); if (S.inp.length === S.need.length) { S.lv++; sc(el, S.lv); S.ph = "ok"; S.pt = 0; S.fb = 500; S.fbc = "#3fd07d"; } } else el.over(); },
         key: function (S, el, k) { if (/^[0-9]$/.test(k)) this.enter(S, el, +k); },
         ptr: function (S, el, x, y, type) { if (type !== "down") return; for (var r = 0; r < 4; r++) for (var c2 = 0; c2 < 3; c2++) { var b = box(r, c2), d = PAD[r][c2]; if (d >= 0 && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]) this.enter(S, el, d); } },
         bot: function (S, el, dt) { if (S.ph === "input") { S.bt += dt; if (S.bt > 320) { S.bt = 0; this.enter(S, el, S.need[S.inp.length]); } } },
         update: function (S, el, dt) { S.t += dt; S.pt += dt; S.fb = Math.max(0, S.fb - dt); if (S.ph === "show") { var k = Math.floor(S.pt / 850); if (k >= S.L) { S.ph = "input"; S.pt = 0; } S.i = k; } else if (S.ph === "ok" && S.pt > 700) lvl(S); },
-        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); txt(c, S.ph === "show" ? "Memorize" : o.rev ? "Type them in REVERSE" : "Type them in order", W / 2, 50, 20, "rgba(255,255,255,0.65)"); var shown = S.ph === "show" && (S.pt % 850) < 650 && S.i < S.L;
+        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); txt(c, S.ph === "show" ? "Remember the digits" : o.rev ? "Now type them BACKWARDS" : "Now type them in order", W / 2, 50, 21, ASK); var shown = S.ph === "show" && (S.pt % 850) < 650 && S.i < S.L;
           gl(c, o.a, 24); txt(c, shown ? String(S.seq[S.i]) : S.ph === "input" || S.ph === "ok" ? S.inp.map(function () { return "•"; }).join(" ") : "", W / 2, 150, shown ? 100 : 48, o.a); ng(c); txt(c, S.L + " digits", W / 2, 215, 16, "rgba(255,255,255,0.45)");
-          for (var r = 0; r < 4; r++) for (var c2 = 0; c2 < 3; c2++) { var d = PAD[r][c2]; if (d < 0) continue; var b = box(r, c2); c.fillStyle = S.ph === "input" ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)"; rr(c, b[0], b[1], b[2], b[3], 12); c.fill(); txt(c, String(d), b[0] + 50, b[1] + 25, 26, S.ph === "input" ? "#fff" : "rgba(255,255,255,0.3)"); } flash(c, S, W, H); hud(c, el); } };
+          for (var r = 0; r < 4; r++) for (var c2 = 0; c2 < 3; c2++) { var d = PAD[r][c2]; if (d < 0) continue; var b = box(r, c2); c.globalAlpha = S.ph === "input" ? 1 : 0.35; tile(c, b[0], b[1], b[2], b[3], 13, OFF, 0); txt(c, String(d), b[0] + 50, b[1] + 22, 26, "#fff"); c.globalAlpha = 1; } flash(c, S, W, H); hud(c, el); } };
     }
     // 9. MENTAL ROTATION — spatial reasoning
     function rot(cells) { return cells.map(function (p) { return [p[1], -p[0]]; }); }
@@ -131,7 +133,7 @@ export function installBrain(): void {
     function mkShape(n) { for (var t = 0; t < 400; t++) { var cells = [[0, 0]], keys = { "0,0": 1 }; while (cells.length < n) { var b = cells[ri(0, cells.length - 1)], d = [[1, 0], [-1, 0], [0, 1], [0, -1]][ri(0, 3)], p = [b[0] + d[0], b[1] + d[1]]; if (!keys[p.join(",")]) { keys[p.join(",")] = 1; cells.push(p); } } var nn = norm(cells); var w = Math.max.apply(null, nn.map(function (p) { return p[0]; })), hh = Math.max.apply(null, nn.map(function (p) { return p[1]; })); if (w > 3 || hh > 3) continue; var rots = allRot(nn), mr = allRot(mir(nn)); if (!mr.some(function (k2) { return rots.indexOf(k2) >= 0; })) return nn; } return [[0, 0], [1, 0], [2, 0], [2, 1], [3, 1]]; }
     function eRotate(o) {
       function q(S) { var n = Math.min(8, 5 + Math.floor(S.lv / 4)); var base = mkShape(n); var r = ri(1, 3), good = base; for (var i = 0; i < r; i++) good = rot(good); var m = mir(base), w1 = m, w2 = rot(rot(m)); if (r === 2) w2 = rot(m); var opts = shuffle([{ c: norm(good), ok: true }, { c: norm(w1), ok: false }, { c: norm(w2), ok: false }]); S.base = base; S.opts = opts; S.tl = Math.max(4200, 10000 - S.lv * 240); S.left = S.tl; S.qt = 0; }
-      function draw(c, cells, cx, cy, s, col) { var mx = Math.max.apply(null, cells.map(function (p) { return p[0]; })) + 1, my = Math.max.apply(null, cells.map(function (p) { return p[1]; })) + 1; cells.forEach(function (p) { c.fillStyle = col; rr(c, cx - (mx * s) / 2 + p[0] * s + 1, cy - (my * s) / 2 + p[1] * s + 1, s - 2, s - 2, 4); c.fill(); }); }
+      function draw(c, cells, cx, cy, s, col) { var mx = Math.max.apply(null, cells.map(function (p) { return p[0]; })) + 1, my = Math.max.apply(null, cells.map(function (p) { return p[1]; })) + 1; cells.forEach(function (p) { tile(c, cx - (mx * s) / 2 + p[0] * s + 0.5, cy - (my * s) / 2 + p[1] * s + 0.5, s - 1, s - 1, 5, col, 0); }); }
       return { color: o.a,
         init: function (S) { S.lv = 0; S.t = 0; q(S); },
         pick: function (S, el, i) { if (S.opts[i].ok) { S.lv++; sc(el, S.lv); q(S); } else el.over(); },
@@ -139,8 +141,8 @@ export function installBrain(): void {
         ptr: function (S, el, x, y, type) { if (type === "down" && y > H - 190) this.pick(S, el, cl(Math.floor(x / (W / 3)), 0, 2)); },
         bot: function (S, el) { if (S.qt > 900) this.pick(S, el, S.opts.findIndex(function (z) { return z.ok; })); },
         update: function (S, el, dt) { S.t += dt; S.qt += dt; S.left -= dt; if (S.left <= 0) el.over(); },
-        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); bar(c, 50, 28, W - 100, 8, S.left / S.tl, o.a); txt(c, "Which one is the same shape, just turned?", W / 2, 62, 16, "rgba(255,255,255,0.6)"); gl(c, o.a, 18); draw(c, S.base, W / 2, 170, 34, o.a); ng(c);
-          for (var i = 0; i < 3; i++) { var cx = W * (i + 0.5) / 3; c.strokeStyle = "rgba(255,255,255,0.25)"; c.lineWidth = 2; rr(c, cx - 70, H - 170, 140, 130, 16); c.stroke(); draw(c, S.opts[i].c, cx, H - 105, 22, "#fff"); txt(c, String(i + 1), cx - 56, H - 150, 14, "rgba(255,255,255,0.4)"); } hud(c, el); } };
+        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); bar(c, 50, 28, W - 100, 8, S.left / S.tl, o.a); txt(c, "Which one is this shape, only turned?", W / 2, 60, 20, ASK); gl(c, o.a, 18); draw(c, S.base, W / 2, 170, 34, o.a); ng(c);
+          for (var i = 0; i < 3; i++) { var cx = W * (i + 0.5) / 3; tile(c, cx - 72, H - 178, 144, 148, 20, OFF, 0); draw(c, S.opts[i].c, cx, H - 108, 24, "#fff"); txt(c, String(i + 1), cx - 54, H - 158, 14, "rgba(255,255,255,0.6)"); } hud(c, el); } };
     }
     // 10. DUAL N-BACK — position and letter at once
     function eDual(o) { var L = "CGKMQRSTX";
@@ -152,9 +154,9 @@ export function installBrain(): void {
         ptr: function (S, el, x, y, type) { if (type === "down" && y > 380) { if (x < W / 2) S.ap = true; else S.al = true; } },
         bot: function (S) { if (S.st > 400) { S.ap = S.mp; S.al = S.ml; } },
         update: function (S, el, dt) { S.t += dt; S.st += dt; S.fb = Math.max(0, S.fb - dt); if (S.st >= 2600) { if (judge(S, el)) next(S); } },
-        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); txt(c, "Dual " + S.n + "-back", W / 2, 40, 26, o.a); txt(c, "Does the square or the letter match " + S.n + " step" + (S.n > 1 ? "s" : "") + " back?", W / 2, 70, 14, "rgba(255,255,255,0.6)");
-          for (var i = 0; i < 9; i++) { var x = 120 + (i % 3) * 82, y = 96 + Math.floor(i / 3) * 82, on = i === S.cur; if (on) gl(c, o.a, 24); c.fillStyle = on ? o.a : "rgba(255,255,255,0.09)"; rr(c, x, y, 72, 72, 14); c.fill(); ng(c); }
-          txt(c, S.let, W / 2, 365, 40, "#fff"); c.fillStyle = S.ap ? o.a : "rgba(255,255,255,0.12)"; rr(c, 40, 396, 190, 50, 25); c.fill(); txt(c, "SQUARE (A)", 135, 421, 18, S.ap ? "#0b0e0a" : "#fff"); c.fillStyle = S.al ? o.a : "rgba(255,255,255,0.12)"; rr(c, 250, 396, 190, 50, 25); c.fill(); txt(c, "LETTER (L)", 345, 421, 18, S.al ? "#0b0e0a" : "#fff"); lives(c, S.lives, 40, 40, o.a); bar(c, 120, 346, 240, 4, S.st / 2600, "rgba(255,255,255,0.35)"); flash(c, S, W, H); hud(c, el); } };
+        draw: function (c, S, el) { bg(c, o.t, o.b, S.t); txt(c, "Same as " + S.n + " step" + (S.n > 1 ? "s" : "") + " ago?", W / 2, 50, 22, ASK); txt(c, "Check the square and the letter", W / 2, 76, 15, NOTE);
+          for (var i = 0; i < 9; i++) { var x = 126 + (i % 3) * 78, y = 96 + Math.floor(i / 3) * 78, on = i === S.cur; if (on) halo(c, x + 35, y + 35, 76, o.a, 0.6); tile(c, x, y, 71, 71, 15, on ? o.a : OFF, 0); if (on) txt(c, S.let, x + 35, y + 33, 40, "#0b0e0a"); }
+          tile(c, 34, 384, 200, 70, 24, S.ap ? o.a : OFF, S.ap ? 1 : 0); txt(c, "SAME SQUARE", 134, 416, 20, S.ap ? "#0b0e0a" : "#fff"); tile(c, 246, 384, 200, 70, 24, S.al ? o.a : OFF, S.al ? 1 : 0); txt(c, "SAME LETTER", 346, 416, 20, S.al ? "#0b0e0a" : "#fff"); lives(c, S.lives, 40, 40, o.a); bar(c, 120, 352, 240, 6, S.st / 2600, "rgba(255,255,255,0.35)"); flash(c, S, W, H); hud(c, el); } };
     }
     ABG.reg("dualnback", "Dual N-Back", "Track a square and a letter at once. Demanding, and it adapts to you.", "Memory", "Press A or tap SQUARE if the square matches, L or tap LETTER if the letter matches. Both can match.", eDual({ a: "#20f6d3", t: "#04100e", b: "#082220" }), 3);
     ABG.reg("nback2", "Deep N-Back", "Start at 2-back. Harder to hold.", "Memory", "Tap MATCH (or press Space) when the lit square matches the one 2 steps back.", eNBack({ a: "#b58cff", t: "#0d0716", b: "#150a24", n: 2 }), 4);

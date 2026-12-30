@@ -1,51 +1,48 @@
 "use client";
-import Link from "next/link";
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AudioLines, Blocks, BrainCircuit, Eye, Grid2x2, Play, Rocket, Search, Target, Worm, Zap, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Search, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { CenterSpinner, Spinner } from "@/components/ui/Spinner";
+import { CenterSpinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { toast } from "@/components/ui/toast";
-import { errMessage, useAsync, useFeatureFlag } from "@/features/extras/shared/api";
-import { ScreenHeader, TabBar, chipCls } from "@/features/extras/shared/ui";
-import { MatchGame, SignalPulse, TriviaGame, BackBtn } from "./BuiltInGames";
+import { useAsync, useFeatureFlag } from "@/features/extras/shared/api";
+import { ScreenHeader, TabBar } from "@/features/extras/shared/ui";
 import { Leaderboard } from "./Leaderboard";
-import { CATEGORIES, COVER_OF, GAMES, GAME_BY_KEY, mindGameOfDay, formatScore, type GameEntry } from "./catalog";
+import { CATEGORIES, GAMES, GAME_BY_KEY, mindGameOfDay, type GameEntry } from "./catalog";
+import { GameArt, GameCard } from "./GameCard";
+import { GameStage } from "./GameStage";
+import { HOW, SKILLS } from "./howto";
+import { TONE } from "./tones";
 import { GoalCards, GoalPanel } from "./Training";
-import { goalOf, loadLog, recordPlay, saveLog, sessionFor, dayKey, type Goal, type TrainingLog } from "./training";
-import { myGameBests, submitGameScore } from "./api";
-import { PRACTICE_SECONDS, logPractice, practiceDone, startPractice, useLearning } from "@/features/learn/learning";
-
-// The canvas engine (52 games plus the <ab-game>/<ab-cover> custom elements, ~38 KB gzip) is split out of
-// the route bundle and loaded in the browser only: it installs window.ABG and custom elements.
-// All three share one chunk. Placeholders keep the square canvas size so nothing jumps when it arrives.
-const DemoGame = dynamic(() => import("./AbGame").then((m) => m.AbGame), {
-  ssr: false, loading: () => <div aria-hidden className="aspect-square w-full bg-black" />,
-});
-const PlayableGame = dynamic(() => import("./AbGame").then((m) => m.AbGame), {
-  ssr: false, loading: () => <div className="flex aspect-square w-full items-center justify-center bg-black"><Spinner label="Loading game" /></div>,
-});
-const GameCover = dynamic(() => import("./AbGame").then((m) => m.AbCover), {
-  ssr: false, loading: () => <div aria-hidden className="absolute inset-0 bg-black" />,
-});
+import { goalOf, loadLog, recordPlay, saveLog, type TrainingLog } from "./training";
+import { myGameBests, type Bests } from "./api";
+import { practiceDone, useLearning } from "@/features/learn/learning";
 
 type TabKey = "play" | "board";
-const ICONS: Record<GameEntry["icon"], LucideIcon> = { Grid2x2, BrainCircuit, Worm, Blocks, Rocket, AudioLines, Target, Zap, Eye };
+const RECENT = "ab_recent_games";
+const readRecent = (): string[] => { try { const v = JSON.parse(localStorage.getItem(RECENT) ?? "[]"); return Array.isArray(v) ? v.filter((k) => typeof k === "string" && GAME_BY_KEY.has(k)) : []; } catch { return []; } };
 
 export function GamesScreen() {
   const enabled = useFeatureFlag("features.games", true);
+  const { user } = useAuth();
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const tab = (sp.get("tab") === "board" ? "board" : "play") as TabKey;
-  const playing = sp.get("game");
+  const playing = GAME_BY_KEY.get(sp.get("game") ?? "");
   const boardGame = sp.get("board") ?? mindGameOfDay().key;
   const goal = goalOf(sp.get("goal"));
+  const skill = CATEGORIES.includes(sp.get("skill") ?? "") ? sp.get("skill") : null;
   const [log, setLog] = useState<TrainingLog>({});
-  useEffect(() => setLog(loadLog()), []);
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => { setLog(loadLog()); setRecent(readRecent()); }, []);
+  const [rounds, setRounds] = useState(0);
+  const bests = useAsync<Bests>(() => (user ? myGameBests() : Promise.resolve({})), [user?.id, rounds]);
+
   const onFinished = useCallback((key: string) => {
+    const r = [key, ...readRecent().filter((k) => k !== key)].slice(0, 8);
+    try { localStorage.setItem(RECENT, JSON.stringify(r)); } catch { /* private mode */ }
+    setRecent(r);
     if (!goal) return;
     const cur = loadLog(), next = recordPlay(cur, goal, key);
     if (next !== cur) { saveLog(next); setLog(next); }
@@ -55,149 +52,119 @@ export function GamesScreen() {
     for (const [k, v] of Object.entries(p)) { if (v == null) next.delete(k); else next.set(k, v); }
     const qs = next.toString();
     const to = qs ? `${pathname}?${qs}` : pathname;
-    if (push) router.push(to); else router.replace(to, { scroll: false });   // opening a game is a step Back can undo
+    if (push) router.push(to, { scroll: false }); else router.replace(to, { scroll: false });   // opening something is a step Back can undo
   }, [sp, router, pathname]);
 
   if (enabled === null) return <main className="min-h-screen border-ab-line md:border-x"><CenterSpinner /></main>;
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <ScreenHeader title="Games" sub="Short rounds for memory, attention and reasoning.">
+      <ScreenHeader title="Games" sub={`${GAMES.length} quick games for your mind.`}>
         <TabBar<TabKey> label="Games sections" active={tab} onPick={(k) => setParams({ tab: k === "play" ? null : k, game: null })}
           tabs={[{ key: "play", label: "Play" }, { key: "board", label: "Leaderboard" }]} />
       </ScreenHeader>
       {!enabled ? <EmptyState title="Games are switched off" body="The team has paused games for now. Your scores are kept." />
         : tab === "board" ? <Leaderboard game={boardGame} onGame={(k) => setParams({ board: k })} onPlay={(k) => setParams({ tab: null, game: k }, true)} />
-        : playing && GAME_BY_KEY.has(playing) ? <Player game={GAME_BY_KEY.get(playing)!} goal={goal} log={log} onFinished={onFinished} onNext={(k) => setParams({ game: k })} onExit={() => setParams({ game: null })} onBoard={() => setParams({ tab: "board", game: null, board: playing })} />
-        : <Menu key={goal?.key ?? "all"} goal={goal} log={log} onGoal={(k) => setParams({ goal: k }, true)} onPlay={(k) => setParams({ game: k }, true)} />}
+        : goal ? <GoalPanel goal={goal} log={log} bests={bests.data ?? {}} onPlay={(k) => setParams({ game: k }, true)} onBack={() => setParams({ goal: null })} />
+        : <Menu log={log} recent={recent} bests={bests.data ?? {}} skill={skill} onSkill={(k) => setParams({ skill: k }, !skill)} onGoal={(k) => { setParams({ goal: k }, true); window.scrollTo({ top: 0 }); }} onPlay={(k) => setParams({ game: k }, true)} />}
+      {enabled && playing ? <GameStage game={playing} goal={goal} log={log} best={bests.data?.[playing.key]?.best} onFinished={onFinished} onNext={(k) => setParams({ game: k })}
+        onExit={() => { setParams({ game: null }); setRounds((n) => n + 1); }} onBoard={() => setParams({ tab: "board", game: null, board: playing.key })} /> : null}
     </main>
   );
 }
 
-/** Mounts its children only while the tile is on screen, so 59 live previews never run at once. */
-function LazyPreview({ children }: { children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const el = ref.current; if (!el) return;
-    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { rootMargin: "120px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return <div ref={ref} className="absolute inset-0 flex items-center justify-center">{on ? <div className="aspect-square h-full">{children}</div> : null}</div>;
-}
-
-function Tile({ g, tag, best, onPlay }: { g: GameEntry; tag: string; best?: number; onPlay: (k: string) => void }) {
-  const I = ICONS[g.icon];
+/** Today's game, large: the picture says what it is. */
+function Hero({ g, onPlay }: { g: GameEntry; onPlay: (k: string) => void }) {
+  const s = SKILLS[g.cat];
   return (
-    <button onClick={() => onPlay(g.key)} title={g.desc} className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-ab-line bg-ab-surf text-left transition-all hover:-translate-y-0.5 hover:border-ab-accent active:scale-[0.97]">
-      <span className="relative block aspect-square w-full overflow-hidden bg-black">
-        {g.kind === "arcade" ? <LazyPreview><DemoGame game={g.key} demo /></LazyPreview> : <GameCover game={COVER_OF[g.key] ?? "match"} />}
-        <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
-        <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-[#d3f82b]"><I className="h-4 w-4" strokeWidth={2} /></span>
-        {best != null ? <span className="absolute right-2 top-2 rounded-full bg-ab-accent px-1.5 py-0.5 text-[11px] font-bold text-ab-onaccent">{formatScore(g, best)}</span> : null}
-        <span className="absolute inset-x-2.5 bottom-2"><span className="block truncate text-[14px] font-extrabold leading-[18px] text-white">{g.name}</span><span className="block truncate text-[12px] font-semibold text-white/75">{tag}</span></span>
-      </span>
-    </button>
+    <section aria-label="Game of the day" className="px-4 pt-4">
+      <button onClick={() => onPlay(g.key)} className="ab-in group relative block h-[370px] w-full overflow-hidden rounded-3xl text-left sm:h-[300px]" style={{ background: TONE[g.key] ?? s.color, color: s.ink }}>
+        <span aria-hidden className="ab-hero-pic absolute right-1/2 top-0 aspect-square h-[260px] translate-x-1/2 transition-transform duration-700 ease-out group-hover:scale-[1.04] sm:right-0 sm:h-full sm:translate-x-0"><GameArt game={g.key} cat={g.cat} eager /></span>
+        <span className="absolute inset-y-0 left-0 flex w-full flex-col justify-end p-5 sm:w-[56%] sm:p-7">
+          <span className="text-[14px] font-extrabold">Game of the day</span>
+          <span className="mt-1 text-[32px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-[46px]">{g.name}</span>
+          <span className="mt-1.5 text-[15px] font-semibold leading-5 sm:text-[17px] sm:leading-6">{HOW[g.key]?.line}</span>
+          <span className="mt-4 inline-flex h-12 w-fit items-center gap-2 rounded-full bg-black px-6 text-[16px] font-extrabold text-white transition-transform group-hover:scale-105"><Play className="h-4 w-4" fill="currentColor" strokeWidth={0} />Play</span>
+        </span>
+      </button>
+    </section>
   );
 }
 
-function Menu({ goal, log, onGoal, onPlay }: { goal: Goal | null; log: TrainingLog; onGoal: (k: string | null) => void; onPlay: (k: string) => void }) {
+/** One row of games that slides sideways, with arrows for a mouse. */
+function Shelf({ title, sub, games, bests, showSkill, onAll, onPlay }: { title: string; sub?: string; games: GameEntry[]; bests: Bests; showSkill?: boolean; onAll?: () => void; onPlay: (k: string) => void }) {
+  const row = useRef<HTMLUListElement>(null);
+  const [edge, setEdge] = useState({ l: false, r: false });
+  const measure = useCallback(() => { const e = row.current; if (e) setEdge({ l: e.scrollLeft > 8, r: e.scrollLeft + e.clientWidth < e.scrollWidth - 8 }); }, []);
+  useEffect(() => { measure(); window.addEventListener("resize", measure); return () => window.removeEventListener("resize", measure); }, [measure, games.length]);
+  const go = (d: number) => { const e = row.current; if (e) e.scrollBy({ left: d * e.clientWidth * 0.8, behavior: "smooth" }); };
+  const arrow = "hidden h-10 w-10 items-center justify-center rounded-full border border-ab-line2 text-ab-text transition-colors hover:bg-ab-text/[0.08] disabled:opacity-30 [@media(pointer:fine)]:flex";
+  return (
+    <section className="ab-reveal pt-8" aria-label={title}>
+      <div className="flex items-end justify-between gap-3 px-4">
+        <div className="min-w-0"><h2 className="text-[23px] font-extrabold leading-7 tracking-[-0.02em] text-ab-text">{title}</h2>{sub ? <p className="text-[14px] text-ab-muted">{sub}</p> : null}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          {onAll ? <button onClick={onAll} aria-label={`See all ${games.length} ${title} games`} className="h-10 rounded-full px-3 text-[14px] font-bold text-ab-ink hover:bg-ab-text/[0.06]">See all {games.length}</button> : null}
+          {edge.l || edge.r ? <><button onClick={() => go(-1)} disabled={!edge.l} aria-label={`Back in ${title}`} className={arrow}><ChevronLeft className="h-5 w-5" /></button><button onClick={() => go(1)} disabled={!edge.r} aria-label={`More in ${title}`} className={arrow}><ChevronRight className="h-5 w-5" /></button></> : null}
+        </div>
+      </div>
+      <ul ref={row} onScroll={measure} className="ab-noscroll mt-3 flex snap-x scroll-pl-4 gap-3.5 overflow-x-auto px-4 pb-1">
+        {games.map((g) => <li key={g.key} className="w-[148px] shrink-0 snap-start sm:w-[176px]"><GameCard g={g} best={bests[g.key]?.best} showSkill={showSkill} onPlay={onPlay} /></li>)}
+      </ul>
+    </section>
+  );
+}
+
+function Menu({ log, recent, bests, skill, onSkill, onGoal, onPlay }: { log: TrainingLog; recent: string[]; bests: Bests; skill: string | null; onSkill: (k: string | null) => void; onGoal: (k: string) => void; onPlay: (k: string) => void }) {
   const { user } = useAuth();
   const played = practiceDone(useLearning(), "play");
-  const bests = useAsync(() => (user ? myGameBests() : Promise.resolve({})), [user?.id]);
-  const best = (k: string) => (bests.data as Record<string, { best: number }> | null)?.[k]?.best;
   const [q, setQ] = useState("");
-  const [cat, setCat] = useState("all");
-  const pool = goal ? goal.games.map((k) => GAME_BY_KEY.get(k)).filter((g): g is GameEntry => !!g) : GAMES;
-  const shown = pool.filter((g) => (cat === "all" || g.cat === cat) && (!q || (g.name + " " + g.desc).toLowerCase().includes(q.toLowerCase())));
+  const list = useRef<HTMLDivElement>(null);
+  const query = q.trim().toLowerCase();
+  const shown = useMemo(() => GAMES.filter((g) => (query ? `${g.name} ${g.desc} ${g.cat} ${HOW[g.key]?.line}`.toLowerCase().includes(query) : g.cat === skill)), [query, skill]);
+  const pick = (k: string | null) => { setQ(""); onSkill(k); if (k) requestAnimationFrame(() => list.current?.scrollIntoView({ behavior: "smooth", block: "start" })); };
+  const count = (c: string) => GAMES.filter((g) => g.cat === c).length;
   return (
-    <>
-      {goal ? <GoalPanel goal={goal} log={log} onPlay={onPlay} onBack={() => onGoal(null)} /> : <GoalCards log={log} onGoal={onGoal} />}
-      <div className="px-4 pb-2 pt-6">
+    <div className="pb-12">
+      {!query && !skill ? <><Hero g={mindGameOfDay()} onPlay={onPlay} /><GoalCards log={log} onGoal={onGoal} /></> : null}
+
+      <div ref={list} className="scroll-mt-[160px] px-4 pt-8 md:scroll-mt-[110px]">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0"><h2 className="text-[21px] font-extrabold tracking-[-0.02em] text-ab-text">{goal ? "More games for this path" : `All ${GAMES.length} games`}</h2><p className="text-[14px] text-ab-muted">{played ? "Today's round counted. Play on as long as you like." : user ? "Your first round today earns +3 karma." : "Free to play. Sign in to keep your scores."}</p></div>
-          <label className="flex h-11 w-full items-center gap-2 rounded-full bg-ab-line px-4 focus-within:ring-1 focus-within:ring-ab-accent sm:w-[220px]">
+          <div className="min-w-0"><h2 className="text-[23px] font-extrabold leading-7 tracking-[-0.02em] text-ab-text">What do you feel like?</h2><p className="text-[14px] text-ab-muted">{played ? "Today's round counted. Play as long as you like." : user ? "Your first round today earns +3 karma." : "Free to play. Sign in to keep your scores."}</p></div>
+          <label className="flex h-11 w-full items-center gap-2 rounded-full bg-ab-surf2 px-4 focus-within:ring-2 focus-within:ring-ab-accent sm:w-[230px]">
             <Search className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2} /><span className="sr-only">Search games</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" className="w-full bg-transparent text-[15px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" className="w-full bg-transparent text-[16px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
+            {q ? <button onClick={() => setQ("")} aria-label="Clear search" className="-mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ab-muted hover:text-ab-text"><X className="h-4 w-4" /></button> : null}
           </label>
         </div>
-        {goal ? null : <div className="ab-noscroll mt-3 flex gap-1.5 overflow-x-auto" role="group" aria-label="Categories">
-          {["all", ...CATEGORIES].map((c) => <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)} className={chipCls(cat === c)}>{c === "all" ? "All" : c}</button>)}
-        </div>}
+        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-label="Skills">
+          {CATEGORIES.map((c, i) => {
+            const s = SKILLS[c], on = skill === c && !query;
+            return (
+              <li key={c} className={i === 0 ? "col-span-2 sm:col-span-1" : ""}>
+                <button aria-pressed={on} onClick={() => pick(on ? null : c)} className={`group relative block h-[92px] w-full overflow-hidden rounded-2xl text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 active:scale-[0.98] sm:h-[112px] ${on ? "ring-4 ring-ab-text ring-offset-2 ring-offset-ab-bg" : skill && !query ? "opacity-60 hover:opacity-100" : ""}`} style={{ background: TONE[s.cover] ?? s.color, color: s.ink }}>
+                  <span aria-hidden className="ab-hero-art absolute -right-3 top-0 aspect-square h-full transition-transform duration-500 group-hover:scale-110"><GameArt game={s.cover} cat={c} eager /></span>
+                  <span className="absolute inset-y-0 left-0 flex w-[66%] flex-col justify-end p-3"><span className="text-[18px] font-extrabold leading-5">{c}</span><span className="mt-0.5 text-[12px] font-semibold leading-[15px]">{s.line}</span></span>
+                  <span className="sr-only">, {count(c)} games</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      <div className="grid grid-cols-3 gap-2.5 px-4 pb-10 pt-3 sm:grid-cols-4 lg:grid-cols-5">{shown.map((g) => <Tile key={g.key} g={g} tag={g.cat} best={best(g.key)} onPlay={onPlay} />)}</div>
-      {!shown.length ? <p className="px-5 pb-8 text-center text-[15px] text-ab-muted">No games match.</p> : null}
-    </>
-  );
-}
 
-/** Counts the seconds someone is really playing (after the first tap or key, while the tab is in front). */
-function usePlayPractice(game: string) {
-  useEffect(() => {
-    let id: Promise<string | null> | null = null, secs = 0, sent = false;
-    const begin = () => { id ??= startPractice("play", game); };
-    const iv = setInterval(() => {
-      if (!id || document.visibilityState !== "visible" || sent) return;
-      if (++secs >= PRACTICE_SECONDS.play + 3) { sent = true; void id.then((x) => { if (x) void logPractice(x, "play", secs); }); }
-    }, 1000);
-    window.addEventListener("pointerdown", begin); window.addEventListener("keydown", begin);
-    return () => { clearInterval(iv); window.removeEventListener("pointerdown", begin); window.removeEventListener("keydown", begin); };
-  }, [game]);
-}
-
-/** Plays one game and saves the final score through the server-validated RPC. */
-function Player({ game, goal, log, onFinished, onNext, onExit, onBoard }: { game: GameEntry; goal: Goal | null; log: TrainingLog; onFinished: (k: string) => void; onNext: (k: string) => void; onExit: () => void; onBoard: () => void }) {
-  const { user } = useAuth();
-  const [live, setLive] = useState(0);
-  const [result, setResult] = useState<{ score: number; status: string; best: boolean } | null>(null);
-  const [restart, setRestart] = useState<(() => void) | null>(null);
-  useEffect(() => { setResult(null); setLive(0); }, [game.key]);
-  usePlayPractice(game.key);
-
-  const save = useCallback(async (score: number): Promise<{ status: string; best: boolean }> => {
-    if (!user) return { status: "Sign in to save your score", best: false };
-    if (!game.lowerIsBetter && score <= 0) return { status: "Score 0 · not saved", best: false };
-    try {
-      const r = await submitGameScore(game.key, score);
-      if (r.personal_best) toast("New personal best", `${game.name}: ${formatScore(game, score)}`);
-      return { status: r.personal_best ? "New personal best · saved to the leaderboard" : "Saved to the leaderboard", best: r.personal_best };
-    } catch (e) { toast.error("Score not saved", errMessage(e)); return { status: "Not saved: " + errMessage(e), best: false }; }
-  }, [user, game]);
-  const finish = useCallback(async (score: number) => { onFinished(game.key); const r = await save(score); setResult({ score, ...r }); }, [save, onFinished, game.key]);
-  // Next unfinished game of today's session, when this one belongs to it.
-  const session = goal ? sessionFor(goal) : [];
-  const doneToday = goal ? log[dayKey()]?.[goal.key] ?? [] : [];
-  const nextKey = session.includes(game.key) ? session.find((k) => k !== game.key && !doneToday.includes(k)) : undefined;
-  const next = nextKey ? GAME_BY_KEY.get(nextKey) : undefined;
-
-  if (game.kind === "match") return <MatchGame onFinish={finish} onExit={onExit} status={result?.status ?? null} />;
-  if (game.kind === "trivia") return <TriviaGame onFinish={finish} onExit={onExit} status={result?.status ?? null} />;
-  if (game.kind === "signal") return <SignalPulse onFinish={finish} onExit={onExit} status={result?.status ?? null} />;
-  return (
-    <div className="mx-auto w-full max-w-[560px] p-4">
-      <div className="flex items-center justify-between gap-3">
-        <BackBtn onExit={onExit} />
-        <h2 className="min-w-0 truncate text-[17px] font-extrabold text-ab-text">{game.name}</h2>
-        <p className="w-16 text-right text-[15px] font-bold tabular-nums text-ab-ink" aria-live="off">{live}</p>
-      </div>
-      <div className="mt-3 overflow-hidden rounded-2xl border border-ab-line">
-        <PlayableGame key={game.key} game={game.key} label={game.name} onScore={setLive} onReady={(api) => setRestart(() => api.restart)}
-          onOver={(s) => { setLive(s); void finish(s); }} />
-      </div>
-      <p className="mt-3 text-center text-[13px] text-ab-muted">{game.help}</p>
-      {result ? (
-        <div className="mt-4 rounded-2xl border border-ab-line bg-ab-surf p-5 text-center" role="status">
-          <p className="text-[28px] font-extrabold text-ab-text">{formatScore(game, result.score)}</p>
-          <p className={`mt-1 text-[14px] ${result.best ? "font-bold text-ab-ink" : "text-ab-muted"}`}>{result.status}</p>
-          {goal && session.includes(game.key) ? <p className="mt-3 text-[14px] font-bold text-ab-text">{doneToday.length >= 3 ? "Today's session is complete" : `${doneToday.length} of 3 done today`}</p> : null}
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {next ? <button onClick={() => onNext(next.key)} className="h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Next: {next.name}</button> : null}
-            <button onClick={() => { setResult(null); setLive(0); restart?.(); }} className={next ? "h-11 rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]" : "h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"}>Play again</button>
-            <button onClick={onBoard} className="h-11 rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Leaderboard</button>
-            {!user ? <Link href={`/auth?next=${encodeURIComponent(`/games?game=${game.key}`)}`} className="flex h-11 items-center rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text">Sign in</Link> : null}
-          </div>
-        </div>
-      ) : null}
+      {query || skill ? (
+        <section className="px-4 pt-7" aria-live="polite">
+          <div className="flex items-center justify-between gap-3"><h2 className="text-[23px] font-extrabold tracking-[-0.02em] text-ab-text">{query ? `${shown.length} found` : `${skill} · ${shown.length} games`}</h2>
+            <button onClick={() => { setQ(""); onSkill(null); }} className="h-10 rounded-full px-3 text-[14px] font-bold text-ab-ink hover:bg-ab-text/[0.06]">Show all games</button></div>
+          <ul key={query ? "q" : skill} className="mt-4 grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-3">{shown.map((g, i) => <li key={g.key} className="ab-in" style={{ animationDelay: `${Math.min(i, 9) * 35}ms` }}><GameCard g={g} best={bests[g.key]?.best} showSkill={!!query} onPlay={onPlay} /></li>)}</ul>
+          {!shown.length ? <p className="py-10 text-center text-[16px] text-ab-muted">No game matches. Try “memory”, “stars” or “numbers”.</p> : null}
+        </section>
+      ) : (
+        <>
+          {recent.length ? <Shelf title="Play again" games={recent.map((k) => GAME_BY_KEY.get(k)!)} bests={bests} showSkill onPlay={onPlay} /> : null}
+          {CATEGORIES.map((c) => <Shelf key={c} title={c} sub={SKILLS[c].line} games={GAMES.filter((g) => g.cat === c)} bests={bests} onAll={() => pick(c)} onPlay={onPlay} />)}
+        </>
+      )}
     </div>
   );
 }
