@@ -230,6 +230,7 @@ const cookies: LegalDoc = {
     { id: "what", h: "What we store on your device", blocks: [
       { table: { head: ["Key", "Purpose", "Type", "Lifetime"], rows: [
         ["alienbook-auth", "Your sign-in session (access and refresh tokens issued by our authentication provider)", "Strictly necessary", "Until you sign out or the session expires"],
+        ["ab_neuro", "Your hands-free control settings: how you press, timing and sizes", "Preference", "Until cleared"],
         ["alienbook_theme", "Black or White theme", "Preference", "Until cleared"],
         ["alienbook_last_email", "Pre-fills the email field on the sign-in screen", "Preference", "Until cleared"],
         ["ab_feed_tab, ab_feed_sort", "Your last feed tab and sort order", "Preference", "Until cleared"],
