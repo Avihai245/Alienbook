@@ -25,7 +25,7 @@ import { MessageReportDialog } from "./MessageReportDialog";
 import { CallOverlay } from "./CallOverlay";
 import { dayLabel } from "./format";
 import type { ChatEvent, ChatMessage, InboxConversation, InboxMember, Trust } from "./types";
-import { NameMark } from "@/components/ui/VerifiedBadge";
+import { MarkedName } from "@/components/ui/VerifiedBadge";
 import { useFeatureFlag } from "@/features/extras/shared/api";
 
 function ThreadSkeleton() {
@@ -289,7 +289,7 @@ export function ChatPane({ conv, identity, uid, muted, pinned, hidden, online, d
         {peer ? <Link href={`/profile/${peer.handle}`} aria-label={`Open @${peer.handle}'s profile`} className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={peer} /></Link>
           : group ? <button type="button" onClick={() => setInfo(true)} aria-label="Group info" className="h-11 w-11 shrink-0"><GroupAvatar members={members} /></button> : null}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold text-ab-text">{group ? conv.title : members.length ? memberNames(members) : "Conversation"}{!group && peer ? <NameMark being={peer} className="ml-1 align-[-3px]" size={14} /> : null}</h2>
+          <h2 className="text-[17px] font-bold text-ab-text"><MarkedName being={group ? null : peer}>{group ? conv.title : members.length ? memberNames(members) : "Conversation"}</MarkedName></h2>
           {t.membersChanged ? (
             <p className="flex items-center gap-1 truncate text-[12px] font-semibold text-ab-danger"><ShieldAlert className="h-3 w-3 shrink-0" strokeWidth={2} />Members changed · {memberHandles(members)}</p>
           ) : (

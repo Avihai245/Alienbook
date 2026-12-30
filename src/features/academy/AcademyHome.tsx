@@ -43,7 +43,7 @@ export function AcademyHome() {
 
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
+      <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/95 backdrop-blur-xl md:top-0">
         <div className="flex items-center justify-between gap-3 px-4 pt-3">
           <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Alienbook</h1><p className="text-[13px] text-ab-muted">Courses on the record, the sky, the ancient world and the mind. Every lesson with its sources.</p></div>
           {user && profile ? <span title="Your Starseeds balance" className="flex shrink-0 items-center gap-1 rounded-full border border-ab-line2 px-3 py-1 text-[13px] font-bold tabular-nums text-ab-text">✦ {profile.starseeds_balance.toLocaleString("en-US")}</span> : null}
@@ -86,7 +86,7 @@ function CatalogSkeleton() {
   return (
     <div aria-hidden>
       <div className="ab-skeleton aspect-[16/10] w-full sm:aspect-[21/9]" />
-      <div className="flex gap-3 px-4 pt-6">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="ab-skeleton aspect-[3/4] w-[230px] shrink-0 rounded-2xl" />)}</div>
+      <div className="flex gap-3 overflow-hidden px-4 pt-6">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="ab-skeleton aspect-[3/4] w-[230px] shrink-0 rounded-2xl" />)}</div>
     </div>
   );
 }

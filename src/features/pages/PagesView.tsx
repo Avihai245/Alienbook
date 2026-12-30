@@ -49,10 +49,10 @@ export function PagesView() {
       {rows ? rows.map(({ page, being, state }) => (
         <article key={page.handle} className="ab-card !p-0 overflow-hidden">
           <Link href={`/profile/${page.handle}`} aria-hidden tabIndex={-1} className="block h-[120px] bg-cover bg-center sm:h-[150px]" style={{ backgroundImage: `url("/guides/photos/${page.banner}.jpg")` }} />
-          <div className="flex items-start gap-3 px-4 pb-4 pt-3 sm:px-5">
-            <Link href={`/profile/${page.handle}`} aria-hidden tabIndex={-1} className="-mt-9"><Logo page={page} className="h-[72px] w-[72px] ring-4 ring-[var(--ab-card)]" /></Link>
+          <div className="flex items-start gap-2.5 px-4 pb-4 pt-3 sm:px-5">
+            <Link href={`/profile/${page.handle}`} aria-hidden tabIndex={-1} className="-mt-9"><Logo page={page} className="h-16 w-16 ring-4 sm:h-[72px] sm:w-[72px] ring-[var(--ab-card)]" /></Link>
             <div className="min-w-0 flex-1">
-              <h2 className="flex items-center gap-1 text-[19px] font-extrabold leading-6 text-ab-text"><Link href={`/profile/${page.handle}`} className="!min-h-0 truncate hover:underline">{page.name}</Link><PageSeal size={17} /></h2>
+              <h2 className="text-[18px] sm:text-[19px] font-extrabold leading-6 text-ab-text"><Link href={`/profile/${page.handle}`} className="!min-h-0 min-w-0 hover:underline">{page.name.split(" ").slice(0, -1).join(" ")} <span className="whitespace-nowrap">{page.name.split(" ").at(-1)}<PageSeal size={17} className="ml-1 align-[-3px]" /></span></Link></h2>
               <p className="text-[14px] leading-5 text-ab-muted">{page.subject}</p>
             </div>
             <FollowButton being={being} state={state} />

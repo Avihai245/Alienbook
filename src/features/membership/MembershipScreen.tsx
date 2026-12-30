@@ -128,8 +128,8 @@ export function MembershipScreen() {
             const on = p.tier === plan.tier;
             return (
               <button key={p.tier} role="radio" aria-checked={on} onClick={() => setPicked(p.tier)}
-                className={`min-w-0 rounded-2xl border-2 px-2.5 py-3 text-left transition-colors @lg:px-4 ${on ? "border-ab-accent bg-ab-surf" : "border-ab-line hover:border-ab-line2"}`}>
-                <span className="flex items-center gap-1 text-[14px] font-extrabold text-ab-text @lg:text-[16px]"><span className="truncate">{p.name}</span><CheckMark mark={p.mark} size={15} /></span>
+                className={`min-w-0 rounded-2xl border-2 px-2 py-3 text-left transition-colors @lg:px-4 ${on ? "border-ab-accent bg-ab-surf" : "border-ab-line hover:border-ab-line2"}`}>
+                <span className="flex items-center gap-1 text-[13px] max-[21.9rem]:flex-col max-[21.9rem]:items-start font-extrabold text-ab-text min-[380px]:text-[14px] @lg:text-[16px]"><span>{p.name}</span><CheckMark mark={p.mark} size={15} /></span>
                 <span className="mt-1.5 block text-[19px] font-extrabold leading-6 tracking-[-0.02em] text-ab-text @lg:text-[26px] @lg:leading-8">{money(perMonth(p, interval), p.currency)}</span>
                 <span className="block text-[12px] leading-4 text-ab-muted">a month</span>
               </button>
@@ -159,10 +159,10 @@ export function MembershipScreen() {
 
       <section aria-label="Compare plans" className="border-t border-ab-line pb-8 pt-6">
         <h2 className="px-4 text-[20px] font-extrabold text-ab-text">Side by side</h2>
-        <table className="mt-3 w-full table-fixed text-[13px] @lg:text-[14px]">
-          <thead><tr className="border-b border-ab-line"><th scope="col" className="w-[30%] py-2.5 pl-4 text-left font-medium text-ab-muted"><span className="sr-only">Limit</span></th>
+        <table className="mt-3 w-full table-fixed text-[12px] max-[21.9rem]:text-[11px] min-[380px]:text-[13px] @lg:text-[14px]">
+          <thead><tr className="border-b border-ab-line"><th scope="col" className="w-[27%] py-2.5 pl-4 text-left font-medium text-ab-muted"><span className="sr-only">Limit</span></th>
             <th scope="col" className="px-1 py-2.5 text-center font-bold text-ab-muted">Free</th>
-            {plans.map((p) => <th key={p.tier} scope="col" className={`px-1 py-2.5 text-center font-bold text-ab-text ${p.tier === plan.tier ? "bg-ab-surf" : ""}`}>{p.name}</th>)}</tr></thead>
+            {plans.map((p) => <th key={p.tier} scope="col" className={`px-0.5 py-2.5 text-center font-bold text-ab-text ${p.tier === plan.tier ? "bg-ab-surf" : ""}`}>{p.name}</th>)}</tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.key} className="border-b border-ab-line last:border-0">
               <th scope="row" className="py-3 pl-4 pr-1 text-left font-medium leading-[18px] text-ab-text2">{r.label}</th>

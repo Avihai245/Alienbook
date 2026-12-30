@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { CircleCheck } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
-import { NameMark } from "@/components/ui/VerifiedBadge";
+import { MarkedName } from "@/components/ui/VerifiedBadge";
 import { Spinner } from "@/components/ui/Spinner";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
@@ -46,7 +46,7 @@ export function PeopleList({ myId, myHandle, onPick, picked, exclude = [], busyI
               className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-ab-text/[0.05] disabled:opacity-60 ${on ? "bg-ab-accent/10" : ""}`}>
               <span className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-bold text-ab-text">{p.display_name}<NameMark being={p} className="ml-1 align-[-3px]" size={14} /></span>
+                <MarkedName being={p} className="text-[15px] font-bold text-ab-text">{p.display_name}</MarkedName>
                 <span className="block truncate text-[13px] text-ab-muted">@{p.handle}</span>
               </span>
               {busyId === p.id ? <Spinner size={5} /> : on ? <CircleCheck className="h-5 w-5 shrink-0 text-ab-ink" strokeWidth={2} /> : null}

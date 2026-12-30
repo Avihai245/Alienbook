@@ -42,8 +42,8 @@ export function SkyNow({ compact = false }: { compact?: boolean }) {
       </div>
       <dl className="grid grid-cols-3 divide-x divide-white/10 border-t border-white/10 text-center">
         {[["Full moon", full], ["New moon", nw], [turn.name, turn.date]].map(([label, d]) => (
-          <div key={label as string} className="px-2 py-3">
-            <dt className="truncate text-[11px] font-semibold uppercase tracking-wide text-white/55">{label as string}</dt>
+          <div key={label as string} className="flex min-w-0 flex-col px-1.5 py-3">
+            <dt className="flex flex-1 items-center justify-center text-[11px] font-semibold uppercase leading-[14px] tracking-wide text-white/55">{label as string}</dt>
             <dd className="mt-0.5 text-[15px] font-extrabold text-white">{daysUntil(d as Date, now) === 0 ? "Today" : `${daysUntil(d as Date, now)} days`}</dd>
             <dd className="text-[11px] text-white/50">{fmt(d as Date)}</dd>
           </div>

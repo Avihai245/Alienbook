@@ -35,6 +35,8 @@ export function collectErrors(page: Page) {
 }
 
 export async function expectNoHorizontalScroll(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  // Against the size we asked for: on a phone the browser widens window.innerWidth to fit whatever sticks out.
+  const width = page.viewportSize()!.width;
+  const overflow = await page.evaluate((w) => Math.max(document.documentElement.scrollWidth, window.innerWidth) - w, width);
   expect(overflow).toBeLessThanOrEqual(1);
 }
