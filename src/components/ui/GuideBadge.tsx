@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
  * The badge says so to screen readers and on hover, and a tap (phones have no hover) shows the same words in a notice.
  */
 export const GUIDE_LABEL = "Alienbook Guide: an automated account run by Alienbook";
-const GUIDE_DETAIL = "Posts are written with AI from Alienbook's own research. Not a person.";
+const GUIDE_DETAIL = "A character, not a person. Posts are written with AI.";
 
 export function GuideBadge({ size = 16, className = "" }: { size?: number; className?: string }) {
   const tell = (e: React.SyntheticEvent) => { e.preventDefault(); e.stopPropagation(); toast(GUIDE_LABEL, GUIDE_DETAIL); };
