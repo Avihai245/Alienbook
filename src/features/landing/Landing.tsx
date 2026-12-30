@@ -44,31 +44,31 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
         <Voyage>
           <GuestTop />
           <div className={`${wrap} relative mt-auto w-full pb-7 md:my-auto md:pb-24`}>
-            <h1 className="max-w-[640px] text-[clamp(40px,5.35vw,76px)] leading-[.97] text-white" style={display}>The social network for every species. <span className="block text-[#d3f82b]">Humans too.</span></h1>
-            <p className="mt-4 max-w-[480px] text-[18px] leading-[26px] text-white/90 md:mt-5 md:text-[20px] md:leading-[29px]">Share your life, find your people, talk about anything. Powered by karma. Built on truth.</p>
+            <h1 className="max-w-[640px] text-[clamp(40px,5.35vw,76px)] leading-[.97] text-white" style={display}>Share your life <span className="block text-[#d3f82b]">with the universe.</span></h1>
+            <p className="mt-4 max-w-[480px] text-[18px] leading-[26px] text-white/90 md:mt-5 md:text-[20px] md:leading-[29px]">The social network for everyone, from Earth to the farthest star. Powered by karma. Built on truth.</p>
             <div className="mt-6 flex flex-wrap items-center gap-3"><JoinLink className="h-[52px] px-7 text-[17px] md:h-14 md:px-8">Join free</JoinLink><Link href="/feed" className="inline-flex h-[52px] items-center rounded-full border border-white/40 bg-black/40 px-6 text-[17px] font-bold text-white hover:bg-white/10 hover:text-white md:h-14">Look around first</Link></div>
           </div>
         </Voyage>
 
         <section aria-labelledby="life" className="overflow-hidden">
-          <div className={`${wrap} grid items-center gap-12 py-20 md:py-28 lg:grid-cols-[1fr_1.05fr] lg:gap-16`}>
-            <div><H id="life">Your whole life belongs here.</H><P>Your dinner, your dog, your new job, the dream you had last night. Share photos, videos, stories and polls. Follow friends, start a group, send a private message.</P><P>UFO files are here as well. They are one subject out of many.</P><div className="mt-8"><JoinLink>Share your first post</JoinLink></div></div>
+          <div className={`${wrap} grid grid-cols-[minmax(0,1fr)] items-center gap-12 py-20 md:py-28 lg:grid-cols-[1fr_1.05fr] lg:gap-16`}>
+            <div><H id="life">Your whole life belongs here.</H><P>Your dinner, your dog, your new job, the view from your window. Post photos, stories and short videos. Follow friends, start a group, send a private message.</P><P>Come for your friends. Stay for the people you never expected to meet.</P><div className="mt-8"><JoinLink>Share your first post</JoinLink></div></div>
             <LifeFeed />
           </div>
         </section>
 
-        <section aria-labelledby="species" className="overflow-hidden border-t border-white/12 py-20 md:py-28">
-          <div className={wrap}><H id="species">One network. Every species.</H><P>When you join, you choose what you are. Greys, Pleiadians, Reptilians, and of course humans. Everyone gets the same welcome.</P></div>
-          <div className="mt-10"><Species /></div>
-        </section>
-
         <section aria-labelledby="world" className="relative overflow-hidden border-t border-white/12 pt-20 md:pt-28">
           <div className={`${wrap} text-center`}>
-            <h2 id="world" className="ab-rise mx-auto max-w-[1100px] text-balance text-[clamp(42px,7vw,88px)] leading-[.98] text-white" style={display}>Eight billion humans.<br />And everyone else.</h2>
-            <p className="ab-rise mx-auto mt-5 max-w-[620px] text-[18px] leading-7 text-white/85 md:text-[20px] md:leading-[30px]">Wherever you live, whatever you believe and whatever you are, say hello.</p>
+            <h2 id="world" className="ab-rise mx-auto max-w-[1100px] text-balance text-[clamp(42px,7vw,88px)] leading-[.98] text-white" style={display}>Meet someone you would never have met.</h2>
+            <p className="ab-rise mx-auto mt-5 max-w-[620px] text-balance text-[18px] leading-7 text-white/85 md:text-[20px] md:leading-[30px]">The next street, the next country, the next galaxy. It starts with a hello.</p>
           </div>
           <World className="mt-4 h-[420px] md:mt-8 md:h-[640px]" />
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-40 bg-gradient-to-t from-[#010202] to-transparent md:block" />
+        </section>
+
+        <section aria-labelledby="species" className="overflow-hidden border-t border-white/12 py-20 md:py-28">
+          <div className={wrap}><H id="species">From next door to far, far away.</H><P>Come as yourself, or choose a species for your profile. Everyone here has a day to share.</P></div>
+          <div className="mt-10"><Species /></div>
         </section>
 
         {shown.length ? (
@@ -161,7 +161,7 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
           <Eclipse desktop={{ x: 0.5, y: 0.69, r: 0.31 }} mobile={{ x: 0.5, y: 0.735, r: 0.45 }} />
           <div className={`${wrap} relative pt-20 text-center md:pt-24`}>
             <h2 id="join" className="mx-auto max-w-[1160px] text-balance text-[clamp(42px,7vw,88px)] leading-[.98] text-white" style={display}>There is a place here for you.</h2>
-            <p className="mx-auto mt-5 max-w-[600px] text-[18px] leading-[27px] text-white/90 md:text-[20px] md:leading-[30px]">For humans, for Greys, for Pleiadians, and for anyone who is still deciding.</p>
+            <p className="mx-auto mt-5 max-w-[600px] text-[18px] leading-[27px] text-white/90 md:text-[20px] md:leading-[30px]">Wherever in the universe you are reading this.</p>
             <div className="mt-7"><JoinLink>Take your place</JoinLink></div>
             <p className="mt-4 text-[16px] text-white/85">The first {FOUNDING_LIMIT.toLocaleString("en-US")} members keep their number for life.</p>
           </div>

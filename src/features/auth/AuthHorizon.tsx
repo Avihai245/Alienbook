@@ -67,10 +67,10 @@ export function AuthHorizon() {
 
       <div className="relative">
         <h2 className="max-w-[560px] text-[50px] font-extrabold leading-[1.0] tracking-[-0.045em] text-white" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>
-          The social network for every species. <span className="block" style={{ color: "#d3f82b" }}>Humans too.</span>
+          Share your life <span className="block" style={{ color: "#d3f82b" }}>with the universe.</span>
         </h2>
         <p className="mt-5 max-w-[480px] text-[17px] leading-7 text-white/70">
-          Share your life, find your people, talk about anything. Powered by karma. Built on truth.
+          The social network for everyone, from Earth to the farthest star. Powered by karma. Built on truth.
         </p>
       </div>
 
