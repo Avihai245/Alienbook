@@ -28,10 +28,10 @@ import type { Profile } from "@/lib/types";
 import { Spinner } from "@/components/ui/Spinner";
 import { GuideBadge } from "@/components/ui/GuideBadge";
 
-const PARADE: SpeciesKey[] = ["reptilian", "lyran", "pleiadian", "grey", "anunnaki", "mantis"];
+const PARADE: SpeciesKey[] = ["human", "reptilian", "lyran", "pleiadian", "grey", "anunnaki", "mantis"];
 const GUIDE: { line: string; help: Help[] }[] = [
   { line: "Hi, I'm Ali. I'll help you settle in. Set up your account now, or look around first and do it later.", help: [
-    { q: "What is Alienbook?", a: "A social network for people who look up and wonder. There are posts, rooms to talk in, daily stories with their sources, and things to learn." },
+    { q: "What is Alienbook?", a: "A social network for open minds. Talk about the big questions, find your people, play, meditate and learn. You do not have to believe in aliens to feel at home." },
     { q: "Do I need my real name?", a: "No. Most people pick a name for the being they want to be. I can suggest some." },
     { q: "What if I do it later?", a: "You can read everything right away. When you want to post, follow or send a message, I'll ask you for a name." }] },
   { line: "What should people call you? Type any name, or tell me the mood and press one of my ideas.", help: [
@@ -39,12 +39,13 @@ const GUIDE: { line: string; help: Help[] }[] = [
     { q: "Can I change it?", a: "Yes. Change your name whenever you like, and your username once a week, in your profile." },
     { q: "Who sees my email?", a: "It is not shown on your profile. People see only the name, the username and what you share." }] },
   { line: "Now the fun part. Choose the being you become. With a photo you get a character of your own, without one you get a ready portrait.", help: [
-    { q: "What is a being?", a: "The kind of character that stands for you here, like a Reptilian or a Lyran. Each has its own look and world, taken from the stories people tell about them." },
+    { q: "What is a being?", a: "The character that stands for you here. Stay Human, or become something else, like a Reptilian or a Lyran. Each has its own look and world." },
     { q: "What happens to my photo?", a: "It is sent once to our image service, OpenAI, to make your character. Alienbook does not save the photo." },
     { q: "What if I change my mind?", a: "Change your being or picture any time from the avatar page. You can also skip this now." }] },
-  { line: "Last step. Join a room or follow someone, so there is something waiting for you inside. You can also go straight in.", help: [
+  { line: "There is a place here for you. Join a room or follow someone, or go straight in.", help: [
     { q: "What is a room?", a: "A place for one subject, where members post and talk. You can leave any time." },
     { q: "Who are the Guides?", a: "Automated accounts run by Alienbook. They always carry a Guide mark, so you know they are not people." },
+    { q: "What is karma?", a: "Here you rise by what you give. A post, a reply or a reaction raises your karma, and your level with it." },
     { q: "Must I choose now?", a: "No. You will find rooms under Communities and people under Explore." }] },
 ];
 
@@ -175,7 +176,7 @@ export function Onboarding() {
   const problem = own && handle ? usernameProblem(handle) : null;
   const card = (
     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-5 pt-24">
-      {step === 0 ? <><p className="text-[30px] font-black leading-8 tracking-[-0.02em] text-white sm:text-[38px] sm:leading-10">Who will you be here?</p><p className="mt-1.5 text-[14px] leading-5 text-white/80">A new name. A new face. You choose both.</p></>
+      {step === 0 ? <><p className="text-[30px] font-black leading-8 tracking-[-0.02em] text-white sm:text-[38px] sm:leading-10">Who will you be here?</p><p className="mt-1.5 text-[14px] leading-5 text-white/80">Not from here. Made for humans.</p></>
         : <><p className="text-[13px] font-semibold text-white/75">This is how people will see you</p><p className="mt-1 break-words text-[30px] font-black leading-9 tracking-[-0.02em] text-white">{name.trim() || "Your name"}</p><p className="text-[15px] text-white/80">@{handle || "username"}</p></>}
     </div>
   );

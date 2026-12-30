@@ -32,6 +32,7 @@ export function ChooseBeing({ value, photoUrl, onChange, onConfirm, busy, confir
   }
   return (
     <div>
+      {value !== "human" ? <button type="button" onClick={() => onChange("human")} className="mb-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl border border-ab-line2 px-4 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.05]">Stay human</button> : null}
       <SpeciesPicker value={value} photoUrl={photoUrl} onChange={(k) => onChange(k)} onHelp={() => setQuiz(true)} />
       <div className="sticky bottom-[var(--being-bar,0px)] z-20 -mx-4 mt-4 border-t border-ab-line bg-ab-bg/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl">
         <button type="button" disabled={!value || busy} onClick={() => value && onConfirm(value)} className={main}>{busy ? "Saving…" : value ? (confirmLabel?.(SPECIES[value].name) ?? `Continue as ${SPECIES[value].name}`) : "Choose a being to continue"}</button>
