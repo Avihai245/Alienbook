@@ -1,5 +1,5 @@
 "use client";
-import { DailySignal } from "@/features/daily/DailySignal";
+import { TodayCard } from "@/features/learn/TodayCard";
 import { KnowledgeCard, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
 import { useKnowledge } from "@/features/learn/knowledge";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -38,7 +38,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
     setTab(readPref("ab_feed_tab", "foryou", ["foryou", "following"] as const));
-    setSort(readPref("ab_feed_sort", "best", ["best", "latest"] as const));
+    try { localStorage.removeItem("ab_feed_sort"); } catch { /* private mode */ }   // an old build pinned people to Latest for good
   }, []);
   useEffect(() => {
     if (!user) { setLists([]); return; }
@@ -71,7 +71,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   }), [user?.id, tab]);
   const showFresh = () => {
     resetFresh();
-    if (sort !== "latest") { setSort("latest"); persist("ab_feed_sort", "latest"); } else feed.reload();
+    if (sort !== "latest") { setSort("latest"); } else feed.reload();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -100,7 +100,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               <div className="flex items-center">
                 <div role="tablist" aria-label="Feed" className="ab-noscroll flex min-w-0 flex-1 overflow-x-auto">
                   {["foryou", "following", ...lists.map((l) => l.id)].map((t) => (
-                    <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); if (t === "foryou" || t === "following") persist("ab_feed_tab", t); resetFresh(); }} className={`${tabCls(tab === t)} shrink-0 whitespace-nowrap px-4`}>
+                    <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setSort("best"); if (t === "foryou" || t === "following") persist("ab_feed_tab", t); resetFresh(); }} className={`${tabCls(tab === t)} shrink-0 whitespace-nowrap px-4`}>
                       <span dir="auto" className="max-w-[160px] truncate">{t === "foryou" ? "For you" : t === "following" ? "Following" : lists.find((l) => l.id === t)?.name}</span>
                       {tab === t ? <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
                     </button>
@@ -111,6 +111,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
 
             <Composer variant="inline" />
             <BurstRail />
+            {user && tab === "foryou" ? <TodayCard /> : null}
 
             {fresh > 0 ? (
               <div className="sticky top-[110px] z-10 flex justify-center md:top-[113px]">
@@ -126,7 +127,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               <Fragment key={p.id + (p.reposted_by?.handle ?? "")}>
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
                 {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
-                {i === 3 && tab === "foryou" ? <DailySignal /> : null}
+                {i === 3 && tab === "foryou" && !user && !authLoading ? <TodayCard /> : null}
                 {kAt(i) ? <KnowledgeCard k={kAt(i)!} /> : null}
                 <TransmissionCard post={p} />
               </Fragment>

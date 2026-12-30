@@ -1,6 +1,6 @@
 "use client";
 // Learning state for the signed-in being: streak, points today (capped at 30 by the server), total, and what they
-// have finished. Reading to the end and quizzes earn small amounts of karma through public.record_learning.
+// have finished. Reading to the end, listening and brain games earn small amounts of karma, all counted on the server.
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/toast";
@@ -39,7 +39,7 @@ export function useLearning(): LearningState & { loaded: boolean } {
   return { ...snap, loaded };
 }
 
-export const isDone = (s: LearningState, ref: string, kind: "read" | "quiz" = "read") => s.done.has(`${ref}|${kind}`);
+export const isDone = (s: LearningState, ref: string, kind: "read" | "quiz" = "read") => s.done.has(`${ref}|${ref.startsWith("practice:") ? "practice" : kind}`);
 
 /** Record a finished read or a quiz score; shows the karma earned. Silently does nothing for guests. */
 export async function recordLearning(ref: string, kind: "read" | "quiz", score?: number) {
@@ -54,6 +54,34 @@ export async function recordLearning(ref: string, kind: "read" | "quiz", score?:
   else if (j.new && (j.today ?? 0) >= DAILY_CAP) toast("Today's learning karma is full", "Keep exploring; tomorrow it counts again.");
 }
 
+/** Today's reference for a practice kind; the server uses the same UTC day. */
+export const practiceRef = (kind: PracticeKind) => `practice:${kind}-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
+export type PracticeKind = "listen" | "play";
+export const practiceDone = (s: LearningState, kind: PracticeKind) => s.done.has(`${practiceRef(kind)}|practice`);
+/** Seconds of real use before a listen or a brain game counts for the day (checked on the server). */
+export const PRACTICE_SECONDS: Record<PracticeKind, number> = { listen: 180, play: 30 };
+
+/** Open a practice session on the server, so its clock and not ours decides how long it lasted. Null for guests. */
+export async function startPractice(kind: PracticeKind, item: string): Promise<string | null> {
+  try {
+    const { data: s } = await supabase().auth.getSession();
+    if (!s.session) return null;
+    const { data, error } = await supabase().rpc("start_practice", { _kind: kind, _item: item });
+    return error ? null : (data as string);
+  } catch { return null; }
+}
+
+/** Report how long a practice has run so far. The first full one each day earns karma. */
+export async function logPractice(id: string, kind: PracticeKind, seconds: number) {
+  try {
+    const { data, error } = await supabase().rpc("log_practice", { _id: id, _seconds: Math.floor(seconds) });
+    if (error) return;
+    const j = data as { awarded?: number; new?: boolean; streak?: number };
+    apply(j as never);
+    if (j.new && (j.awarded ?? 0) > 0) toast(`+${j.awarded} karma`, `${kind === "listen" ? "Three minutes of stillness" : "Brain trained"} · ${j.streak ?? 1}-day streak`);
+  } catch { /* offline: the next report catches up */ }
+}
+
 export async function relatedBriefs(ref: string, n = 3): Promise<{ ref: string; kind: string; title: string; summary: string | null }[]> {
   const { data } = await supabase().rpc("related_briefs", { _ref: ref, _n: n });
   return (data ?? []) as never;
@@ -62,6 +90,7 @@ export async function relatedBriefs(ref: string, n = 3): Promise<{ ref: string; 
 /** Where a brief or learning ref lives inside Alienbook. */
 export function hrefFor(ref: string): string {
   const [kind, a, b] = ref.split(":");
+  if (kind === "practice") return a?.startsWith("play") ? "/games" : "/sound";
   if (kind === "wire") return `/wire/${a}`;
   if (kind === "archive") return `/atlas/archive/${a}`;
   if (kind === "timeline") return `/atlas/timeline/${a}`;

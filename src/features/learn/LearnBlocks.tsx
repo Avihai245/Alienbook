@@ -1,9 +1,9 @@
 "use client";
-// Pieces that turn reading into learning: a 3-question quiz, a marker that notices you read to the end, and
+// Pieces that turn reading into learning: an optional self-check (closed until asked for), a marker that notices you read to the end, and
 // "Go deeper" links to the next most related pieces inside Alienbook.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Flame, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Flame, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { hrefFor, isDone, recordLearning, relatedBriefs, useLearning } from "./learning";
 
@@ -21,12 +21,12 @@ export function Quiz({ refKey, items }: { refKey: string; items: QuizItem[] }) {
   }, [answered, items.length, refKey, score]);
   if (!items.length) return null;
   return (
-    <section aria-label="Quick check" className="mt-8 rounded-2xl border border-ab-line p-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink"><Sparkles className="h-4 w-4" />Quick check</p>
-        <p className="text-[12px] text-ab-muted">{user ? (already ? "Karma already earned here" : "Up to +6 karma") : "Sign in to earn karma"}</p>
-      </div>
-      <ol className="mt-3 space-y-5">
+    <details className="group mt-8 rounded-2xl border border-ab-line px-5">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2 text-[15px] font-bold text-ab-text"><Sparkles className="h-4 w-4 text-ab-ink" />Test yourself <span className="font-normal text-ab-muted">if you like{user && !already ? " · +1 karma" : ""}</span></span>
+        <ChevronDown className="h-5 w-5 shrink-0 text-ab-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <ol className="mt-1 space-y-5 pb-5">
         {items.map((it, i) => {
           const p = picked[i];
           return (
@@ -49,8 +49,8 @@ export function Quiz({ refKey, items }: { refKey: string; items: QuizItem[] }) {
           );
         })}
       </ol>
-      {answered === items.length ? <p className="mt-4 text-[15px] font-bold text-ab-text">{score}/{items.length} right{score === items.length ? ". Sharp mind." : score ? ". Read it once more and the rest will click." : ". The answers are in the piece above; try another one."}</p> : null}
-    </section>
+      {answered === items.length ? <p className="pb-5 text-[15px] font-bold text-ab-text">{score}/{items.length} right{score === items.length ? ". Sharp mind." : score ? ". Read it once more and the rest will click." : ". The answers are in the piece above; try another one."}</p> : null}
+    </details>
   );
 }
 

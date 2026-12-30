@@ -142,12 +142,12 @@ select pg_temp.check('notes: a fresh account can rate but does not move the coun
 -- ── 5. suspended accounts, quotas, uploads ──────────────────────────────
 select pg_temp.check('ai: an unknown kind is refused', not public.bump_ai_usage('free text', 50));
 select pg_temp.check('ai: an active being keeps the quota', public.bump_ai_usage('ali', 50));
-select pg_temp.check('learning: an active being still earns points', (public.record_learning('atlas:sec-test', 'quiz', 3) ->> 'awarded') = '6');
+select pg_temp.check('learning: an active being still earns points', (public.record_learning('atlas:sirian', 'quiz', 3) ->> 'awarded') = '1');
 insert into storage.objects (bucket_id, name) values ('post-media', '5e000000-0000-4000-8000-000000000005/ok.jpg');
 select pg_temp.must_fail('upload: only into the own folder', $$insert into storage.objects (bucket_id, name) values ('post-media', '5e000000-0000-4000-8000-000000000001/x.jpg')$$, 'row-level security');
 select pg_temp.as_user('5e000000-0000-4000-8000-000000000004');
 select pg_temp.check('ai: a banned being gets no quota', not public.bump_ai_usage('ali', 50));
-select pg_temp.must_fail('learning: a banned being earns nothing', $$select public.record_learning('atlas:sec-test', 'quiz', 3)$$, 'not active');
+select pg_temp.must_fail('learning: a banned being earns nothing', $$select public.record_learning('atlas:sirian', 'quiz', 3)$$, 'not active');
 select pg_temp.must_fail('upload: a banned being cannot upload posts media', $$insert into storage.objects (bucket_id, name) values ('post-media', '5e000000-0000-4000-8000-000000000004/x.jpg')$$, 'row-level security');
 select pg_temp.must_fail('upload: a banned being cannot upload profile images', $$insert into storage.objects (bucket_id, name) values ('profile-images', '5e000000-0000-4000-8000-000000000004/x.jpg')$$, 'row-level security');
 select pg_temp.as_owner();

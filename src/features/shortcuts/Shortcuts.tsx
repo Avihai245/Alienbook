@@ -1,4 +1,5 @@
 "use client";
+import { authHref } from "@/features/auth/links";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
@@ -38,7 +39,7 @@ export function Shortcuts() {
       }
       if (k === "g") { go.current = Date.now(); return; }
       if (k === "/") { e.preventDefault(); const box = document.querySelector<HTMLInputElement>('input[aria-label="Search Alienbook"]'); if (box?.getClientRects().length) box.focus(); else router.push("/explore"); return; }
-      if (k === "n") { e.preventDefault(); if (user) compose.open(); else router.push("/auth"); return; }
+      if (k === "n") { e.preventDefault(); if (user) compose.open(); else router.push(authHref()); return; }
       if (k === "j" || k === "k") {
         const all = cards(); if (!all.length) return;
         e.preventDefault();

@@ -7,8 +7,21 @@ export type Category = "lift" | "calm" | "sleep" | "energy" | "focus" | "frequen
 export type Track = {
   id: string; title: string; cat: Category; hz: number; beat: number; desc: string;
   noise?: "pink" | "brown" | "rain" | "waves"; bowls?: boolean; chord?: number[]; pulse?: number; color?: string;
+  /** Seconds to breathe in, hold and breathe out. The sound itself swells and falls on this rhythm. */
+  breath?: [number, number, number];
   dur: number; hzLabel: string; durLabel: string;
 };
+export type Layer = "rain" | "waves" | "wind";
+export const LAYERS: { key: Layer; label: string }[] = [{ key: "rain", label: "Rain" }, { key: "waves", label: "Waves" }, { key: "wind", label: "Low wind" }];
+export type BreathPhase = "in" | "hold" | "out";
+/** Where a breath cycle is at `t` seconds: the phase, and how full the breath is (0 empty to 1 full). */
+export function breathAt([i, h, o]: [number, number, number], t: number): { phase: BreathPhase; full: number } {
+  const c = i + h + o, x = ((t % c) + c) % c;
+  const ease = (p: number) => (1 - Math.cos(Math.PI * p)) / 2;
+  if (x < i) return { phase: "in", full: ease(x / i) };
+  if (x < i + h) return { phase: "hold", full: 1 };
+  return { phase: "out", full: 1 - ease((x - i - h) / o) };
+}
 
 const T = (id: string, title: string, cat: Category, hz: number, beat: number, opt: Partial<Track>): Track => {
   const dur = ({ sleep: 3600, calm: 1200, lift: 1200, energy: 900, focus: 2700, frequency: 1200, chakra: 600, cosmic: 1800 } as Record<Category, number>)[cat] || 1200;
@@ -22,9 +35,9 @@ export const TRACKS: Track[] = [
   T("hope", "Out of the Fog", "lift", 396, 8, { desc: "A low, grounding 396 Hz drone", noise: "brown", chord: [1, 1.5, 2.25] }),
   T("heart639", "Open Heart 639 Hz", "lift", 639, 7.83, { desc: "639 Hz with a 7.83 Hz beat", chord: [1, 1.5], bowls: true }),
   T("calm", "Slow Down", "calm", 174, 6, { desc: "Theta beat for deep calm", noise: "brown", chord: [1, 1.5, 2] }),
-  T("ocean", "Ocean Breath", "calm", 432, 7, { desc: "Breathe with slow waves, six per minute", noise: "waves", chord: [1, 1.5] }),
+  T("ocean", "Ocean Breath", "calm", 432, 7, { desc: "Breathe with slow waves, six per minute", noise: "waves", chord: [1, 1.5], breath: [5, 0, 5] }),
   T("rain", "Rain on the Temple", "calm", 285, 6, { desc: "Soft rain and low bowls", noise: "rain", bowls: true, chord: [1, 2] }),
-  T("anx", "4-7-8 Breath Pacer", "calm", 417, 5, { desc: "Paced drone to slow your breathing", noise: "pink", chord: [1, 1.333, 2] }),
+  T("anx", "4-7-8 Breath Pacer", "calm", 417, 5, { desc: "In for 4, hold for 7, out for 8. The sound rises and falls with you", noise: "pink", chord: [1, 1.333, 2], breath: [4, 7, 8] }),
   T("delta", "Delta Deep Sleep", "sleep", 110, 2, { desc: "2 Hz delta beat for winding down", noise: "brown", chord: [1, 1.5] }),
   T("moon", "Moon Lullaby", "sleep", 216, 3, { desc: "Low, warm and endless", noise: "pink", chord: [1, 1.5, 2] }),
   T("starsleep", "Sleeping Under the Stars", "sleep", 136.1, 3.5, { desc: "136.1 Hz Om tone, starlit drone", chord: [1, 1.5, 3], bowls: true }),
@@ -40,7 +53,7 @@ export const TRACKS: Track[] = [
   T("741", "741 Hz Cleanse", "frequency", 741, 8, { desc: "A clear, bright 741 Hz tone", noise: "pink", chord: [1, 1.5] }),
   T("432", "432 Hz Earth Tuning", "frequency", 432, 7.83, { desc: "432 Hz with a 7.83 Hz Schumann beat", noise: "brown", chord: [1, 1.5, 2] }),
   T("ground", "Barefoot on the Earth", "calm", 256, 7.83, { desc: "Root note with the Schumann beat and soft rain", noise: "rain", chord: [1, 1.5, 2] }),
-  T("heartcoh", "Heart Coherence · 0.1 Hz Breath", "calm", 341.3, 6, { desc: "A slow swell to breathe with, six breaths a minute", chord: [1, 1.25, 1.5], bowls: true }),
+  T("heartcoh", "Heart Coherence · 0.1 Hz Breath", "calm", 341.3, 6, { desc: "A slow swell to breathe with, six breaths a minute", chord: [1, 1.25, 1.5], bowls: true, breath: [5, 0, 5] }),
   T("womb", "Deep Water Rest", "sleep", 96, 1.5, { desc: "Very low delta beat under slow waves", noise: "waves", chord: [1, 1.5] }),
   T("dawn", "First Light", "lift", 480, 10, { desc: "A bright, open fifth for the first minutes of the day", chord: [1, 1.5, 2, 3], bowls: true }),
   T("clear", "Clear the Static", "focus", 360, 14, { desc: "Low beta over brown noise to quiet a busy head", noise: "brown", chord: [1, 2] }),
@@ -59,6 +72,8 @@ export const TRACKS: Track[] = [
     .map(([n, hz, col], i) => T("ch" + i, n + " Chakra · " + hz + " Hz", "chakra", hz, [4, 5, 6, 7.83, 8, 9, 10][i], { desc: "Chakra " + (i + 1) + " of 7", bowls: true, chord: [1, 1.5, 2], color: col })),
 ];
 
+export const trackById = (id: string | null) => TRACKS.find((t) => t.id === id) ?? null;
+
 const CAT_HUE: Record<Category, number> = { lift: 32, calm: 200, sleep: 245, energy: 95, focus: 265, frequency: 290, chakra: 0, cosmic: 185 };
 const hueOf = (t: Track) => (CAT_HUE[t.cat] + (Math.round(t.hz * 7) % 80) - 40 + 360) % 360;
 /** Generated cover art (no stock photos): concentric rings at the track's frequency in its category hue. */
@@ -74,6 +89,10 @@ export class SoundEngine {
   ac?: AudioContext; master?: GainNode; an?: AnalyserNode;
   private rv?: ConvolverNode; private nodes: AudioNode[] | null = null; private bowlT: ReturnType<typeof setTimeout> | null = null;
   private curId: string | null = null; private live = false;
+  private breath: { spec: [number, number, number]; from: number } | null = null;
+  private layers = new Map<Layer, { src: AudioScheduledSourceNode; gain: GainNode; extra: AudioScheduledSourceNode[] }>();
+  /** Called when the system takes the audio away (a phone call, another app) or gives it back. */
+  onInterrupt?: (running: boolean) => void;
 
   ctx() {
     if (!this.ac) {
@@ -81,8 +100,14 @@ export class SoundEngine {
       this.ac = new AC(); this.master = this.ac.createGain(); this.master.gain.value = 0;
       const comp = this.ac.createDynamicsCompressor(); this.an = this.ac.createAnalyser(); this.an.fftSize = 1024;
       this.master.connect(comp).connect(this.an).connect(this.ac.destination);
+      const ac = this.ac;
+      ac.onstatechange = () => {
+        const st = ac.state as string;
+        if (this.live && (st === "interrupted" || st === "suspended")) this.onInterrupt?.(false);
+        else if (st === "running" && this.live) this.onInterrupt?.(true);
+      };
     }
-    if (this.ac.state === "suspended") void this.ac.resume();
+    if (this.ac.state !== "running") void this.ac.resume().catch(() => undefined);
     return this.ac;
   }
   private noise(kind: NonNullable<Track["noise"]>) {
@@ -107,8 +132,16 @@ export class SoundEngine {
   private build(t: Track) {
     const c = this.ctx(), now = c.currentTime, out = c.createGain();
     out.gain.setValueAtTime(0, now); out.gain.linearRampToValueAtTime(1, now + 4);
-    const tone = c.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 3200; tone.Q.value = 0.3; out.connect(tone); tone.connect(this.master!); tone.connect(this.reverb());
+    const tone = c.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 3200; tone.Q.value = 0.3; tone.connect(this.master!); tone.connect(this.reverb());
     const nodes: AudioNode[] = [out, tone]; const add = <N extends AudioNode>(n: N) => (nodes.push(n), n);
+    this.breath = null;
+    if (t.breath) { // the whole sound swells on the breath, sample-accurate and unaffected by a sleeping tab
+      const cyc = t.breath[0] + t.breath[1] + t.breath[2], rate = 8000, b = c.createBuffer(1, Math.round(cyc * rate), rate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = breathAt(t.breath, i / rate).full * 0.82;
+      const env = add(c.createBufferSource()); env.buffer = b; env.loop = true;
+      const g = add(c.createGain()); g.gain.value = 0.18; env.connect(g.gain); out.connect(g).connect(tone); env.start(now);
+      this.breath = { spec: t.breath, from: now };
+    } else out.connect(tone);
     const sine = (f: number, pan: number, g: number, drift?: number) => {
       const o = add(c.createOscillator()); o.type = "sine"; o.frequency.value = f; const gn = add(c.createGain()); gn.gain.value = g;
       const p = add(c.createStereoPanner()); p.pan.value = pan; o.connect(gn).connect(p).connect(out); o.start(now);
@@ -122,12 +155,13 @@ export class SoundEngine {
       const n = add(this.noise(t.noise)); const f = add(c.createBiquadFilter()); f.type = t.noise === "rain" ? "bandpass" : "lowpass";
       f.frequency.value = t.noise === "rain" ? 2400 : t.noise === "waves" ? 420 : 700; f.Q.value = t.noise === "rain" ? 0.5 : 0.7;
       const g = add(c.createGain()); g.gain.value = t.noise === "rain" ? 0.06 : 0.07; n.connect(f).connect(g).connect(out); n.start(now);
-      if (t.noise === "waves") { const l = add(c.createOscillator()); l.frequency.value = 0.1; const lg = add(c.createGain()); lg.gain.value = 0.06; l.connect(lg).connect(g.gain); l.start(now); }
+      if (t.noise === "waves" && !t.breath) { const l = add(c.createOscillator()); l.frequency.value = 0.1; const lg = add(c.createGain()); lg.gain.value = 0.06; l.connect(lg).connect(g.gain); l.start(now); }
     }
     if (t.pulse) { const l = add(c.createOscillator()); l.frequency.value = t.pulse; const lg = add(c.createGain()); lg.gain.value = 0.12; l.connect(lg).connect(out.gain); l.start(now); }
     if (t.bowls) {
       const strike = () => {
-        if (!this.live || this.curId !== t.id) return;
+        if (this.curId !== t.id) return;
+        if (!this.live) { this.bowlT = setTimeout(strike, 4000); return; } // paused: try again later
         const tt = c.currentTime + 0.05; const f0 = t.hz * [0.5, 0.75, 1, 0.667][Math.floor(Math.random() * 4)];
         ([[1, 0.07, 14], [2.71, 0.025, 8], [5.12, 0.01, 5], [8.84, 0.004, 3]] as const).forEach(([p, a, dur]) => {
           const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f0 * p; const o2 = c.createOscillator(); o2.frequency.value = f0 * p * 1.004;
@@ -153,13 +187,38 @@ export class SoundEngine {
     if (this.curId !== t.id || !this.nodes) { this.stopNodes(); this.curId = t.id; this.nodes = this.build(t); }
     this.master!.gain.cancelScheduledValues(c.currentTime); this.master!.gain.setTargetAtTime((vol / 100) * 0.9, c.currentTime, 1.2);
   }
+  /** Background layers (rain, waves, low wind) that sit under any track; 0 to 1. */
+  setLayer(k: Layer, v: number) {
+    if (!this.ac || !this.master) return; const c = this.ac;
+    let l = this.layers.get(k);
+    if (!l) {
+      if (v <= 0) return;
+      const src = this.noise(k === "wind" ? "brown" : k), f = c.createBiquadFilter(), gain = c.createGain(), extra: AudioScheduledSourceNode[] = [];
+      f.type = k === "rain" ? "bandpass" : "lowpass"; f.frequency.value = k === "rain" ? 2400 : k === "waves" ? 480 : 260; f.Q.value = 0.5; gain.gain.value = 0;
+      const swell = c.createGain(); src.connect(f).connect(swell).connect(gain).connect(this.master);
+      if (k !== "rain") { const o = c.createOscillator(), og = c.createGain(); o.frequency.value = k === "waves" ? 0.1 : 0.05; og.gain.value = 0.45; swell.gain.value = 0.55; o.connect(og).connect(swell.gain); o.start(); extra.push(o); }
+      src.start(); l = { src, gain, extra }; this.layers.set(k, l);
+    }
+    l.gain.gain.setTargetAtTime(v * (k === "rain" ? 0.16 : 0.3), c.currentTime, 0.4);
+  }
+  /** One soft bowl, to mark the end of a session. */
+  bell() {
+    if (!this.ac || !this.master) return; const c = this.ac, tt = c.currentTime + 0.05;
+    ([[1, 0.22, 7], [2.71, 0.08, 4], [5.12, 0.03, 2.5]] as const).forEach(([p, a, dur]) => {
+      const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 264 * p;
+      g.gain.setValueAtTime(0, tt); g.gain.linearRampToValueAtTime(a, tt + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, tt + dur);
+      o.connect(g).connect(this.master!); o.start(tt); o.stop(tt + dur + 0.1);
+    });
+  }
+  /** The breath the sound is on right now, or null when the track is not a breathing track. */
+  breathNow() { return this.breath && this.ac ? { spec: this.breath.spec, ...breathAt(this.breath.spec, this.ac.currentTime - this.breath.from) } : null; }
   pause() {
     if (!this.ac || !this.master) return; this.live = false; const c = this.ac;
     this.master.gain.setTargetAtTime(0, c.currentTime, 0.3);
     setTimeout(() => { if (!this.live) void c.suspend(); }, 900);
   }
   resume(vol: number) {
-    if (!this.ac || !this.master) return; this.live = true; void this.ac.resume();
+    if (!this.ac || !this.master) return; this.live = true; void this.ac.resume().catch(() => undefined);
     this.master.gain.setTargetAtTime((vol / 100) * 0.9, this.ac.currentTime, 0.6);
   }
   /** Slow fade-out (sleep timer) or quick stop; tears the graph down afterwards. */

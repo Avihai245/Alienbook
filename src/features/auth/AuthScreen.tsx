@@ -14,6 +14,7 @@ import { safeNext } from "@/lib/safe-next";
 import { AuthHorizon, Telemetry } from "./AuthHorizon";
 import { env } from "@/lib/env";
 import { canUseDirectGoogle, startGoogleSignIn } from "./google";
+import { rememberInvite } from "./links";
 
 const inputCls = "h-14 w-full rounded-md border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text placeholder:text-ab-muted transition-colors focus:border-ab-accent focus:outline-none focus:ring-1 focus:ring-ab-accent";
 type Provider = "google" | "apple" | "azure" | "facebook" | "twitter";
@@ -62,6 +63,9 @@ export function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
+  const [resend, setResend] = useState<{ busy: boolean; wait: number; note: string | null }>({ busy: false, wait: 0, note: null });
+  useEffect(() => { rememberInvite(inviteRef); }, [inviteRef]);
+  useEffect(() => { if (resend.wait <= 0) return; const t = setTimeout(() => setResend((r) => ({ ...r, wait: r.wait - 1 })), 1000); return () => clearTimeout(t); }, [resend.wait]);
   const [focusOpen, setFocusOpen] = useState(false);
 
   useEffect(() => { try { const e = localStorage.getItem("alienbook_last_email"); if (e) setEmail(e); } catch { /* ignore */ } }, []);
@@ -125,6 +129,16 @@ export function AuthScreen() {
     return true;
   };
 
+  const sendAgain = async () => {
+    if (!sent || resend.busy || resend.wait > 0) return;
+    setResend({ busy: true, wait: 0, note: null });
+    const sb = supabase();
+    const { error } = mode === "signup" ? await sb.auth.resend({ type: "signup", email: sent, options: { emailRedirectTo: redirectTo } })
+      : mode === "reset" ? await sb.auth.resetPasswordForEmail(sent, { redirectTo: `${window.location.origin}/auth/reset` })
+      : await sb.auth.signInWithOtp({ email: sent, options: { emailRedirectTo: redirectTo, shouldCreateUser: false } });
+    setResend({ busy: false, wait: 60, note: error ? friendly(error.message) : "Sent again. It can take a minute." });
+  };
+
   const oauth = async (provider: Provider, label: string) => {
     setError(null);
     if (provider === "google" && canUseDirectGoogle(env.googleClientId, window.location.host)) {
@@ -149,9 +163,15 @@ export function AuthScreen() {
           <p className="mt-5 text-center text-[15px] font-semibold leading-6 text-ab-text lg:hidden">Tomorrow arrives as evidence. <span className="text-ab-ink">We keep the record.</span></p>
           <div className="mt-4 lg:hidden"><Telemetry compact /></div>
           <h1 className="mt-8 text-center text-[40px] font-extrabold leading-[48px] tracking-[-0.03em] text-ab-text lg:text-left">{sent ? "Check your email" : heading}</h1>
-          <p className="mt-2 text-center text-[15px] leading-6 text-ab-muted lg:text-left">{sent ? `We sent a secure link to ${sent}. Open it on this device to continue.` : sub}</p>
+          <p className="mt-2 text-center text-[15px] leading-6 text-ab-muted lg:text-left">{sent ? `We sent a link to ${sent}. Open it to continue.` : sub}</p>
           {sent ? (
-            <button onClick={() => { setSent(null); setMode("login"); }} className="mt-7 h-11 w-full rounded-full border border-ab-line2 text-[15px] font-bold text-ab-text">Back to sign in</button>
+            <div className="mt-7 space-y-3">
+              <p className="text-[15px] leading-6 text-ab-text2">Nothing there? Look in spam, or send it again.</p>
+              <button onClick={() => void sendAgain()} disabled={resend.busy || resend.wait > 0} className="h-11 w-full rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent disabled:opacity-60">{resend.busy ? "Sending…" : resend.wait > 0 ? `Send again in ${resend.wait}s` : "Send it again"}</button>
+              {resend.note ? <p role="status" className="text-[14px] text-ab-text2">{resend.note}</p> : null}
+              <button onClick={() => { setSent(null); setResend({ busy: false, wait: 0, note: null }); }} className="h-11 w-full rounded-full border border-ab-line2 text-[15px] font-bold text-ab-text">Use a different email</button>
+              <button onClick={() => { setSent(null); setMode("login"); }} className="h-11 w-full text-[15px] font-semibold text-ab-muted hover:text-ab-text">{mode === "signup" ? "Already have an account? Sign in" : "Back to sign in"}</button>
+            </div>
           ) : (
             <>
               <form onSubmit={submit} className="mt-7 space-y-4" noValidate>

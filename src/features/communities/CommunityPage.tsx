@@ -53,7 +53,7 @@ export function CommunityPage({ slug }: { slug: string }) {
   }, [slug, router]);
   useEffect(() => { if (!authLoading) void load(); }, [load, authLoading, user?.id]);
   useEffect(() => {
-    try { const t = new URLSearchParams(location.search).get("tab"); if (t === "members" || t === "moderation" || t === "about") setTab(t); } catch { /* ignore */ }
+    try { const raw = new URLSearchParams(location.search).get("tab"), t = raw === "mod" ? "moderation" : raw; if (t === "members" || t === "moderation" || t === "about") setTab(t); } catch { /* ignore */ }
   }, []);
 
   if (state === "loading") return <main className="min-h-screen border-ab-line md:border-x"><HeroSkeleton /><CenterSpinner /></main>;

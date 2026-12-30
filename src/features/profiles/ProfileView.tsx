@@ -1,4 +1,5 @@
 "use client";
+import { authHref } from "@/features/auth/links";
 import { SeekerBadge } from "@/features/learn/SeekerBadge";
 import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
@@ -161,7 +162,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
     } catch (e) { toast.error("Couldn't update follow", (e as AppError).message); }
   };
   const message = async () => {
-    if (!user) { router.push("/auth"); return; }
+    if (!user) { router.push(authHref()); return; }
     try { const id = await startConversation(p.id); router.push(`/messages/${id}`); } catch (e) { toast.error("Can't message", (e as AppError).message); }
   };
   const toggleAlerts = async () => {

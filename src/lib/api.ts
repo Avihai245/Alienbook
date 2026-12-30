@@ -3,6 +3,7 @@ import { uuid } from "@/lib/uuid";
 // Typed data-access layer. Components never call supabase.from()/rpc() directly; they go through
 // these functions so authorization rules, shapes and error handling live in one place.
 import { supabase } from "@/lib/supabase/client";
+import { stripVideo } from "@/lib/strip-video";
 import { toAppError } from "@/lib/errors";
 import type {
   Community, Conversation, FeedKind, MyProfile, Notification, Page, Post, Profile, ProfileView,
@@ -131,7 +132,7 @@ export const markNotificationsRead = (ids?: string[]) => rpc<number>("mark_notif
 export const getUnreadCounts = () => rpc<UnreadCounts>("get_unread_counts");
 
 // ── safety ───────────────────────────────────────────────────────────
-export type ReportReason = "spam" | "harassment" | "hate" | "violence" | "self_harm" | "sexual" | "misinformation" | "impersonation" | "copyright" | "privacy" | "scam" | "other";
+export type ReportReason = "spam" | "harassment" | "hate" | "violence" | "self_harm" | "child_safety" | "sexual" | "misinformation" | "impersonation" | "copyright" | "privacy" | "scam" | "other";
 export const reportContent = (type: "transmission" | "comment" | "profile" | "message" | "community" | "channel", target: string, reason: ReportReason, details?: string) =>
   rpc<{ ok: boolean; duplicate: boolean }>("report_content", { _type: type, _target: target, _reason: reason, _details: details ?? null });
 export const submitAppeal = (targetType: "transmission" | "profile", targetId: string, message: string) =>
@@ -165,17 +166,20 @@ export const logClientEvent = (kind: "error" | "web_vital" | "realtime" | "uploa
 // ── media ────────────────────────────────────────────────────────────
 export function isVideoUrl(u: string) { return /\.(mp4|webm|mov)(\?|$)/i.test(u); }
 
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
 /**
  * Photos are drawn again before upload: this drops EXIF (GPS position, time, device) that a raw file can carry, applies
- * the camera's rotation, and caps the long side at 2560 px. GIFs (animation) and AVIF go up as they are. If the browser
- * cannot decode the file, the original is used.
+ * the camera's rotation, and caps the long side at 2560 px. GIFs go up as they are (animation; they carry no position).
+ * MP4 and MOV videos keep every frame but lose their metadata boxes. A file that cannot be cleaned is not uploaded.
  */
-const CLEAN_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const CLEAN_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 async function cleanImage(file: File | Blob): Promise<File | Blob> {
-  if (typeof document === "undefined" || typeof createImageBitmap !== "function" || !CLEAN_TYPES.includes(file.type)) return file;
+  if (typeof document === "undefined" || typeof createImageBitmap !== "function" || !CLEAN_TYPES.includes(file.type)) {
+    if (file.type === "video/mp4" || file.type === "video/quicktime") return stripVideo(file).catch(() => { throw toAppError({ code: "22023", message: "We couldn't read that video. Try exporting it as MP4." }); });
+    return file;
+  }
   try {
     const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
     const k = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
@@ -183,11 +187,10 @@ async function cleanImage(file: File | Blob): Promise<File | Blob> {
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext("2d")?.drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close();
-    const out = await new Promise<Blob | null>((res) => c.toBlob(res, file.type, 0.9));
-    return out && out.size > 0 ? out : file;
-  } catch {
-    return file;
-  }
+    const out = await new Promise<Blob | null>((res) => c.toBlob(res, file.type === "image/avif" ? "image/jpeg" : file.type, 0.9));
+    if (out && out.size > 0) return out;
+  } catch { /* told below */ }
+  throw toAppError({ code: "22023", message: "We couldn't read that photo. Try saving it as JPG or PNG." });
 }
 
 export async function uploadMedia(userId: string, original: File | Blob, bucket: "post-media" | "profile-images" = "post-media"): Promise<string> {
@@ -197,7 +200,7 @@ export async function uploadMedia(userId: string, original: File | Blob, bucket:
   if (!isImage && !isVideo) throw toAppError({ code: "22023", message: "That file type isn't supported. Use JPG, PNG, WebP, GIF, MP4 or WebM." });
   const max = (isVideo ? 50 : 10) * 1024 * 1024;
   if (file.size > max) throw toAppError({ code: "22023", message: `Files must be under ${isVideo ? 50 : 10} MB.` });
-  const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as Record<string, string>)[type];
+  const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as Record<string, string>)[type];
   const path = `${userId}/${uuid()}.${ext}`;
   const { error } = await supabase().storage.from(bucket).upload(path, file, { contentType: type, upsert: false, cacheControl: "31536000" });
   if (error) {
