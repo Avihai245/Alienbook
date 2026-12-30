@@ -25,11 +25,11 @@ export async function loadLearning(force = false) {
   if (loading && !force) return loading;
   loading = (async () => {
     const { data: s } = await supabase().auth.getSession();
-    if (!s.session) { state = EMPTY; loaded = true; emit(); return; }
+    if (!s.session) { state = { ...EMPTY }; loaded = true; emit(); return; }
     const { data } = await supabase().rpc("my_learning");
     loaded = true;
     apply(data as never);
-  })().catch(() => { loaded = true; });
+  })().catch(() => { loaded = true; state = { ...state }; emit(); });
   return loading;
 }
 

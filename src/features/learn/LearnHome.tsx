@@ -31,7 +31,7 @@ export function LearnHome() {
           <Stat icon={<Award className="h-5 w-5 text-ab-ink" />} value={user ? String(l.total) : "–"} label="learning karma" />
         </div>
         <p className="mt-4 text-[14px] leading-6 text-ab-muted">
-          Read to the end: +1 karma. Each right answer in a quick check: +2. Up to {DAILY_CAP} learning karma a day.
+          Read to the end: +3 karma. Listen for 3 minutes or play a brain game: +3 each, once a day. Up to {DAILY_CAP} a day.
           {!user ? <> <Link href="/auth?mode=signup&next=/learn" className="font-bold text-ab-ink hover:underline">Join to start your streak.</Link></> : null}
         </p>
       </section>
