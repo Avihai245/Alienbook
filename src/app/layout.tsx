@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Alienbook", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
-  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook — Tomorrow arrives as evidence", description: "Disclosure, ancient records and the night sky, read worldwide every 30 minutes and written in plain words. Every source open. Free to join.", images: [{ url: "/og.png", width: 1200, height: 630 }] },
+  openGraph: { type: "website", siteName: "Alienbook", title: "Alienbook — Tomorrow arrives as evidence", description: "Disclosure, ancient records and the night sky, read worldwide every 30 minutes and written in plain words. Every source open. Free to join.", images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
   twitter: { card: "summary_large_image", title: "Alienbook — Tomorrow arrives as evidence", description: "Disclosure, ancient records and the night sky, read worldwide every 30 minutes and written in plain words. Every source open. Free to join." },
   robots: { index: true, follow: true },
 };

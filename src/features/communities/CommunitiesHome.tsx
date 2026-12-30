@@ -67,7 +67,7 @@ export function CommunitiesHome() {
     <main className="@container min-h-screen border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/80 backdrop-blur-xl md:top-0">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-          <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Communities</h1><p className="text-[13px] text-ab-muted">Gather your tribe. Grow it with every post.</p></div>
+          <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Communities</h1><p className="text-[13px] text-ab-muted">Each room has one subject. Find yours, or start it.</p></div>
           <button onClick={openCreate} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ab-accent px-5 text-[14px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Plus className="h-4 w-4" strokeWidth={2.5} />Create</button>
         </div>
         <div role="tablist" aria-label="Communities" className="flex">

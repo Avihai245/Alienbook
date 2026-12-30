@@ -1,5 +1,5 @@
 "use client";
-// /learn — the learning hub: your streak and karma from learning, today's three-part quest, and paths that take you
+// /learn — the learning hub: your streak and karma from learning, today's quest, and paths that take you
 // through Alienbook's knowledge step by step. Everything here opens inside Alienbook.
 import Link from "next/link";
 import { Award, Check, Flame, Sparkles } from "lucide-react";
@@ -9,6 +9,7 @@ import { DAILY_CAP, hrefFor, isDone, useLearning } from "./learning";
 import { PATHS } from "./paths";
 import { useTodayQuest } from "./today";
 import { LineageLeague } from "./LineageLeague";
+import { ConstellationArt, PathSky } from "./PathSky";
 
 export function LearnHome() {
   const { user } = useAuth();
@@ -18,6 +19,11 @@ export function LearnHome() {
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <BackHeader title="Learn" sub="One piece a day, with its sources" />
+      <section aria-labelledby="sky-h" className="border-b border-ab-line bg-[#030504]">
+        <h2 id="sky-h" className="px-5 pt-6 text-[34px] leading-[36px] text-white md:px-8 md:text-[44px] md:leading-[46px]" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" }}>Finish a lesson, light a star.</h2>
+        <p className="mt-2 max-w-[56ch] px-5 text-[16px] leading-6 text-white/75 md:px-8">Six paths, six constellations. Pick one and start with its first star.</p>
+        <PathSky paths={PATHS} isLit={user ? (ref) => isDone(l, ref) : undefined} hrefOf={(p) => `#${p.id}`} />
+      </section>
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
         <div className="grid grid-cols-3 gap-3">
           <Stat icon={<Flame className={`h-5 w-5 ${l.streak ? "text-orange-500" : "text-ab-muted"}`} />} value={user ? String(l.streak) : "–"} label="day streak" />
@@ -25,7 +31,7 @@ export function LearnHome() {
           <Stat icon={<Award className="h-5 w-5 text-ab-ink" />} value={user ? String(l.total) : "–"} label="learning karma" />
         </div>
         <p className="mt-4 text-[14px] leading-6 text-ab-muted">
-          Read to the end: +1 karma. Each right answer in a quick check: +2. Up to {DAILY_CAP} learning karma a day, and karma raises how far your own posts reach.
+          Read to the end: +1 karma. Each right answer in a quick check: +2. Up to {DAILY_CAP} learning karma a day.
           {!user ? <> <Link href="/auth?mode=signup&next=/learn" className="font-bold text-ab-ink hover:underline">Join to start your streak.</Link></> : null}
         </p>
       </section>
@@ -33,7 +39,7 @@ export function LearnHome() {
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
         <div className="flex items-center justify-between">
           <h2 className="text-[20px] font-extrabold text-ab-text">Today&apos;s quest</h2>
-          <span className="text-[13px] font-bold text-ab-muted">{questDone}/{quest.length || 3}</span>
+          <span className="text-[13px] font-bold text-ab-muted">{quest.length ? `${questDone}/${quest.length}` : null}</span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ab-surf"><div className="h-full rounded-full bg-ab-accent transition-all" style={{ width: `${(questDone / Math.max(1, quest.length)) * 100}%` }} /></div>
         <ul className="mt-4 grid gap-2">
@@ -66,9 +72,10 @@ export function LearnHome() {
             const next = p.steps.find((s) => !isDone(l, s.ref));
             const complete = n === p.steps.length;
             return (
-              <li key={p.id} className="rounded-2xl border border-ab-line p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+              <li key={p.id} id={p.id} className="scroll-mt-28 rounded-2xl border border-ab-line p-4 target:border-ab-accent">
+                <div className="flex items-start gap-4">
+                  <span className="flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-xl bg-[#030504]"><ConstellationArt id={p.id} lit={p.steps.map((s) => isDone(l, s.ref))} color={p.color} className="h-[62px] w-[62px]" /></span>
+                  <div className="min-w-0 flex-1">
                     <p className="text-[17px] font-extrabold leading-6 text-ab-text">{p.title}</p>
                     <p className="mt-1 text-[14px] leading-5 text-ab-muted">{p.blurb}</p>
                   </div>

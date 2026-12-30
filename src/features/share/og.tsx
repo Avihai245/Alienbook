@@ -12,7 +12,7 @@ export const OG_TYPE = "image/png";
 
 type Font = { name: string; data: Buffer; weight: 400 | 600 | 700; style: "normal" };
 let fonts: Promise<Font[]> | null = null;
-function loadFonts(): Promise<Font[]> {
+export function loadFonts(): Promise<Font[]> {
   if (!fonts) {
     const dir = join(process.cwd(), "src/assets/og");
     fonts = Promise.all([
@@ -27,6 +27,25 @@ function loadFonts(): Promise<Font[]> {
 const clip = (s: string, n: number) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1).replace(/[\s,;:.-]+\S*$/, "")}…` : t; };
 
 export type Card = { eyebrow: string; title: string; summary?: string | null; footer?: string };
+
+/** Logo and name, as every share card carries them. */
+export function Mark() {
+  const lime = "#D3F82B";
+  return (
+    <div style={{ display: "flex", alignItems: "center" }}>
+      <svg width="52" height="52" viewBox="0 0 64 64">
+        <circle cx="30" cy="28" r="25" fill={lime} />
+        <path d="M45 43 L57 59 L38 50 Z" fill={lime} />
+        <circle cx="30" cy="26.5" r="17.5" fill="#0a0a0a" />
+        <ellipse cx="23" cy="29" rx="3.7" ry="6.1" fill={lime} transform="rotate(-20 23 29)" />
+        <ellipse cx="37" cy="29" rx="3.7" ry="6.1" fill={lime} transform="rotate(20 37 29)" />
+      </svg>
+      <div style={{ display: "flex", marginLeft: 16, fontFamily: "Inter Display", fontWeight: 700, fontSize: 34, letterSpacing: -0.5 }}>
+        <span style={{ color: lime }}>A</span><span>lienbook</span>
+      </div>
+    </div>
+  );
+}
 
 /** A 1200×630 share card. */
 export async function ogCard({ eyebrow, title, summary, footer }: Card): Promise<ImageResponse> {
@@ -61,18 +80,7 @@ export async function ogCard({ eyebrow, title, summary, footer }: Card): Promise
         </svg>
 
         <div style={{ position: "relative", display: "flex", flexDirection: "column", width: "100%", height: "100%", padding: "56px 64px" }}>
-          <div style={{ display: "flex", alignItems: "center" }}>
-            <svg width="52" height="52" viewBox="0 0 64 64">
-              <circle cx="30" cy="28" r="25" fill={lime} />
-              <path d="M45 43 L57 59 L38 50 Z" fill={lime} />
-              <circle cx="30" cy="26.5" r="17.5" fill="#0a0a0a" />
-              <ellipse cx="23" cy="29" rx="3.7" ry="6.1" fill={lime} transform="rotate(-20 23 29)" />
-              <ellipse cx="37" cy="29" rx="3.7" ry="6.1" fill={lime} transform="rotate(20 37 29)" />
-            </svg>
-            <div style={{ display: "flex", marginLeft: 16, fontFamily: "Inter Display", fontWeight: 700, fontSize: 34, letterSpacing: -0.5 }}>
-              <span style={{ color: lime }}>A</span><span>lienbook</span>
-            </div>
-          </div>
+          <Mark />
 
           <div style={{ display: "flex", marginTop: 44, fontWeight: 600, fontSize: 22, letterSpacing: 3, color: lime, textTransform: "uppercase" }}>{clip(eyebrow, 70)}</div>
           <div style={{ display: "flex", marginTop: 16, maxWidth: 1050, fontFamily: "Inter Display", fontWeight: 700, fontSize: size, lineHeight: 1.08, letterSpacing: -1.2 }}>{t}</div>
