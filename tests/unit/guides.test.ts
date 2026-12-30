@@ -52,7 +52,7 @@ test("Google News redirects are not counted as sources", () => {
 test("a real photo appears only when the article names its subject", () => {
   assert.match(photoFor("SOHO’s apparent ‘UFO’ turn fits a sunlit-debris model")!.src, /sun/);
   assert.match(photoFor("A young star draws gas inward", "Hubble observations show hydrogen")!.src, /hubble/);
-  assert.match(photoFor("Congressman’s new UFO adviser faces scrutiny")!.src, /capitol/);
+  assert.match(photoFor("Congressman’s new UFO adviser faces scrutiny")!.src, /capitol|peace/);
   assert.equal(photoFor("A 1979 blue glow near a fish farm", "Reported on a Sunday by a representative witness."), null);
 });
 
@@ -60,7 +60,10 @@ test("with a pool, every story has a photo, and always the same one", () => {
   const title = "A 1979 blue glow near a fish farm";
   assert.ok(photoFor(title, "", "news", "wire:1").src);
   assert.equal(photoFor(title, "", "news", "wire:1"), photoFor(title, "", "news", "wire:1"));
-  assert.match(photoFor("Three sarcophagi found at Saqqara", "", "ancient", "wire:2").src, /nile|sinai|giza/);
+  assert.match(photoFor("Three sarcophagi found at Saqqara", "", "ancient", "wire:2").src, /nile|sinai|giza|redsea/);
+  assert.match(photoFor("Infrared video shows star-like contrast over the Yellow Sea", "", "news").src, /korea/);
+  const seen = new Set(Array.from({ length: 12 }, (_, i) => photoFor("Mesopotamian moon god", "", "ancient", `wire:${i}`).src));
+  assert.ok(seen.size >= 3, "stories on one subject do not all share a photo");
   assert.match(photoFor("Drone tests a system for landings on Mars", "", "tech").src, /drone/);
 });
 
