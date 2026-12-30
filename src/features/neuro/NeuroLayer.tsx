@@ -74,7 +74,7 @@ export function NeuroLayer() {
       ) : null}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-[400] overflow-hidden">
         <div ref={box} className="absolute left-0 top-0 rounded-xl border-2 border-ab-ink opacity-0" />
-        <div ref={ring} className="ab-neuro-ring absolute left-0 top-0 h-[52px] w-[52px] rounded-full opacity-0" />
+        <div ref={ring} className="ab-neuro-halo absolute left-0 top-0 h-[52px] w-[52px] opacity-0"><div className="ab-neuro-ring h-full w-full rounded-full" /></div>
       </div>
     </>
   );
