@@ -46,6 +46,7 @@ test("write a thread with limited replies, read it as someone else @mobile", asy
   await openComposer(a);
   const dlg = a.getByRole("dialog");
   await dlg.locator("textarea").first().fill(`First ${tag}`);
+  await dlg.getByRole("button", { name: "More options" }).click();
   await dlg.getByRole("button", { name: "Add another post" }).click();
   await dlg.getByLabel("Post 2 of the thread").fill(`Second ${tag}`);
   await dlg.getByRole("button", { name: "Add another post" }).click();

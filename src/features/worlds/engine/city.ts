@@ -87,7 +87,7 @@ export function footShade(list: { x: number; z: number; hx: number; hz: number }
 export function blades(n: number, h: number, colors: string[], spread = 0.05) {
   const p: number[] = [], nn: number[] = [], c: number[] = [], C = new THREE.Color();
   for (let i = 0; i < n; i++) { const a = i * 2.4, x = Math.sin(a) * spread * i, z = Math.cos(a) * spread * i, t = h * (0.75 + (i % 4) * 0.2), b = a * 1.7, w = 0.035 + h * 0.02, l = 0.18 * h * i ** 0.5;
-    p.push(x - Math.cos(b) * w, 0, z - Math.sin(b) * w, x + Math.cos(b) * w, 0, z + Math.sin(b) * w, x + Math.sin(a) * l, t, z + Math.cos(a) * l); C.set(colors[i % colors.length]); for (const q of [0.55, 0.55, 1]) { nn.push(0, 1, 0); c.push(C.r * q, C.g * q, C.b * q); } }
+    p.push(x - Math.cos(b) * w, 0, z - Math.sin(b) * w, x + Math.cos(b) * w, 0, z + Math.sin(b) * w, x + Math.sin(a) * l, t, z + Math.cos(a) * l); C.set(colors[i % colors.length]); for (const q of [0.95, 0.95, 1.6]) { nn.push(0, 1, 0); c.push(C.r * q, C.g * q, C.b * q); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); return g;
 }
 const PUFFS = [[0, 5.7, 0, 2], [1.7, 4.9, 0.6, 1.35], [-1.6, 5.1, -0.5, 1.45], [0.3, 4.9, -1.8, 1.3], [-0.4, 4.7, 1.7, 1.25]];
