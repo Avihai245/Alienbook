@@ -1,4 +1,3 @@
-"use client";
 // Sound Healing synth — port of SoundHealing.dc.html's WebAudio engine. Every track is generated live:
 // a carrier tone, a binaural pair (different tone per ear), a just-intonation pad, optional noise beds,
 // slow pulses and struck singing bowls, through a compressor, convolution reverb and an analyser.
