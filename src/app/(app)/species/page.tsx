@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { SpeciesLibrary } from "@/features/avatar/SpeciesLibrary";
 
 export const metadata: Metadata = {
-  title: "Lineage library",
-  description: "Every Alienbook lineage, its traits, and how many people belong to it.",
+  title: "Every species",
+  description: "Every species you can be on Alienbook, humans included: its traits, and how many people chose it.",
   alternates: { canonical: "/species" },
 };
 export default function Page() { return <SpeciesLibrary />; }

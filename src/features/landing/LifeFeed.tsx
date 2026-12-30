@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Heart, Mail, MessageCircle, Repeat2 } from "lucide-react";
 import { reducedMotion } from "@/features/brand/useCanvasLoop";
 import type { SpeciesKey } from "@/features/species/species";
-import { face, kind } from "./life";
+import { face } from "./life";
 
 const POST = "Cooked my grandmother's soup tonight. It finally tastes like hers.";
 const ANSWER = "Come with us on Friday. There are eight of us, and one has feathers.";
