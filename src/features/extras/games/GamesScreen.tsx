@@ -14,6 +14,8 @@ import { MatchGame, SignalPulse, TriviaGame, BackBtn } from "./BuiltInGames";
 import { Missions } from "./Missions";
 import { Leaderboard } from "./Leaderboard";
 import { CATEGORIES, COVER_OF, GAMES, GAME_BY_KEY, featuredGame, formatScore, type GameEntry } from "./catalog";
+import { GoalCards, GoalPanel } from "./Training";
+import { goalOf, loadLog, recordPlay, saveLog, sessionFor, dayKey, type Goal, type TrainingLog } from "./training";
 import { myGameBests, submitGameScore } from "./api";
 
 // The canvas engine (52 games plus the <ab-game>/<ab-cover> custom elements, ~38 KB gzip) is split out of
@@ -40,6 +42,14 @@ export function GamesScreen() {
   const tab = (["play", "missions", "board", "events"].includes(sp.get("tab") ?? "") ? sp.get("tab") : "play") as TabKey;
   const playing = sp.get("game");
   const boardGame = sp.get("board") ?? featuredGame().key;
+  const goal = goalOf(sp.get("goal"));
+  const [log, setLog] = useState<TrainingLog>({});
+  useEffect(() => setLog(loadLog()), []);
+  const onFinished = useCallback((key: string) => {
+    if (!goal) return;
+    const cur = loadLog(), next = recordPlay(cur, goal, key);
+    if (next !== cur) { saveLog(next); setLog(next); }
+  }, [goal]);
   const setParams = useCallback((p: Record<string, string | null>) => {
     const next = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(p)) { if (v == null) next.delete(k); else next.set(k, v); }
@@ -58,13 +68,13 @@ export function GamesScreen() {
         : tab === "missions" ? <Missions />
         : tab === "board" ? <Leaderboard game={boardGame} onGame={(k) => setParams({ board: k })} onPlay={(k) => setParams({ tab: null, game: k })} />
         : tab === "events" ? <EmptyState title="No events scheduled" body="Council events will be listed here when the team announces them. There's nothing to RSVP to yet." />
-        : playing && GAME_BY_KEY.has(playing) ? <Player game={GAME_BY_KEY.get(playing)!} onExit={() => setParams({ game: null })} onBoard={() => setParams({ tab: "board", game: null, board: playing })} />
-        : <Menu onPlay={(k) => setParams({ game: k })} />}
+        : playing && GAME_BY_KEY.has(playing) ? <Player game={GAME_BY_KEY.get(playing)!} goal={goal} log={log} onFinished={onFinished} onNext={(k) => setParams({ game: k })} onExit={() => setParams({ game: null })} onBoard={() => setParams({ tab: "board", game: null, board: playing })} />
+        : <Menu key={goal?.key ?? "all"} goal={goal} log={log} onGoal={(k) => setParams({ goal: k })} onPlay={(k) => setParams({ game: k })} />}
     </main>
   );
 }
 
-/** Mounts its children only while the tile is on screen, so 59 live previews never run at once. */
+/** Mounts its children only while the tile is on screen, so dozens of live previews never run at once. */
 function LazyPreview({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(false);
@@ -77,28 +87,29 @@ function LazyPreview({ children }: { children: React.ReactNode }) {
   return <div ref={ref} className="absolute inset-0 flex items-center justify-center">{on ? <div className="aspect-square h-full">{children}</div> : null}</div>;
 }
 
-function Menu({ onPlay }: { onPlay: (k: string) => void }) {
+function Menu({ goal, log, onGoal, onPlay }: { goal: Goal | null; log: TrainingLog; onGoal: (k: string | null) => void; onPlay: (k: string) => void }) {
   const { user } = useAuth();
   const bests = useAsync(() => (user ? myGameBests() : Promise.resolve({})), [user?.id]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
   const [, setN] = useState(12);
   const feat = useMemo(() => featuredGame(), []);
-  const filtered = GAMES.filter((g) => (cat === "all" || g.cat === cat) && (!q || (g.name + " " + g.desc).toLowerCase().includes(q.toLowerCase())));
+  const filtered = (goal ? goal.games.map((k) => GAME_BY_KEY.get(k)).filter((g): g is GameEntry => !!g) : GAMES).filter((g) => (cat === "all" || g.cat === cat) && (!q || (g.name + " " + g.desc).toLowerCase().includes(q.toLowerCase())));
   const pillars: [LucideIcon, string, string][] = [[Zap, "Reflex", "Train your reaction speed and hand-eye coordination."], [BrainCircuit, "Memory", "Hold patterns, sequences and lineages in mind."], [Eye, "Focus", "Track motion and decide fast. The eye wakes the brain."]];
   return (
     <>
+      {goal ? <GoalPanel goal={goal} log={log} onPlay={onPlay} onBack={() => onGoal(null)} /> : <GoalCards log={log} onGoal={onGoal} />}
       <div className="px-5 pb-2 pt-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><p className="text-[22px] font-extrabold leading-7 text-ab-text">All {GAMES.length} games</p><p className="text-[14px] text-ab-muted">Two minutes a day trains memory, focus and reflexes. {user ? "Tap any game. Your best scores are saved." : "Tap any game. Sign in to save your scores."}</p></div>
+          <div><p className="text-[22px] font-extrabold leading-7 text-ab-text">{goal ? `More games for this path` : `All ${GAMES.length} games`}</p><p className="text-[14px] text-ab-muted">{user ? "Tap any game. Your best scores are saved." : "Tap any game. Sign in to save your scores."}</p></div>
           <label className="flex h-10 w-full items-center gap-2 rounded-full bg-ab-line px-4 focus-within:ring-1 focus-within:ring-ab-accent sm:w-[240px]">
             <Search className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2} /><span className="sr-only">Search games</span>
             <input value={q} onChange={(e) => { setQ(e.target.value); setN(12); }} placeholder="Search games" className="w-full bg-transparent text-[14px] text-ab-text placeholder:text-ab-muted focus:outline-none" />
           </label>
         </div>
-        <div className="ab-noscroll mt-3 flex gap-1.5 overflow-x-auto" role="group" aria-label="Categories">
+        {goal ? null : <div className="ab-noscroll mt-3 flex gap-1.5 overflow-x-auto" role="group" aria-label="Categories">
           {["all", ...CATEGORIES].map((c) => <button key={c} aria-pressed={cat === c} onClick={() => { setCat(c); setN(12); }} className={chipCls(cat === c)}>{c === "all" ? `All ${GAMES.length}` : c}</button>)}
-        </div>
+        </div>}
       </div>
       {/* Compact tiles so the whole arcade fits on one screen */}
       <div className="grid grid-cols-3 gap-2.5 px-4 pb-8 pt-3 sm:grid-cols-4 lg:grid-cols-5">
@@ -119,7 +130,7 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
         })}
       </div>
       {filtered.length === 0 ? <p className="px-5 pb-8 text-center text-[15px] text-ab-muted">No games match.</p> : null}
-      <section className="relative overflow-hidden border-b border-ab-line" style={{ background: "#030405" }}>
+      {goal ? null : <section className="relative overflow-hidden border-b border-ab-line" style={{ background: "#030405" }}>
         <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 85% 10%, rgba(211,248,43,0.18), transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(74,158,255,0.16), transparent 55%)" }} />
         <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: "radial-gradient(1px 1px at 15% 25%, #fff, transparent), radial-gradient(1px 1px at 65% 15%, #fff, transparent), radial-gradient(1.5px 1.5px at 35% 75%, #fff, transparent), radial-gradient(1px 1px at 90% 60%, #fff, transparent)" }} />
         <div className="relative grid items-center gap-6 px-5 py-9 md:grid-cols-[1.2fr_1fr]">
@@ -137,13 +148,13 @@ function Menu({ onPlay }: { onPlay: (k: string) => void }) {
             <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/80"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ab-accent" />Live preview</span>
           </div>
         </div>
-      </section>
+      </section>}
     </>
   );
 }
 
 /** Plays one game and saves the final score through the server-validated RPC. */
-function Player({ game, onExit, onBoard }: { game: GameEntry; onExit: () => void; onBoard: () => void }) {
+function Player({ game, goal, log, onFinished, onNext, onExit, onBoard }: { game: GameEntry; goal: Goal | null; log: TrainingLog; onFinished: (k: string) => void; onNext: (k: string) => void; onExit: () => void; onBoard: () => void }) {
   const { user } = useAuth();
   const [live, setLive] = useState(0);
   const [result, setResult] = useState<{ score: number; status: string; best: boolean } | null>(null);
@@ -159,7 +170,12 @@ function Player({ game, onExit, onBoard }: { game: GameEntry; onExit: () => void
       return { status: r.personal_best ? "New personal best · saved to the leaderboard" : "Saved to the leaderboard", best: r.personal_best };
     } catch (e) { toast.error("Score not saved", errMessage(e)); return { status: "Not saved: " + errMessage(e), best: false }; }
   }, [user, game]);
-  const finish = useCallback(async (score: number) => { const r = await save(score); setResult({ score, ...r }); }, [save]);
+  const finish = useCallback(async (score: number) => { onFinished(game.key); const r = await save(score); setResult({ score, ...r }); }, [save, onFinished, game.key]);
+  // Next unfinished game of today's session, when this one belongs to it.
+  const session = goal ? sessionFor(goal) : [];
+  const doneToday = goal ? log[dayKey()]?.[goal.key] ?? [] : [];
+  const nextKey = session.includes(game.key) ? session.find((k) => k !== game.key && !doneToday.includes(k)) : undefined;
+  const next = nextKey ? GAME_BY_KEY.get(nextKey) : undefined;
 
   if (game.kind === "match") return <MatchGame onFinish={finish} onExit={onExit} status={result?.status ?? null} />;
   if (game.kind === "trivia") return <TriviaGame onFinish={finish} onExit={onExit} status={result?.status ?? null} />;
@@ -180,8 +196,10 @@ function Player({ game, onExit, onBoard }: { game: GameEntry; onExit: () => void
         <div className="mt-4 rounded-2xl border border-ab-line bg-ab-surf p-5 text-center" role="status">
           <p className="text-[28px] font-extrabold text-ab-text">{formatScore(game, result.score)}</p>
           <p className={`mt-1 text-[14px] ${result.best ? "font-bold text-ab-ink" : "text-ab-muted"}`}>{result.status}</p>
+          {goal && session.includes(game.key) ? <p className="mt-3 text-[14px] font-bold text-ab-text">{doneToday.length >= 3 ? "Today's session is complete" : `${doneToday.length} of 3 done today`}</p> : null}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button onClick={() => { setResult(null); setLive(0); restart?.(); }} className="h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Play again</button>
+            {next ? <button onClick={() => onNext(next.key)} className="h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Next: {next.name}</button> : null}
+            <button onClick={() => { setResult(null); setLive(0); restart?.(); }} className={next ? "h-11 rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]" : "h-11 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"}>Play again</button>
             <button onClick={onBoard} className="h-11 rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">Leaderboard</button>
             {!user ? <Link href={`/auth?next=${encodeURIComponent(`/games?game=${game.key}`)}`} className="flex h-11 items-center rounded-full border border-ab-line2 px-6 text-[15px] font-bold text-ab-text">Sign in</Link> : null}
           </div>
