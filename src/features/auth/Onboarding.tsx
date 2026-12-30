@@ -1,6 +1,6 @@
 "use client";
 import { LineagePhoto } from "@/features/species/LineagePhoto";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
@@ -41,8 +41,11 @@ export function Onboarding() {
   const [followed, setFollowed] = useState<string[]>([]);
 
   useEffect(() => { if (!loading && !user) router.replace("/auth?next=/onboarding"); }, [loading, user, router]);
+  // Fill the form once per person: the profile is fetched again in the background and must not undo what is being typed.
+  const filled = useRef<string | null>(null);
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || filled.current === profile.id) return;
+    filled.current = profile.id;
     setName(profile.display_name); setHandle(profile.handle); setBio(profile.bio ?? "");
     if (isSpeciesKey(profile.species)) setSpecies(profile.species);
     if (profile.aura_color) setAura(profile.aura_color);

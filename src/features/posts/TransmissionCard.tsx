@@ -35,6 +35,9 @@ import { hideReply } from "@/features/social/api";
 import { replyLimit } from "@/features/social/replyScope";
 import { ReplyScopeDialog } from "@/features/social/ReplyScopeDialog";
 import { AddToListDialog } from "@/features/lists/AddToListDialog";
+import { dispatchOf, ownPath } from "@/features/guides/guides";
+import { DispatchCard } from "@/features/guides/DispatchCard";
+import { GuideLine, GuideQuestion, TeachingFrame } from "@/features/guides/GuideParts";
 
 export const COSMIC_REACTIONS: { key: ResonateVariant; glyph: string; label: string }[] = [
   { key: "resonate", glyph: "✦", label: "Like" },
@@ -107,6 +110,8 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   }, [post.id, user]);
 
   const a = post.author;
+  // A Guide sharing one of our articles: its summary stays text, the article becomes a briefing, the question a prompt.
+  const dispatch = dispatchOf(post);
   const mine = !!user && post.author_id === user.id;
   const url = `${siteUrl()}/post/${post.id}`;
   const tags = segments(post.content).filter((s) => s.kind === "hashtag").map((s) => (s as { tag: string }).tag);
@@ -283,6 +288,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               <span className="text-ab-muted" aria-hidden>·</span>
               <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><Ago iso={post.created_at} title /></Link>
               {post.edited_at ? <span className="shrink-0 text-ab-muted">· Edited</span> : null}
+              {a?.is_demo && !compactCard ? <GuideLine being={a} /> : null}
             </div>
             {threadAuthorId && post.parent_id && post.author_id === threadAuthorId ? <span className="mt-0.5 shrink-0 rounded border border-ab-line2 px-1.5 text-[12px] font-semibold leading-[18px] text-ab-muted">Author</span> : null}
             <div className="-mt-1 flex shrink-0 items-center gap-1">
@@ -318,9 +324,10 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
             <p className="mt-0.5 text-[15px] leading-5 text-ab-muted">This post was deleted by its author.</p>
           ) : (
             <>
+              <TeachingFrame post={post}>
               {post.content ? (
                 <p dir="auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className={`mt-0.5 cursor-pointer whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text ${clamped ? "line-clamp-[10]" : ""}`}>
-                  {segments(post.content).map((s, i) =>
+                  {segments(dispatch?.body ?? post.content).map((s, i) =>
                     s.kind === "text" ? <span key={i}>{s.text}</span>
                     : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className={textLink}>{s.text}</Link>
                     : s.kind === "mention" ? <Link key={i} href={`/profile/${s.handle}`} className={textLink}>{s.text}</Link>
@@ -331,6 +338,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 <button type="button" onClick={(e) => { e.stopPropagation(); setExpanded(true); }} className="mt-1 text-[15px] font-semibold text-ab-ink hover:underline">Show more</button>
               ) : null}
               {post.content ? <TranslateLink id={post.id} content={post.content} /> : null}
+              </TeachingFrame>
               {images.length > 1 ? (
                 <div className="ab-noscroll mt-3 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl">
                   {images.map((src, i) => (
@@ -354,7 +362,12 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   <video src={video} controls playsInline preload="metadata" muted aria-label={altOf(video) || (a ? `Video by ${a.display_name}` : "Video")} className="absolute inset-0 h-full w-full object-contain" />
                 </div>
               ) : null}
-              {post.link_url && !post.media_urls?.length && ownPath(post.link_url) ? (
+              {dispatch && a ? (
+                <>
+                  <DispatchCard author={a} dispatch={dispatch} postId={post.id} />
+                  {dispatch.question ? <GuideQuestion postId={post.id} question={dispatch.question} /> : null}
+                </>
+              ) : post.link_url && !post.media_urls?.length && ownPath(post.link_url) ? (
                 <Link href={ownPath(post.link_url)!} onClick={(e) => e.stopPropagation()} className="mt-3 flex overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
                   <PlateTile icon={ownIcon(ownPath(post.link_url)!)} size={null} className="min-h-[108px] w-[108px] self-stretch rounded-none border-0 border-r border-ab-line sm:w-[128px]" />
                   <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-2.5">
@@ -525,14 +538,5 @@ function AltBadge({ open, onToggle, n }: { open: boolean; onToggle: () => void; 
 
 function safeHost(u: string) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } }
 
-/** The path of a link to one of our own pages (alienbook.io), so it opens in place; null for any other site. */
-function ownPath(url: string): string | null {
-  try {
-    const u = new URL(url);
-    return /^(www\.)?alienbook\.io$/i.test(u.hostname) ? u.pathname + u.search : null;
-  } catch {
-    return null;
-  }
-}
 const ownSection = (path: string) => (path.startsWith("/wire") ? "News" : path.startsWith("/atlas") ? "The Record" : path.startsWith("/channels") ? "Course" : "Alienbook");
 const ownIcon = (path: string): LucideIcon => (path.startsWith("/wire") ? FileSearch : path.startsWith("/atlas") ? Landmark : path.startsWith("/channels") ? GraduationCap : Sparkles);

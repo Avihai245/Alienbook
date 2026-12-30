@@ -35,6 +35,7 @@ export function AtlasHome() {
         <RecordGalaxy className="mt-4" />
         <div className="flex flex-wrap gap-2 px-5 pb-6 sm:px-8">
           <Link href="/atlas/topics" className="inline-flex h-11 items-center rounded-full bg-[#d3f82b] px-5 text-[15px] font-bold text-black hover:bg-[#c2e620] hover:text-black">Browse by topic</Link>
+          <Link href="/atlas/readings" className="inline-flex h-11 items-center rounded-full border border-white/35 px-5 text-[15px] font-bold text-white hover:bg-white/10 hover:text-white">The Reading Room</Link>
           <Link href="/atlas/tracker" className="inline-flex h-11 items-center rounded-full border border-white/35 px-5 text-[15px] font-bold text-white hover:bg-white/10 hover:text-white">Disclosure Tracker</Link>
           <Link href="/atlas/2027" className="inline-flex h-11 items-center rounded-full border border-white/35 px-5 text-[15px] font-bold text-white hover:bg-white/10 hover:text-white">2027 Watch</Link>
         </div>
