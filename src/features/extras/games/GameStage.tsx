@@ -17,6 +17,8 @@ import { GAMES, GAME_BY_KEY, formatScore, type GameEntry } from "./catalog";
 import { HOW, SKILLS, coverSrc } from "./howto";
 import { dayKey, sessionFor, type Goal, type TrainingLog } from "./training";
 import { submitGameScore } from "./api";
+import { ShareButton } from "@/features/share/ShareButton";
+import { beats, canChallenge, challengeText, challengeUrl } from "@/features/challenge/challenge";
 import * as sfx from "./engine/sfx";
 
 const AbGame = dynamic(() => import("./AbGame").then((m) => m.AbGame), { ssr: false, loading: () => <div className="flex h-full w-full items-center justify-center bg-black"><Spinner label="Loading game" /></div> });
@@ -51,7 +53,7 @@ function Tally({ to, render }: { to: number; render: (n: number) => string }) {
 }
 
 type Phase = "how" | "count" | "play" | "end" | "result";
-type Props = { game: GameEntry; goal: Goal | null; log: TrainingLog; best?: number; onFinished: (k: string) => void; onNext: (k: string) => void; onExit: () => void; onBoard: () => void };
+type Props = { game: GameEntry; goal: Goal | null; log: TrainingLog; best?: number; target?: number; onFinished: (k: string) => void; onNext: (k: string) => void; onExit: () => void; onBoard: () => void };
 
 export function GameStage(p: Props) {
   const [ready, setReady] = useState(false);
@@ -59,7 +61,7 @@ export function GameStage(p: Props) {
   return ready ? createPortal(<Stage key={p.game.key} {...p} />, document.body) : null;
 }
 
-function Stage({ game, goal, log, best, onFinished, onNext, onExit, onBoard }: Props) {
+function Stage({ game, goal, log, best, target, onFinished, onNext, onExit, onBoard }: Props) {
   const { user } = useAuth();
   const how = HOW[game.key], skill = SKILLS[game.cat];
   const [phase, setPhase] = useState<Phase>("how");
@@ -127,13 +129,14 @@ function Stage({ game, goal, log, best, onFinished, onNext, onExit, onBoard }: P
   const inPlay = phase === "count" || phase === "play" || phase === "end" || phase === "result";
   const unit = game.lowerIsBetter ? "moves" : game.unit;
 
+  const beat = target != null && result ? beats(game, result.score, target) : null;
   return (
-    <div ref={box} role="dialog" aria-modal="true" aria-labelledby="stage-h" className="ab-stage fixed inset-0 z-[80] flex flex-col overflow-hidden bg-[#07070c] text-white">
+    <div ref={box} role="dialog" aria-modal="true" aria-labelledby="stage-h" className="ab-stage fixed inset-0 z-[80] flex flex-col overflow-clip bg-[#07070c] text-white">
       <div aria-hidden className="ab-stage-bg absolute inset-[-12%]" style={{ backgroundImage: `url(${coverSrc(game.key)})` }} />
       <div aria-hidden className="absolute inset-0 bg-[#07070c]/75" />
       <header className="relative z-10 flex h-16 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)] sm:px-5">
         <button onClick={onExit} aria-label="Close the game" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"><X className="h-6 w-6" strokeWidth={2.2} /></button>
-        {inPlay ? <h2 id="stage-h" className="min-w-0 flex-1 text-[16px] font-extrabold leading-5 sm:text-[19px]">{game.name}</h2> : <span className="flex-1" />}
+        {inPlay ? <h2 id="stage-h" className="min-w-0 flex-1 text-[16px] font-extrabold leading-5 sm:text-[19px]">{game.name}{target != null ? <span className="block text-[13px] font-bold text-[#d3f82b] sm:text-[14px]">To beat: {formatScore(game, target)}</span> : null}</h2> : <span className="flex-1" />}
         {inPlay ? <p className="flex items-baseline gap-1.5 rounded-full bg-black/40 px-4 py-1.5"><span key={score} className="ab-bump text-[24px] font-extrabold leading-7 tabular-nums">{score.toLocaleString("en-US")}</span><span className="text-[13px] font-semibold text-white/70">{unit}</span></p> : null}
         <button onClick={() => { const v = !sound; setSoundOn(v); sfx.setSound(v); sfx.wake(); }} aria-pressed={sound} aria-label="Game sounds" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">{sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}</button>
       </header>
@@ -183,16 +186,17 @@ function Stage({ game, goal, log, best, onFinished, onNext, onExit, onBoard }: P
 
       {phase === "result" && result ? (
         <div className="ab-fade absolute inset-0 z-20 flex items-end justify-center overflow-y-auto bg-black/60 backdrop-blur-sm sm:items-center">
-          {result.best ? <div aria-hidden className="ab-confetti pointer-events-none absolute inset-0 overflow-hidden">{Array.from({ length: 36 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: ["#d3f82b", skill.color, "#fff", "#ff4a97", "#ffb01f"][i % 5], animationDelay: `${(i % 9) * 90}ms`, animationDuration: `${1900 + (i % 7) * 230}ms` }} />)}</div> : null}
+          {result.best || beat ? <div aria-hidden className="ab-confetti pointer-events-none absolute inset-0 overflow-hidden">{Array.from({ length: 36 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: ["#d3f82b", skill.color, "#fff", "#ff4a97", "#ffb01f"][i % 5], animationDelay: `${(i % 9) * 90}ms`, animationDuration: `${1900 + (i % 7) * 230}ms` }} />)}</div> : null}
           <div className="ab-sheet relative w-full max-w-[520px] rounded-t-[28px] bg-[#14141d] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] text-center ring-1 ring-white/10 sm:rounded-[28px] sm:p-7">
-            {result.best ? <p className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#d3f82b] px-3 py-1 text-[14px] font-extrabold text-black"><Trophy className="h-4 w-4" strokeWidth={2.5} />New record</p> : <p className="text-[15px] font-bold text-white/70">Your score</p>}
+            {beat ? <p className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#d3f82b] px-3 py-1 text-[14px] font-extrabold text-black"><Trophy className="h-4 w-4" strokeWidth={2.5} />You beat it</p> : beat === false ? <p className="text-[15px] font-bold text-white/70">Not yet. The score to beat is {formatScore(game, target!)}</p> : result.best ? <p className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#d3f82b] px-3 py-1 text-[14px] font-extrabold text-black"><Trophy className="h-4 w-4" strokeWidth={2.5} />New record</p> : <p className="text-[15px] font-bold text-white/70">Your score</p>}
             <p className="mt-1 text-[52px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[64px]"><Tally to={result.score} render={(n) => (game.unit.startsWith("of") ? `${n} ${game.unit}` : n.toLocaleString("en-US"))} />{game.unit.startsWith("of") ? null : <span className="ml-2 text-[20px] font-bold tracking-normal text-white/60">{unit}</span>}</p>
             <p role="status" className="mt-1 text-[15px] font-semibold text-white/75">{result.status}</p>
             {inSession ? <p className="mt-3 flex items-center justify-center gap-2 text-[15px] font-bold" aria-label={`${Math.min(3, done.length)} of 3 done today`}>{session.map((k) => <span key={k} aria-hidden className={`h-2.5 w-10 rounded-full ${done.includes(k) ? "bg-[#d3f82b]" : "bg-white/20"}`} />)}<span>{done.length >= 3 ? "Today's training is complete" : `${done.length} of 3 today`}</span></p> : null}
             <div className="mt-5 grid gap-2.5">
               {next ? <button ref={play} onClick={() => onNext(next.key)} className="flex h-14 items-center justify-center gap-2 rounded-full bg-[#d3f82b] px-5 text-[18px] font-extrabold text-[#0b0e0a]"><Play className="h-5 w-5" fill="currentColor" strokeWidth={0} />Next: {next.name}</button> : null}
-              <button ref={next ? undefined : play} onClick={begin} className={`flex h-14 items-center justify-center gap-2 rounded-full text-[18px] font-extrabold ${next ? "bg-white/10 text-white hover:bg-white/20" : "bg-[#d3f82b] text-[#0b0e0a]"}`}><RotateCcw className="h-5 w-5" strokeWidth={2.5} />Play again</button>
-              <div className="grid grid-cols-2 gap-2.5">
+              <button ref={next ? undefined : play} onClick={begin} className={`flex h-14 items-center justify-center gap-2 rounded-full text-[18px] font-extrabold ${beat ? "order-1" : ""} ${next || beat ? "bg-white/10 text-white hover:bg-white/20" : "bg-[#d3f82b] text-[#0b0e0a]"}`}><RotateCcw className="h-5 w-5" strokeWidth={2.5} />Play again</button>
+              {canChallenge(game, result.score) ? <ShareButton up direct url={challengeUrl(game, result.score)} text={challengeText(game, result.score)} label={beat ? "Send your score back" : "Challenge a friend"} className={`[&>button]:h-14 [&>button]:w-full [&>button]:justify-center [&>button]:border-2 [&>button]:border-[#d3f82b] [&>button]:text-[18px] [&>button]:font-extrabold ${beat ? "[&>button]:bg-[#d3f82b] [&>button]:text-[#0b0e0a] [&>button]:hover:!bg-[#c2e620]" : "[&>button]:text-white"}`} /> : null}
+              <div className={`grid grid-cols-2 gap-2.5 ${beat ? "order-2" : ""}`}>
                 {user ? <button onClick={onBoard} className="h-12 rounded-full bg-white/10 text-[15px] font-bold hover:bg-white/20">Leaderboard</button> : <Link href={`/auth?next=${encodeURIComponent(`/games?game=${game.key}`)}`} className="flex h-12 items-center justify-center rounded-full bg-white/10 text-[15px] font-bold hover:bg-white/20">Sign in to save</Link>}
                 <button onClick={onExit} className="h-12 rounded-full bg-white/10 text-[15px] font-bold hover:bg-white/20">All games</button>
               </div>

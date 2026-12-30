@@ -9,6 +9,7 @@ import { PageHero } from "@/components/ui/PageHero";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/toast";
 import { rpc, useAsync } from "@/features/extras/shared/api";
+import { Constellation } from "./Constellation";
 import { SignInPrompt, Skeleton } from "@/features/extras/shared/ui";
 import type { Profile } from "@/lib/types";
 
@@ -31,7 +32,7 @@ export function InviteScreen() {
       {body}
     </main>
   );
-  const hero = <PageHero as="h2" art="communities" tone="#FF8A3D" title="Bring your people.">Send your link to friends, family and anyone you miss. Everyone who joins with it is listed here.</PageHero>;
+  const hero = user ? <Constellation me={profile} beings={refs.data?.beings ?? []} count={refs.data?.count ?? 0} /> : <PageHero as="h2" art="communities" tone="#FF8A3D" title="Bring your people.">Send your link to friends, family and anyone you miss. Everyone who joins with it becomes a star in your constellation.</PageHero>;
   if (!user) return main(<>{hero}<SignInPrompt title="Get your link" body="Sign in to get your personal invite link and see who joined with it." next="/invite" /></>);
   if (code.error) return main(<EmptyState tone="error" title="Your invite link didn't load" body={code.error} action="Try again" onAction={code.reload} />);
 
@@ -80,7 +81,7 @@ export function InviteScreen() {
             </ul>
           )}
       </div>
-      <p className="mt-4 text-[12px] leading-4 text-ab-muted">Your code is {code.data ? <span className="font-mono text-ab-text2">{code.data}</span> : "…"}. Only sign-ups that use your link are counted, and only the server records who invited whom.</p>
+      <p className="mt-4 text-[12px] leading-4 text-ab-muted">Your code is {code.data ? <span className="font-mono text-ab-text2">{code.data}</span> : "…"}. When you are signed in, every share button on Alienbook adds it to the link, so a post, a game or a star you send counts too.</p>
     </section></>,
   );
 }
