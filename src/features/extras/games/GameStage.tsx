@@ -141,12 +141,12 @@ function Stage({ game, goal, log, best, onFinished, onNext, onExit, onBoard }: P
       {!inPlay ? (
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto grid min-h-full w-full max-w-[1080px] content-start items-center gap-5 px-4 pb-32 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:content-center lg:gap-12 lg:pb-10">
-            <div className="ab-in relative mx-auto w-full max-w-[min(100%,34dvh)] lg:max-w-[min(500px,70dvh)]">
+            <div className="ab-in relative mx-auto w-full max-w-[min(100%,29dvh)] lg:max-w-[min(500px,70dvh)]">
               <div className="relative aspect-square overflow-hidden rounded-3xl bg-black shadow-[0_24px_70px_-10px_rgba(0,0,0,.8)] ring-1 ring-white/15">
                 <GameArt game={game.key} cat={game.cat} eager />
                 {game.kind === "arcade" ? <div aria-hidden className="ab-late absolute inset-0"><Demo game={game.key} demo bare /></div> : null}
               </div>
-              {game.kind === "arcade" ? <p className="ab-late absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-[13px] font-bold"><span aria-hidden className="ab-live h-2 w-2 rounded-full bg-[#ff4d5e]" />Watch how it is played</p> : null}
+              {game.kind === "arcade" ? <p className="ab-late mt-2.5 flex items-center justify-center gap-1.5 text-[14px] font-bold text-white/85"><span aria-hidden className="ab-live h-2 w-2 rounded-full bg-[#ff4d5e]" />Watch how it is played</p> : null}
             </div>
             <div className="mx-auto w-full max-w-[520px]">
               <p className="ab-in inline-flex rounded-full px-3 py-1 text-[13px] font-extrabold" style={{ background: skill.color, color: skill.ink }}>{game.cat}</p>
