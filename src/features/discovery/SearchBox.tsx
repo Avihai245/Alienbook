@@ -6,7 +6,7 @@ import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { Spinner } from "@/components/ui/Spinner";
 import { search } from "@/lib/api";
 import type { Community, Profile } from "@/lib/types";
-import { DemoTag } from "./ui";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 import { currentUid } from "./history";
 import { atlasHits, loadWireHits, type WireHit } from "./hot";
 
@@ -167,7 +167,7 @@ export function SearchBox({ value, onSubmit, placeholder = "Search posts, people
                   <>
                     <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={o.being} /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center text-[15px] font-bold leading-5 text-ab-text"><span className="truncate">{o.being.display_name}</span>{o.being.is_demo ? <DemoTag /> : null}</span>
+                      <span className="flex min-w-0 items-center text-[15px] font-bold leading-5 text-ab-text"><span className="truncate">{o.being.display_name}</span>{o.being.is_demo ? <NameMark being={o.being} className="ml-1" /> : null}</span>
                       <span className="block truncate text-[13px] leading-4 text-ab-muted">@{o.being.handle}</span>
                     </span>
                   </>

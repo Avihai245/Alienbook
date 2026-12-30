@@ -14,7 +14,7 @@ import { getNotifications, listFollowRequests, markNotificationsRead, respondFol
 import { formatRelative, useNow } from "@/lib/format";
 import type { AppError } from "@/lib/errors";
 import type { Notification, Profile } from "@/lib/types";
-import { DemoTag, RowsSkeleton, ScreenHeader, TabBar } from "./ui";
+import { RowsSkeleton, ScreenHeader, TabBar } from "./ui";
 import { usePaged } from "./usePaged";
 
 type Filter = "all" | "mentions";
@@ -133,7 +133,7 @@ function NotificationRow({ n, onRead }: { n: Notification; onRead: () => void })
       <div className="min-w-0 flex-1">
         <p className="break-words text-[16px] leading-[22px] text-ab-text">
           <span className="font-bold">{d.subject}</span>
-          {single?.is_demo ? <DemoTag /> : null}
+          {single?.is_demo ? <NameMark being={single} className="ml-1" /> : null}
           {d.text}
         </p>
         {excerpt ? <p className="mt-0.5 line-clamp-2 break-words text-[15px] leading-5 text-ab-muted">{excerpt}</p> : null}
@@ -173,7 +173,7 @@ export function Requests({ messageRequests, standalone }: { messageRequests: num
               <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
                 <Link href={`/profile/${p.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></Link>
                 <Link href={`/profile/${p.handle}`} className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center text-[15px] font-bold leading-5 text-ab-text"><span className="truncate">{p.display_name}</span>{p.is_demo ? <DemoTag /> : <NameMark being={p} />}</span>
+                  <span className="flex min-w-0 items-center text-[15px] font-bold leading-5 text-ab-text"><span className="truncate">{p.display_name}</span><NameMark being={p} className="ml-1" /></span>
                   <span className="block truncate text-[13px] leading-4 text-ab-muted">@{p.handle} · {formatRelative(p.requested_at)}</span>
                 </Link>
                 <button disabled={busy === p.id} onClick={() => respond(p, true)} aria-label={`Approve @${p.handle}`} className="flex h-8 items-center gap-1 rounded-full bg-ab-text px-3.5 text-[14px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85 disabled:opacity-60"><Check className="h-4 w-4" strokeWidth={2.5} /><span className="hidden sm:inline">Approve</span></button>

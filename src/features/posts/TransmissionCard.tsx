@@ -27,6 +27,8 @@ import { ReportDialog } from "@/features/safety/ReportDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EditPostDialog } from "./EditPostDialog";
 import { ShareSheet } from "@/features/share/ShareSheet";
+import { PageLine } from "@/features/pages/PageParts";
+import { pageOf } from "@/features/pages/pages";
 import { answerOf, answersHref } from "@/features/prompts/questions";
 import { siteUrl, timeUntil } from "@/lib/site";
 import { copyLink } from "./share";
@@ -313,7 +315,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   !compactCard && why && !post.reposted_by ? <span key="w" className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span> : null,
                 ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`s${i}`} aria-hidden className={i === 1 && lineage && !isReply && !compactCard ? "max-sm:hidden" : ""}>·</span>, el] : [el]))}
               </div>
-              {a?.is_demo && !compactCard ? <GuideLine being={a} /> : null}
+              {compactCard ? null : pageOf(a) ? <PageLine /> : a?.is_demo ? <GuideLine being={a} /> : null}
             </div>
             <div className="-mr-1 flex shrink-0 items-center gap-1 self-start">
               {showFollow ? <button onClick={toggleFollowAuthor} className="h-9 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">Follow</button> : null}
@@ -390,9 +392,18 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               ) : null}
               {dispatch && a ? (
                 <>
-                  <DispatchCard author={a} dispatch={dispatch} postId={post.id} />
+                  <DispatchCard author={a} dispatch={dispatch} />
                   {dispatch.question ? <GuideQuestion postId={post.id} question={dispatch.question} /> : null}
                 </>
+              ) : post.link_url && !post.media_urls?.length && ownPath(post.link_url) && post.link_preview?.image_url ? (
+                // One of our own pages that has a picture of its own, such as a document in the Reading Room.
+                <Link href={ownPath(post.link_url)!} onClick={(e) => e.stopPropagation()} className="group/own mt-3 block overflow-hidden rounded-2xl border border-ab-line">
+                  <span className="block aspect-[4/3] overflow-hidden bg-ab-surf2 sm:aspect-[16/10]"><img src={localImage(post.link_preview.image_url)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover/own:scale-[1.02]" /></span>
+                  <span className="flex items-center gap-3 px-4 py-3">
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[13px] leading-[18px] text-ab-muted">{ownSection(ownPath(post.link_url)!)}</span><span dir="auto" className="line-clamp-2 text-[17px] font-bold leading-[22px] text-ab-text">{post.link_preview.title}</span></span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-ab-muted" aria-hidden />
+                  </span>
+                </Link>
               ) : post.link_url && !post.media_urls?.length && ownPath(post.link_url) ? (
                 <Link href={ownPath(post.link_url)!} onClick={(e) => e.stopPropagation()} className="mt-3 flex overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
                   <PlateTile icon={ownIcon(ownPath(post.link_url)!)} size={null} className="min-h-[108px] w-[108px] self-stretch rounded-none border-0 border-r border-ab-line sm:w-[128px]" />
@@ -554,5 +565,7 @@ function AltBadge({ open, onToggle, n }: { open: boolean; onToggle: () => void; 
 
 function safeHost(u: string) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } }
 
-const ownSection = (path: string) => (path.startsWith("/wire") ? "News" : path.startsWith("/atlas") ? "The Record" : path.startsWith("/channels") ? "Course" : "Alienbook");
+/** Our own pictures come from this site, whichever address it runs on. */
+const localImage = (u: string) => u.replace(/^https:\/\/(www\.)?alienbook\.io\//, "/");
+const ownSection = (path: string) => (path.startsWith("/wire") ? "News" : path.startsWith("/atlas/readings") ? "Original document" : path.startsWith("/atlas") ? "The Record" : path.startsWith("/learn") ? "Try it yourself" : path.startsWith("/channels") ? "Course" : "Alienbook");
 const ownIcon = (path: string): LucideIcon => (path.startsWith("/wire") ? FileSearch : path.startsWith("/atlas") ? Landmark : path.startsWith("/channels") ? GraduationCap : Sparkles);

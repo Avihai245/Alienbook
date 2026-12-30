@@ -1,5 +1,7 @@
 "use client";
 import { toast } from "@/components/ui/toast";
+import { PageSeal } from "@/features/pages/PageParts";
+import { pageOf } from "@/features/pages/pages";
 import { GuideBadge } from "./GuideBadge";
 
 type Mark = "blue" | "gold";
@@ -29,8 +31,9 @@ export function VerifiedBadge({ mark, size = 16, className = "" }: { mark: Mark;
   );
 }
 
-/** What stands beside a name: the Guide mark for Alienbook's own accounts, the check for members, or nothing. */
-export function NameMark({ being, size, className }: { being: { is_demo?: boolean | null; verified?: Mark | null } | null | undefined; size?: number; className?: string }) {
+/** What stands beside a name: the seal for official pages, the Guide mark for Alienbook's other accounts, the check for members, or nothing. */
+export function NameMark({ being, size, className }: { being: { handle?: string | null; is_demo?: boolean | null; verified?: Mark | null } | null | undefined; size?: number; className?: string }) {
+  if (pageOf(being)) return <PageSeal size={size} className={className} />;
   if (being?.is_demo) return <GuideBadge size={size} className={className} />;
   return being?.verified ? <VerifiedBadge mark={being.verified} size={size} className={className} /> : null;
 }

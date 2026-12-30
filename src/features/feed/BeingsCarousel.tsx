@@ -10,6 +10,7 @@ import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
 import { NameMark } from "@/components/ui/VerifiedBadge";
+import { pageOf } from "@/features/pages/pages";
 import { orderOf } from "@/features/guides/guides";
 
 type FollowState = "none" | "following" | "requested";
@@ -19,6 +20,8 @@ type FollowState = "none" | "following" | "requested";
  * followers). Never an invented reason.
  */
 export function reasonFor(p: Profile, mySpecies: string | null | undefined) {
+  const page = pageOf(p);
+  if (page) return page.subject;
   if (p.is_demo) return orderOf(p).title;
   const key = speciesKeyFromName(p.species);
   if (mySpecies && p.species && key === speciesKeyFromName(mySpecies)) return "Same lineage";

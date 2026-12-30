@@ -2,12 +2,14 @@ import Link from "next/link";
 import { anonServerClient } from "@/lib/supabase/server";
 import { topicsFor } from "@/features/topics/topics";
 import { PageHero, heroButton } from "@/components/ui/PageHero";
+import { PagesRail } from "@/features/pages/PagesView";
+import { StoryPhoto } from "./StoryPhoto";
 import { SECTION } from "./sections";
 import { isSoft } from "./soft";
 
 // The Wire's front page, rendered on the server: every finished brief, newest first, with its section and topics.
-// One page per section too (/wire/s/disclosure, /wire/s/space, /wire/s/frontier).
-export const SECTION_SLUGS = ["disclosure", "space", "frontier"] as const;
+// One page per section too (/wire/s/disclosure, /wire/s/space, /wire/s/frontier, /wire/s/tech).
+export const SECTION_SLUGS = ["disclosure", "space", "frontier", "tech"] as const;
 export type SectionSlug = (typeof SECTION_SLUGS)[number];
 
 type Row = { ref: string; title: string; summary: string | null; created_at: string };
@@ -43,17 +45,21 @@ export async function WireIndex({ section }: { section?: SectionSlug }) {
           {SECTION_SLUGS.map((s) => tab(`/wire/s/${s}`, SECTION[s], section === s))}
         </nav>
       </header>
+      {section ? null : <PagesRail />}
       {items.length === 0 ? <p className="px-5 py-10 text-[15px] text-ab-muted">The newsroom is writing today’s briefs. Check back shortly.</p> : (
         <ol>
           {items.map((b) => {
             const topics = topicsFor(`${b.title} ${b.summary ?? ""}`, 3);
             return (
               <li key={b.ref} className="border-b border-ab-line">
-                <Link href={`/wire/${b.ref.slice(5)}`} className="block px-5 py-4 transition-colors hover:bg-ab-text/[0.02]">
+                <Link href={`/wire/${b.ref.slice(5)}`} className="flex gap-4 px-5 py-4 transition-colors hover:bg-ab-text/[0.02]">
+                  <span className="min-w-0 flex-1">
                   <p className={`${mono} text-ab-muted`}>{SECTION[b.topic] ?? "The Wire"} · {day(b.created_at)}</p>
                   <h2 className="mt-1 text-[17px] font-bold leading-[22px] text-ab-text">{b.title}</h2>
                   {b.summary ? <p className="mt-1 line-clamp-2 text-[15px] leading-5 text-ab-muted">{b.summary}</p> : null}
                   {topics.length ? <p className="mt-2 flex flex-wrap gap-1.5">{topics.map((t) => <span key={t.slug} className="rounded-full border border-ab-line2 px-2 py-0.5 text-[12px] text-ab-text2">{t.title}</span>)}</p> : null}
+                  </span>
+                  <StoryPhoto title={b.title} body={b.summary} topic={b.topic} id={b.ref.slice(5)} size={92} />
                 </Link>
               </li>
             );
