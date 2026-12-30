@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BadgeCheck, User, PenLine, LogOut, LogIn, KeyRound, ShieldCheck, Lock, Ban, Bell, Palette, Download, FileText, Shield, BarChart3, Bookmark, LifeBuoy, Scale, MessageCircle, BrainCircuit, X } from "lucide-react";
+import { BadgeCheck, User, PenLine, LogOut, LogIn, KeyRound, ShieldCheck, Lock, Ban, Bell, Palette, Download, FileText, Shield, BarChart3, Bookmark, LifeBuoy, Orbit, Scale, MessageCircle, BrainCircuit, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
 import { ScreenHeader } from "@/features/discovery/ui";
@@ -57,6 +57,7 @@ export function SettingsHome() {
             <SectionTitle>Privacy and safety</SectionTitle>
             <LinkRow href="/settings/privacy" icon={Lock} label="Privacy and safety"
               sub={p ? `${p.protected_account ? "Protected account" : "Public account"} · Replies: ${({ everyone: "everyone", following: "people you follow", nobody: "only you" } as Record<string, string>)[p.who_can_reply] ?? p.who_can_reply}` : "Protected account, replies, mentions, messages, muted words"} />
+            <LinkRow href="/settings/interests" icon={Orbit} label="Your interests" sub="What For you learned about you, and how to change it" />
             <LinkRow href="/settings/blocked" icon={Ban} label="Mute and block"
               sub={safety ? `${safety.muted} muted · ${safety.blocked} blocked · ${safety.words} ${safety.words === 1 ? "word" : "words"}` : "People and words you muted or blocked"} />
             <LinkRow href="/safety" icon={Shield} label="Safety center" sub="Community rules and your reports" />

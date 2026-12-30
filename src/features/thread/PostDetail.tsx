@@ -19,6 +19,7 @@ import { Modal } from "@/components/ui/Modal";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { fullDate } from "@/lib/format";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { useOpenSignal } from "@/features/interests/store";
 import { recordHistory } from "@/features/discovery/history";
 import type { Post, Profile, ReactionType } from "@/lib/types";
 
@@ -120,6 +121,7 @@ export function PostDetail({ id }: { id: string }) {
       .catch(() => on && setState("error"));
     return () => { on = false; };
   }, [id]);
+  useOpenSignal(state === "ok" ? `post:${id}` : null, null, id);
   useEffect(() => onPostPatched(({ id: pid, patch }) => { if (pid === id) setPost((p) => (p ? ({ ...p, ...patch } as Post) : p)); }), [id]);
   const openWho = async (type: ReactionType) => { setWho({ type, list: null }); setWho({ type, list: await getReactors(id, type).catch(() => []) }); };
 

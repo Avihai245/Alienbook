@@ -12,6 +12,7 @@ import { blocks, hostOf, type Brief } from "./brief";
 import { GoDeeper, Quiz, ReadMarker } from "@/features/learn/LearnBlocks";
 import { topicsFor } from "@/features/topics/topics";
 import { ListenCard } from "@/features/listen/ListenCard";
+import { useOpenSignal } from "@/features/interests/store";
 import { briefItem } from "@/features/listen/items";
 
 // **bold** and *italic*, the only inline marks the newsroom writes.
@@ -25,6 +26,7 @@ export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief
   const discuss = () => (user ? compose.open({ text: discussText }) : router.push(`/auth?next=${encodeURIComponent(discussNext)}`));
   const bs = brief.body ? blocks(brief.body) : [];
   const listen = useMemo(() => (brief.body ? briefItem(brief, discussNext, !!user) : null), [brief, discussNext, user]);
+  useOpenSignal(brief.ref, `${brief.title} ${brief.summary ?? ""}`);
   const topics = topicsFor(`${brief.title} ${brief.summary ?? ""}`);
   // Google News redirect links are how a story reached us, not a source: readers get the publishers themselves.
   const sources = (brief.sources ?? []).filter((s) => /^https:\/\//.test(s.url) && !/^https:\/\/news\.google\.com\//.test(s.url));

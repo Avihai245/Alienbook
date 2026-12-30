@@ -154,7 +154,7 @@ export type Post = {
   story?: { seen: boolean; views: number | null };
   // timeline extras
   /** Why get_feed('best') picked this item (organic exposure model). */
-  rank_reason?: "following" | "affinity" | "trending" | "new_voice" | "lineage" | null;
+  rank_reason?: "following" | "affinity" | "trending" | "new_voice" | "lineage" | "interest" | null;
   sort_at?: string;
   reposted_by?: { handle: string; display_name: string } | null;
 };
@@ -208,5 +208,5 @@ export type Community = {
 
 export type FeedKind =
   | "latest" | "following" | "best" | "foryou" | "hot" | "rising" | "top"
-  | "tag" | "hashtag" | "media" | "community" | "bookmarks"
+  | "beams" | "tag" | "hashtag" | "media" | "community" | "bookmarks"
   | "profile_posts" | "profile_replies" | "profile_media" | "profile_likes";

@@ -21,6 +21,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 export type FeedCursor = { before?: string; before_id?: string; offset?: number } | null;
 
 export function getFeed(kind: FeedKind, cursor: FeedCursor, opts: { tag?: string; target?: string; limit?: number } = {}) {
+  if (kind === "beams") return rpc<Page<Post>>("get_beams", { _limit: opts.limit ?? 30, _offset: cursor?.offset ?? 0, _asof: cursor?.before ?? null });
   return rpc<Page<Post>>("get_feed", {
     _kind: kind, _limit: opts.limit ?? 30,
     _before: cursor?.before ?? null, _before_id: cursor?.before_id ?? null, _offset: cursor?.offset ?? 0,

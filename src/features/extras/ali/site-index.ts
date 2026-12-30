@@ -58,6 +58,7 @@ const PAGES: [href: string, title: string, text: string][] = [
   ["/settings/account", "Account settings", "Change email or password, sign out other devices."],
   ["/settings/security", "Two-factor authentication", "Protect your account with an authenticator app, 2FA."],
   ["/settings/privacy", "Privacy settings", "Private (protected) account, who can reply, mention or message you, muted words."],
+  ["/settings/interests", "Your interests", "What For you learned about what you like: ask for more or less of a subject, start over, or turn learning off."],
   ["/settings/blocked", "Muted and blocked", "People and words you muted or blocked. Unblock, unmute."],
   ["/settings/notifications", "Notification settings", "Choose which notifications you get."],
   ["/settings/display", "Display settings", "Dark or light theme."],
