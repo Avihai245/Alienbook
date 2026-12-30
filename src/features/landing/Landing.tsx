@@ -1,5 +1,5 @@
 // What someone who has never heard of Alienbook sees first, from an ad, a search or a friend's link. It shows the
-// product by letting them use it: their own arrival file, the same three stories with and without our light, the Record, the
+// product by letting them use it: a flight through the eye and through history, their own arrival file, the same three stories with and without our light, the Record, the
 // learning sky, a sound to breathe with, a game, the karma levels and the rooms. No quizzes or forms to fill in. Always on black, whatever the app's theme. Every number is counted from real content.
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -13,6 +13,9 @@ import { RoomScene, ROOM_SCENES } from "@/features/communities/RoomScene";
 import { FOUNDING_LIMIT } from "@/features/profiles/founding";
 import { FrequencyLadder } from "@/features/karma/FrequencyLadder";
 import { GAMES } from "@/features/extras/games/catalog";
+import { AllHere } from "./AllHere";
+import { Gathering } from "./Gathering";
+import { Voyage } from "./Voyage";
 import { SideBySide } from "./SideBySide";
 import { SoundRoom } from "./SoundRoom";
 import { GameRoom } from "./GameRoom";
@@ -24,8 +27,8 @@ export type LandingStory = { id: string; title: string };
 
 const display = { fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" } as const;
 const wrap = "mx-auto max-w-[1240px] px-5 sm:px-8";
-const H = ({ children, id }: { children: ReactNode; id: string }) => <h2 id={id} className="max-w-[820px] text-balance text-[clamp(34px,5vw,62px)] leading-[1.02] text-white" style={display}>{children}</h2>;
-const P = ({ children }: { children: ReactNode }) => <p className="mt-5 max-w-[600px] text-[18px] leading-7 text-white/75">{children}</p>;
+const H = ({ children, id }: { children: ReactNode; id: string }) => <h2 id={id} className="ab-rise max-w-[820px] text-balance text-[clamp(34px,5vw,62px)] leading-[1.02] text-white" style={display}>{children}</h2>;
+const P = ({ children }: { children: ReactNode }) => <p className="ab-rise mt-5 max-w-[600px] text-[18px] leading-7 text-white/75">{children}</p>;
 const more = "mt-6 inline-flex min-h-11 items-center text-[17px] font-bold text-[#d3f82b] hover:text-[#d3f82b] hover:underline";
 
 export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: LandingStory[] }) {
@@ -35,16 +38,14 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
       <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("alienbook-auth")&&!/code=|access_token|error/.test(location.search+location.hash))location.replace("/feed"+location.search)}catch(e){}` }} />
       <MemberRedirect />
       <main id="main">
-        <section aria-labelledby="hero" className="relative flex min-h-[100svh] flex-col overflow-hidden">
-          <Eclipse desktop={{ x: 0.7, y: 0.45, r: 0.25 }} mobile={{ x: 0.5, y: 0.275, r: 0.235 }} />
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#010202] via-[#010202]/60 to-transparent md:h-1/3" />
+        <Voyage>
           <GuestTop />
-          <div className={`${wrap} relative mt-auto w-full pb-10 pt-[195px] md:my-auto md:pb-24 md:pt-0`}>
-            <h1 id="hero" className="max-w-[640px] text-balance text-[clamp(44px,7vw,92px)] leading-[.96] text-white" style={display}>Look up. Something is <span className="text-[#d3f82b]">looking back.</span></h1>
-            <p className="mt-5 max-w-[500px] text-[18px] leading-7 text-white/85">Alienbook is the social network for UFO disclosure, ancient records and the night sky. Post what you saw, open the files, and talk with people who ask for the evidence too.</p>
-            <div className="mt-7 flex flex-wrap items-center gap-3"><JoinLink>Join free</JoinLink><Link href="/feed" className="inline-flex h-14 items-center rounded-full border border-white/40 bg-black/40 px-7 text-[17px] font-bold text-white hover:bg-white/10 hover:text-white">Look around first</Link></div>
+          <div className={`${wrap} relative mt-auto w-full pb-7 md:my-auto md:pb-24`}>
+            <h1 className="max-w-[640px] text-balance text-[clamp(42px,7vw,92px)] leading-[.96] text-white" style={display}>Look up. Something is <span className="text-[#d3f82b]">looking back.</span></h1>
+            <p className="mt-4 max-w-[480px] text-[18px] leading-[26px] text-white/90 md:mt-5 md:text-[20px] md:leading-[29px]">The social network for UFO disclosure, ancient records and the night sky.</p>
+            <div className="mt-6 flex flex-wrap items-center gap-3"><JoinLink className="h-[52px] px-7 text-[17px] md:h-14 md:px-8">Join free</JoinLink><Link href="/feed" className="inline-flex h-[52px] items-center rounded-full border border-white/40 bg-black/40 px-6 text-[17px] font-bold text-white hover:bg-white/10 hover:text-white md:h-14">Look around first</Link></div>
           </div>
-        </section>
+        </Voyage>
 
         <section aria-labelledby="arrive" className={`${wrap} py-20 md:py-28`}>
           <H id="arrive">When did you arrive on Earth?</H>
@@ -107,6 +108,10 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
           </section>
         ) : null}
 
+        <section aria-labelledby="all" className="overflow-hidden border-t border-white/12">
+          <div className={`${wrap} py-20 md:py-28`}><div className="text-center [&_h2]:mx-auto [&_p]:mx-auto"><H id="all">One place. All of it.</H></div><div className="mt-8"><AllHere /></div></div>
+        </section>
+
         <section aria-labelledby="live" className="border-t border-white/12">
           <div className={`${wrap} grid gap-12 py-20 md:py-28 lg:grid-cols-2 lg:gap-16`}>
             <div>
@@ -128,11 +133,14 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
         </section>
 
         <section aria-labelledby="join" className="relative overflow-hidden border-t border-white/12">
-          <Eclipse desktop={{ x: 0.5, y: 0.99, r: 0.6 }} mobile={{ x: 0.5, y: 0.99, r: 0.6 }} />
-          <div className={`${wrap} relative pb-[300px] pt-24 text-center md:pb-[360px] md:pt-32`}>
-            <h2 id="join" className="mx-auto max-w-[900px] text-balance text-[clamp(38px,6vw,76px)] leading-[1] text-white" style={display}>The first {FOUNDING_LIMIT.toLocaleString("en-US")} members keep their number for life.</h2>
-            <div className="mt-8"><JoinLink>Take your number</JoinLink></div>
+          <Eclipse desktop={{ x: 0.5, y: 0.69, r: 0.31 }} mobile={{ x: 0.5, y: 0.735, r: 0.45 }} />
+          <div className={`${wrap} relative pt-20 text-center md:pt-24`}>
+            <h2 id="join" className="mx-auto max-w-[1160px] text-balance text-[clamp(42px,7vw,88px)] leading-[.98] text-white" style={display}>There is a place here for you.</h2>
+            <p className="mx-auto mt-5 max-w-[600px] text-[18px] leading-[27px] text-white/90 md:text-[20px] md:leading-[30px]">For people who saw something, people who doubt it, and people who just like the night sky. Humans first. Everyone else is welcome too.</p>
+            <div className="mt-7"><JoinLink>Take your place</JoinLink></div>
+            <p className="mt-4 text-[16px] text-white/85">The first {FOUNDING_LIMIT.toLocaleString("en-US")} members keep their number for life.</p>
           </div>
+          <Gathering className="relative mt-[235px] h-[190px] md:mt-[430px] md:h-[300px]" />
         </section>
       </main>
       <footer className="relative border-t border-white/12 bg-[#010202]">
