@@ -209,7 +209,7 @@ select pg_temp.as_anon();
 select pg_temp.check('search: from + words', (select count(*) = 1 from jsonb_array_elements(public.search_posts('sorted', 'sc_ann') -> 'items')));
 select pg_temp.check('search: from only', (select count(*) > 2 and bool_and(x #>> '{author,handle}' = 'sc_ann') from jsonb_array_elements(public.search_posts(null, '@sc_ann') -> 'items') x));
 select pg_temp.check('search: min likes', public.search_posts(null, 'sc_cy', _min_likes => 5) #>> '{items,0,content}' = 'liked');
-select pg_temp.check('search: until', jsonb_array_length(public.search_posts(null, 'sc_ann', _until => current_date - 1) -> 'items') = 1);
+select pg_temp.check('search: until', jsonb_array_length(public.search_posts(null, 'sc_ann', _until => current_date - 2) -> 'items') = 1);
 select pg_temp.check('search: protected and private posts stay out', jsonb_array_length(public.search_posts('protected', 'sc_pro') -> 'items') = 0 and jsonb_array_length(public.search_posts(null, 'sc_ben', _sort => 'new') -> 'items') > 0
   and not exists (select 1 from jsonb_array_elements(public.search_posts(null, 'sc_ben') -> 'items') x where x ->> 'content' like 'sc private%'));
 select pg_temp.check('search: unknown account finds nothing', jsonb_array_length(public.search_posts('sorted', 'sc_nobody_here') -> 'items') = 0);
