@@ -14,7 +14,7 @@ export const CROSSINGS: Crossing[] = [
   { id: "looks-like", title: "What looks like a message", ids: ["voynich", "wow-1977"],
     body: "6EQUJ5 looks like a code word, and it turned out to be six measurements. The Voynich pages look like a language, and nobody can say whether they are one.",
     limit: "People and AI are both quick to see meaning in patterns. The test is whether a second reader, starting alone, gets the same answer." },
-  { id: "akkadian", title: "Clay that talks to space", ids: ["plimpton-322", "golden-record"],
+  { id: "akkadian", title: "Clay that talks to space", ids: ["plimpton-322", "venus-tablet", "golden-record"],
     body: "Akkadian was a language of Babylon, pressed into clay like this tablet. It fell silent about two thousand years ago. In 1977 a greeting in Akkadian left Earth on the Golden Record.",
     limit: "Nobody alive speaks it as a first language. Scholars rebuilt its sounds, so the greeting is a careful guess at an old voice." },
 ];

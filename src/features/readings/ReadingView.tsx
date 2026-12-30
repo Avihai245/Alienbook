@@ -15,6 +15,7 @@ import { ShareButton } from "@/features/share/ShareButton";
 import { siteUrl } from "@/lib/site";
 import { CROSSINGS } from "./crossings";
 import { Credit, CrossingCard, hrefOf, PhotoDetail, ReadByBadge, Table } from "./parts";
+import { LESSONS } from "./scripts";
 import { READ_BY, READINGS, readingById, type Reading } from "./readings";
 
 /** "timeline:1561-04-14" points at the timeline entry of that day; anything else is already a path. */
@@ -33,6 +34,7 @@ export function ReadingView({ id }: { id: string }) {
   const here = hrefOf(r.id);
   useEffect(() => { zoom.current?.close(); }, [id]);
   const i = READINGS.indexOf(r), next = READINGS[(i + 1) % READINGS.length];
+  const lessons = LESSONS.filter((l) => l.reading === r.id);
   const crossings = CROSSINGS.filter((c) => c.ids.includes(r.id));
   const answer = () => (user ? compose.open({ text: `${r.question}\n${siteUrl()}${here}\n\n` }) : router.push(`/auth?next=${encodeURIComponent(here)}`));
   return (
@@ -85,6 +87,13 @@ export function ReadingView({ id }: { id: string }) {
           <p className="mb-4 mt-2 text-[16px] leading-6 text-ab-text2">{r.check.intro}</p>
           <Table caption={r.check.title} cols={r.check.cols} rows={r.check.rows} bad={r.check.bad} />
           <p className="mt-3 text-[15px] leading-6 text-ab-muted">{r.check.note}</p>
+        </section>
+      ) : null}
+
+      {lessons.length ? (
+        <section aria-labelledby="learn" className="border-b border-ab-line px-5 py-7 md:px-8">
+          <h2 id="learn" className={H}>Read it yourself</h2>
+          <ul className="mt-3 space-y-3">{lessons.map((l) => <li key={l.id}><Link href={`/learn/scripts/${l.id}`} className="block rounded-2xl border border-ab-line p-4 transition-colors hover:bg-ab-text/[0.03]"><span className="block text-[18px] font-extrabold leading-6 text-ab-text">{l.title}</span><span className="mt-1 block text-[15px] leading-[22px] text-ab-muted">{l.lead}</span></Link></li>)}</ul>
         </section>
       ) : null}
 

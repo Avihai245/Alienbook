@@ -221,6 +221,33 @@ export const READINGS: Reading[] = [
     sources: [{ label: "Plimpton 322: the full table and its readings", url: "https://en.wikipedia.org/wiki/Plimpton_322" }, { label: "Clark University: notes on Plimpton 322", url: "https://mathcs.clarku.edu/~djoyce/ma105/plimpnote.html" }],
     links: [{ label: "Sumer and Mesopotamia", href: "/atlas/t/sumer" }],
   },
+  {
+    id: "venus-tablet", title: "Twenty-one years of watching Venus", year: "17th century BC, copied in the 7th", sort: -1650, place: "Babylon, copied at Nineveh", held: "British Museum, London (K.160)", language: "Akkadian in cuneiform",
+    readBy: "scholars", ledger: "documented", keeper: "nova_pleiades",
+    photo: { src: "/readings/venus-tablet.jpg", w: 890, h: 1500, alt: "Tall clay tablet covered in small cuneiform writing", credit: "Fæ", licence: "CC BY-SA 3.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/3.0/", page: commons("Venus Tablet of Ammisaduqa.jpg") },
+    lede: "Someone in Babylon went outside, again and again, for twenty-one years, and wrote down the day Venus vanished and the day it came back. Others copied it for a thousand years.",
+    lines: [{ box: [8, 43, 72, 8.5], en: "Each entry gives the month and day Venus was last seen, how long it stayed away, and the day it returned.", note: "The ruled lines across the clay keep one entry apart from the next." }, { en: "Then comes a forecast for the land: rain, harvests, war or peace between kings." }],
+    story: ["It is one of the oldest long records of a planet that we have. It belongs to a series of about seventy tablets of sky omens, Enuma Anu Enlil.",
+      "It also became a clock. Because the dates of Venus can be calculated backwards, scholars use the tablet to argue about when Babylon's kings really lived."],
+    explain: "Two of the years hold entries that are physically impossible, so copying mistakes crept in. That is why the exact dates are still argued over.",
+    unknown: ["Which of several possible starting years is right.", "Who the watchers were."],
+    question: "What would you be willing to write down every day for twenty-one years?",
+    sources: [{ label: "Venus tablet of Ammisaduqa: contents, copies and dating", url: "https://en.wikipedia.org/wiki/Venus_tablet_of_Ammisaduqa" }],
+    links: [{ label: "Ancient astronomy", href: "/atlas/t/archaeoastronomy" }, { label: "Sumer and Mesopotamia", href: "/atlas/t/sumer" }],
+  },
+  {
+    id: "rongorongo", title: "The last readers of Easter Island", year: "before 1864", sort: 1800, place: "Rapa Nui (Easter Island)", held: "National Museum of Natural History, Santiago", language: "Rongorongo, probably Old Rapa Nui",
+    readBy: "open", ledger: "documented", keeper: "halcyon_rift",
+    photo: { src: "/readings/rongorongo.jpg", w: 524, h: 714, alt: "Close view of rows of small carved figures on a wooden tablet", credit: "Small Santiago tablet, in Englert, Island at the Center of the World, 1970", licence: PD, page: commons("Rongo-rongo script.jpg") },
+    lede: "Birds, fish, people and plants, carved in rows on wood. In 1868 a bishop asked who could read them. He was told there was nobody left.",
+    lines: [{ en: "On these tablets every second row is upside down. You read a line, turn the tablet around, and read the next one." }, { box: [16, 40.5, 55, 20.5], en: "Look at this row. Nearly the same figure stands here three times. The same small groups of signs also return on different tablets, so these are not random drawings." }],
+    story: ["Slave raids in the 1860s and the disease that followed killed most of the islanders, and with them the people who knew the signs. Twenty-six texts are generally accepted today, and none remain on the island.",
+      "In 2024 radiocarbon dates on one of four tablets in Rome pointed to wood older than the arrival of Europeans. If the carving is as old as the wood, this may be one of the few times in history that writing was invented from nothing."],
+    explain: "One passage on another tablet, Mamari, is widely thought to follow the nights of the Moon. Nothing else is agreed. It may be full writing, or signs that helped a singer remember.",
+    unknown: ["Almost all of it.", "Whether it is writing in the full sense."],
+    question: "If your language had one last reader, what would you want them to save?",
+    sources: [{ label: "University of Bologna: did writing on Rapa Nui come before the Europeans?", url: "https://magazine.unibo.it/en/articles/did-writing-in-rapa-nui-easter-island-appear-before-the-europeans" }, { label: "Rongorongo: the texts and attempts to read them", url: "https://en.wikipedia.org/wiki/Rongorongo" }],
+  },
 ];
 
 export const readingById = (id: string) => READINGS.find((r) => r.id === id) ?? null;
