@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import { SIGNALS_PER_WORLD, WORLDS, type World, type WorldKey } from "../data";
 import { blades, blossomLeaves, blossomTrunk, facades, footShade, palmGeometry, wallBox, worn } from "./city";
+import { canvasTex, neon } from "./signs";
+import { onStrip, strip as vegasStrip } from "./vegas";
 import { makeLiquid, makeSky, type Liquid } from "./shaders";
 import { Shape, box, clamp, cone, cyl, fbm, freeScene, glow, lerp, noise, points, rng, smooth, sph, type Mats } from "./util";
 
@@ -14,23 +16,6 @@ export const EDGE = 1130, CEILING = 820;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const CELL = 40;
 
-const canvasTex = (w: number, h: number, draw: (x: CanvasRenderingContext2D) => void, repeat = false) => {
-  const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")!);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-};
-function neon(text: string, color: string, o: { font?: string; box?: boolean; h?: number } = {}) {
-  const probe = document.createElement("canvas").getContext("2d")!, f = `800 120px ${o.font ?? "Figtree, Arial, sans-serif"}`; probe.font = f;
-  const w = Math.ceil(probe.measureText(text).width) + 90;
-  const tex = canvasTex(w, 200, (x) => {
-    x.font = f; x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round";
-    for (const [b, a, l] of [[34, 0.9, 10], [14, 1, 6]] as const) { x.shadowColor = color; x.shadowBlur = b; x.globalAlpha = a; x.strokeStyle = color; x.lineWidth = l; x.strokeText(text, w / 2, 106); }
-    x.shadowBlur = 0; x.strokeStyle = "#fff"; x.globalAlpha = 0.95; x.lineWidth = 2.5; x.strokeText(text, w / 2, 106); x.fillStyle = color; x.globalAlpha = 0.5; x.fillText(text, w / 2, 106);
-    if (o.box) { x.globalAlpha = 1; x.shadowColor = color; x.shadowBlur = 16; x.strokeStyle = color; x.lineWidth = 5; x.beginPath(); x.roundRect(16, 16, w - 32, 168, 26); x.stroke(); }
-  });
-  const h = o.h ?? 4, m = new THREE.Mesh(new THREE.PlaneGeometry((h * w) / 200, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, color: new THREE.Color(1.15, 1.15, 1.15) }));
-  return m;
-}
-
 export class Surface {
   scene = new THREE.Scene(); world: World; solids: Solid[] = []; places: Record<string, THREE.Vector3> = {}; signals: THREE.Vector3[] = [];
   spawn = V(0, 0, 0); face = 0; sunDir: THREE.Vector3; sun: THREE.DirectionalLight; sky: THREE.Mesh; env: THREE.Texture | null = null;
@@ -41,7 +26,7 @@ export class Surface {
 
   constructor(key: WorldKey, private m: Mats, private tier: Tier, gl: THREE.WebGLRenderer) {
     const w = (this.world = WORLDS[key]); this.r = rng(w.seed * 977 + 3); this.N = tier === "high" ? 250 : 150;
-    const dir: Record<WorldKey, [number, number, number]> = { earth: [-1, 0.42, 0.55], moon: [0.7, 0.5, 0.4], mars: [-0.6, 0.24, -0.7], veya: [0.4, 0.5, -0.6], nimbus: [-0.8, 0.3, 0.5], draxis: [0.5, 0.16, -0.8] };
+    const dir: Record<WorldKey, [number, number, number]> = { earth: [-1, 0.27, 0.6], moon: [0.7, 0.5, 0.4], mars: [-0.6, 0.24, -0.7], veya: [0.4, 0.5, -0.6], nimbus: [-0.8, 0.3, 0.5], draxis: [0.5, 0.16, -0.8] };
     this.sunDir = V(...dir[key]).normalize();
     this.sky = makeSky(w, this.sunDir); this.scene.add(this.sky);
     this.scene.fog = this.fogBase = new THREE.FogExp2(new THREE.Color(w.horizon).lerp(new THREE.Color(w.zenith), key === "earth" ? 0.22 : 0.3), w.fog);
@@ -181,11 +166,11 @@ export class Surface {
     this.scene.add(g); this.ticks.push(() => g.position.copy(this.sun.target.position).multiply(V(1, 0, 1)).add(d)); g.rotation.z = 0.3;
   }
 
-  // ——— Earth: Halo City between the sea and the desert ———
+  // ——— Earth: Las Vegas between the lake and the desert, and what is out there ———
   private earth() {
     this.city = true; const r = this.r, half = PITCH * (LINES + 0.5);
     const road = (x: number, z: number) => Math.min(Math.max(Math.abs(z), Math.max(0, x < 0 ? -x - 330 : x - 1040)), Math.hypot(Math.max(0, Math.abs(x - 148)), Math.max(0, 0 - z, z - 470)), Math.hypot(Math.max(0, Math.abs(x - 700)), Math.max(0, z, -z - 330)));
-    const flat = (x: number, z: number) => Math.max(smooth(70, 10, road(x, z)), smooth(half + 90, half, Math.max(Math.abs(x), Math.abs(z))), smooth(210, 140, Math.max(Math.abs(x - 700) * 0.95, Math.abs(z + 430))), smooth(190, 120, Math.hypot(x - 190, z - 560)), smooth(70, 16, Math.hypot(Math.max(0, Math.abs(x - 358) - 44), Math.max(0, Math.abs(z + 44) - 10))));
+    const flat = (x: number, z: number) => Math.max(smooth(84, 24, road(x, z)), smooth(74, 38, Math.hypot(x - 545, z - 30)), smooth(half + 90, half, Math.max(Math.abs(x), Math.abs(z))), smooth(330, 190, Math.hypot((x - 700) * 0.8, z + 440)), smooth(210, 140, Math.max(Math.abs(x - 700) * 0.95, Math.abs(z + 430))), smooth(190, 120, Math.hypot(x - 190, z - 560)), smooth(70, 16, Math.hypot(Math.max(0, Math.abs(x - 358) - 44), Math.max(0, Math.abs(z + 44) - 10))));
     this.terrain((x, z) => {
       const d = Math.hypot(x, z); let h = 1 + fbm(x * 0.006 + 3, z * 0.006, 4) * 26 - 8;
       const mesa = smooth(0.54, 0.6, fbm(x * 0.0042 + 40, z * 0.0042 + 9, 3)) * smooth(260, 420, d); h += mesa * (46 + 30 * noise(x * 0.004, z * 0.004)) + mesa * fbm(x * 0.03, z * 0.03, 2) * 8;
@@ -193,7 +178,7 @@ export class Surface {
       h = lerp(Math.max(h, 0.5), -0.03, flat(x, z));
       if (Math.max(Math.abs(x), Math.abs(z)) < half - 6) h = -0.6;
       return x < -half - 20 ? lerp(h, -22, smooth(-half - 45, -half - 150, x)) : h;
-    }, (x, z, y, _s, c) => { if (x < -half - 10 && y < 3) c.lerp(new THREE.Color("#d8b888"), 0.8); if (road(x, z) < 9 || Math.max(Math.abs(x), Math.abs(z)) < half) c.lerp(new THREE.Color("#3a3634"), 0.5); if (Math.hypot(x - 190, z - 560) < 160) c.lerp(new THREE.Color("#7a8a3c"), 0.65); });
+    }, (x, z, y, _s, c) => { if (x < -half - 10 && y < 3) c.lerp(new THREE.Color("#d8b888"), 0.8); if (road(x, z) < 9 || Math.max(Math.abs(x), Math.abs(z)) < half) c.lerp(new THREE.Color("#3a3634"), 0.5); if (Math.hypot(x - 190, z - 560) < 160) c.lerp(new THREE.Color("#7a8a3c"), 0.65); { const d = Math.hypot((x - 700) * 0.8, z + 440); if (d < 330) c.lerp(new THREE.Color("#d9c8a8"), smooth(330, 190, d) * 0.85); } });
     this.sea("sea", -2.2);
 
     // Streets.
@@ -219,22 +204,41 @@ export class Surface {
     this.buildings(half);
     this.pier(-half - 62);
     this.farm(190, 560);
-    this.site9(700, -430);
+    this.area51(700, -430);
 
     // The desert: cactus, rocks, poles and a few words for whoever drives by.
-    const free = (x: number, z: number, y: number) => y > 0.2 && y < 40 && road(x, z) > 16 && Math.max(Math.abs(x), Math.abs(z)) > half + 12 && Math.hypot(x - 190, z - 560) > 150 && !(Math.abs(x - 358) < 56 && Math.abs(z + 44) < 22) && Math.max(Math.abs(x - 700), Math.abs(z + 430)) > 150;
+    const free = (x: number, z: number, y: number) => Math.hypot(x - 545, z - 30) > 34 && y > 0.2 && y < 40 && road(x, z) > 16 && Math.max(Math.abs(x), Math.abs(z)) > half + 12 && Math.hypot(x - 190, z - 560) > 150 && !(Math.abs(x - 358) < 56 && Math.abs(z + 44) < 22) && Math.max(Math.abs(x - 700), Math.abs(z + 430)) > 150;
     const cac = new Shape().add(new THREE.CapsuleGeometry(0.32, 3.4, 4, 9), "#4a6b3a", [0, 1.9, 0]).add(new THREE.CapsuleGeometry(0.2, 0.9, 4, 8), "#4a6b3a", [0.75, 2.2, 0]).add(new THREE.CapsuleGeometry(0.18, 0.5, 4, 8), "#4a6b3a", [0.5, 1.75, 0], 1, [0, 0, 1.5]).add(new THREE.CapsuleGeometry(0.19, 0.7, 4, 8), "#4a6b3a", [-0.68, 2.75, 0]).add(new THREE.CapsuleGeometry(0.17, 0.4, 4, 8), "#4a6b3a", [-0.42, 2.4, 0], 1, [0, 0, 1.5]).geometry();
-    this.many(cac, this.m.rough, this.scatter(this.tier === "high" ? 420 : 180, free).map((p) => ({ p, s: 0.6 + r() * 0.9, ry: r() * 6 })));
+    this.many(cac, this.m.rough, this.scatter(this.tier === "high" ? 420 : 180, free).map((p) => ({ p, s: 0.6 + r() * 0.9, ry: r() * 6 })), this.tier === "high");
     const bush = new Shape(); for (let i = 0; i < 9; i++) bush.add(cone(0.16, 0.9, 4), i % 2 ? "#7d7a48" : "#8f8a55", [Math.sin(i * 2.4) * 0.3, 0.34, Math.cos(i * 2.4) * 0.3], 1, [Math.cos(i * 2.4) * 0.6, 0, -Math.sin(i * 2.4) * 0.6]);
     this.many(bush.geometry(), this.m.rough, this.scatter(this.tier === "high" ? 1300 : 420, free).map((p) => ({ p, s: 0.6 + r() * 1.2, ry: r() * 6 })), false);
     this.rocks(this.tier === "high" ? 420 : 200, ["#8a5f45", "#b98a68"], free, 6);
     const pole = new Shape().add(cyl(0.14, 0.2, 9, 7), "#4a3526", [0, 4.5, 0]).add(box(0.16, 0.16, 3), "#4a3526", [0, 8.2, 0]).geometry(), pp: THREE.Vector3[] = [];
-    for (let x = half + 20; x < 1020; x += 46) pp.push(V(x, this.height(x, 13), 13)); this.many(pole, this.m.rough, pp.map((p) => ({ p })));
-    const wires: number[] = []; for (let i = 1; i < pp.length; i++) for (const o of [-1.4, 1.4]) for (let s = 0; s < 6; s++) for (const t of [s / 6, (s + 1) / 6]) { const a = pp[i - 1], b = pp[i]; wires.push(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + 8.3 - Math.sin(t * Math.PI) * 1.1, 13 + o); }
+    for (let x = half + 20; x < 1020; x += 46) pp.push(V(x, this.height(x, 20), 20)); this.many(pole, this.m.rough, pp.map((p) => ({ p })));
+    const wires: number[] = []; for (let i = 1; i < pp.length; i++) for (const o of [-1.4, 1.4]) for (let s = 0; s < 6; s++) for (const t of [s / 6, (s + 1) / 6]) { const a = pp[i - 1], b = pp[i]; wires.push(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + 8.3 - Math.sin(t * Math.PI) * 1.1, 20 + o); }
     this.scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(wires, 3)), new THREE.LineBasicMaterial({ color: "#1a1412" })));
-    ([[420, -20, "YOU ARE NOT ALONE", "#d3f82b"], [600, 26, "alienbook.io", "#d3f82b"], [860, -20, "LAST GAS BEFORE MARS", "#ff7a3a"], [330, 24, "SITE 9 DOES NOT EXIST", "#ff3a5a"]] as const).forEach(([x, z, t, c]) => this.billboard(V(x, this.height(x, z), z), t, c));
-    this.spawn.set(20, 0, 24); this.face = Math.PI * 0.75;
+    ([[420, -20, "YOU ARE NOT ALONE", "#d3f82b"], [620, 33, "alienbook.io", "#d3f82b"], [860, -20, "LAST GAS BEFORE MARS", "#ff7a3a"], [372, 33, "AREA 51 DOES NOT EXIST", "#ff3a5a"]] as const).forEach(([x, z, t, c]) => this.billboard(V(x, this.height(x, z), z), t, c));
+    this.highway(road);
+    this.spawn.set(10, 0, 47); this.face = Math.PI * 0.97;
     this.parked.push({ at: V(74 + 5.6, 0, 26), yaw: 0, look: "coupe" }, { at: V(-5.6, 0, -30), yaw: Math.PI, look: "sedan" }, { at: V(148 + 5.6, 0, 180), yaw: 0, look: "pickup" }, { at: V(-240, 0, -5.6), yaw: Math.PI / 2, look: "coupe" }, { at: V(168, 0, 505), yaw: 1.2, look: "pickup" }, { at: V(660, 0, -340), yaw: 0.4, look: "sedan" });
+  }
+  /** What you pass on the way to the place that does not exist. */
+  private highway(road: (x: number, z: number) => number) {
+    const plate = (x: number, z: number, w: number, h: number, ry: number, y: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) => { const W = 512, H = Math.round((512 * h) / w), t = canvasTex(W, H, (c) => draw(c, W, H)), g = new THREE.Group(), f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, emissive: "#ffffff", emissiveMap: t, emissiveIntensity: 0.3, roughness: 0.5 })); f.position.set(0, y, 0.09); g.add(f, new Shape().add(box(w, h, 0.1), "#8a8e94", [0, y, 0]).add(cyl(0.09, 0.09, y + h / 2, 6), "#7a7e84", [-w * 0.32, (y + h / 2) / 2, -0.12]).add(cyl(0.09, 0.09, y + h / 2, 6), "#7a7e84", [w * 0.32, (y + h / 2) / 2, -0.12]).mesh(this.m.rough)); g.position.set(x, this.height(x, z), z); g.rotation.y = ry; this.add(g); };
+    const words = (c: CanvasRenderingContext2D, W: number, y: number, s: number, t: string, ink: string) => { c.fillStyle = ink; c.textAlign = "center"; c.textBaseline = "middle"; let f = s; do { c.font = `800 ${f}px Figtree, Arial, sans-serif`; f -= 2; } while (c.measureText(t).width > W - 56); c.fillText(t, W / 2, y); };
+    const green = (a: string, b: string) => (c: CanvasRenderingContext2D, W: number, H: number) => { c.fillStyle = "#0a5a3a"; c.fillRect(0, 0, W, H); c.strokeStyle = "#f2f2ea"; c.lineWidth = 8; c.beginPath(); c.roundRect(10, 10, W - 20, H - 20, 24); c.stroke(); words(c, W, H * 0.36, 84, a, "#f2f2ea"); words(c, W, H * 0.7, 60, b, "#f2f2ea"); };
+    const west = -Math.PI / 2; plate(286, 12.5, 9, 4.4, west, 4.6, green("EXTRATERRESTRIAL", "HIGHWAY, NEVADA 375")); plate(500, 11.5, 7, 3.6, west, 4, green("AREA 51", "EXIT ONLY, THEN LEFT")); plate(685, 12, 6, 3.2, west, 3.8, green("AREA 51  ←", "NOTHING  →"));
+    const warn = (c: CanvasRenderingContext2D, W: number, H: number) => { c.fillStyle = "#f4f2ea"; c.fillRect(0, 0, W, H); c.fillStyle = "#c81e2a"; c.fillRect(0, 0, W, H * 0.24); words(c, W, H * 0.125, 88, "WARNING", "#ffffff"); words(c, W, H * 0.36, 60, "RESTRICTED AREA", "#15151a"); words(c, W, H * 0.52, 40, "No photography", "#15151a"); words(c, W, H * 0.65, 40, "No landing, no beaming", "#15151a"); words(c, W, H * 0.84, 46, "We already saw you", "#c81e2a"); };
+    for (const [x, z] of [[688, -250], [712, -250], [686, -312], [714, -312]]) plate(x, z, 3.2, 3.4, 0, 2.6, warn);
+    for (const x of [430, 640, 900]) plate(x, -11.5, 3, 3, Math.PI / 2, 3, (c, W, H) => { c.fillStyle = "#f2b61a"; c.fillRect(0, 0, W, H); c.strokeStyle = c.fillStyle = "#15130c"; c.lineWidth = 12; c.strokeRect(16, 16, W - 32, H - 32); c.beginPath(); c.ellipse(W / 2, 190, 150, 34, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(W / 2, 168, 66, 50, 0, 0, 7); c.fill(); c.globalAlpha = 0.35; c.beginPath(); c.moveTo(W / 2 - 40, 215); c.lineTo(W / 2 + 40, 215); c.lineTo(W / 2 + 105, 400); c.lineTo(W / 2 - 105, 400); c.fill(); c.globalAlpha = 1; words(c, W, 446, 54, "LOW FLYING", "#15130c"); });
+    // The last petrol before a long nothing. Somebody missed the landing.
+    const x = 545, z = 30, y = this.height(x, z) + 0.02, g = new THREE.Group(); g.position.set(x, y, z); const sh = new Shape().add(box(46, 0.3, 30), "#5a5550", [0, -0.05, 0]).add(box(16, 5, 9), "#e8dcc4", [6, 2.5, 8]).add(box(16.6, 0.5, 9.6), "#c8382c", [6, 5.1, 8]).add(box(17, 0.6, 8), "#e8e0d0", [-7, 5.4, -6]).add(box(17.2, 0.24, 8.2), "#c8382c", [-7, 5.15, -6]); for (const o of [-13.5, -0.5]) sh.add(cyl(0.22, 0.22, 5.2, 8), "#d8d0c4", [o, 2.6, -6]); for (const o of [-10, -4]) sh.add(box(1, 1.9, 0.7), "#c8382c", [o, 1.1, -6]).add(box(0.7, 0.5, 0.74), "#f4f0e6", [o, 1.55, -6]); sh.add(box(2.4, 3, 2), "#8a4a2a", [17, 1.5, 9]); g.add(sh.mesh(this.m.rough));
+    const l = new Shape(); for (let i = 0; i < 4; i++) l.add(box(2.6, 2, 0.08), "#ffce8a", [0.6 + i * 3.4, 2.4, 3.46]); l.add(box(15, 0.08, 6), "#fff0d0", [-7, 5.05, -6]); g.add(l.mesh(this.m.glow)); const sc = new THREE.Group(); sc.add(new Shape().add(sph(6.4, 40, 16), "#b8bec8", [0, 0, 0], [1, 0.2, 1]).add(sph(2.7, 24, 14), "#7ad0f0", [0, 0.9, 0], [1, 0.85, 1]).mesh(this.m.hull), new Shape().add(new THREE.TorusGeometry(6.4, 0.12, 8, 56), "#d3f82b", [0, 0, 0], 1, [Math.PI / 2, 0, 0]).mesh(this.m.glow)); sc.position.set(9, 6.8, 9); sc.rotation.set(0.24, 0, -0.42); g.add(sc);
+    const n = neon("LAST CHANCE", "#ff6a3a", { h: 2.6 }); n.position.set(6, 6.8, 3.2); n.rotation.y = Math.PI; g.add(n); const e = neon("EAT HERE. GET GAS. GET TAKEN.", "#8ad8ff", { h: 1.2 }); e.position.set(-7, 5.4, -10.1); e.rotation.y = Math.PI; g.add(e); this.add(g);
+    this.solid({ x: x + 6, z: z + 8, hx: 8, hz: 4.5, y0: y - 1, y1: y + 5.3 }); for (const o of [-10, -4]) this.solid({ x: x + o, z: z - 6, hx: 0.6, hz: 0.5, y0: y - 1, y1: y + 2 }); this.solid({ x: x - 7, z: z - 6, hx: 8.5, hz: 4, y0: y + 5, y1: y + 5.8 }); this.solid({ x: x + 9, z: z + 9, hx: 4.4, hz: 4.4, y0: y + 5.3, y1: y + 7.6, round: true }); this.places.gas = V(x - 7, y, z - 13); this.parked.push({ at: V(x - 7, y, z - 9), yaw: Math.PI / 2, look: "pickup" });
+    // Joshua trees.
+    const jt = new Shape(), arm = (a: THREE.Vector3, d: THREE.Vector3, len: number, n: number) => { const b = a.clone().addScaledVector(d, len), q = new THREE.CylinderGeometry(0.1, 0.16, len, 5); q.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); jt.add(q, "#6a5a44", a.clone().add(b).multiplyScalar(0.5).toArray()); if (n) for (let i = 0; i < 2; i++) arm(b, d.clone().add(V((this.r() - 0.5) * 1.8, 0.25, (this.r() - 0.5) * 1.8)).normalize(), len * 0.66, n - 1); else for (let i = 0; i < 9; i++) { const u = V(Math.sin(i * 2.4), 0.15 + (i % 3) * 0.5, Math.cos(i * 2.4)).normalize(), c = cone(0.07, 0.75, 3); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), u)); jt.add(c, "#6f7f4a", b.clone().addScaledVector(u, 0.36).toArray()); } }; arm(V(0, -0.2, 0), V(0, 1, 0), 1.9, 3);
+    const half = PITCH * (LINES + 0.5); this.many(jt.geometry(), this.m.rough, this.scatter(this.tier === "high" ? 170 : 70, (a, b, h) => h > 0.2 && h < 34 && road(a, b) > 14 && a > half + 20 && Math.hypot(a - 190, b - 560) > 160 && Math.hypot(a - x, b - z) > 34 && !(Math.abs(a - 358) < 56 && Math.abs(b + 44) < 26) && Math.hypot((a - 700) * 0.8, b + 440) > 200).map((p) => ({ p, s: 0.9 + this.r() * 0.8, ry: this.r() * 6 })), this.tier === "high");
   }
   private billboard(p: THREE.Vector3, text: string, color: string) {
     const g = new THREE.Group(), n = neon(text, color, { h: 5 }), w = Math.max(16, (n.geometry as THREE.PlaneGeometry).parameters.width + 1);
@@ -273,10 +277,12 @@ export class Surface {
       const x = (i + 0.5) * PITCH, z = (j + 0.5) * PITCH;
       if (i === 0 && j === 0) { this.plaza(x, z); continue; }
       if (i === 1 && j === 0) { this.diner(x, z); continue; }
+      if (onStrip(i, j)) continue;
       const q = r(), L = 50;
       if (q < 0.24) build(x, z, L, L); else if (q < 0.6) { const v = r() < 0.5; for (const s of [-1, 1]) build(x + (v ? s * 13 : 0), z + (v ? 0 : s * 13), v ? 23 : L, v ? L : 23); } else for (const a of [-1, 1]) for (const b of [-1, 1]) build(x + a * 13, z + b * 13, 23 - r() * 3, 23 - r() * 3);
     }
-    { const m = new THREE.Mesh(mergeAll(geos), facades(this.shopSigns(), 0.25)); m.castShadow = m.receiveShadow = true; this.scene.add(m, footShade(feet)); }
+    vegasStrip({ scene: this.scene, m: this.m, tier: this.tier, r, places: this.places, crowd: this.crowd, parked: this.parked, add: (o) => void this.add(o), solid: (s) => this.solid(s), tick: (f) => void this.ticks.push(f), palms: (at) => this.palms(at), tower });
+    { const m = new THREE.Mesh(mergeAll(geos), facades(this.shopSigns(), 0.5)); m.castShadow = m.receiveShadow = true; this.scene.add(m, footShade(feet)); }
     this.add(trim.mesh(this.m.rough)); this.scene.add(neonLines.mesh(this.m.glow));
     const rp = points(red, ["#ff2a3a"], 18); this.scene.add(rp); this.ticks.push((t) => ((rp.material as THREE.PointsMaterial).opacity = Math.sin(t * 2.4) > 0 ? 1 : 0.15));
 
@@ -303,7 +309,7 @@ export class Surface {
     for (const s of [-1, 1]) { const e = new Shape().add(sph(0.8, 18, 12), "#f4ffd0", [s * 1.15, 6.6, 3.02], [0.85, 1.35, 0.2], [0, s * 0.34, s * 0.4]).mesh(this.m.glow); g.add(e); }
     this.add(g); this.ticks.push((t) => { ring.rotation.y = 0; gl.material.opacity = 0.42 + Math.sin(t * 1.2) * 0.1; });
     this.solid({ x, z, hx: 6, hz: 6, y0: 0, y1: 0.5, round: true }); this.solid({ x, z, hx: 4.8, hz: 4.8, y0: 0, y1: 1, round: true }); this.solid({ x, z, hx: 3.4, hz: 3.4, y0: 1, y1: 9.6, round: true });
-    const p: { p: THREE.Vector3; ry: number; s: number }[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; p.push({ p: V(x + Math.cos(a) * 19, 0, z + Math.sin(a) * 19), ry: a, s: 1 + this.r() * 0.4 }); } this.palms(p);
+    const p: { p: THREE.Vector3; ry: number; s: number }[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; if (i > 5 && i < 9) continue; /* a ship stands there */ p.push({ p: V(x + Math.cos(a) * 19, 0, z + Math.sin(a) * 19), ry: a, s: 1 + this.r() * 0.4 }); } this.palms(p);
   }
   private diner(x: number, z: number) {
     const g = new THREE.Group(); g.position.set(x, 0, z);
@@ -331,7 +337,7 @@ export class Surface {
     for (const o of [-1.4, 1.4]) spokes.add(new THREE.TorusGeometry(17, 0.16, 8, 72), "#c8ccd6", [0, 0, o]); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; spokes.add(box(0.12, 17, 0.12), "#c8ccd6", [Math.cos(a) * 8.5, Math.sin(a) * 8.5, 0], 1, [0, 0, a - Math.PI / 2]); for (let q = 1; q < 6; q++) li.push(V(Math.cos(a) * q * 3.4, Math.sin(a) * q * 3.4, 1.5)); }
     w.add(spokes.mesh(this.m.paint)); const lp = points(li, ["#ff3ad0", "#3ad0ff", "#d3f82b"], 3.4); w.add(lp); const cab = new Shape(); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; cab.add(sph(1.2, 12, 8), i % 2 ? "#ff4a7a" : "#3ac8ff", [Math.cos(a) * 17, Math.sin(a) * 17, 0]); } w.add(cab.mesh(this.m.paint)); this.add(w); this.ticks.push((t) => (w.rotation.z = t * 0.09));
     this.add(new Shape().add(box(44, 0.6, 18), "#6b523c", [wx, 0, -17]).add(cyl(0.3, 0.5, 24, 8), "#8a8f9a", [wx - 6, 10, -21.4], 1, [0, 0, -0.27]).add(cyl(0.3, 0.5, 24, 8), "#8a8f9a", [wx + 6, 10, -21.4], 1, [0, 0, 0.27]).mesh(this.m.rough)); this.solid({ x: wx, z: -17, hx: 22, hz: 9, y0: -1, y1: 0.3 });
-    const n = neon("PIER 47", "#3ad0ff", { h: 5 }); n.position.set(x + 2, 9, 0); n.rotation.y = Math.PI / 2; this.scene.add(n); this.add(new Shape().add(cyl(0.25, 0.25, 11, 8), "#3a3a42", [x + 2, 5.5, -8]).add(cyl(0.25, 0.25, 11, 8), "#3a3a42", [x + 2, 5.5, 8]).mesh(this.m.rough));
+    const n = neon("LAKE MEAD, PIER 47", "#3ad0ff", { h: 5 }); n.position.set(x + 2, 9, 0); n.rotation.y = Math.PI / 2; this.scene.add(n); this.add(new Shape().add(cyl(0.25, 0.25, 11, 8), "#3a3a42", [x + 2, 5.5, -8]).add(cyl(0.25, 0.25, 11, 8), "#3a3a42", [x + 2, 5.5, 8]).mesh(this.m.rough));
   }
   private farm(x: number, z: number) {
     const r = this.r, g = new THREE.Group(); g.position.set(x, 0, z);
@@ -349,7 +355,7 @@ export class Surface {
     const fence = new Shape(); for (let i = 0; i <= 20; i++) for (const s of [-1, 1]) fence.add(box(0.14, 1.3, 0.14), "#6b523c", [x - 5 + i * 4 - 40 + 40, 0.65, z - 32 + s * 18]); for (const s of [-1, 1]) for (const y of [0.5, 1.05]) fence.add(box(80, 0.1, 0.06), "#6b523c", [x + 35, y, z - 32 + s * 18]); this.add(fence.mesh(this.m.rough));
     for (let i = 0; i < 12; i++) this.cows.push(V(x + 4 + r() * 64, 0, z - 46 + r() * 28)); this.places.farm = V(x + 20, 0, z - 30);
   }
-  private site9(x: number, z: number) {
+  private area51(x: number, z: number) {
     const s = new Shape(), g = new Shape(), W = 125, D = 100;
     s.add(box(W * 2, 0.1, D * 2), "#4c4a4c", [x, 0.0, z]).add(box(30, 0.12, D * 2 - 10), "#2a2a2e", [x + 80, 0.02, z]); for (let i = 0; i < 12; i++) g.add(box(0.7, 0.05, 6), "#c8c8d0", [x + 80, 0.1, z - 85 + i * 15]);
     const wall = (cx: number, cz: number, hx: number, hz: number) => { s.add(box(hx * 2 + 0.3, 5, hz * 2 + 0.3), "#6a6864", [cx, 2.5, cz]); this.solid({ x: cx, z: cz, hx: hx + 0.2, hz: hz + 0.2, y0: 0, y1: 5 }); };
@@ -366,7 +372,7 @@ export class Surface {
     s.add(box(26, 9, 16), "#5e5c58", [x + 25, 4.5, z + 40]).add(box(14, 5, 10), "#6e6c68", [x + 25, 11.5, z + 40]); this.solid({ x: x + 25, z: z + 40, hx: 13, hz: 8, y0: 0, y1: 9 }); this.solid({ x: x + 25, z: z + 40, hx: 7, hz: 5, y0: 9, y1: 14 }); for (let i = 0; i < 7; i++) g.add(box(2, 1, 0.1), "#ffdca0", [x + 15 + i * 3.4, 6, z + 31.9]);
     for (let i = 0; i < 16; i++) { const cx = x - 100 + (i % 8) * 7.4, cz = z + 30 + Math.floor(i / 8) * 26, h = 2.6 * (1 + (i % 3 === 0 ? 1 : 0)); s.add(box(6.2, h, 2.6), ["#7a4a2a", "#3a5a4a", "#4a4a6a"][i % 3], [cx, h / 2, cz]); this.solid({ x: cx, z: cz, hx: 3.1, hz: 1.3, y0: 0, y1: h }); }
     const dish = new THREE.Group(), dg = new THREE.SphereGeometry(10, 32, 12, 0, 6.283, 0, 0.95); dg.rotateX(-Math.PI / 2 - 0.5); dg.translate(0, 4, 9); const dm = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ color: "#d8dce4", side: THREE.DoubleSide, roughness: 0.5 })); dish.add(dm, new Shape().add(cyl(1, 2, 13, 14), "#8a8f98", [0, -6, 0]).mesh(this.m.rough)); dish.position.set(x + 40, 13, z - 70); this.add(dish); this.ticks.push((t) => (dish.rotation.y = t * 0.16)); this.solid({ x: x + 40, z: z - 70, hx: 2, hz: 2, y0: 0, y1: 13, round: true });
-    this.add(s.mesh(this.m.rough)); this.scene.add(g.mesh(this.m.glow)); const n = neon("SITE 9", "#ff3a4a", { h: 3.4, box: true }); n.position.set(x + 18, 6.8, z + D + 0.8); this.scene.add(n);
+    this.add(s.mesh(this.m.rough)); this.scene.add(g.mesh(this.m.glow)); const n = neon("AREA 51", "#ff3a4a", { h: 3.4, box: true }); n.position.set(x + 18, 6.8, z + D + 0.8); this.scene.add(n);
     this.guarded = { x, z, hx: W, hz: D }; this.places.gate = V(x, 0, z + D + 14);
   }
 

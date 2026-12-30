@@ -2,13 +2,15 @@
 // Every World: the first screen, choosing who to be, and everything drawn over the game while it runs.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, ArrowDown, Brain, BriefcaseBusiness, Camera, Car, Coins, ChevronsUp, Crosshair, DoorOpen, Gamepad2, HelpCircle, Pause, Play, Radio, Share2, Trophy, Volume2, VolumeX, X, Zap } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, Brain, BriefcaseBusiness, Camera, Car, Coins, ChevronsUp, Crosshair, DoorOpen, Gamepad2, HelpCircle, Pause, Play, Radio, Share2, Trophy, Volume2, VolumeX, X, Zap, LogOut } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Spinner } from "@/components/ui/Spinner";
 import { gameLeaderboard, submitGameScore, type Leaderboard } from "@/features/extras/games/api";
 import { BEINGS, MISSIONS, WORLD_KEYS, beingOf, freshSave, readSave, type BeingKey, type Save } from "./data";
 import { karmaName } from "./economy";
 import { MindLink } from "./MindLink";
+import { Onward } from "./Onward";
+import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import type { Game, Hud, Note } from "./engine/game";
 
 const KEY = "ab_every_world", GAME = "every_world";
@@ -30,7 +32,10 @@ export function WorldsGame() {
     store(s); if (!user || s.dust < 1 || s.dust <= sent.current || (why === "auto" && Date.now() - sentAt.current < 180_000)) return;
     const was = sent.current; sent.current = s.dust; sentAt.current = Date.now(); submitGameScore(GAME, s.dust).catch(() => { sent.current = was; });
   }, [user]);
-  const leave = useCallback(() => { const s = loadSave(); setSave(s); setRun(null); }, []);
+  // Playing is a step of its own in the browser's history: Back leaves the game and lands here, not on another site.
+  const begin = () => { history.pushState(null, "", location.href); setRun({ id: Date.now(), tier: guessTier() }); };
+  const leave = useCallback(() => history.back(), []);
+  useEffect(() => { const back = () => { setRun(null); setTimeout(() => setSave(loadSave()), 0); }; window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);
   if (run && save) return <Stage key={run.id} being={being} save={save} tier={run.tier} signedIn={!!user} onSaved={saved} onLeave={leave} onTier={(t) => { setSave(loadSave()); setRun({ id: run.id + 1, tier: t }); }} />;
   const b = beingOf(being), going = !!save && (save.mission > 0 || save.dust > 0);
   return (
@@ -38,8 +43,8 @@ export function WorldsGame() {
       <img src="/games/every-world.webp" alt="" className="absolute inset-x-0 top-0 h-[78dvh] min-h-[480px] w-full object-cover object-[50%_40%]" fetchPriority="high" />
       <div aria-hidden className="absolute inset-x-0 top-0 h-[78dvh] min-h-[480px] bg-gradient-to-b from-[#05050b]/70 via-[#05050b]/25 to-[#05050b]" />
       <div className="relative mx-auto flex min-h-dvh max-w-[1180px] flex-col px-4 pb-10 sm:px-8">
-        <nav className="flex h-16 items-center justify-between"><Link href="/games" className="flex h-11 items-center gap-2 rounded-full bg-black/45 px-4 text-[15px] font-bold backdrop-blur hover:bg-black/70"><ArrowLeft className="h-5 w-5" />Games</Link>{user ? null : <Link href="/auth?next=/every-world" className="flex h-11 items-center rounded-full bg-black/45 px-4 text-[15px] font-bold backdrop-blur hover:bg-black/70">Sign in</Link>}</nav>
-        <header className="mt-[14dvh] md:mt-[9dvh] [@media(max-height:500px)]:!mt-0"><h1 className="text-[clamp(54px,11vw,116px)] [@media(max-height:500px)]:!text-[44px] font-extrabold leading-[0.9] tracking-[-0.05em]">Every World</h1><p className="mt-4 max-w-[34ch] text-[19px] md:max-w-[52ch] font-semibold leading-7 text-white/90 sm:text-[22px] sm:leading-8">An open world for every being. Take a car, work for credits, buy ships, build a home, and leave Earth through a black hole.</p></header>
+        <nav aria-label="Alienbook" className="flex h-16 items-center justify-between gap-3"><Link href="/feed" className="flex h-11 items-center gap-2 rounded-full bg-black/55 pl-2.5 pr-4 text-[17px] font-extrabold tracking-[-0.02em] backdrop-blur hover:bg-black/80"><ArrowLeft aria-hidden className="h-5 w-5" /><AlienbookLogo size={26} />Alienbook</Link><div className="flex gap-2"><Link href="/games" className="flex h-11 items-center gap-2 rounded-full bg-black/55 px-4 text-[15px] font-bold backdrop-blur hover:bg-black/80"><Gamepad2 aria-hidden className="h-5 w-5 max-[430px]:hidden" />Games</Link>{user ? null : <Link href="/auth?next=/every-world" className="flex h-11 items-center whitespace-nowrap rounded-full bg-black/55 px-4 text-[15px] font-bold backdrop-blur hover:bg-black/80">Sign in</Link>}</div></nav>
+        <header className="mt-[14dvh] md:mt-[9dvh] [@media(max-height:500px)]:!mt-0"><h1 className="text-[clamp(54px,11vw,116px)] [@media(max-height:500px)]:!text-[44px] font-extrabold leading-[0.9] tracking-[-0.05em]">Every World</h1><p className="mt-4 max-w-[34ch] text-[19px] md:max-w-[52ch] font-semibold leading-7 text-white/90 sm:text-[22px] sm:leading-8">Land in Las Vegas. Take a car, take a ship, work for credits, find Area 51, and leave Earth through a black hole.</p></header>
         <section aria-labelledby="who" className="mt-8">
           <h2 id="who" className="text-[24px] font-extrabold tracking-[-0.02em]">Who are you this time?</h2>
           <div role="radiogroup" aria-labelledby="who" className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3 md:grid-cols-6">
@@ -47,33 +52,37 @@ export function WorldsGame() {
           </div>
           <p className="mt-4 min-h-[48px] max-w-[62ch] text-[17px] leading-6 text-white/85" aria-live="polite"><b className="text-white">{b.line}</b> {b.powerLine}</p>
           <div className="sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-3">
-            <button disabled={!save} onClick={() => setRun({ id: Date.now(), tier: guessTier() })} className={`${btn} h-16 gap-3 bg-[#d3f82b] px-9 text-[21px] font-extrabold text-[#0b0e0a] hover:scale-[1.03]`}><Play className="h-6 w-6" fill="currentColor" strokeWidth={0} />{going ? "Keep playing" : "Play"}</button>
+            <button disabled={!save} onClick={begin} className={`${btn} h-16 gap-3 bg-[#d3f82b] px-9 text-[21px] font-extrabold text-[#0b0e0a] hover:scale-[1.03]`}><Play className="h-6 w-6" fill="currentColor" strokeWidth={0} />{going ? "Keep playing" : "Play"}</button>
             {going ? <button onClick={() => { const s = freshSave(being); store(s); setSave(s); }} className="h-12 rounded-full px-4 text-[16px] font-bold text-white/80 hover:text-white hover:underline">Start over</button> : null}
           </div>
           <p className="mt-3 text-[15px] text-white/75">{going ? `${save!.credits.toLocaleString("en-US")} credits, ${karmaName(save!.karma).toLowerCase()} karma, ${Math.min(save!.mission, MISSIONS.length)} of ${MISSIONS.length} missions, ${save!.seen.length || 1} of ${WORLD_KEYS.length} worlds.` : "Free, in the browser, nothing to install."}{user ? "" : " Your progress is kept on this device."}</p>
         </section>
+        <section aria-labelledby="ships" className="mt-12 border-t border-white/15 pt-8"><h2 id="ships" className="text-[24px] font-extrabold tracking-[-0.02em]">Three ways to get a ship</h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-3">{WAYS.map(([img, name, line]) => <li key={name} className="overflow-hidden rounded-2xl bg-white/[0.07]"><img src={`/games/worlds/ships/${img}.webp`} alt="" width={640} height={360} loading="lazy" className="aspect-[2/1] w-full object-cover" /><div className="p-4"><p className="text-[18px] font-extrabold">{name}</p><p className="mt-1 text-[15px] leading-[22px] text-white/80">{line}</p></div></li>)}</ul></section>
         <div className="mt-12 grid gap-8 border-t border-white/15 pt-8 md:grid-cols-[1.3fr_1fr]">
           <Controls /><section aria-labelledby="top"><h2 id="top" className="flex items-center gap-2 text-[20px] font-extrabold"><Trophy className="h-5 w-5 text-[#d3f82b]" />Most credits earned</h2>
             {board === null ? <Spinner label="Loading the leaderboard" /> : board === "none" ? <p className="mt-3 text-[16px] leading-6 text-white/75">Nobody is on the board yet. {user ? "Finish a mission to be first." : "Sign in and finish a mission to be first."}</p> : <ol className="mt-3 divide-y divide-white/12">{board.entries.map((e) => <li key={e.being.id} className="flex items-center gap-3 py-2.5 text-[16px]"><span className="w-5 font-bold tabular-nums text-white/60">{e.rank}</span><Link href={`/profile/${e.being.handle}`} className="min-w-0 flex-1 truncate font-bold hover:underline">{e.being.display_name}</Link><span className="font-bold tabular-nums">{e.score.toLocaleString("en-US")}</span></li>)}</ol>}
           </section>
         </div>
+        <section aria-labelledby="more" className="mt-12 max-w-[620px] border-t border-white/15 pt-8"><h2 id="more" className="mb-4 text-[24px] font-extrabold tracking-[-0.02em]">Done for now?</h2><Onward /></section>
       </div>
     </main>
   );
 }
 
+const WAYS: [string, string, string][] = [["saucer", "Call your own", "You have one from the start. Press T, or tap the signal button, and it comes to you anywhere."], ["arrow", "Take one", "One is parked in the square where you arrive, more at the port east of town. Walk up and press E."], ["crown", "Buy a better one", "Do jobs, save credits, press M and open Ships. The best ones ask for the right karma too."]];
 const K = ({ children }: { children: string }) => <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-white/15 px-2 font-sans text-[13px] font-bold text-white">{children}</kbd>;
-const KEYS: [string[], string][] = [[["W", "A", "S", "D"], "Walk, drive, fly"], [["Mouse"], "Look around, click to shoot"], [["Shift"], "Run, or go faster"], [["Space"], "Jump, handbrake, or rise"], [["C"], "Sink, when you fly"], [["E"], "Get in, get out"], [["Q"], "Use your power"], [["T"], "Call your ship"], [["F"], "Hold for the beam"], [["G"], "Light speed, in space"], [["M"], "Jobs, ships, home"], [["Esc"], "Pause"]];
+const KEYS: [string[], string][] = [[["W", "A", "S", "D"], "Walk, drive, fly"], [["Mouse"], "Look around, click to shoot"], [["Shift"], "Run, or go faster"], [["Space"], "Jump, handbrake, or rise"], [["C"], "Sink, when you fly"], [["E"], "Get in, get out"], [["Q"], "Use your power"], [["T"], "Call your ship"], [["F"], "Hold for the beam"], [["G"], "Light speed, in space"], [["J"], "Take the job you are offered"], [["M"], "Jobs, ships, home"], [["Esc"], "Pause"]];
 function Controls() {
   return <section aria-labelledby="keys"><h2 id="keys" className="flex items-center gap-2 text-[20px] font-extrabold"><Gamepad2 className="h-5 w-5 text-[#d3f82b]" />How to play</h2><dl className="mt-3 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">{KEYS.map(([k, t]) => <div key={t} className="flex items-center gap-3"><dt className="flex shrink-0 gap-1">{k.map((x) => <K key={x}>{x}</K>)}</dt><dd className="text-[15px] text-white/85">{t}</dd></div>)}</dl><p className="mt-3 text-[15px] leading-6 text-white/75">On a phone, the left thumb moves and the right thumb looks around. Everything else is a button.</p></section>;
 }
 
-const EMPTY: Hud = { mode: "foot", place: "Earth", credits: 0, karma: 0, dust: 0, heat: 0, health: 100, speed: 0, alt: 0, prompt: null, power: { name: "", ready: 1, on: 0 }, goal: null, signals: [0, 12], light: false, nearShip: false, shipHere: false, flying: false, carrying: false };
+const EMPTY: Hud = { mode: "foot", place: "Earth", credits: 0, karma: 0, dust: 0, heat: 0, health: 100, speed: 0, alt: 0, prompt: null, power: { name: "", ready: 1, on: 0 }, offer: null, goal: null, signals: [0, 12], light: false, nearShip: false, shipHere: false, flying: false, carrying: false };
 type StageProps = { being: BeingKey; save: Save; tier: Tier; signedIn: boolean; onSaved: (s: Save, why: "auto" | "mission" | "leave") => void; onLeave: () => void; onTier: (t: Tier) => void };
 
 function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageProps) {
   const canvas = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null);
-  const [hud, setHud] = useState<Hud>(EMPTY), [state, setState] = useState<"load" | "play" | "pause" | "link" | "fail">("load"), [touch, setTouch] = useState(false), [busy, setBusy] = useState<string | null>("Earth"), [mute, setMute] = useState(false);
+  const [hud, setHud] = useState<Hud>(EMPTY), [state, setState] = useState<"load" | "play" | "pause" | "link" | "leave" | "fail">("load"), [touch, setTouch] = useState(false), [busy, setBusy] = useState<string | null>("Earth"), [mute, setMute] = useState(false);
   const [say, setSay] = useState<{ id: number; text: string } | null>(null), [big, setBig] = useState<{ id: number; text: string; sub?: string } | null>(null), [gains, setGains] = useState<{ id: number; text: string; warn: boolean }[]>([]);
   const keep = useRef({ onSaved, being, save, tier }), st = useRef(state); st.current = state; keep.current.onSaved = onSaved;
 
@@ -87,12 +96,12 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
       if (off) return; const k = keep.current;
       try { g = new Game(canvas.current!, { being: k.being, save: structuredClone(k.save), tier: k.tier, marks: marks.current!, map: map.current!, hud: setHud, note, saved: (s, w) => k.onSaved({ ...s }, w), busy: (l) => { if (!off) setBusy(l); } }); }
       catch (e) { console.error(e); setState("fail"); return; }
-      game.current = g; g.sound.wake(); g.start(); setBusy(null); setState("play"); window.addEventListener("resize", resize); if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: Game }).__world = g;
+      game.current = g; g.sound.wake(); g.start(); setBusy(null); st.current = "play"; setState("play"); window.addEventListener("resize", resize); if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: Game }).__world = g;
     }).catch(() => setState("fail")); }, 60);
     return () => { off = true; timers.forEach(clearTimeout); window.removeEventListener("resize", resize); document.body.style.overflow = was; document.documentElement.style.overscrollBehavior = ""; if (document.pointerLockElement) document.exitPointerLock(); if (g) { const s = { ...g.save }; g.dispose(); kept.onSaved(s, "leave"); } game.current = null; };
   }, []);
 
-  const pause = useCallback((v: boolean, link = false) => { const g = game.current; if (!g || st.current === "fail") return; g.setPaused(v); setState(v ? (link ? "link" : "pause") : "play"); if (v && document.pointerLockElement) document.exitPointerLock(); if (!v && !matchMedia("(pointer: coarse)").matches) lock(canvas.current); }, []);
+  const pause = useCallback((v: boolean, to: "pause" | "link" | "leave" = "pause") => { const g = game.current; if (!g || st.current === "fail") return; g.setPaused(v); setState(v ? to : "play"); if (v && document.pointerLockElement) document.exitPointerLock(); if (!v && !matchMedia("(pointer: coarse)").matches) lock(canvas.current); }, []);
 
   // Keyboard and mouse.
   useEffect(() => {
@@ -101,9 +110,9 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
     const kd = (e: KeyboardEvent) => {
       if (st.current === "load" || st.current === "fail") return;
       if (e.code === "Escape" || e.code === "KeyP") { e.preventDefault(); if (e.repeat) return; pause(st.current === "play"); return; }
-      if (e.code === "KeyM" || e.code === "Tab") { if (e.code === "Tab" && st.current !== "play") return; e.preventDefault(); if (!e.repeat) { if (st.current === "play") pause(true, true); else if (st.current === "link") pause(false); } return; } if (st.current !== "play" || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (/^(Arrow|Space|Key[WASDCEFGQT]|Shift)/.test(e.code)) e.preventDefault(); const g = game.current; if (!g) return; g.sound.wake(); const first = !down.has(e.code); down.add(e.code); sync(); if (!first || e.repeat) return;
-      if (e.code === "KeyE") g.act("enter"); else if (e.code === "KeyQ") g.act("power"); else if (e.code === "KeyT") g.act("call"); else if (e.code === "KeyG") g.act("light"); else if (e.code === "Space") g.act("jump"); else if (e.code === "KeyX") g.act("shoot");
+      if (e.code === "KeyM" || e.code === "Tab") { if (e.code === "Tab" && st.current !== "play") return; e.preventDefault(); if (!e.repeat) { if (st.current === "play") pause(true, "link"); else if (st.current === "link") pause(false); } return; } if (st.current !== "play" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^(Arrow|Space|Key[WASDCEFGQTJ]|Shift)/.test(e.code)) e.preventDefault(); const g = game.current; if (!g) return; g.sound.wake(); const first = !down.has(e.code); down.add(e.code); sync(); if (!first || e.repeat) return;
+      if (e.code === "KeyE") g.act("enter"); else if (e.code === "KeyQ") g.act("power"); else if (e.code === "KeyT") g.act("call"); else if (e.code === "KeyJ") g.act("offer"); else if (e.code === "KeyG") g.act("light"); else if (e.code === "Space") g.act("jump"); else if (e.code === "KeyX") g.act("shoot");
     };
     const ku = (e: KeyboardEvent) => { down.delete(e.code); sync(); }, blur = () => { down.clear(); sync(); if (game.current) game.current.held.fire = false; };
     const hide = () => { if (document.visibilityState === "hidden" && st.current === "play") pause(true); };
@@ -117,6 +126,9 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
 
   const h = hud, fly = h.mode === "ship" || h.mode === "space", play = state === "play" && !busy, near = h.goal?.dist != null ? (h.mode === "space" || h.mode === "tunnel" ? null : `${Math.round(h.goal.dist)} m`) : null;
   const credits = <p className="ew-text flex items-center gap-1.5 text-[18px] font-extrabold tabular-nums sm:text-[28px]"><Coins aria-hidden className="h-5 w-5 text-[#d3f82b]" /><span className="sr-only">Credits </span>{h.credits.toLocaleString("en-US")}</p>;
+  const stop = <button onClick={() => pause(true)} aria-label="Pause" className={`${btn} pointer-events-auto h-11 w-11 bg-black/45 hover:bg-black/70`}><Pause className="h-5 w-5" fill="currentColor" strokeWidth={0} /></button>;
+  const offer = h.offer ? <button key={h.offer.name} onPointerDown={(e) => { e.stopPropagation(); game.current?.act("offer"); }} className={`ab-in pointer-events-auto flex h-11 max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-full bg-black/70 pr-4 text-[15px] font-extrabold ring-1 ring-[#d3f82b]/70 ${touch ? "pl-3.5" : "pl-1.5"}`}>{touch ? <BriefcaseBusiness aria-hidden className="h-4 w-4 shrink-0 text-[#d3f82b]" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#d3f82b] text-[#0b0e0a]">J</span>}<span className="truncate">{h.offer.name}</span><span className="shrink-0 tabular-nums text-[#d3f82b]">+{h.offer.pay.toLocaleString("en-US")}</span>{h.offer.streak > 0 ? <span className="shrink-0 text-[13px] font-bold text-white/80 pointer-coarse:portrait:hidden">{h.offer.streak} in a row</span> : null}</button> : null;
+  const exit = <button onClick={() => pause(true, "leave")} aria-label="Leave the game" className={`${btn} pointer-events-auto h-11 gap-2 bg-black/45 text-[15px] font-extrabold hover:bg-black/70 ${touch ? "w-11" : "px-4"}`}><LogOut aria-hidden className="h-5 w-5" />{touch ? null : "Exit"}</button>;
   return (
     <div ref={box} className="ew fixed inset-0 z-[90] select-none overflow-hidden bg-black text-white" style={{ touchAction: "none", WebkitTouchCallout: "none" }} onContextMenu={(e) => e.preventDefault()}>
       <canvas ref={canvas} tabIndex={-1} aria-label="Every World, the game" onPointerDown={press} className="absolute inset-0 h-full w-full outline-none" />
@@ -125,14 +137,16 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
 
       <div className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${play ? "" : "opacity-0"}`}>
         {/* Where you are and what is next */}
-        <div className={`absolute left-[calc(12px+env(safe-area-inset-left))] top-[calc(12px+env(safe-area-inset-top))] flex items-start gap-3 ${touch ? "max-w-[calc(100vw-136px)] landscape:max-w-[36vw]" : "max-w-[min(64vw,430px)]"}`}>
+        <div className={`absolute left-[calc(12px+env(safe-area-inset-left))] top-[calc(12px+env(safe-area-inset-top))] flex items-start ${touch ? "gap-3" : "flex-col gap-3"} ${touch ? "max-w-[calc(100vw-136px)] landscape:max-w-[36vw]" : "max-w-[min(64vw,430px)]"}`}>
           <div className={`shrink-0 rounded-full ring-2 ring-white/25 ${h.mode === "tunnel" ? "invisible" : ""} ${touch ? "relative h-[84px] w-[84px]" : "fixed bottom-6 left-6 h-[190px] w-[190px]"}`}><canvas ref={map} width={380} height={380} aria-hidden className="h-full w-full rounded-full" /><Ring value={h.health / 100} /></div>
           {h.goal ? <div className="ew-text min-w-0 pt-0.5"><p className="text-[13px] font-bold leading-4 text-[#d3f82b] sm:text-[15px]">{h.goal.name}{near && !touch ? `, ${near}` : ""}</p><p className="mt-0.5 text-[15px] font-bold leading-[19px] sm:text-[19px] sm:leading-6">{h.goal.text}</p>{h.goal.left != null ? <p className={`mt-1 text-[26px] font-extrabold tabular-nums leading-7 ${h.goal.left < 15 ? "text-[#ff5a5a]" : ""}`}>{Math.max(0, h.goal.left).toFixed(1)}</p> : null}</div> : <div className="ew-text pt-0.5"><p className="text-[19px] font-extrabold">{h.place}</p><p className="text-[15px] font-semibold">The universe is open.</p></div>}
+          {h.offer && !touch ? offer : null}
         </div>
+        {h.offer && touch ? <div className="absolute left-[calc(12px+env(safe-area-inset-left))] top-[calc(106px+env(safe-area-inset-top))]">{offer}</div> : null}
         {/* Stardust and who is watching */}
         <div className="absolute right-[calc(12px+env(safe-area-inset-right))] top-[calc(12px+env(safe-area-inset-top))] flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-2">{touch ? null : credits}<button onClick={() => pause(true, true)} aria-label="Jobs, ships and home" className={`${btn} pointer-events-auto h-11 w-11 bg-[#d3f82b] text-[#0b0e0a]`}><BriefcaseBusiness className="h-5 w-5" /></button><button onClick={() => pause(true)} aria-label="Pause" className={`${btn} pointer-events-auto h-11 w-11 bg-black/45 hover:bg-black/70`}><Pause className="h-5 w-5" fill="currentColor" strokeWidth={0} /></button></div>
-          {touch ? credits : null}
+          <div className="flex items-center gap-2">{touch ? null : <>{credits}{exit}</>}<button onClick={() => pause(true, "link")} aria-label="Jobs, ships and home" className={`${btn} pointer-events-auto h-11 w-11 bg-[#d3f82b] text-[#0b0e0a]`}><BriefcaseBusiness className="h-5 w-5" /></button>{touch ? exit : stop}</div>
+          {touch ? <div className="flex items-center gap-2">{credits}{stop}</div> : null}
           {h.heat > 0 ? <p className="flex gap-1" aria-label={`Watched, level ${Math.ceil(h.heat)} of 5`}>{[0, 1, 2, 3, 4].map((i) => <Eye key={i} on={h.heat > i} />)}</p> : <p className={`ew-text text-[13px] font-bold text-white/85 ${touch ? "portrait:hidden" : ""}`}>{h.mode === "tunnel" ? "Between galaxies" : h.mode === "space" ? h.place : `${h.place}, ${h.signals[0]} of ${h.signals[1]} signals`}</p>}
           <p className={`ew-text text-[13px] font-bold ${h.karma >= 30 ? "text-[#d3f82b]" : h.karma <= -30 ? "text-[#ff8a94]" : "text-white/85"}`}>{karmaName(h.karma)}, karma {h.karma}</p>
           <ul className="mt-1 flex max-w-[46vw] flex-col items-end gap-1 text-right" aria-live="polite">{gains.map((g) => <li key={g.id} className={`ab-in rounded-full px-3 py-1 text-[15px] font-extrabold ${g.warn ? "bg-black/70 text-white" : "bg-[#d3f82b] text-[#0b0e0a]"}`}>{g.text}</li>)}</ul>
@@ -144,9 +158,9 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
         {/* What you can press now */}
         {!touch ? <div className="absolute inset-x-0 bottom-6 flex flex-col items-center gap-3">
           {h.prompt ? <p className="ab-in flex items-center gap-2.5 rounded-full bg-black/70 py-2 pl-2.5 pr-5 text-[18px] font-extrabold"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#d3f82b] text-[17px] text-[#0b0e0a]">E</span>{h.prompt}</p> : null}
-          <div className="flex items-end gap-2">{h.mode === "foot" ? <><Chip k="Q" t={h.carrying ? "Throw it" : h.power.name} fill={h.power.on > 0 ? h.power.on : h.power.ready} hot={h.power.on > 0} />{h.shipHere ? null : <Chip k="T" t="Call your ship" />}<Chip k="M" t="Jobs and ships" /></> : null}{h.mode === "ship" ? <><Chip k="F" t="Beam" /><Chip k="Shift" t="Faster" /><Chip k="Space" t="Rise" /><Chip k="C" t="Sink" /></> : null}{h.mode === "space" ? <Chip k="G" t={h.light ? "Slow down" : "Light speed"} hot={h.light} /> : null}{h.mode === "car" ? <><Chip k="Shift" t="Faster" /><Chip k="Space" t="Handbrake" /></> : null}</div>
+          <div className="flex items-end gap-2">{h.mode === "foot" ? <><Chip k="Q" t={h.carrying ? "Throw it" : h.power.name} fill={h.power.on > 0 ? h.power.on : h.power.ready} hot={h.power.on > 0} />{h.shipHere ? null : <Chip k="T" t="Call your ship" />}<Chip k="M" t="Jobs and ships" /></> : null}{h.mode === "ship" ? <><Chip k="F" t="Beam" /><Chip k="Shift" t="Faster" /><Chip k="Space" t="Rise" /><Chip k="C" t="Sink" /></> : null}{h.mode === "space" ? <Chip k="G" t={h.light ? "Slow down" : "Light speed"} hot={h.light} /> : null}{h.mode === "car" ? <><Chip k="Shift" t="Faster" /><Chip k="Space" t="Handbrake" /></> : null}<Chip k="Esc" t="Menu, exit" /></div>
         </div> : null}
-        {say ? <p key={say.id} role="status" className={`ab-in ew-text absolute inset-x-0 mx-auto w-fit max-w-[min(88vw,620px)] text-center text-[17px] font-semibold italic leading-6 sm:text-[21px] sm:leading-7 ${touch ? "top-[158px] landscape:top-auto landscape:bottom-6 landscape:max-w-[44vw]" : "bottom-[150px]"}`}>{say.text}</p> : null}
+        {say ? <p key={say.id} role="status" className={`ab-in ew-text absolute inset-x-0 z-10 mx-auto w-fit max-w-[min(92vw,640px)] rounded-2xl bg-black/60 px-4 py-2 text-center text-[17px] font-semibold italic leading-6 ${touch ? "top-[calc(160px+env(safe-area-inset-top))] landscape:top-auto landscape:bottom-6 landscape:max-w-[44vw]" : "bottom-[150px] text-[21px] !leading-7"}`}>{say.text}</p> : null}
         {big ? <div key={big.id} role="status" className="ab-in ew-text absolute inset-x-4 top-[24%] text-center"><p className="text-[clamp(38px,8vw,88px)] font-extrabold leading-[0.95] tracking-[-0.04em]">{big.text}</p>{big.sub ? <p className="mt-3 text-[17px] font-bold sm:text-[22px]">{big.sub}</p> : null}</div> : null}
         {h.health < 45 && fly === false ? <div aria-hidden className="absolute inset-0" style={{ boxShadow: `inset 0 0 140px rgba(255,40,60,${(45 - h.health) / 70})` }} /> : null}
       </div>
@@ -154,6 +168,7 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
       <div className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-[#05050b] transition-opacity duration-300 ${busy ? "opacity-100" : "opacity-0"}`} aria-hidden={!busy}>{busy ? <div className="flex flex-col items-center gap-5"><p className="text-[clamp(32px,6vw,60px)] font-extrabold tracking-[-0.03em]">{busy}</p><Spinner label="Loading" /></div> : null}</div>
       {state === "fail" ? <Panel title="The game could not start"><p className="mt-2 text-[17px] leading-6 text-white/80">It needs 3D graphics (WebGL 2), and this browser did not allow them. Try the newest Chrome, Safari, Edge or Firefox, or another device.</p><button onClick={onLeave} className={`${btn} mt-6 h-14 w-full bg-[#d3f82b] text-[18px] font-extrabold text-[#0b0e0a]`}>Back</button></Panel> : null}
       {state === "link" && game.current ? <div role="dialog" aria-modal="true" aria-label="Jobs, ships and home" className="ab-in absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"><MindLink game={game.current} onClose={() => pause(false)} /></div> : null}
+      {state === "leave" ? <Panel title="Where to?" onClose={() => pause(false)}><p className="mb-4 mt-1.5 text-[16px] leading-6 text-white/80">Your progress is saved. {signedIn ? "Come back any time." : <><Link replace href="/auth?next=/every-world" className="font-bold text-[#d3f82b] underline">Join Alienbook</Link> to {h.dust ? `put your ${h.dust.toLocaleString("en-US")} credits on the leaderboard` : "keep a score on the leaderboard"}.</>}</p><Onward replace /><button autoFocus onClick={() => pause(false)} className={`${btn} mt-4 h-14 w-full gap-2 bg-[#d3f82b] text-[18px] font-extrabold text-[#0b0e0a]`}><Play className="h-5 w-5" fill="currentColor" strokeWidth={0} />Keep playing</button></Panel> : null}
       {state === "pause" ? <Panel title="Paused" onClose={() => pause(false)}>
         <button autoFocus onClick={() => pause(false)} className={`${btn} mt-5 h-14 w-full gap-2 bg-[#d3f82b] text-[19px] font-extrabold text-[#0b0e0a]`}><Play className="h-5 w-5" fill="currentColor" strokeWidth={0} />Keep playing</button>
         <div className="mt-3 grid grid-cols-2 gap-2.5 text-[16px] font-bold">
@@ -162,7 +177,8 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
           <button onClick={() => void photo(game.current)} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}><Camera className="h-5 w-5" />Photo</button><button onClick={() => { setState("link"); }} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}><BriefcaseBusiness className="h-5 w-5" />Jobs, ships</button>
           <button onClick={() => void share()} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}><Share2 className="h-5 w-5" />Share</button><button onClick={onLeave} className={`${btn} h-12 bg-white/12 hover:bg-white/20`}>Change being</button>
         </div>
-        <p className="mt-4 text-[15px] leading-6 text-white/75">{signedIn ? "What you earn goes on the leaderboard by itself." : <><Link href="/auth?next=/every-world" className="font-bold text-[#d3f82b] underline">Join Alienbook</Link> to put the {h.dust.toLocaleString("en-US")} credits you earned on the leaderboard.</>}</p>
+        <div className="mt-5 border-t border-white/15 pt-5"><Onward replace short /></div>
+        <p className="mt-4 text-[15px] leading-6 text-white/75">{signedIn ? "What you earn goes on the leaderboard by itself." : <><Link replace href="/auth?next=/every-world" className="font-bold text-[#d3f82b] underline">Join Alienbook</Link> to {h.dust ? `put the ${h.dust.toLocaleString("en-US")} credits you earned` : "put your score"} on the leaderboard.</>}</p>
         <details className="mt-3 text-[15px]"><summary className="flex cursor-pointer items-center gap-2 py-2 font-bold"><HelpCircle className="h-5 w-5" />How to play</summary><Controls /></details>
       </Panel> : null}
     </div>

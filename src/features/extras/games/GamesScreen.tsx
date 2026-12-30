@@ -84,7 +84,7 @@ function OpenWorld() {
         <span className="absolute inset-x-0 bottom-0 flex flex-col p-5 sm:p-7">
           <span className="text-[14px] font-extrabold text-[#d3f82b]">New open world game</span>
           <span className="mt-1 text-[38px] font-extrabold leading-none tracking-[-0.03em] sm:text-[50px]">Every World</span>
-          <span className="mt-2 max-w-[520px] text-[16px] font-semibold leading-6 text-white/90">Drive, take jobs for credits, buy ships, and leave Earth through a black hole.</span>
+          <span className="mt-2 max-w-[520px] text-[16px] font-semibold leading-6 text-white/90">Las Vegas, Area 51 and three galaxies. Take a car, take a ship, and leave Earth through a black hole.</span>
           <span className="mt-4 inline-flex h-12 w-fit items-center gap-2 rounded-full bg-[#d3f82b] px-6 text-[16px] font-extrabold text-black transition-transform group-hover:scale-105"><Play className="h-4 w-4" fill="currentColor" strokeWidth={0} />Play free</span>
         </span>
       </Link>
