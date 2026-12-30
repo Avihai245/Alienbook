@@ -25,7 +25,7 @@ export function SpeciesLibrary() {
     <main className="min-h-screen border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 flex h-[53px] items-center gap-4 bg-ab-bg/80 px-4 backdrop-blur-xl md:top-0">
         <Link href="/atlas" aria-label="Back to the Record" className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-ab-text transition-colors hover:bg-ab-text/[0.1]"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></Link>
-        <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Every species</h1><p className="truncate text-[13px] leading-4 text-ab-muted">{LINEAGES.length} to choose from, human included</p></div>
+        <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Every species</h1><p className="truncate text-[13px] leading-4 text-ab-muted">{LINEAGES.length} to choose from</p></div>
       </div>
       <section className="relative m-4 overflow-hidden rounded-[18px] bg-[#010202] text-white">
         <div aria-hidden className="flex h-[210px] justify-center sm:h-[270px]">{(["felinoid", "grey", "human", "reptilian", "aquatic"] as const).map((k, i) => <img key={k} src={`/species/${k}.webp`} alt="" width={560} height={560} decoding="async" className={`h-full w-auto max-w-none [mask-image:radial-gradient(closest-side,#000_60%,transparent)] ${i ? "-ml-[90px] sm:-ml-[130px]" : ""}`} />)}</div>
