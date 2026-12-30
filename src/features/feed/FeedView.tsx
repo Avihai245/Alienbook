@@ -1,6 +1,7 @@
 "use client";
 import { DailySignal } from "@/features/daily/DailySignal";
 import { KnowledgeCard, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
+import { CipherCard } from "@/features/readings/ScriptsHome";
 import { ReadingCard } from "@/features/readings/parts";
 import { feedReadings } from "@/features/readings/readings";
 import { useKnowledge } from "@/features/learn/knowledge";
@@ -133,6 +134,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
                 {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
                 {i === 3 && tab === "foryou" ? <DailySignal /> : null}
                 {readAt(i) ? <ReadingCard r={readAt(i)!} /> : null}
+                {tab === "foryou" && i === 6 ? <div className="border-b border-ab-line p-4"><CipherCard /></div> : null}
                 {kAt(i) ? <KnowledgeCard k={kAt(i)!} /> : null}
                 <TransmissionCard post={p} />
               </Fragment>

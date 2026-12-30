@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BackHeader } from "@/features/thread/PostDetail";
+import { CipherCard } from "./ScriptsHome";
 import { CROSSINGS } from "./crossings";
 import { CrossingCard, hrefOf, ReadByBadge } from "./parts";
 import { READ_BY, READINGS, readingById, type ReadBy } from "./readings";
@@ -38,6 +39,12 @@ export function ReadingsHome() {
           </li>
         ))}
       </ul>
+      <section aria-labelledby="learn" className="border-t border-ab-line px-5 py-7 md:px-8">
+        <h2 id="learn" className="text-[26px] font-extrabold leading-8 tracking-[-0.01em] text-ab-text">Read them yourself</h2>
+        <p className="mt-1.5 text-[16px] leading-6 text-ab-muted">Learn to count in cuneiform, read a page from 1561 and more. Each lesson takes a few minutes.</p>
+        <Link href="/learn/scripts" className="mt-4 inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent">Start a lesson</Link>
+        <CipherCard className="mt-6" />
+      </section>
       <section aria-labelledby="crossings" className="border-t border-ab-line">
         <h2 id="crossings" className="scroll-mt-28 px-5 pt-7 text-[26px] font-extrabold leading-8 tracking-[-0.01em] text-ab-text md:px-8">Side by side</h2>
         <p className="px-5 pt-1.5 text-[16px] leading-6 text-ab-muted md:px-8">One document is a story. Two that match are a question.</p>

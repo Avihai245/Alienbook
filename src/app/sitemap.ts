@@ -3,6 +3,7 @@ import { TOPICS } from "@/features/topics/topics";
 import { anonServerClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { READINGS } from "@/features/readings/readings";
+import { LESSONS } from "@/features/readings/scripts";
 import { entries } from "@/features/atlas/entries";
 import { doneBriefs } from "@/features/briefs/server";
 
@@ -12,7 +13,7 @@ export const revalidate = 3600;
 // public communities. Demo/automated profiles and their posts are excluded from indexing.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = env.siteUrl;
-  const out: MetadataRoute.Sitemap = ["", "/feed", "/arrival", "/explore", "/communities", "/channels", "/species", "/guides", "/atlas", "/atlas/readings", "/atlas/tracker", "/atlas/timeline", "/atlas/archive", "/atlas/2027", "/wire", "/wire/today", "/wire/s/disclosure", "/wire/s/space", "/wire/s/frontier", "/learn", "/about", "/connect", "/about/editorial", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
+  const out: MetadataRoute.Sitemap = ["", "/feed", "/arrival", "/explore", "/communities", "/channels", "/species", "/guides", "/atlas", "/atlas/readings", "/learn/scripts", "/learn/cipher", "/atlas/tracker", "/atlas/timeline", "/atlas/archive", "/atlas/2027", "/wire", "/wire/today", "/wire/s/disclosure", "/wire/s/space", "/wire/s/frontier", "/learn", "/about", "/connect", "/about/editorial", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
     .map((p) => ({ url: `${base}${p}`, changeFrequency: "daily", priority: p === "" ? 1 : 0.6 }));
   const sb = anonServerClient();
   if (!sb) return out;
@@ -27,6 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     out.push({ url: `${base}/post/${t.id}`, lastModified: t.edited_at ?? t.created_at, changeFrequency: "monthly", priority: 0.4 });
   }
   for (const c of comms ?? []) out.push({ url: `${base}/communities/${c.slug}`, lastModified: c.created_at, changeFrequency: "daily", priority: 0.5 });
+  for (const l of LESSONS) out.push({ url: `${base}/learn/scripts/${l.id}`, changeFrequency: "monthly", priority: 0.6 });
   for (const r of READINGS) out.push({ url: `${base}/atlas/readings/${r.id}`, changeFrequency: "monthly", priority: 0.7 });
   for (const t of TOPICS) out.push({ url: `${base}/atlas/t/${t.slug}`, changeFrequency: "daily", priority: 0.7 });
   out.push({ url: `${base}/atlas/topics`, changeFrequency: "daily", priority: 0.7 });
