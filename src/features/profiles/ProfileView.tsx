@@ -17,6 +17,10 @@ import { TransmissionCard } from "@/features/posts/TransmissionCard";
 import { useFeed, useSentinel } from "@/features/feed/useFeed";
 import { emitFollowChanged } from "@/features/posts/events";
 import { ReportDialog } from "@/features/safety/ReportDialog";
+import { ReadingLinks } from "@/features/readings/parts";
+import { readingsKeptBy } from "@/features/readings/readings";
+import { GuideIntro } from "@/features/guides/GuideParts";
+import { callingOf, isPlaceholderBio } from "@/features/guides/guides";
 import { SPECIES, speciesKeyFromName } from "@/features/species/species";
 import { levelFor } from "@/features/karma/levels";
 import { getFrequency } from "@/lib/api-extra";
@@ -235,8 +239,8 @@ export function ProfileScreen({ handle }: { handle: string }) {
           </span>
         ) : null}
         {restricted ? <p className="mt-3 rounded-md bg-ab-danger/10 px-3 py-2 text-[14px] font-semibold text-ab-danger">{p.account_status === "deactivated" ? "This account is deactivated." : `This account is ${p.account_status} for violating the Community Guidelines.`}{me ? <> <Link href="/safety/appeal" className="underline">Appeal this decision</Link></> : null}</p> : null}
-        {p.is_demo ? <p className="mt-2 text-[13px] leading-5 text-ab-muted">Automated account run by Alienbook. Posts are written with AI.</p> : null}
-        {p.bio ? <p dir="auto" className="mt-3 whitespace-pre-wrap text-[15px] leading-5 text-ab-text">{p.bio}</p> : null}
+        {p.is_demo ? <><GuideIntro being={p} /><ReadingLinks list={readingsKeptBy(p.handle)} title="Documents this Guide keeps" className="mt-5" /></> : null}
+        {p.bio && !(p.is_demo && (isPlaceholderBio(p.bio) || callingOf(p) === p.bio.trim())) ? <p dir="auto" className="mt-3 whitespace-pre-wrap text-[15px] leading-5 text-ab-text">{p.bio}</p> : null}
         {limited ? null : <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] leading-5 text-ab-muted">
           {lvl ? <Link href="/karma" title="Karma level" className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ab-muted hover:text-ab-text">{lvl.level.dim} · {(karma ?? 0).toLocaleString("en-US")} karma</Link> : null}
           <SeekerBadge handle={p.handle} />

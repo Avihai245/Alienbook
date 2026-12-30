@@ -177,6 +177,14 @@ html[data-auth="1"] .guest-only { display: none; }
   .ab-logo-eye, .ab-rise, .ab-say, .ab-stand, .ab-you, .ab-peek { animation: none; } .ab-peek { opacity: 1; }
 }
 
+/* Guides: the portrait on a dispatch breathes slowly, the drawn art behind it turns. */
+@keyframes ab-guide-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.ab-guide-face { overflow: hidden; }
+@media (min-width: 640px) { .ab-guide-face { -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); } }
+.ab-guide-face > img, .ab-guide-face > span { transform-origin: 50% 30%; animation: ab-guide-breathe 16s ease-in-out infinite; }
+.ab-guide-turn { animation: ab-orbit 180s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ab-guide-face > img, .ab-guide-face > span, .ab-guide-turn { animation: none; } }
+
 /* Hands-free control (src/features/neuro). The strip on the right edge keeps its own room: the page and everything
    fixed to the right or full width ends where it begins. */
 :root { --neuro-rail: 92px; }

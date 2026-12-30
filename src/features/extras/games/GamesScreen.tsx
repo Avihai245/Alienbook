@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { errMessage, useAsync, useFeatureFlag } from "@/features/extras/shared/api";
 import { ScreenHeader, TabBar, chipCls } from "@/features/extras/shared/ui";
 import { MatchGame, SignalPulse, TriviaGame, BackBtn } from "./BuiltInGames";
+import { CipherCard } from "@/features/readings/ScriptsHome";
 import { Leaderboard } from "./Leaderboard";
 import { CATEGORIES, COVER_OF, GAMES, GAME_BY_KEY, mindGameOfDay, formatScore, type GameEntry } from "./catalog";
 import { GoalCards, GoalPanel } from "./Training";
@@ -112,7 +113,7 @@ function Menu({ goal, log, onGoal, onPlay }: { goal: Goal | null; log: TrainingL
   const shown = pool.filter((g) => (cat === "all" || g.cat === cat) && (!q || (g.name + " " + g.desc).toLowerCase().includes(q.toLowerCase())));
   return (
     <>
-      {goal ? <GoalPanel goal={goal} log={log} onPlay={onPlay} onBack={() => onGoal(null)} /> : <GoalCards log={log} onGoal={onGoal} />}
+      {goal ? <GoalPanel goal={goal} log={log} onPlay={onPlay} onBack={() => onGoal(null)} /> : <><GoalCards log={log} onGoal={onGoal} /><CipherCard className="mx-4 mt-6" /></>}
       <div className="px-4 pb-2 pt-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0"><h2 className="text-[21px] font-extrabold tracking-[-0.02em] text-ab-text">{goal ? "More games for this path" : `All ${GAMES.length} games`}</h2><p className="text-[14px] text-ab-muted">{played ? "Today's round counted. Play on as long as you like." : user ? "Your first round today earns +3 karma." : "Free to play. Sign in to keep your scores."}</p></div>
