@@ -12,12 +12,13 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { listConversations, search, startConversation, suggestBeings } from "@/lib/api";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
+import { useInviteUrl } from "./invite";
 import { postPicture, type PictureOf } from "./postPicture";
 
 type Person = Pick<Profile, "id" | "handle" | "display_name" | "species" | "avatar_url" | "aura_color" | "is_demo">;
 const enc = encodeURIComponent;
 
-export function ShareSheet({ url, title, text = "", picture, note, onClose }: {
+export function ShareSheet({ url: page, title, text = "", picture, note, onClose }: {
   url: string; title: string; text?: string;
   /** What the story picture shows. Left out when the thing is not public. */
   picture?: PictureOf | null;
@@ -25,6 +26,8 @@ export function ShareSheet({ url, title, text = "", picture, note, onClose }: {
   note?: string; onClose: () => void;
 }) {
   const { user } = useAuth();
+  const { url, prepare } = useInviteUrl(page);      // the link carries your invite code
+  useEffect(() => prepare(), [prepare]);
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null), closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -45,6 +48,7 @@ export function ShareSheet({ url, title, text = "", picture, note, onClose }: {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.stopPropagation(); closeRef.current(); }
       if (e.key !== "Tab") return;
+      e.stopPropagation();      // a full-screen game under the sheet keeps Tab to itself
       const f = [...(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled),a[href],input") ?? [])]; if (!f.length) return;
       const at = f.indexOf(document.activeElement as HTMLElement);
       if (e.shiftKey ? at <= 0 : at === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
