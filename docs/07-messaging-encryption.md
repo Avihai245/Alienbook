@@ -1,8 +1,26 @@
 # Messaging encryption: multi-device design (QA-06)
 
-Status: implemented on the local stack (migration `20261130000600_messaging_keys.sql`). Scope: direct messages.
+Status: implemented on the local stack (migration `20261130000600_messaging_keys.sql`). Scope: direct messages and groups (§0).
 Code: `src/features/messaging/{crypto,backup,keystore,archive,useDeviceKey,KeySetup,EncryptionPanel}.ts(x)`.
 Tests: `tests/unit/backup.test.ts`, `tests/unit/crypto.test.ts`, `supabase/tests/messaging_keys.test.sql`.
+
+## 0. What Chat covers today (`20261230200000_chat_plus.sql`)
+
+- **Direct messages and groups are end-to-end encrypted** with the same `ab1` envelope: every message has its own key,
+  wrapped once for each member who has published one. Members without a key are named in the chat and cannot read it.
+  A new group member only gets what is sent after they joined (RLS), a removed one is out of the next message.
+  Group names, membership and the lines about it are visible to the server.
+- **Channels are not encrypted.** They are public broadcasts, and the client says so. The official one
+  (`alienbook`, "Alienbook Chat") is followed by every new account and carries the welcome message.
+- **No gate.** Chat opens at once. Saving a recovery code is asked for in a banner after the first chat, not before it;
+  until then the history lives on that device only.
+- **Delete for everyone** wipes ciphertext, nonce and attachment reference and leaves a mark. **Disappearing messages**:
+  the database stamps `expires_at`, stops serving the row at that moment and deletes it within 15 minutes.
+- **Replies** carry the quoted excerpt inside the encrypted payload (`r`).
+- **Notifications** are empty web pushes: no name, no text, no ids. The browser maker learns that something arrived.
+- **Translate** uses the browser's own translator when there is one. Otherwise that single message is sent to the
+  `translate` function after the reader agrees; it is not stored. **Ask Ali** hands the text over inside the tab
+  (sessionStorage), never in a URL.
 
 ## 1. The problem
 
@@ -108,7 +126,7 @@ the key under the new version without the being re-entering anything (that migra
 ### 3.5 Flows
 | Flow | What happens | Identity key | Contacts see |
 |---|---|---|---|
-| First setup (first device) | Key is created and published; Chat shows **Save your recovery code**: copy / download, tick "I saved it", type the last 4 characters. The backup is uploaded only then. "Skip for now" is possible after an explicit warning (single-device mode, banner stays in the chat list) | new | nothing (first key) |
+| First setup (first device) | Key is created and published; the chat list later asks to **Save your recovery code**: copy / download, tick "I saved it", type the last 4 characters. The backup is uploaded only then. "Skip for now" is possible after an explicit warning (single-device mode, banner stays in the chat list) | new | nothing (first key) |
 | New device | **Restore your encrypted messages** → code (or passphrase) → the client derives `auth`, fetches the blob, decrypts, checks that the private key matches the *published* public key, stores it non-extractable + sealed | **unchanged** | **nothing** |
 | Wrong code | Malformed, mistyped, wrong, rotated-away code, wrong passphrase, tampered blob: one message, "That didn't work. Check your recovery code or passphrase and try again." | unchanged | nothing |
 | New recovery code (rotate) | On a device that has the key: new code shown and confirmed, slot replaced; the old code stops working | unchanged | nothing |

@@ -19,9 +19,8 @@ export type KeyState =
   | { status: "unsupported"; message: string }
   /**
    * canBackUp: this device holds the sealed exportable copy of the key (keys made before backups existed do not).
-   * needsBackupStep: no backup exists yet and the being has not chosen to go without one on this device.
    */
-  | { status: "ready"; identity: StoredIdentity; firstSetup: boolean; backup: BackupInfo; canBackUp: boolean; needsBackupStep: boolean }
+  | { status: "ready"; identity: StoredIdentity; firstSetup: boolean; backup: BackupInfo; canBackUp: boolean }
   /** The key is published and a backup of it exists: this device can restore it with the code or passphrase. */
   | { status: "needs-restore"; methods: BackupMethod[] }
   /** The key lives only on another device (no backup). It must be backed up there first, or reset here. */
@@ -52,8 +51,6 @@ type Ctx = {
   setPassphrase: (passphrase: string, context?: { handle?: string | null; email?: string | null }) => Promise<void>;
   /** Removes one backup, or every backup when no method is given. */
   removeBackup: (method?: BackupMethod) => Promise<void>;
-  /** Go on without a backup on this device. */
-  skipBackup: () => Promise<void>;
   /** Restores the published identity from its backup. Throws RestoreError. */
   restore: (method: BackupMethod, secret: string) => Promise<void>;
   /**
@@ -77,7 +74,7 @@ const backupInfo = (slots: BackupSlot[], fingerprint: string): BackupInfo => ({
 function ready(identity: StoredIdentity, slots: BackupSlot[], firstSetup = false): KeyState {
   const backup = backupInfo(slots, identity.fingerprint);
   const canBackUp = !!identity.seal;
-  return { status: "ready", identity, firstSetup, backup, canBackUp, needsBackupStep: canBackUp && !backup.code && !backup.passphrase && !identity.backupSkippedAt };
+  return { status: "ready", identity, firstSetup, backup, canBackUp };
 }
 
 /** Former keys this device keeps so messages from before a key change stay readable here (newest first). */
@@ -245,12 +242,6 @@ export function DeviceKeyProvider({ userId, children }: { userId: string; childr
     await refreshReady();
   }, [userId, refreshReady]);
 
-  const skipBackup = useCallback(async () => {
-    const local = await loadDeviceKey(userId);
-    if (local) await patchDeviceKey(userId, local.fingerprint, { backupSkippedAt: new Date().toISOString() });
-    await refreshReady();
-  }, [userId, refreshReady]);
-
   const restore = useCallback(async (method: BackupMethod, input: string) => {
     const wrong = () => new RestoreError("wrong", RESTORE_FAILED);
     await withLock(lockName(userId), async () => {
@@ -305,8 +296,8 @@ export function DeviceKeyProvider({ userId, children }: { userId: string; childr
   }, [userId, refreshReady]);
 
   const value = useMemo<Ctx>(() => ({
-    state, identity: state.status === "ready" ? state.identity : null, retry, beginRecoveryCode, setPassphrase, removeBackup, skipBackup, restore, replaceKey,
-  }), [state, retry, beginRecoveryCode, setPassphrase, removeBackup, skipBackup, restore, replaceKey]);
+    state, identity: state.status === "ready" ? state.identity : null, retry, beginRecoveryCode, setPassphrase, removeBackup, restore, replaceKey,
+  }), [state, retry, beginRecoveryCode, setPassphrase, removeBackup, restore, replaceKey]);
   return <KeyCtx.Provider value={value}>{children}</KeyCtx.Provider>;
 }
 

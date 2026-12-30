@@ -11,6 +11,11 @@ type Listener = (row: MessageRow) => void;
 const listeners = new Set<Listener>();
 export function onMessageInsert(l: Listener) { listeners.add(l); return () => { listeners.delete(l); }; }
 
+/** The connection came back or the tab is looked at again: the open thread fetches what it missed meanwhile. */
+const syncers = new Set<() => void>();
+export function onResync(l: () => void) { syncers.add(l); return () => { syncers.delete(l); }; }
+const resync = () => syncers.forEach((l) => l());
+
 export function useInbox(uid: string, openId: string | null) {
   const [convs, setConvs] = useState<InboxConversation[] | null>(null);
   const [extra, setExtra] = useState<Record<string, InboxConversation | null>>({});
@@ -56,20 +61,21 @@ export function useInbox(uid: string, openId: string | null) {
         const incoming = row.sender_id !== uid && row.conversation_id !== openRef.current;
         const next: InboxConversation = {
           ...c, last_message_at: row.created_at, unread: c.unread + (incoming ? 1 : 0),
-          last_message: { id: row.id, sender_id: row.sender_id, ciphertext: row.ciphertext, nonce: row.nonce, media_type: row.media_type, created_at: row.created_at },
+          last_message: { id: row.id, sender_id: row.sender_id, ciphertext: row.ciphertext, nonce: row.nonce, media_type: row.media_type, created_at: row.created_at, deleted_at: row.deleted_at },
         };
         return [next, ...prev.slice(0, i), ...prev.slice(i + 1)];
       });
     };
     const off = subscribeUserTopic(uid, {
-      onSubscribed: () => void load(),
+      onSubscribed: () => { void load(); resync(); },
+      onRefresh: scheduleReload,
       onMessage: (e) => {
         fetchMessage(e.message_id)
           .then((row) => { if (!alive) return; if (row) apply(row); else scheduleReload(); })
           .catch(() => { if (alive) scheduleReload(); });
       },
     });
-    const onFocus = () => void load();
+    const onFocus = () => { void load(); resync(); };
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     return () => {

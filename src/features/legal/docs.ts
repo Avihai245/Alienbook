@@ -30,7 +30,7 @@ const terms: LegalDoc = {
       { p: "You own what you post: transmissions, replies, media, profile details and other content (\"your content\"). You are responsible for it and must have the rights to share it." },
       { p: "To run Alienbook you give us a worldwide, non-exclusive, royalty-free licence to host, store, reproduce, adapt (for example resize or transcode media), display and distribute your content on and through Alienbook, in line with the audience you choose and your privacy settings. The licence ends when your content is deleted from our systems, except where (a) others have already re-shared or quoted it under these Terms, (b) we must keep it for legal reasons, or (c) it remains in backups for the limited period described in the Privacy Policy." },
       { p: "Audience controls (Everyone, Followers, community-only) limit who can see a transmission inside Alienbook. Photos and videos are served from public storage URLs: anyone who obtains the direct link to a media file can open it, even if the transmission was followers-only. Do not post media you need to keep strictly private." },
-      { p: "Direct messages are end-to-end encrypted. We cannot read their content and do not claim any licence to it beyond storing and delivering the encrypted data." },
+      { p: "Direct messages and group chats are end-to-end encrypted. We cannot read their content and do not claim any licence to it beyond storing and delivering the encrypted data." },
     ] },
     { id: "rules", h: "4. Rules of conduct", blocks: [
       { p: "You agree to follow the [Community Guidelines](/legal/community-guidelines). In particular you must not:" },
@@ -97,7 +97,9 @@ const privacy: LegalDoc = {
         ["Profile", "Handle, display name, species/lineage, aura colour, bio, mission, links, location you choose to add, avatar and banner images", "You"],
         ["Content", "Transmissions, replies, quotes, polls and votes, photos and videos, link previews of URLs you attach", "You"],
         ["Activity", "Reactions (resonate, activate, repost, bookmark, dissonance), follows and follow requests, community memberships, view counts on transmissions, days on which you were active", "Your use of the service"],
-        ["Direct messages", "End-to-end encrypted message content (we store ciphertext only), your public encryption keys, conversation membership, send times, read status, attachments", "You and the people you message"],
+        ["Direct messages and groups", "End-to-end encrypted message content (we store ciphertext only), your public encryption keys, conversation and group membership, group names, send times, read status, encrypted attachments", "You and the people you message"],
+        ["Chat channels", "Posts and pictures in public channels (not end-to-end encrypted), the channels you follow", "Channel owners and you"],
+        ["Chat notifications (only if you turn them on)", "An address given by your browser's push service, used to wake your device. The notification carries no name and no text", "Your browser"],
         ["Settings", "Privacy settings, notification preferences, blocks, mutes and muted words", "You"],
         ["Safety", "Reports you file and reports about you, moderation actions, appeals, and an append-only audit log of staff actions", "You, other users, our moderators"],
         ["Technical", "IP address and user agent in server and CDN logs; client error reports (error name, page path without query string, short technical detail — never message bodies or passwords)", "Your device"],
@@ -124,8 +126,9 @@ const privacy: LegalDoc = {
       ] },
     ] },
     { id: "e2ee", h: "4. End-to-end encrypted messages", blocks: [
-      { p: "Direct messages are encrypted on your device before they are sent. Our servers store and relay only encrypted data and the metadata needed to deliver it (who is in a conversation, when messages were sent, read status). We cannot read message content and cannot recover it if you lose access to the devices that hold your keys." },
-      { p: "If you report a message, our moderators see only what you choose to include in the report. Attachments are stored in access-controlled storage readable only by members of the conversation [confirm whether attachments are encrypted client-side before publication]." },
+      { p: "Direct messages and group chats are encrypted on your device before they are sent. Our servers store and relay only encrypted data and the metadata needed to deliver it (who is in a conversation, when messages were sent, read status). We cannot read message content and cannot recover it if you lose access to the devices that hold your keys." },
+      { p: "If you report a message, our moderators see only what you choose to include in the report. Photos, voice messages and files are encrypted on your device in the same way and stored in access-controlled storage." },
+      { p: "Channels are public and are not end-to-end encrypted. If you choose Translate on a chat message and your browser cannot translate by itself, that one message is sent to our translation provider (OpenAI) after you agree; we do not store it. If you choose Ask Ali, the text you send to Ali is handled like any question to Ali." },
     ] },
     { id: "processors", h: "5. Service providers (processors)", blocks: [
       { table: { head: ["Provider", "What they do for us", "Data involved"], rows: [

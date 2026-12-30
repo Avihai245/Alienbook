@@ -23,14 +23,14 @@ function AboutHero() {
   return (
     <header className="relative overflow-hidden border-b border-ab-line bg-[#010202] text-white">
       <Eclipse desktop={{ x: 0.76, y: 0.45, r: 0.25 }} mobile={{ x: 0.8, y: 0.2, r: 0.14 }} />
-      <h1 className="relative max-w-[430px] px-5 pb-10 pt-24 text-[42px] leading-[.98] sm:px-8 sm:py-16 sm:text-[50px]" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" }}>A social network for every species. <span className="block" style={{ color: "#d3f82b" }}>Humans too.</span></h1>
+      <h1 className="relative max-w-[480px] px-5 pb-10 pt-24 text-[42px] leading-[.98] sm:px-8 sm:py-16 sm:text-[50px]" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" }}>Share your life <span className="block" style={{ color: "#d3f82b" }}>with the universe.</span></h1>
     </header>
   );
 }
 
 export function AboutPage() {
   return (
-    <Page kicker="About" title="What Alienbook is" hero={<AboutHero />} lead="People come here to share their lives, talk about anything, build communities, play and meditate. It runs on karma: you rise by what you give. It is built on truth: our news and our Record show what they rest on.">
+    <Page kicker="About" title="What Alienbook is" hero={<AboutHero />} lead="Alienbook is the social network for everyone, from Earth to the farthest star. People come here to share their lives, meet others, talk about anything, build communities, play and meditate. It runs on karma: you rise by what you give. It is built on truth: our news and our Record show what they rest on.">
       <section>
         <h2>What you will find here</h2>
         <ul>

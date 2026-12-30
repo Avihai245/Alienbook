@@ -312,6 +312,8 @@ function sanitizePayload(p: Payload): Payload {
       size: Number(m.size) || 0, w: Number(m.w) || undefined, h: Number(m.h) || undefined, dur: Number(m.dur) || undefined,
     };
   }
+  const r = p.r;
+  if (r && typeof r === "object" && typeof r.id === "string" && typeof r.u === "string") out.r = { id: r.id.slice(0, 40), u: r.u.slice(0, 40), x: String(r.x ?? "").slice(0, 200) };
   return out;
 }
 

@@ -163,3 +163,16 @@ describe("safetyNumber()", () => {
     assert.notEqual(a, b);
   });
 });
+
+describe("groups and replies", () => {
+  it("every member opens a group message, someone outside does not, and the quoted reply stays inside the ciphertext", async () => {
+    const ct = await encryptMessage({
+      conversationId: CONV, messageId: MSG, sender: alice, media: null,
+      recipients: [{ userId: "bob", publicKey: bob.publicText }, { userId: "carol", publicKey: carol.publicText }],
+      payload: { t: "Friday?", r: { id: MSG, u: "bob", x: "same place" } },
+    });
+    for (const me of [alice, bob, carol]) assert.deepEqual((await open(ct, me)).payload.r, { id: MSG, u: "bob", x: "same place" });
+    await assert.rejects(open(ct, bobOtherDevice), reason("not-for-device"));
+    assert.ok(!ct.ciphertext.includes("same place"));
+  });
+});
