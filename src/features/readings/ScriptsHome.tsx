@@ -34,7 +34,7 @@ export function ScriptsHome() {
       <BackHeader title="Learn to read the past" />
       <header className="px-5 pb-6 pt-4 md:px-8">
         <h2 className="max-w-[520px] font-display text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] text-ab-text md:text-[38px]">Five minutes from now you can read clay.</h2>
-        <p className="mt-3 max-w-[540px] text-[17px] leading-[25px] text-ab-text2">Each lesson teaches one real way of writing. It ends on the real object, and you read it yourself.</p>
+        <p className="mt-3 max-w-[540px] text-[17px] leading-[25px] text-ab-text2">Each lesson teaches one real way of writing. It ends on something they really wrote, and you read it yourself.</p>
       </header>
       <ul className="grid gap-x-4 gap-y-7 px-5 pb-8 sm:grid-cols-2 md:px-8">
         {LESSONS.map((l) => (
