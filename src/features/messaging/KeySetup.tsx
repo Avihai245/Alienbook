@@ -2,7 +2,7 @@
 // Screens that stand between a being and Chat until this device has its encryption key:
 // saving the recovery code (first setup), restoring on a new device, and resetting a lost key.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Copy, Download, KeyRound, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, KeyRound, ShieldAlert } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -113,37 +113,6 @@ export function RecoveryCodeStep({ confirmLabel = "Finish setup", onDone, onCanc
   );
 }
 
-/** First setup on a being's first device: Chat opens after the recovery code is saved (or explicitly skipped). */
-export function BackupGate({ onBack }: { onBack: () => void }) {
-  const { skipBackup } = useDeviceKey();
-  const [confirmSkip, setConfirmSkip] = useState(false);
-  const [busy, setBusy] = useState(false);
-  if (confirmSkip) {
-    return (
-      <Shell onBack={onBack} icon={<ShieldAlert className="h-12 w-12 text-ab-ink" strokeWidth={1.25} />} title="Continue without a backup?">
-        <ul className="mt-3 space-y-2 text-[14px] leading-5 text-ab-text2">
-          <li>• Your messages will be readable <b>only in this browser on this device</b>.</li>
-          <li>• On another phone or computer you would have to reset your key, and your earlier messages could not be read there.</li>
-          <li>• If this browser&apos;s data is cleared, your message history is lost for good.</li>
-        </ul>
-        <p className="mt-3 text-[14px] text-ab-muted">You can create a recovery code later from Chat → Encryption and devices.</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button type="button" onClick={() => setConfirmSkip(false)} className={PRIMARY}>Back to my recovery code</button>
-          <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await skipBackup(); } finally { setBusy(false); } }} className={SECONDARY}>Continue without a backup</button>
-        </div>
-      </Shell>
-    );
-  }
-  return (
-    <Shell onBack={onBack} icon={<ShieldCheck className="h-12 w-12 text-ab-ink" strokeWidth={1.25} />} title="Save your recovery code">
-      <p className="mt-2 text-[15px] leading-5 text-ab-muted">
-        Your messages are end-to-end encrypted with a key that only your devices hold. This code is how you unlock them on another phone or computer, or after this browser&apos;s data is cleared.
-      </p>
-      <RecoveryCodeStep onDone={() => toast("Recovery code saved", "Use it to restore your messages on any new device.")} onCancel={() => setConfirmSkip(true)} cancelLabel="Skip for now" />
-    </Shell>
-  );
-}
-
 function ResetStep({ onCancel, onBack }: { onCancel: () => void; onBack: () => void }) {
   const { replaceKey } = useDeviceKey();
   const [understood, setUnderstood] = useState(false);
@@ -152,7 +121,7 @@ function ResetStep({ onCancel, onBack }: { onCancel: () => void; onBack: () => v
   const id = useId();
   const reset = async () => {
     setBusy(true); setError(null);
-    try { await replaceKey(); toast("Encryption key reset", "Save the new recovery code to finish."); }
+    try { await replaceKey(); toast("Encryption key reset", "Chat works again. Save a new recovery code from the chat list."); }
     catch (e) { setError((e as Error)?.message || "Couldn't reset your key. Please try again."); setBusy(false); }
   };
   return (

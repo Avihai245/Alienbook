@@ -30,7 +30,7 @@ const terms: LegalDoc = {
       { p: "You own what you post: transmissions, replies, media, profile details and other content (\"your content\"). You are responsible for it and must have the rights to share it." },
       { p: "To run Alienbook you give us a worldwide, non-exclusive, royalty-free licence to host, store, reproduce, adapt (for example resize or transcode media), display and distribute your content on and through Alienbook, in line with the audience you choose and your privacy settings. The licence ends when your content is deleted from our systems, except where (a) others have already re-shared or quoted it under these Terms, (b) we must keep it for legal reasons, or (c) it remains in backups for the limited period described in the Privacy Policy." },
       { p: "Audience controls (Everyone, Followers, community-only) limit who can see a transmission inside Alienbook. Photos and videos are served from public storage URLs: anyone who obtains the direct link to a media file can open it, even if the transmission was followers-only. Do not post media you need to keep strictly private." },
-      { p: "Direct messages are end-to-end encrypted. We cannot read their content and do not claim any licence to it beyond storing and delivering the encrypted data." },
+      { p: "Direct messages and group chats are end-to-end encrypted. We cannot read their content and do not claim any licence to it beyond storing and delivering the encrypted data." },
     ] },
     { id: "rules", h: "4. Rules of conduct", blocks: [
       { p: "You agree to follow the [Community Guidelines](/legal/community-guidelines). In particular you must not:" },
@@ -48,7 +48,18 @@ const terms: LegalDoc = {
     ] },
     { id: "karma", h: "6. Karma, levels and virtual items", blocks: [
       { p: "Karma, frequency levels (3D to 12D) and similar indicators are calculated from your real activity as described on the [Frequency](/karma) page. They are not money, have no cash value, cannot be sold or transferred, and may be recalculated if we detect manipulation or fix a counting error." },
-      { p: "Alienbook does not currently sell paid features or process payments. If paid features are introduced, they will be offered under separate terms that you must accept before purchasing." },
+    ] },
+    { id: "membership", h: "6a. Paid memberships", blocks: [
+      { p: "Alienbook is free to use. A paid [membership](/membership) adds a verified check and higher limits; the plan page lists the current price and what each plan gives. Until plans are on sale, the page only offers a waitlist and nothing is charged." },
+      { ul: [
+        "Payments are handled by Stripe. We never see or store your full card number.",
+        "A membership renews automatically every month or every year, at the price shown when you joined, until you cancel. If the price changes we will tell you at least 30 days before it applies to you.",
+        "You can cancel at any time from the membership page. You keep the plan until the end of the period you paid for. Payments already made are not refunded, except where the law gives you that right, for example a statutory withdrawal period.",
+        "Moving to a higher plan takes effect at once, and you pay the difference for the time left. If a renewal fails, Stripe tries the card again for a while; after that the plan ends.",
+        "The check shows that an account has a membership. It is not proof of identity, and it may not be used to impersonate anyone.",
+        "Members' posts get additional weight in the For You ranking, as stated on the plan page. The Community Guidelines, reports and enforcement apply to members in the same way as to everyone. If we close your account for breaking these Terms, the membership ends.",
+        "Deleting your account ends the membership at once.",
+      ] },
     ] },
     { id: "moderation", h: "7. Moderation, enforcement and appeals", blocks: [
       { p: "We may remove or limit content, restrict features, or suspend or terminate accounts that break these Terms or the Community Guidelines, or where required by law. Where we act on your content or account we will tell you what we did and why (a \"statement of reasons\"), unless the law prevents it or it would compromise safety or an investigation." },
@@ -86,7 +97,9 @@ const privacy: LegalDoc = {
         ["Profile", "Handle, display name, species/lineage, aura colour, bio, mission, links, location you choose to add, avatar and banner images", "You"],
         ["Content", "Transmissions, replies, quotes, polls and votes, photos and videos, link previews of URLs you attach", "You"],
         ["Activity", "Reactions (resonate, activate, repost, bookmark, dissonance), follows and follow requests, community memberships, view counts on transmissions, days on which you were active", "Your use of the service"],
-        ["Direct messages", "End-to-end encrypted message content (we store ciphertext only), your public encryption keys, conversation membership, send times, read status, attachments", "You and the people you message"],
+        ["Direct messages and groups", "End-to-end encrypted message content (we store ciphertext only), your public encryption keys, conversation and group membership, group names, send times, read status, encrypted attachments", "You and the people you message"],
+        ["Chat channels", "Posts and pictures in public channels (not end-to-end encrypted), the channels you follow", "Channel owners and you"],
+        ["Chat notifications (only if you turn them on)", "An address given by your browser's push service, used to wake your device. The notification carries no name and no text", "Your browser"],
         ["Settings", "Privacy settings, notification preferences, blocks, mutes and muted words", "You"],
         ["Safety", "Reports you file and reports about you, moderation actions, appeals, and an append-only audit log of staff actions", "You, other users, our moderators"],
         ["Technical", "IP address and user agent in server and CDN logs; client error reports (error name, page path without query string, short technical detail — never message bodies or passwords)", "Your device"],
@@ -97,7 +110,7 @@ const privacy: LegalDoc = {
       { ul: [
         "To provide Alienbook — your account, profile, feeds, search, notifications, communities and messaging (performance of our contract with you).",
         "To keep the network safe — enforcing our rules, rate-limiting spam, investigating reports, preventing fraud and securing accounts (legitimate interests; legal obligations where they apply).",
-        "To rank feeds and suggestions — ranking uses engagement on transmissions and whom you follow; we do not build advertising profiles (legitimate interests). Your privacy settings control whether you appear in search and suggestions.",
+        "To rank feeds and suggestions — ranking uses engagement on transmissions, whom you follow and whether the author has a paid membership; we do not build advertising profiles (legitimate interests). Your privacy settings control whether you appear in search and suggestions.",
         "To communicate with you — security alerts, confirmations and, where you allow it, notifications (contract; consent where required).",
         "To comply with law — responding to valid legal requests and keeping records we are required to keep (legal obligation).",
       ] },
@@ -113,13 +126,17 @@ const privacy: LegalDoc = {
       ] },
     ] },
     { id: "e2ee", h: "4. End-to-end encrypted messages", blocks: [
-      { p: "Direct messages are encrypted on your device before they are sent. Our servers store and relay only encrypted data and the metadata needed to deliver it (who is in a conversation, when messages were sent, read status). We cannot read message content and cannot recover it if you lose access to the devices that hold your keys." },
-      { p: "If you report a message, our moderators see only what you choose to include in the report. Attachments are stored in access-controlled storage readable only by members of the conversation [confirm whether attachments are encrypted client-side before publication]." },
+      { p: "Direct messages and group chats are encrypted on your device before they are sent. Our servers store and relay only encrypted data and the metadata needed to deliver it (who is in a conversation, when messages were sent, read status). We cannot read message content and cannot recover it if you lose access to the devices that hold your keys." },
+      { p: "If you report a message, our moderators see only what you choose to include in the report. Photos, voice messages and files are encrypted on your device in the same way and stored in access-controlled storage." },
+      { p: "Channels are public and are not end-to-end encrypted. If you choose Translate on a chat message and your browser cannot translate by itself, that one message is sent to our translation provider (OpenAI) after you agree; we do not store it. If you choose Ask Ali, the text you send to Ali is handled like any question to Ali." },
     ] },
     { id: "processors", h: "5. Service providers (processors)", blocks: [
       { table: { head: ["Provider", "What they do for us", "Data involved"], rows: [
         ["Supabase, Inc.", "Database, authentication, file storage, realtime delivery and server functions (including fetching link previews)", "All categories above; hosted in [AWS region] on Amazon Web Services infrastructure"],
+        ["Stripe, Inc. and its affiliates", "Taking payment for memberships, invoices, preventing payment fraud (only if you buy a membership)", "Email address, handle, account id, payment details you give to Stripe, billing history"],
         ["Amazon Web Services (AWS Amplify Hosting, Amazon CloudFront)", "Hosting and delivering the Alienbook web app, TLS termination, content delivery", "IP address, user agent, requested URLs in access logs"],
+        ["OpenAI", "Ali, the AI agent: answers, web search, pictures and turning your voice into text", "What you write to Ali, photos and voice recordings you send it, posts you ask about, and your display name, handle and lineage"],
+        ["ElevenLabs", "Reading Ali's answers aloud when you ask for it", "The text of the answer"],
         ["[Email delivery provider]", "Sending sign-up confirmations, password resets and security emails", "Email address, email content"],
         ["[Google / X — only if you choose to sign in with them]", "Single sign-on", "Identifiers they return to us, such as your email address"],
       ] } },

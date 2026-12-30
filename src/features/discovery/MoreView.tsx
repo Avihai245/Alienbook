@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  UserPlus, ShieldCheck, KeyRound, Languages, LifeBuoy, Landmark, Telescope, BookOpen, Bookmark, CalendarClock, Hash, Send, Search,
+  BadgeCheck, UserPlus, ShieldCheck, KeyRound, Languages, LifeBuoy, Landmark, Telescope, BookOpen, Bookmark, CalendarClock, Hash, Send, Search,
   History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon, List, ScrollText } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -36,6 +36,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     { label: "2027 Watch", href: "/atlas/2027", icon: Telescope, say: "Claims about 2027, checked" },
   ] },
   { title: "You and friends", rows: [
+    { label: "Membership", href: "/membership", icon: BadgeCheck, say: "The verified check and more room" },
     { label: "Your arrival file", href: "/arrival", icon: Telescope, say: "The sky on the day you were born" }, { label: "Who to follow", href: "/follow", icon: UserPlus, say: "People you may like" },
     { label: "Reading history", href: "/history", icon: History, say: "What you opened" }, { label: "Saved", href: "/bookmarks", icon: Bookmark, member: true, say: "Posts you kept" },
     { label: "Lists", href: "/lists", icon: List, member: true, say: "Your own small feeds" }, { label: "Insights", href: "/insights", icon: BarChart3, member: true, say: "How your posts do" },

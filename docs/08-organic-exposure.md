@@ -25,6 +25,8 @@ candidate sources ─► scoring ─► heuristics ─► page
 - **Time**: `decay = 0.5^(age / half-life)`, half-life 24 h. `fresh_base` gives a brand-new post a non-zero score.
 - **Author** `= (0.6 + 0.4 × reputation) × reach`. Reputation ∈ [0,1] from account age, follow-ratio dampening
   (mass-following accounts), confirmed email, platform strikes in 90 days, and how many beings blocked/muted the author.
+- **Paid reach**: a member's `reach` is multiplied by their plan (Plus ×1.10, Premium ×1.25, Authority ×1.40; `private.member_reach`).
+  It is stated on `/membership` and in the terms. It scales quality, it never replaces it.
 - **Relationship**: following ×1.5 · affinity `1 + 0.35·ln(1 + your reactions/replies to this author in 30 days)` ·
   social proof `1 + 0.25·ln(1 + followed beings who engaged)` · same lineage ×1.1 (out-of-network only).
 - **Viewer feedback**: already seen in 3 days ×0.4 · "Not interested" hides the post and lowers the same author ×0.5

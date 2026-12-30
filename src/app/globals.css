@@ -165,6 +165,14 @@ html[data-auth="1"] .guest-only { display: none; }
 }
 @keyframes ab-rise { from { opacity: 0; transform: translateY(56px); } to { opacity: 1; transform: none; } }
 .ab-say { animation: ab-say .45s ease-out; }
+/* The example feed: a post drops in from above, karma floats up; the row of species drifts by one full set */
+.ab-drop { animation: ab-drop .6s cubic-bezier(.2,.8,.2,1); }
+.ab-gain { animation: ab-gain 1.6s ease-out both; }
+.ab-faces { animation: ab-faces 48s linear infinite; }
+.ab-faces:hover { animation-play-state: paused; }
+@keyframes ab-drop { from { opacity: 0; transform: translateY(-22px); } }
+@keyframes ab-gain { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 20%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+@keyframes ab-faces { to { transform: translateX(-25%); } }
 @keyframes ab-say { from { opacity: 0; transform: translateY(8px); } }
 
 /* The gathering: people shift their weight; the visitor's place glows; one of them turns round now and then */
@@ -174,7 +182,7 @@ html[data-auth="1"] .guest-only { display: none; }
 @keyframes ab-stand { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
 @keyframes ab-peek { 0%, 30% { opacity: 0; } 36%, 58% { opacity: 1; } 60% { opacity: .1; } 62%, 80% { opacity: 1; } 86%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .ab-logo-eye, .ab-rise, .ab-say, .ab-stand, .ab-you, .ab-peek { animation: none; } .ab-peek { opacity: 1; }
+  .ab-logo-eye, .ab-rise, .ab-say, .ab-stand, .ab-you, .ab-peek, .ab-drop, .ab-gain, .ab-faces { animation: none; } .ab-peek { opacity: 1; }
 }
 
 /* Guides: the portrait on a dispatch breathes slowly, the drawn art behind it turns. */
@@ -259,3 +267,24 @@ html[data-neuro-typing] body { padding-bottom: 380px; }
 @media (min-width: 640px) { .ab-hero-pic { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); } }
 .ab-tile-pic { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
 @media (min-width: 640px) { li:not(.col-span-2) .ab-tile-pic { right: 50%; top: -4px; height: 110px; translate: 50% 0; -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); } }
+/* The social pages: everything is a card on a quiet page, so where one thing ends and the next begins is always clear. */
+html[data-theme="dark"] { --ab-card: #141417; --ab-page: #08080a; } html[data-theme="light"] { --ab-card: #ffffff; --ab-page: #f0ece1; }
+.ab-page { background: var(--ab-page); }
+.ab-post, .ab-card { background: var(--ab-card); border-block: 1px solid var(--ab-line); margin-block: 8px; padding: 14px 16px 0; }
+.ab-card { padding: 16px; } .ab-post:has(> div:last-child [role="menu"]), .ab-post:has([role="menu"]) { z-index: 5; }
+.ab-bleed { margin-inline: -16px; }
+@media (min-width: 768px) {
+  .ab-post, .ab-card { border: 1px solid var(--ab-line); border-radius: 18px; margin: 12px; }
+  html[data-theme="light"] :is(.ab-post, .ab-card) { box-shadow: 0 1px 3px rgba(60, 50, 20, .07); }
+}
+.ab-post:first-child, .ab-card:first-child { margin-top: 0; } @media (min-width: 768px) { .ab-post:first-child, .ab-card:first-child { margin-top: 12px; } }
+.ab-pop { animation: ab-pop .42s cubic-bezier(.2, 1.6, .4, 1); }
+.ab-pop::after { content: ""; position: absolute; inset: -5px; border-radius: 99px; border: 2px solid currentColor; opacity: 0; animation: ab-ring .5s ease-out; }
+@keyframes ab-pop { 0% { transform: scale(.4); } 55% { transform: scale(1.28); } } @keyframes ab-ring { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+.ab-menu-r { transform-origin: top right; animation: ab-menu .18s cubic-bezier(.2,.9,.25,1) backwards; }
+.ab-zoom { animation: ab-dialog .25s cubic-bezier(.2,.9,.25,1) backwards; }
+@media (prefers-reduced-motion: reduce) { .ab-pop, .ab-pop::after, .ab-menu-r, .ab-zoom { animation: none; } }
+.ab-room-pic { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); transition: scale .5s cubic-bezier(.2,.9,.25,1); }
+.group:hover .ab-room-pic { scale: 1.06; }
+.ab-grow { transform-origin: left; animation: ab-grow .9s cubic-bezier(.2,.8,.2,1) backwards; } @keyframes ab-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ab-grow { animation: none; } .group:hover .ab-room-pic { scale: 1; } }

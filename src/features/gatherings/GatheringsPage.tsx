@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarPlus } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { BackHeader } from "@/features/thread/PostDetail";
+import { PageHero, heroButton } from "@/components/ui/PageHero";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkyNow } from "@/features/sky/SkyNow";
 import { getGatherings, type Gathering } from "./api";
@@ -19,14 +20,9 @@ export function GatheringsPage() {
   useEffect(() => { setList(null); setErr(null); getGatherings(tab, 60).then(setList).catch((e) => setErr(e.message)); }, [tab, user?.id]);
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <BackHeader title="Gatherings" sub="Circles, calls and meetups of every lineage" />
-      <div className="space-y-5 px-4 pb-10 pt-2">
-        <div className="relative overflow-hidden rounded-3xl border border-ab-line p-6" style={{ background: "radial-gradient(ellipse at 90% 10%, rgba(211,248,43,0.18), transparent 50%), radial-gradient(ellipse at 0% 100%, rgba(122,92,255,0.25), transparent 55%), #05060b" }}>
-          <p className="text-[12px] font-bold uppercase tracking-[0.22em] text-ab-accent">Gather</p>
-          <h1 className="mt-1 text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-white">Meet your tribe in real time</h1>
-          <p className="mt-1.5 max-w-[460px] text-[15px] leading-6 text-white/70">Host a meditation circle, a full-moon call or a meetup in your city. The join link is shared only with people who are going.</p>
-          <Link href={user ? "/gatherings/new" : "/auth?next=/gatherings/new"} className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><CalendarPlus className="h-5 w-5" />Host a gathering</Link>
-        </div>
+      <BackHeader title="Gatherings" sub="Calls and meetups, for everyone" />
+      <PageHero as="h2" art="gatherings" tone="#19C37D" title="Meet your people, live." action={<Link href={user ? "/gatherings/new" : "/auth?next=/gatherings/new"} className={heroButton}><CalendarPlus className="h-5 w-5" />Host a gathering</Link>}>A dinner, a meditation circle, a full-moon call. Only people who are going see the join link.</PageHero>
+      <div className="space-y-5 px-4 pb-10 pt-1">
         <SkyNow compact />
         <div role="tablist" className="flex gap-1 rounded-full border border-ab-line bg-ab-surf p-1">
           {TABS.map(([k, l]) => (

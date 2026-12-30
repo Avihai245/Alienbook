@@ -75,7 +75,7 @@ async function image(prompt: string, size: string): Promise<Uint8Array | null> {
 
 async function demoBeing(id?: string) {
   const q = id ? `id=eq.${id}&` : "";
-  const rows = await sb(`/rest/v1/profiles?${q}is_demo=eq.true&account_status=eq.active&select=id,handle,display_name,species,bio,aura_color&limit=200`).then((r) => r.json()).catch(() => []);
+  const rows = await sb(`/rest/v1/profiles?${q}is_demo=eq.true&handle=neq.ali&account_status=eq.active&select=id,handle,display_name,species,bio,aura_color&limit=200`).then((r) => r.json()).catch(() => []);
   return Array.isArray(rows) && rows.length ? pick(rows) as { id: string; handle: string; display_name: string; species: string | null; bio: string | null; aura_color: string | null } : null;
 }
 

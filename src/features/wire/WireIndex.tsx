@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { anonServerClient } from "@/lib/supabase/server";
 import { topicsFor } from "@/features/topics/topics";
+import { PageHero, heroButton } from "@/components/ui/PageHero";
 import { SECTION } from "./sections";
 import { isSoft } from "./soft";
 
@@ -35,12 +36,9 @@ export async function WireIndex({ section }: { section?: SectionSlug }) {
   );
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <header className="border-b border-ab-line px-5 pb-5 pt-7">
-        <p className={`${mono} text-ab-accent`}>The Wire</p>
-        <h1 className="mt-1 text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-ab-text" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>{section ? SECTION[section] : "Read worldwide, every 30 minutes"}</h1>
-        <p className="mt-2 max-w-[600px] text-[15px] leading-[22px] text-ab-muted">News on UAP, the sky and the ancient record from sources in eight languages, written up by our newsroom with what is documented kept apart from what is claimed. <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link></p>
-        <Link href="/wire/today" className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Read today&apos;s edition</Link>
-        <nav aria-label="Sections" className="ab-noscroll mt-5 flex gap-2 overflow-x-auto">
+      <header className="border-b border-ab-line pb-5">
+        <PageHero art="wire" tone="#27BDF5" title={section ? SECTION[section] : "The world, in plain words."} action={<Link href="/wire/today" className={heroButton}>Read today&apos;s edition</Link>}>News read in eight languages, written up by our newsroom with AI. Every story lists its sources. <Link href="/about/editorial" className="font-bold underline underline-offset-2">How we write</Link></PageHero>
+        <nav aria-label="Sections" className="ab-noscroll flex px-4 gap-2 overflow-x-auto">
           {tab("/wire", "All", !section)}
           {SECTION_SLUGS.map((s) => tab(`/wire/s/${s}`, SECTION[s], section === s))}
         </nav>

@@ -163,7 +163,7 @@ export function AuthScreen() {
         <div className="flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-[400px]">
           <Link href="/feed" className="flex justify-center lg:hidden" aria-label="Alienbook home"><AlienbookWordmark size={52} /></Link>
-          <p className="mt-5 text-center text-[15px] font-semibold leading-6 text-ab-text lg:hidden">The social network for every species. <span className="whitespace-nowrap text-ab-ink">Humans too.</span></p>
+          <p className="mt-5 text-center text-[15px] font-semibold leading-6 text-ab-text lg:hidden">Share your life <span className="whitespace-nowrap text-ab-ink">with the universe.</span></p>
           {mode === "signup" ? null : <div className="mt-4 lg:hidden"><Telemetry compact /></div>}
           <h1 className="mt-8 text-center text-[40px] font-extrabold leading-[48px] tracking-[-0.03em] text-ab-text lg:text-left">{sent ? "Check your email" : heading}</h1>
           <p className="mt-2 text-center text-[15px] leading-6 text-ab-muted lg:text-left">{sent ? `We sent a link to ${sent}. Open it to continue.` : sub}</p>

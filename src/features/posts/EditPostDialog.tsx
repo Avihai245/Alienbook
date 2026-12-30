@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { editTransmission } from "@/lib/api";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { span } from "@/features/membership/plans";
 import { emitPostPatched } from "./events";
 import { toast } from "@/components/ui/toast";
 import type { AppError } from "@/lib/errors";
@@ -10,7 +12,9 @@ import type { Post } from "@/lib/types";
 export function EditPostDialog({ post, onClose, onSaved }: { post: Post; onClose: () => void; onSaved: (content: string) => void }) {
   const [text, setText] = useState(post.content);
   const [busy, setBusy] = useState(false);
-  const remaining = 2200 - text.length;
+  const { profile } = useAuth();
+  const m = profile?.membership;
+  const remaining = (m?.post_chars ?? 2200) - text.length;
   const save = async () => {
     setBusy(true);
     try {
@@ -30,7 +34,7 @@ export function EditPostDialog({ post, onClose, onSaved }: { post: Post; onClose
       <div className="px-4 pb-4">
         <textarea dir="auto" autoFocus aria-label="Post text" value={text} onChange={(e) => setText(e.target.value)} rows={6}
           className="w-full resize-none bg-transparent py-2 text-[20px] leading-7 text-ab-text focus:outline-none" />
-        <p className="text-[13px] text-ab-muted">Your post will be marked “Edited”, and anyone who can see it can read the earlier versions. You can edit within 24 hours of posting.</p>
+        <p className="text-[13px] text-ab-muted">Your post will be marked “Edited”, and anyone who can see it can read the earlier versions. You can edit for {span(m?.edit_hours ?? 24)} after posting.</p>
       </div>
     </Modal>
   );

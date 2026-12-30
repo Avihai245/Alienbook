@@ -7,6 +7,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { onPostCreated, onPostRemoved } from "@/features/posts/events";
 import { getBursts, onStorySeen } from "@/features/stories/api";
 import { StoryViewer, type StoryGroup } from "@/features/stories/StoryViewer";
+import { isVideoUrl } from "@/lib/api";
 import type { Post } from "@/lib/types";
 
 type Group = StoryGroup & { seen: boolean };
@@ -51,34 +52,41 @@ export function BurstRail() {
   // A lone "Your burst" tile reads as an empty room: show the rail only when someone else has a live burst.
   if (!groups.some((g) => g.author.id !== me)) return null;
   const own = groups.find((g) => g.author.id === me);
-  const tile = "flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ab-accent";
+  const tile = "group relative block h-[196px] w-[116px] overflow-hidden rounded-2xl bg-ab-surf2 text-left text-white transition-transform active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ab-accent";
+  const shade = <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/35" />;
   return (
     <>
-      <div className="ab-noscroll ab-fade-x flex gap-4 overflow-x-auto scroll-smooth border-b border-ab-line px-4 py-3.5" role="region" aria-label="Bursts">
+      <div className="ab-noscroll flex gap-2 overflow-x-auto scroll-smooth px-3 pt-3" role="region" aria-label="Bursts">
         {user ? (
-          <div className="relative w-[68px] shrink-0">
+          <div className="relative shrink-0">
             <button onClick={() => (own ? setOpen(groups.indexOf(own)) : compose.open({ burst: true, pickMedia: true }))} className={tile}
               aria-label={own ? `Your bursts, ${own.posts.length} live` : "Share a burst"}>
-              <span className={own ? "ab-story-seen" : "relative flex h-16 w-16 items-center justify-center ab-story-none"}>
-                {own ? <span><span className="block h-[54px] w-[54px] overflow-hidden rounded-full"><BeingAvatar being={profile} /></span></span>
-                  : <span className="block h-[54px] w-[54px] overflow-hidden rounded-full"><BeingAvatar being={profile} /></span>}
-              </span>
-              <span className="w-full truncate text-center text-[12px] text-ab-text">Your burst</span>
+              {own ? <><Picture g={own} />{shade}</> : <><span className="absolute inset-x-0 top-0 block h-[134px] overflow-hidden [&_*]:!rounded-none"><BeingAvatar being={profile} /></span><span className="absolute inset-x-0 bottom-0 h-[62px] " style={{ background: "var(--ab-card)" }} /></>}
+              <span className={`absolute inset-x-2 bottom-2.5 text-center text-[13px] font-bold leading-4 ${own ? "" : "text-ab-text"}`}>{own ? "Your burst" : "Add a burst"}</span>
             </button>
             <button onClick={() => compose.open({ burst: true, pickMedia: true })} aria-label="Add a burst" title="Add a burst"
-              className="absolute right-0 top-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-ab-bg bg-ab-accent text-ab-onaccent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ab-accent">
-              <Plus className="h-3.5 w-3.5" strokeWidth={3} />
+              className={`absolute flex h-10 w-10 items-center justify-center rounded-full border-4 bg-ab-accent text-ab-onaccent transition-transform hover:scale-110 ${own ? "right-2 top-2 border-transparent" : "left-1/2 top-[114px] -translate-x-1/2"}`} style={own ? undefined : { borderColor: "var(--ab-card)" }}>
+              <Plus className="h-5 w-5" strokeWidth={3} />
             </button>
           </div>
         ) : null}
         {groups.map((g, gi) => g.author.id === me ? null : (
-          <button key={g.author.id} onClick={() => setOpen(gi)} className={tile} aria-label={`Bursts by @${g.author.handle}${g.seen ? ", seen" : ", new"}`}>
-            <span className={g.seen ? "ab-story-seen" : "ab-story"}><span><span className="block h-[54px] w-[54px] overflow-hidden rounded-full"><BeingAvatar being={g.author} /></span></span></span>
-            <span className="w-full truncate text-center text-[12px] text-ab-text">{g.author.handle}</span>
+          <button key={g.author.id} onClick={() => setOpen(gi)} className={`${tile} shrink-0`} aria-label={`Bursts by @${g.author.handle}${g.seen ? ", seen" : ", new"}`}>
+            <Picture g={g} />{shade}
+            <span className={`absolute left-2 top-2 block h-10 w-10 overflow-hidden rounded-full ring-[3px] ${g.seen ? "ring-white/40" : "ring-[#d3f82b]"}`}><BeingAvatar being={g.author} /></span>
+            <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-2 text-[13px] font-bold leading-4">{g.author.display_name}</span>
           </button>
         ))}
       </div>
       {open !== null && groups[open] ? <StoryViewer groups={groups} startGroup={open} onClose={() => { setOpen(null); void load(); }} /> : null}
     </>
   );
+}
+
+/** What a burst tile shows: its newest photo or video frame, or its words on the author's own colour. */
+function Picture({ g }: { g: Group }) {
+  const p = g.posts[g.posts.length - 1], src = p?.media_urls?.[0];
+  if (src && isVideoUrl(src)) return <video src={`${src}#t=0.1`} muted playsInline preload="metadata" aria-hidden className="absolute inset-0 h-full w-full object-cover" />;
+  if (src) return <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />;
+  return <span className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#5A2BD8] to-[#FF4A97] px-3 text-center text-[13px] font-bold leading-[17px]"><span className="line-clamp-5" dir="auto">{p?.content}</span></span>;
 }

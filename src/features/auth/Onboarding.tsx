@@ -27,7 +27,7 @@ import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
 import { Spinner } from "@/components/ui/Spinner";
-import { GuideBadge } from "@/components/ui/GuideBadge";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 
 const PARADE: SpeciesKey[] = ["human", "reptilian", "lyran", "pleiadian", "grey", "anunnaki", "mantis"];
 const GUIDE: { line: string; help: Help[] }[] = [
@@ -178,7 +178,7 @@ export function Onboarding() {
   const problem = own && handle ? usernameProblem(handle) : null;
   const card = (
     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-5 pt-24">
-      {step === 0 ? <><p className="text-[30px] font-black leading-8 tracking-[-0.02em] text-white sm:text-[38px] sm:leading-10">The social network for every species. <span className="whitespace-nowrap">Humans too.</span></p><p className="mt-1.5 text-[14px] leading-5 text-white/80">Who will you be here?</p></>
+      {step === 0 ? <><p className="text-[30px] font-black leading-8 tracking-[-0.02em] text-white sm:text-[38px] sm:leading-10">Share your life with the universe.</p><p className="mt-1.5 text-[14px] leading-5 text-white/80">Who will you be here?</p></>
         : <><p className="text-[13px] font-semibold text-white/75">This is how people will see you</p><p className="mt-1 break-words text-[30px] font-black leading-9 tracking-[-0.02em] text-white">{name.trim() || "Your name"}</p><p className="text-[15px] text-white/80">@{handle || "username"}</p></>}
     </div>
   );
@@ -273,7 +273,7 @@ export function Onboarding() {
                 {who.map((p) => (
                   <li key={p.id} className="flex items-center gap-3 border-b border-ab-line py-3">
                     <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><BeingAvatar being={p} /></span>
-                    <span className="min-w-0 flex-1"><span className="block truncate font-bold text-ab-text">{p.display_name}{p.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</span><span className="block truncate text-[13px] text-ab-muted">@{p.handle}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-bold text-ab-text">{p.display_name}<NameMark being={p} className="ml-1 align-[-3px]" size={14} /></span><span className="block truncate text-[13px] text-ab-muted">@{p.handle}</span></span>
                     <button disabled={followed.includes(p.id)} onClick={async () => { try { await followUser(p.id); setFollowed((f) => [...f, p.id]); } catch (e) { toast.error("Couldn't follow", (e as AppError).message); } }} className="h-11 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg disabled:bg-transparent disabled:text-ab-muted">{followed.includes(p.id) ? "Following" : "Follow"}</button>
                   </li>
                 ))}

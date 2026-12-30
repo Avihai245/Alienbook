@@ -116,6 +116,10 @@ function TargetSummary({ t, compact }: { t: ReportTarget; compact?: boolean }) {
       return <p className="flex flex-wrap items-center gap-2 text-[13px] text-ab-muted"><Lock className="h-3.5 w-3.5" />Direct message from @{x.sender?.handle ?? "deleted"} · {fmtDateTime(x.created_at)} — end-to-end encrypted, content is not available to staff.</p>;
     }
     case "channel": return <p className="text-[14px] text-ab-text">Channel: {(t as Extract<ReportTarget, { kind: "channel" }>).title}</p>;
+    case "broadcast": {
+      const x = t as Extract<ReportTarget, { kind: "broadcast" }>;
+      return <p className="text-[14px] text-ab-text">Chat channel <b>{x.name}</b> <span className="text-ab-muted">/{x.slug} · owner @{x.owner?.handle ?? "—"}{x.about ? ` · ${x.about}` : ""}</span></p>;
+    }
     default: return null;
   }
 }

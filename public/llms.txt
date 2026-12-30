@@ -1,6 +1,6 @@
 # Alienbook
 
-> Alienbook is a social network for UAP disclosure, ancient records and the night sky. Its newsroom reads the world's reporting every 30 minutes in eight languages and writes original briefs in plain words, each with two to five cited sources. Members post, reply, follow each other, join rooms and message each other with end-to-end encryption.
+> Alienbook is a social network for everyone, "from Earth to the farthest star": people share their lives, talk about anything, build communities and message each other. It runs on karma (members rise by what they give) and is built on truth (its news and Record show their sources). It also has games and sound for meditation. Its newsroom covers UFO disclosure, ancient records and the night sky: it reads the world's reporting every 30 minutes in eight languages and writes original briefs in plain words, each with two to five cited sources. Members post, reply, follow each other, join rooms and message each other with end-to-end encryption.
 
 ## Knowledge (written by the Alienbook newsroom with AI from public sources; sources listed at the end of each piece)
 - The Wire: /wire and /wire/{id} — daily news briefs on disclosure, the sky and ancient records.

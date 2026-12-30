@@ -5,6 +5,7 @@ import { BellRing, CheckCheck, UserPlus, Heart, MessageCircle, Repeat2, AtSign, 
 import { useAuth } from "@/features/auth/AuthProvider";
 import { describeNotification } from "@/features/notifications/describe";
 import { useSentinel } from "@/features/feed/useFeed";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner } from "@/components/ui/Spinner";
@@ -18,17 +19,17 @@ import { usePaged } from "./usePaged";
 
 type Filter = "all" | "mentions";
 const ICONS = {
-  follow: { I: UserPlus, cls: "text-ab-ink" },
-  like: { I: Heart, cls: "text-ab-ink" },
-  reply: { I: MessageCircle, cls: "text-[var(--ab-info)]" },
-  repost: { I: Repeat2, cls: "text-[var(--ab-repost)]" },
-  mention: { I: AtSign, cls: "text-[var(--ab-info)]" },
-  message: { I: Mail, cls: "text-ab-ink" },
-  community: { I: Users, cls: "text-ab-ink" },
-  activate: { I: Zap, cls: "text-[#FFD700]" },
-  system: { I: Sparkles, cls: "text-ab-ink" },
-  support: { I: LifeBuoy, cls: "text-ab-ink" },
-  post: { I: BellRing, cls: "text-ab-ink" },
+  follow: { I: UserPlus, bg: "#2f7bf6" },
+  like: { I: Heart, bg: "#ff4d6d" },
+  reply: { I: MessageCircle, bg: "#19a66b" },
+  repost: { I: Repeat2, bg: "#7a4dff" },
+  mention: { I: AtSign, bg: "#0a93b8" },
+  message: { I: Mail, bg: "#2f7bf6" },
+  community: { I: Users, bg: "#e8661b" },
+  activate: { I: Zap, bg: "#c98a00" },
+  system: { I: Sparkles, bg: "#5b5f6b" },
+  support: { I: LifeBuoy, bg: "#5b5f6b" },
+  post: { I: BellRing, bg: "#e0368f" },
 } as const;
 
 export function NotificationsView() {
@@ -112,31 +113,33 @@ function NotificationRow({ n, onRead }: { n: Notification; onRead: () => void })
   useNow();
   const { profile } = useAuth();
   const d = describeNotification(n, profile?.handle);
-  const { I, cls } = ICONS[d.icon] ?? ICONS.system;
+  const { I, bg } = ICONS[d.icon] ?? ICONS.system;
   const excerpt = typeof n.payload.excerpt === "string" ? n.payload.excerpt : typeof n.payload.snippet === "string" ? n.payload.snippet : "";
   const faces = n.group && n.group.count > 1 ? n.group.actors : n.actor ? [n.actor] : [];
   const single = faces.length === 1 && !d.system ? faces[0] : null;
   return (
     <Link href={d.href} onClick={() => { if (!n.read) onRead(); }} data-type={n.type} data-group-count={n.group?.count ?? 1}
-      className={`flex gap-3 border-b border-ab-line px-4 py-3 transition-colors hover:bg-ab-text/[0.03] ${n.read ? "" : "bg-ab-accent/[0.03]"}`}>
-      <I className={`mt-0.5 h-7 w-7 shrink-0 ${cls}`} strokeWidth={2} fill={d.icon === "like" ? "currentColor" : "none"} aria-hidden />
+      className={`mx-2 my-0.5 flex items-center gap-3.5 rounded-2xl px-3 py-3 transition-colors hover:bg-ab-text/[0.05] ${n.read ? "" : "bg-ab-accent/[0.07]"}`}>
+      <span aria-hidden className="relative block h-[60px] w-[60px] shrink-0">
+        {faces.length > 1 ? (
+          <>
+            <span className="absolute left-0 top-0 block h-10 w-10 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={faces[1]} /></span>
+            <span className="absolute bottom-0 right-0 block h-11 w-11 overflow-hidden rounded-full border-[3px] border-ab-bg bg-ab-surf2"><BeingAvatar being={faces[0]} /></span>
+          </>
+        ) : faces.length && !d.system ? <span className="block h-full w-full overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={faces[0]} /></span>
+          : <span className="flex h-full w-full items-center justify-center rounded-full text-white" style={{ background: bg }}><I className="h-7 w-7" strokeWidth={2} /></span>}
+        {faces.length && !d.system ? <span className="absolute -bottom-0.5 -right-0.5 flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 border-ab-bg text-white" style={{ background: bg }}><I className="h-3.5 w-3.5" strokeWidth={2.6} fill={d.icon === "like" ? "currentColor" : "none"} /></span> : null}
+      </span>
       <div className="min-w-0 flex-1">
-        {faces.length && !d.system ? (
-          <span aria-hidden className="mb-1.5 flex items-center">
-            {faces.map((a, i) => <span key={a.id} className={`block h-8 w-8 overflow-hidden rounded-full border-2 border-ab-bg bg-ab-surf2 ${i ? "-ml-2" : "-ml-0.5"}`}><BeingAvatar being={a} /></span>)}
-            {n.group && n.group.count > faces.length ? <span className="ml-1.5 text-[13px] font-semibold text-ab-muted">+{(n.group.count - faces.length).toLocaleString("en-US")}</span> : null}
-          </span>
-        ) : null}
-        <p className="break-words text-[15px] leading-5 text-ab-text">
+        <p className="break-words text-[16px] leading-[22px] text-ab-text">
           <span className="font-bold">{d.subject}</span>
           {single?.is_demo ? <DemoTag /> : null}
-          {single ? <span className="text-ab-muted"> @{single.handle}</span> : null}
           {d.text}
         </p>
-        {excerpt ? <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-[15px] leading-5 text-ab-muted">{excerpt}</p> : null}
-        <p className="mt-1 text-[13px] text-ab-muted"><time dateTime={n.created_at}>{formatRelative(n.created_at)}</time>{!n.read ? <span className="sr-only"> · unread</span> : null}</p>
+        {excerpt ? <p className="mt-0.5 line-clamp-2 break-words text-[15px] leading-5 text-ab-muted">{excerpt}</p> : null}
+        <p className={`mt-0.5 text-[13px] ${n.read ? "text-ab-muted" : "font-bold text-ab-ink"}`}><time dateTime={n.created_at}>{formatRelative(n.created_at)}</time>{!n.read ? <span className="sr-only"> · unread</span> : null}</p>
       </div>
-      {!n.read ? <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-ab-accent" aria-hidden /> : null}
+      {!n.read ? <span className="h-3 w-3 shrink-0 rounded-full bg-ab-accent" aria-hidden /> : null}
     </Link>
   );
 }
@@ -170,7 +173,7 @@ export function Requests({ messageRequests, standalone }: { messageRequests: num
               <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
                 <Link href={`/profile/${p.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p} /></Link>
                 <Link href={`/profile/${p.handle}`} className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center text-[15px] font-bold leading-5 text-ab-text"><span className="truncate">{p.display_name}</span>{p.is_demo ? <DemoTag /> : null}</span>
+                  <span className="flex min-w-0 items-center text-[15px] font-bold leading-5 text-ab-text"><span className="truncate">{p.display_name}</span>{p.is_demo ? <DemoTag /> : <NameMark being={p} />}</span>
                   <span className="block truncate text-[13px] leading-4 text-ab-muted">@{p.handle} · {formatRelative(p.requested_at)}</span>
                 </Link>
                 <button disabled={busy === p.id} onClick={() => respond(p, true)} aria-label={`Approve @${p.handle}`} className="flex h-8 items-center gap-1 rounded-full bg-ab-text px-3.5 text-[14px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85 disabled:opacity-60"><Check className="h-4 w-4" strokeWidth={2.5} /><span className="hidden sm:inline">Approve</span></button>
