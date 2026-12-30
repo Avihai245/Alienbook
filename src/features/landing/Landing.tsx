@@ -36,10 +36,10 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
       <MemberRedirect />
       <main id="main">
         <section aria-labelledby="hero" className="relative flex min-h-[100svh] flex-col overflow-hidden">
-          <Eclipse desktop={{ x: 0.7, y: 0.45, r: 0.25 }} mobile={{ x: 0.5, y: 0.31, r: 0.27 }} />
+          <Eclipse desktop={{ x: 0.7, y: 0.45, r: 0.25 }} mobile={{ x: 0.5, y: 0.275, r: 0.235 }} />
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#010202] via-[#010202]/60 to-transparent md:h-1/3" />
           <GuestTop />
-          <div className={`${wrap} relative mt-auto w-full pb-10 md:my-auto md:pb-24`}>
+          <div className={`${wrap} relative mt-auto w-full pb-10 pt-[195px] md:my-auto md:pb-24 md:pt-0`}>
             <h1 id="hero" className="max-w-[640px] text-balance text-[clamp(44px,7vw,92px)] leading-[.96] text-white" style={display}>Look up. Something is <span className="text-[#d3f82b]">looking back.</span></h1>
             <p className="mt-5 max-w-[500px] text-[18px] leading-7 text-white/85">Alienbook is the social network for UFO disclosure, ancient records and the night sky. Post what you saw, open the files, and talk with people who ask for the evidence too.</p>
             <div className="mt-7 flex flex-wrap items-center gap-3"><JoinLink>Join free</JoinLink><Link href="/feed" className="inline-flex h-14 items-center rounded-full border border-white/40 bg-black/40 px-7 text-[17px] font-bold text-white hover:bg-white/10 hover:text-white">Look around first</Link></div>
