@@ -234,7 +234,7 @@ export function installArcade(): void {
       function pos(S, i) { var s = 360 / S.g; var x = 60 + (i % S.g) * s + s / 2, y = 90 + Math.floor(i / S.g) * s + s / 2; if (o.stars) { x += S.jit[i][0] * s * 0.5; y += S.jit[i][1] * s * 0.5; } return [x, y, s]; }
       return { color: o.a,
         init: function (S) { S.lv = 1; S.t = 0; lvl(S); },
-        tap: function (S, el, i) { if (S.ph !== "input") return; if (S.need.indexOf(i) >= 0 && S.pick.indexOf(i) < 0) { S.pick.push(i); if (S.pick.length === S.k) { S.lv++; sc(el, S.lv - 1); S.ph = "pause"; S.pt = 0; } } else el.over(); },
+        tap: function (S, el, i) { if (S.ph !== "input" || S.pick.indexOf(i) >= 0) return; if (S.need.indexOf(i) >= 0) { S.pick.push(i); if (S.pick.length === S.k) { S.lv++; sc(el, S.lv - 1); S.ph = "pause"; S.pt = 0; } } else el.over(); },
         ptr: function (S, el, x, y, type) { if (type !== "down" || S.ph !== "input") return; var best = -1, bd = 1e9; for (var i = 0; i < S.g * S.g; i++) { var p = pos(S, i), d = Math.hypot(p[0] - x, p[1] - y); if (d < p[2] * 0.5 && d < bd) { bd = d; best = i; } } if (best >= 0) this.tap(S, el, best); },
         bot: function (S, el, dt) { if (S.ph === "input") { S.bt += dt; if (S.bt > 420) { S.bt = 0; var n = S.need.filter(function (i) { return S.pick.indexOf(i) < 0; })[0]; if (n != null) this.tap(S, el, n); } } },
         update: function (S, el, dt) { S.t += dt; S.pt += dt; if (S.ph === "show" && S.pt > 700 + S.k * 450) { S.ph = "input"; S.pt = 0; } if (S.ph === "pause" && S.pt > 600) lvl(S); },
@@ -286,7 +286,7 @@ export function installArcade(): void {
     reg("pong_cosmic", "Cosmic Pong", "Return the ball and outlast the AI paddle.", "Reflex", "Drag, arrow keys or A / D.", ePong({ a: "#d3f82b", b2: "#4a9eff", t: D.t, b: D.b, balls: 1 }), 5);
     reg("pong_twin", "Twin Rally", "Two balls at once. Stay sharp.", "Reflex", "Drag, arrow keys or A / D.", ePong({ a: "#ff6bd6", b2: "#7ec8e3", t: "#0d0716", b: "#150a24", balls: 2 }), 5);
     reg("stroop", "Color Clash", "Pick the ink color, not the word. Thirty seconds.", "Focus", "Tap a color or press 1 to 4.", eStroop(), 3);
-    reg("nback", "Recall One", "Is the symbol the same as the one before? Train working memory.", "Memory", "Press Space or tap when it matches.", eNback(), 3);
+    reg("nback", "Recall One", "Is the symbol the same as the one before? Keep the last one in mind.", "Memory", "Press Space or tap when it matches.", eNback(), 3);
     reg("odd_hue", "Spot the Shift", "Find the tile with a different hue.", "Focus", "Tap the odd tile.", eOdd({ a: "#d3f82b", t: D.t, b: D.b, mode: "hue" }), 2);
     reg("odd_shape", "Odd Glyph", "Find the shape with an extra side.", "Focus", "Tap the odd shape.", eOdd({ a: "#ff6bd6", t: "#0d0716", b: "#150a24", mode: "shape" }), 2);
     reg("odd_fine", "Fine Eye", "The difference gets smaller every round.", "Focus", "Tap the odd tile.", eOdd({ a: "#7ec8e3", t: "#050c12", b: "#0a1824", mode: "fine" }), 2);

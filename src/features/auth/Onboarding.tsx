@@ -10,9 +10,12 @@ import { LineageQuiz } from "@/features/lineage-quiz/LineageQuiz";
 import { PhotoPortrait } from "@/features/avatar/PhotoPortrait";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "./AuthProvider";
-import { followUser, isHandleAvailable, suggestBeings, updateMyProfile } from "@/lib/api";
+import { followUser, isHandleAvailable, joinCommunity, suggestBeings, updateMyProfile } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { safeNext } from "./AuthScreen";
+import { takeInvite } from "./links";
+import { listCommunities } from "@/features/communities/api";
+import type { CommunityCard } from "@/features/communities/types";
 import { ageOn, MIN_AGE } from "./age";
 import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
@@ -38,9 +41,13 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [who, setWho] = useState<Profile[]>([]);
+  const [rooms, setRooms] = useState<CommunityCard[]>([]);
+  const [chosen, setChosen] = useState<string[]>([]);
   const [followed, setFollowed] = useState<string[]>([]);
 
   useEffect(() => { if (!loading && !user) router.replace("/auth?next=/onboarding"); }, [loading, user, router]);
+  // Google and other sign-ins cannot carry an invite code in the account itself, so it is credited here.
+  useEffect(() => { if (!user) return; const code = takeInvite(); if (code) void supabase().rpc("claim_invite", { _code: code }).then(() => undefined, () => undefined); }, [user]);
   // Fill the form once per person: the profile is fetched again in the background and must not undo what is being typed.
   const filled = useRef<string | null>(null);
   useEffect(() => {
@@ -68,14 +75,23 @@ export function Onboarding() {
       if (h !== profile.handle && !(await isHandleAvailable(h, profile.id))) { setBusy(false); return setErr(`@${h} is taken.`); }
       await updateMyProfile(profile.id, { display_name: name.trim(), handle: h, bio: bio.trim() || null, species, aura_color: aura, onboarding_complete: true });
       await refreshProfile();
-      setWho(await suggestBeings(6).catch(() => []));
-      setStep(4);
+      const [people, list] = await Promise.all([suggestBeings(6).catch(() => []), listCommunities("trending", { limit: 8 }).catch(() => ({ items: [] as CommunityCard[] }))]);
+      setWho(people); setRooms(list.items.filter((r) => r.visibility === "public"));
+      setStep(list.items.length ? 4 : 5);
     } catch (e) { setErr((e as AppError).message); }
     finally { setBusy(false); }
   };
 
+  const joinRooms = async () => {
+    setBusy(true);
+    const r = await Promise.allSettled(chosen.map((id) => joinCommunity(id)));
+    setBusy(false);
+    if (r.some((x) => x.status === "rejected")) toast.error("Some rooms couldn't be joined", "You can join them any time under Communities.");
+    setStep(5);
+  };
+
   const btn = "h-11 w-full rounded-full bg-ab-accent text-[15px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-60";
-  const steps = ["Identity", "Follow"];
+  const steps = ["Identity", "Interests", "Follow"];
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-[560px]">
@@ -150,6 +166,21 @@ export function Onboarding() {
         ) : null}
         {step === 4 ? (
           <section>
+            <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">What are you curious about?</h1>
+            <p className="mt-2 text-[15px] text-ab-muted">Pick a room or two to join. You can leave any time.</p>
+            <div className="mt-5 grid gap-2 sm:grid-cols-2">
+              {rooms.map((r) => { const on = chosen.includes(r.id); return (
+                <button key={r.id} aria-pressed={on} onClick={() => setChosen((c) => (on ? c.filter((x) => x !== r.id) : [...c, r.id]))} className={`flex min-h-[72px] items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors ${on ? "border-ab-accent bg-ab-accent/10" : "border-ab-line2 hover:bg-ab-text/[0.04]"}`}>
+                  <span className="min-w-0"><span className="block text-[15px] font-bold text-ab-text">{r.name}</span>{r.description ? <span className="mt-0.5 line-clamp-2 block text-[13px] leading-[18px] text-ab-muted">{r.description}</span> : null}</span>
+                  <span aria-hidden className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${on ? "bg-ab-accent text-ab-onaccent" : "border border-ab-line2"}`}>{on ? <Check className="h-4 w-4" strokeWidth={3} /> : null}</span>
+                </button>
+              ); })}
+            </div>
+            <button disabled={busy} onClick={joinRooms} className={`${btn} mt-6`}>{busy ? "Joining…" : chosen.length ? `Join ${chosen.length} and continue` : "Continue"}</button>
+          </section>
+        ) : null}
+        {step === 5 ? (
+          <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Follow a few people</h1>
             <p className="mt-2 text-[15px] text-ab-muted">Their posts will appear in your Following feed. Profiles marked Guide are automated accounts run by Alienbook.</p>
             <ul className="mt-5">
@@ -157,7 +188,7 @@ export function Onboarding() {
                 <li key={p.id} className="flex items-center gap-3 border-b border-ab-line py-3">
                   <span className="h-10 w-10 overflow-hidden rounded-full"><BeingAvatar being={p} /></span>
                   <span className="min-w-0 flex-1"><span className="block truncate font-bold text-ab-text">{p.display_name}{p.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</span><span className="block truncate text-[13px] text-ab-muted">@{p.handle}</span></span>
-                  <button disabled={followed.includes(p.id)} onClick={async () => { try { await followUser(p.id); setFollowed((f) => [...f, p.id]); } catch (e) { toast.error("Couldn't follow", (e as AppError).message); } }} className="h-8 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg disabled:bg-transparent disabled:text-ab-muted">{followed.includes(p.id) ? "Following" : "Follow"}</button>
+                  <button disabled={followed.includes(p.id)} onClick={async () => { try { await followUser(p.id); setFollowed((f) => [...f, p.id]); } catch (e) { toast.error("Couldn't follow", (e as AppError).message); } }} className="h-11 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg disabled:bg-transparent disabled:text-ab-muted">{followed.includes(p.id) ? "Following" : "Follow"}</button>
                 </li>
               ))}
             </ul>

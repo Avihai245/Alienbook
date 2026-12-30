@@ -189,12 +189,12 @@ select pg_temp.as_user('10000000-0000-4000-8000-000000000003');
 insert into public.transmissions (author_id, content) values ('10000000-0000-4000-8000-000000000003','one'),('10000000-0000-4000-8000-000000000003','two'),('10000000-0000-4000-8000-000000000003','three');
 select pg_temp.must_fail('post rate limit enforced', $$insert into public.transmissions (author_id, content) values ('10000000-0000-4000-8000-000000000003','four')$$, 'rate_limited');
 
--- automation compatibility: trusted writers keep explicit timestamps and counters
+-- automation compatibility: trusted writers keep explicit timestamps, but nobody can write in likes that did not happen
 select pg_temp.as_admin();
 insert into public.transmissions (id, author_id, content, created_at, resonate_count)
 select '20000000-0000-4000-8000-000000000020', id, 'automation style row', now() - interval '5 hours', 1234 from public.profiles where is_demo limit 1;
-select pg_temp.check('automation insert keeps created_at and counters',
-  (select resonate_count = 1234 and created_at < now() - interval '4 hours' and inserted_at >= now() - interval '1 minute' from public.transmissions where id = '20000000-0000-4000-8000-000000000020'));
+select pg_temp.check('automation insert keeps created_at and starts with no likes',
+  (select resonate_count = 0 and created_at < now() - interval '4 hours' and inserted_at >= now() - interval '1 minute' from public.transmissions where id = '20000000-0000-4000-8000-000000000020'));
 
 -- ── report ───────────────────────────────────────────────────────────
 select pg_temp.as_admin();

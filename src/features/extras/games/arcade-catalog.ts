@@ -221,7 +221,7 @@ export const ARCADE_CATALOG: ArcadeEntry[] = [
  {
   "key": "nback",
   "name": "Recall One",
-  "desc": "Is the symbol the same as the one before? Train working memory.",
+  "desc": "Is the symbol the same as the one before? Keep the last one in mind.",
   "cat": "Memory",
   "help": "Press Space or tap when it matches."
  },
@@ -312,14 +312,14 @@ export const ARCADE_CATALOG: ArcadeEntry[] = [
  {
   "key": "dualnback",
   "name": "Dual N-Back",
-  "desc": "Track a square and a letter at once. The most studied brain training task there is.",
+  "desc": "Track a square and a letter at once. Demanding, and it adapts to you.",
   "cat": "Memory",
   "help": "Press A or tap SQUARE if the square matches, L or tap LETTER if the letter matches. Both can match."
  },
  {
   "key": "nback2",
   "name": "Deep N-Back",
-  "desc": "Start at 2-back. Harder to hold, bigger gains.",
+  "desc": "Start at 2-back. Harder to hold.",
   "cat": "Memory",
   "help": "Tap MATCH (or press Space) when the lit square matches the one 2 steps back."
  },
@@ -354,7 +354,7 @@ export const ARCADE_CATALOG: ArcadeEntry[] = [
  {
   "key": "span_rev",
   "name": "Reverse Span",
-  "desc": "Type the digits backwards. Strengthens working memory.",
+  "desc": "Type the digits backwards. A classic working memory task.",
   "cat": "Memory",
   "help": "Tap the number pad or use your keyboard. Enter them in reverse order."
  },

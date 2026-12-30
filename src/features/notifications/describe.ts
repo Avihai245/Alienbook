@@ -62,7 +62,7 @@ export function describeNotification(n: Notification, myHandle?: string | null):
     case "community": {
       const href = p.slug ? `/communities/${p.slug}` : "/communities";
       if (p.event === "join_approved") return by(" approved your request to join a community", href, "community");
-      if (p.event === "join_request") return by(` asked to join ${p.name ?? "your community"}`, p.slug ? `/communities/${p.slug}?tab=mod` : href, "community");
+      if (p.event === "join_request") return by(` asked to join ${p.name ?? "your community"}`, p.slug ? `/communities/${p.slug}?tab=moderation` : href, "community");
       return by(" — community update", href, "community");
     }
     case "business": {

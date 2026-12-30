@@ -18,10 +18,10 @@ export function installBrain(): void {
     // 1. N-BACK — working memory
     function eNBack(o) {
       function next(S) { var n = S.n, L = S.hist.length, m = L >= n && R() < 0.33, s = m ? S.hist[L - n] : ri(0, 8); if (!m && L >= n && s === S.hist[L - n]) s = (s + 1 + ri(0, 7)) % 9; S.hist.push(s); S.cur = s; S.match = S.hist.length > n && s === S.hist[S.hist.length - 1 - n]; S.ans = false; S.st = 0; }
-      function judge(S, el, yes) { var ok = yes === S.match; if (ok) { S.good++; sc(el, S.good); S.fb = 500; S.fbc = "#3fd07d"; if (S.good % 8 === 0 && S.n < 4) { S.n++; S.hist = S.hist.slice(-1); } } else { S.lives--; S.fb = 500; S.fbc = "#ff4d6d"; if (S.lives <= 0) el.over(); } }
+      function judge(S, el, yes) { var ok = yes === S.match; if (ok) { if (!S.match) return; S.good++; sc(el, S.good); S.fb = 500; S.fbc = "#3fd07d"; if (S.good % 8 === 0 && S.n < 4) { S.n++; S.hist = S.hist.slice(-1); } } else { S.lives--; S.fb = 500; S.fbc = "#ff4d6d"; if (S.lives <= 0) el.over(); } }
       return { color: o.a,
         init: function (S) { S.n = o.n; S.hist = []; S.good = 0; S.lives = 3; S.t = 0; S.fb = 0; S.fbc = ""; next(S); },
-        press: function (S, el) { if (S.ans || S.lives <= 0) return; S.ans = true; if (!S.match) { judge(S, el, true); } else judge(S, el, true); },
+        press: function (S, el) { if (S.ans || S.lives <= 0 || S.hist.length <= S.n) return; S.ans = true; judge(S, el, true); },
         key: function (S, el, k) { if (k === " " || k === "m" || k === "Enter" || k === "ArrowUp") this.press(S, el); },
         ptr: function (S, el, x, y, type) { if (type === "down") this.press(S, el); },
         bot: function (S, el) { if (S.match && !S.ans && S.st > 500) this.press(S, el); },
@@ -145,7 +145,7 @@ export function installBrain(): void {
     // 10. DUAL N-BACK — position and letter at once
     function eDual(o) { var L = "CGKMQRSTX";
       function next(S) { var n = S.n, k = S.hp.length, mp = k >= n && R() < 0.3, ml = k >= n && R() < 0.3, p = mp ? S.hp[k - n] : ri(0, 8), l = ml ? S.hl[k - n] : L.charAt(ri(0, L.length - 1)); S.hp.push(p); S.hl.push(l); S.cur = p; S.let = l; var m = S.hp.length - 1 - n; S.mp = m >= 0 && S.hp[m] === p; S.ml = m >= 0 && S.hl[m] === l; S.ap = false; S.al = false; S.st = 0; }
-      function judge(S, el) { var ok = S.ap === S.mp && S.al === S.ml; if (ok) { S.good++; sc(el, S.good); S.fb = 500; S.fbc = "#3fd07d"; if (S.good % 10 === 0 && S.n < 4) { S.n++; S.hp = S.hp.slice(-1); S.hl = S.hl.slice(-1); } } else { S.lives--; S.fb = 500; S.fbc = "#ff4d6d"; if (S.lives <= 0) { el.over(); return false; } } return true; }
+      function judge(S, el) { var ok = S.ap === S.mp && S.al === S.ml; if (S.hp.length <= S.n) return true; if (ok) { if (!S.mp && !S.ml) return true; S.good++; sc(el, S.good); S.fb = 500; S.fbc = "#3fd07d"; if (S.good % 10 === 0 && S.n < 4) { S.n++; S.hp = S.hp.slice(-1); S.hl = S.hl.slice(-1); } } else { S.lives--; S.fb = 500; S.fbc = "#ff4d6d"; if (S.lives <= 0) { el.over(); return false; } } return true; }
       return { color: o.a,
         init: function (S) { S.n = 2; S.hp = []; S.hl = []; S.good = 0; S.lives = 3; S.t = 0; S.fb = 0; S.fbc = ""; next(S); },
         key: function (S, el, k) { if (k === "a" || k === "ArrowLeft") S.ap = true; if (k === "l" || k === "ArrowRight") S.al = true; },
@@ -156,13 +156,13 @@ export function installBrain(): void {
           for (var i = 0; i < 9; i++) { var x = 120 + (i % 3) * 82, y = 96 + Math.floor(i / 3) * 82, on = i === S.cur; if (on) gl(c, o.a, 24); c.fillStyle = on ? o.a : "rgba(255,255,255,0.09)"; rr(c, x, y, 72, 72, 14); c.fill(); ng(c); }
           txt(c, S.let, W / 2, 365, 40, "#fff"); c.fillStyle = S.ap ? o.a : "rgba(255,255,255,0.12)"; rr(c, 40, 396, 190, 50, 25); c.fill(); txt(c, "SQUARE (A)", 135, 421, 18, S.ap ? "#0b0e0a" : "#fff"); c.fillStyle = S.al ? o.a : "rgba(255,255,255,0.12)"; rr(c, 250, 396, 190, 50, 25); c.fill(); txt(c, "LETTER (L)", 345, 421, 18, S.al ? "#0b0e0a" : "#fff"); lives(c, S.lives, 40, 40, o.a); bar(c, 120, 346, 240, 4, S.st / 2600, "rgba(255,255,255,0.35)"); flash(c, S, W, H); hud(c, el); } };
     }
-    ABG.reg("dualnback", "Dual N-Back", "Track a square and a letter at once. The most studied brain training task there is.", "Memory", "Press A or tap SQUARE if the square matches, L or tap LETTER if the letter matches. Both can match.", eDual({ a: "#20f6d3", t: "#04100e", b: "#082220" }), 3);
-    ABG.reg("nback2", "Deep N-Back", "Start at 2-back. Harder to hold, bigger gains.", "Memory", "Tap MATCH (or press Space) when the lit square matches the one 2 steps back.", eNBack({ a: "#b58cff", t: "#0d0716", b: "#150a24", n: 2 }), 4);
+    ABG.reg("dualnback", "Dual N-Back", "Track a square and a letter at once. Demanding, and it adapts to you.", "Memory", "Press A or tap SQUARE if the square matches, L or tap LETTER if the letter matches. Both can match.", eDual({ a: "#20f6d3", t: "#04100e", b: "#082220" }), 3);
+    ABG.reg("nback2", "Deep N-Back", "Start at 2-back. Harder to hold.", "Memory", "Tap MATCH (or press Space) when the lit square matches the one 2 steps back.", eNBack({ a: "#b58cff", t: "#0d0716", b: "#150a24", n: 2 }), 4);
     ABG.reg("sequence", "Sequence Sage", "Spot the rule and name the next number.", "Logic", "Tap an answer or press 1 to 3.", eSeq({ a: "#7ec8e3", t: "#050c12", b: "#0a1824" }), 1);
     ABG.reg("pulse", "Pulse Lock", "Sync your tap to a shrinking ring. Rhythm, focus and calm.", "Focus", "Tap, click or press Space when the ring meets the circle.", ePulse({ a: "#3fd07d", t: "#04100a", b: "#082014" }), 3);
     ABG.reg("gonogo", "Star or Void", "Tap the star. Hold back on the red shape. Pure impulse control.", "Speed", "Tap, click or press Space only when the star appears.", eGo({ a: "#ffd24a", t: "#120e06", b: "#1e1608" }), 4);
     ABG.reg("span", "Digit Span", "Watch the digits, then type them back.", "Memory", "Tap the number pad or use your keyboard.", eSpan({ a: "#d3f82b", t: T, b: B, rev: false }), 1);
-    ABG.reg("span_rev", "Reverse Span", "Type the digits backwards. Strengthens working memory.", "Memory", "Tap the number pad or use your keyboard. Enter them in reverse order.", eSpan({ a: "#4a9eff", t: "#050b14", b: "#0a1626", rev: true }), 1);
+    ABG.reg("span_rev", "Reverse Span", "Type the digits backwards. A classic working memory task.", "Memory", "Tap the number pad or use your keyboard. Enter them in reverse order.", eSpan({ a: "#4a9eff", t: "#050b14", b: "#0a1626", rev: true }), 1);
     ABG.reg("rotate", "Mind Rotation", "Find the shape that is only turned, never flipped.", "Logic", "Tap an answer or press 1 to 3.", eRotate({ a: "#ff6b6b", t: "#120606", b: "#1e0a0a" }), 1);
   })();
 

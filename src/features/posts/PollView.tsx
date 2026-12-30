@@ -1,4 +1,5 @@
 "use client";
+import { authHref } from "@/features/auth/links";
 import { CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -16,7 +17,7 @@ export function PollView({ post, onChange }: { post: Post; onChange: (p: Poll) =
   const [busy, setBusy] = useState(false);
   const revealed = poll.closed || !!poll.my_option || post.author_id === user?.id;
   const vote = async (optionId: string) => {
-    if (!user) { router.push("/auth"); return; }
+    if (!user) { router.push(authHref()); return; }
     if (revealed || busy) return;
     setBusy(true);
     try { const p = await votePoll(poll.id, optionId); if (p) onChange(p); }
