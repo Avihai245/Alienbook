@@ -188,7 +188,7 @@ const userCol = (T, c) => ["auth.users", "public.profiles"].includes(T.fks[c]);
 // ── reviewed allow-lists (each entry must say why) ──
 // SELECT policies whose USING is literally true: public catalogs / public profile data.
 const PUBLIC_SELECT_TRUE = {
-  "public.editions": "published daily edition", "public.lesson_audio": "narration of public lessons", "public.topics": "topic pages are public", "public.topic_links": "which public articles belong to a topic",
+  "public.editions": "published daily edition", "public.lesson_audio": "recordings of public lessons, articles and documents", "public.topics": "topic pages are public", "public.topic_links": "which public articles belong to a topic",
   "public.wire_items": "public headlines (title, link, source)",
   "public.announcements": "platform announcements are broadcast to everyone",
   "public.avatars": "avatar appearance is part of the public profile",

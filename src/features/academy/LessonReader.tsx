@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock, Headphones } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
 import { CenterSpinner } from "@/components/ui/Spinner";
@@ -10,12 +10,12 @@ import { toast } from "@/components/ui/toast";
 import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
 import { paragraphs, takeaways, wordCount, readMinutes } from "./content";
-import { StudioPlayer, useStudioAudio } from "./StudioAudio";
+import { ListenCard } from "@/features/listen/ListenCard";
+import { lessonItem } from "@/features/listen/items";
 import { completeLesson, startCourse, uncompleteLesson } from "./api";
 import { recordLearning } from "@/features/learn/learning";
 import { Shell, useLinkedCommunity, useStart } from "./CoursePage";
 import { LessonFigure } from "./LessonFigure";
-import { ListenPill, NarrationPlayer, useNarration } from "./Narration";
 import { useAcademy, type Course } from "./useAcademy";
 import { CourseArt } from "./ui";
 import { search } from "@/lib/api";
@@ -142,13 +142,10 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
   const [fs, setFs] = useFontScale();
   const [cm] = useLinkedCommunity(c.community);
   const paras = useMemo(() => paragraphs(L.body), [L.body]);
-  const n = useNarration(paras);
-  const studio = useStudioAudio(L.id);
-  const activePara = studio.available && studio.started ? studio.para : n.para;
+  const item = useMemo(() => lessonItem(c, idx, !!user), [c, idx, user]);
   const [book, setBook] = useBookMode();
   const readPct = useReadProgress();
   useReveal(paras.length);
-  const paraRefs = useRef<(HTMLParagraphElement | null)[]>([]);
   const take = takeaways(L.body);
   const words = wordCount(L.body);
   const prev = c.lessons[idx - 1], next = c.lessons[idx + 1];
@@ -158,15 +155,6 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
     ...d, progress: on ? [...d.progress.filter((p) => !(p.channel_id === c.id && p.lesson_key === L.id)), { channel_id: c.id, lesson_key: L.id, completed_at: new Date().toISOString() }]
       : d.progress.filter((p) => !(p.channel_id === c.id && p.lesson_key === L.id)),
   }));
-
-  // Follow along: keep the paragraph being read in view.
-  useEffect(() => {
-    if (!n.follow || activePara < 0) return;
-    const el = paraRefs.current[activePara];
-    if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
-  }, [activePara, n.follow]);
 
   const complete = async () => {
     if (!user || busy) return;
@@ -224,27 +212,18 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
           <h1 className="mt-1 text-[34px] font-extrabold leading-[40px] tracking-[-0.025em] text-white @xl:text-[42px] @xl:leading-[46px]">{L.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-white/70">
             <span>{readMinutes(L.body)} min read</span><span>{words.toLocaleString("en-US")} words</span>{c.holder_handle ? <span>@{c.holder_handle}{c.holder?.is_demo ? " · Guide" : ""}</span> : null}
-            {studio.available ? (
-              <button type="button" onClick={studio.toggle} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-[13px] font-bold text-white backdrop-blur hover:bg-white/25">
-                <Headphones className="h-4 w-4" aria-hidden />{studio.playing ? "Pause" : "Listen · studio voice"}
-              </button>
-            ) : <ListenPill n={n} />}
           </div>
         </div>
       </CourseArt>
 
       <article className="mx-auto max-w-[620px] px-6 pb-16 pt-8">
-        {studio.available ? null : <NarrationPlayer n={n} color={c.color} textSize={
+        <ListenCard item={item} color={c.color} className="mb-8" extra={
           <span className="flex items-center gap-1">
             <button onClick={() => setBook(!book)} aria-pressed={book} className={`h-8 rounded-full px-3 text-[12px] font-bold ${book ? "bg-ab-text text-ab-bg" : "text-ab-text hover:bg-ab-text/[0.08]"}`}>Book</button>
             <button onClick={() => setFs(fs - 0.1)} disabled={fs <= 0.85} aria-label="Smaller text" className="flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A-</button>
             <button onClick={() => setFs(fs + 0.1)} disabled={fs >= 1.6} aria-label="Larger text" className="flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A+</button>
           </span>
-        } />}
-        {studio.available ? <StudioPlayer s={studio} color={c.color} textSize={<span className="flex items-center gap-1"><button onClick={() => setBook(!book)} aria-pressed={book} className={`h-8 rounded-full px-3 text-[12px] font-bold ${book ? "bg-ab-text text-ab-bg" : "text-ab-text hover:bg-ab-text/[0.08]"}`}>Book</button>
-            <button onClick={() => setFs(fs - 0.1)} disabled={fs <= 0.85} aria-label="Smaller text" className="flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A-</button>
-            <button onClick={() => setFs(fs + 0.1)} disabled={fs >= 1.6} aria-label="Larger text" className="flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-bold text-ab-text hover:bg-ab-text/[0.08] disabled:opacity-30">A+</button>
-          </span>} /> : null}
+        } />
 
         {take.length > 1 ? (
           <div className="mb-8 rounded-2xl border border-ab-line bg-ab-surf p-5">
@@ -259,19 +238,17 @@ function Reader({ c, idx, onPatch }: { c: Course; idx: number; onPatch: Patch })
           .ab-reveal[data-shown] { opacity: 1; transform: none; }
           @media (prefers-reduced-motion: reduce) { .ab-reveal { opacity: 1; transform: none; transition: none; } }
         `}</style>
-        <div id="lesson-body" className="space-y-6" style={book ? { fontFamily: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif", letterSpacing: "0.005em" } : undefined}>
+        <div id="lesson-body" data-listen={item.key} className="space-y-6" style={book ? { fontFamily: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif", letterSpacing: "0.005em" } : undefined}>
           {paras.map((p, i) => {
-            // The paragraph being read aloud gets a soft highlight in the course color.
-            const hl = activePara === i ? { background: c.color + "14", boxShadow: `0 0 0 8px ${c.color}14`, borderRadius: 6 } : undefined;
             if (p.startsWith("## ")) return (
-              <h2 key={i} ref={(el) => { paraRefs.current[i] = el as unknown as HTMLParagraphElement; }} className="ab-reveal !mt-12 flex items-center gap-3 text-[23px] font-extrabold leading-7 tracking-[-0.01em] text-ab-text" style={hl}>
+              <h2 key={i} data-part={i} className="ab-reveal !mt-12 flex items-center gap-3 text-[23px] font-extrabold leading-7 tracking-[-0.01em] text-ab-text">
                 <span aria-hidden className="h-px w-8 shrink-0" style={{ background: `linear-gradient(90deg, transparent, ${c.color})` }} />
                 <span aria-hidden className="ab-tint" style={{ "--tint": c.color } as CSSProperties}>✦</span>{p.slice(3)}
               </h2>
             );
             return i === 0 ? (
-              <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="ab-reveal text-ab-text" style={{ ...p1Style, ...hl }}><DropCap text={p} color={c.color} /></p>
-            ) : <p key={i} ref={(el) => { paraRefs.current[i] = el; }} className="ab-reveal text-ab-text2" style={{ ...pStyle, ...hl }}><Rich text={p} /></p>;
+              <p key={i} data-part={i} className="ab-reveal text-ab-text" style={p1Style}><DropCap text={p} color={c.color} /></p>
+            ) : <p key={i} data-part={i} className="ab-reveal text-ab-text2" style={pStyle}><Rich text={p} /></p>;
           })}
         </div>
 

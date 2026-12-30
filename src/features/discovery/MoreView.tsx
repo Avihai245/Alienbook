@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  UserPlus, ShieldCheck, LifeBuoy, Landmark, Telescope, BookOpen, Bookmark, CalendarClock, Hash, Send, Search,
+  UserPlus, ShieldCheck, KeyRound, Languages, LifeBuoy, Landmark, Telescope, BookOpen, Bookmark, CalendarClock, Hash, Send, Search,
   History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon, List, ScrollText } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -30,6 +30,7 @@ const PLACES: { label: string; href: string; say: string; art: string; tone: str
 const GROUPS: { title: string; rows: Row[] }[] = [
   { title: "Read and research", rows: [
     { label: "The Reading Room", href: "/atlas/readings", icon: ScrollText, say: "Long reads and old texts" }, { label: "Courses", href: "/channels", icon: BookOpen, say: "Full courses with lessons" },
+    { label: "Today's cipher", href: "/learn/cipher", icon: KeyRound, say: "Break one hidden line a day" }, { label: "Ancient scripts", href: "/learn/scripts", icon: Languages, say: "Learn to read real old signs" },
     { label: "Topics", href: "/atlas/topics", icon: Hash, say: "Everything on one subject" }, { label: "Cases", href: "/atlas/archive", icon: FileText, say: "Reported sightings and files" },
     { label: "Disclosure Tracker", href: "/atlas/tracker", icon: Landmark, say: "What governments have released" }, { label: "Timeline", href: "/atlas/timeline", icon: History, say: "Events by date" },
     { label: "2027 Watch", href: "/atlas/2027", icon: Telescope, say: "Claims about 2027, checked" },

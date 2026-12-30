@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { logPractice, startPractice, PRACTICE_SECONDS } from "@/features/learn/learning";
 import { SoundEngine, TRACKS, trackColor, type Layer, type Track } from "./sound-engine";
 import type { SceneKey } from "./scenes";
+import { getListen, pause as pauseReading, stop as stopReading, subscribe as subscribeReading } from "@/features/listen/player";
 
 export type PlayerState = {
   cur: Track | null; playing: boolean; queue: Track[]; elapsed: number; vol: number; shuffle: boolean; repeat: boolean;
@@ -51,6 +52,8 @@ function silence(): string {
   return URL.createObjectURL(new Blob([b.buffer], { type: "audio/wav" }));
 }
 
+const isReading = () => { const s = getListen().status; return s === "playing" || s === "loading"; };
+
 function engine(): SoundEngine {
   if (eng) return eng;
   eng = new SoundEngine();
@@ -61,11 +64,14 @@ function engine(): SoundEngine {
   const aside = (e: Event) => { const m = e.target; if (m instanceof HTMLMediaElement && m !== keep && !m.muted && m.volume > 0 && !m.paused && state.playing) pause(); };
   document.addEventListener("play", aside, true); document.addEventListener("volumechange", aside, true);
   window.addEventListener("pagehide", report);
-  const ms = navigator.mediaSession;
-  if (ms) {
-    const on = (a: MediaSessionAction, f: () => void) => { try { ms.setActionHandler(a, f); } catch { /* not supported */ } };
-    on("play", resume); on("pause", pause); on("stop", close); on("nexttrack", () => step(1)); on("previoustrack", () => step(-1));
-  }
+  // Reading aloud and music take turns. Only the moment reading starts counts: a reader that is stopping still reports itself.
+  let reading = isReading();
+  subscribeReading(() => {
+    const now = isReading();
+    if (now && !reading) pause();
+    else if (!now && reading) setTimeout(() => { if (state.playing) lockScreen(); }, 0); // it sets the lock screen when it pauses
+    reading = now;
+  });
   return eng;
 }
 
@@ -74,6 +80,11 @@ function lockScreen() {
   if (state.cur && typeof MediaMetadata !== "undefined") {
     const art = cover(trackColor(state.cur));
     ms.metadata = new MediaMetadata({ title: state.cur.title, artist: "Alienbook", album: "Breath & Sound", artwork: art ? [{ src: art, sizes: "512x512", type: "image/png" }] : [] });
+  }
+  if (state.playing) {
+    const on = (a: MediaSessionAction, f: (() => void) | null) => { try { ms.setActionHandler(a, f); } catch { /* not supported */ } };
+    on("play", resume); on("pause", pause); on("stop", close); on("nexttrack", () => step(1)); on("previoustrack", () => step(-1));
+    on("seekbackward", null); on("seekforward", null); on("seekto", null); // the reader's
   }
   ms.playbackState = state.playing ? "playing" : state.cur ? "paused" : "none";
 }
@@ -112,6 +123,7 @@ function startClock() { clearInterval(clock); last = Date.now(); clock = setInte
 function stopClock() { clearInterval(clock); clock = undefined; }
 
 function start(t: Track, queue: Track[], elapsed: number) {
+  if (getListen().status === "loading") stopReading(); else pauseReading();
   const recent = [t.id, ...state.recent.filter((x) => x !== t.id)].slice(0, 8);
   try {
     const e = engine(); e.play(t, state.vol);

@@ -11,8 +11,9 @@ import { Leaderboard } from "./Leaderboard";
 import { CATEGORIES, GAMES, GAME_BY_KEY, mindGameOfDay, type GameEntry } from "./catalog";
 import { GameArt, GameCard } from "./GameCard";
 import { GameStage } from "./GameStage";
-import { HOW, SKILLS } from "./howto";
+import { HOW, SKILLS, inkOn } from "./howto";
 import { TONE } from "./tones";
+import { CipherCard } from "@/features/readings/ScriptsHome";
 import { GoalCards, GoalPanel } from "./Training";
 import { goalOf, loadLog, recordPlay, saveLog, type TrainingLog } from "./training";
 import { myGameBests, type Bests } from "./api";
@@ -77,7 +78,7 @@ function Hero({ g, onPlay }: { g: GameEntry; onPlay: (k: string) => void }) {
   const s = SKILLS[g.cat];
   return (
     <section aria-label="Game of the day" className="px-4 pt-4">
-      <button onClick={() => onPlay(g.key)} className="ab-in group relative block h-[370px] w-full overflow-hidden rounded-3xl text-left sm:h-[300px]" style={{ background: TONE[g.key] ?? s.color, color: s.ink }}>
+      <button onClick={() => onPlay(g.key)} className="ab-in group relative block h-[370px] w-full overflow-hidden rounded-3xl text-left sm:h-[300px]" style={{ background: TONE[g.key] ?? s.color, color: inkOn(TONE[g.key] ?? s.color) }}>
         <span aria-hidden className="ab-hero-pic absolute right-1/2 top-0 aspect-square h-[260px] translate-x-1/2 transition-transform duration-700 ease-out group-hover:scale-[1.04] sm:right-0 sm:h-full sm:translate-x-0"><GameArt game={g.key} cat={g.cat} eager /></span>
         <span className="absolute inset-y-0 left-0 flex w-full flex-col justify-end p-5 sm:w-[56%] sm:p-7">
           <span className="text-[14px] font-extrabold">Game of the day</span>
@@ -125,7 +126,7 @@ function Menu({ log, recent, bests, skill, onSkill, onGoal, onPlay }: { log: Tra
   const count = (c: string) => GAMES.filter((g) => g.cat === c).length;
   return (
     <div className="pb-12">
-      {!query && !skill ? <><Hero g={mindGameOfDay()} onPlay={onPlay} /><GoalCards log={log} onGoal={onGoal} /></> : null}
+      {!query && !skill ? <><Hero g={mindGameOfDay()} onPlay={onPlay} /><GoalCards log={log} onGoal={onGoal} /><CipherCard className="mx-4 mt-6" /></> : null}
 
       <div ref={list} className="scroll-mt-[160px] px-4 pt-8 md:scroll-mt-[110px]">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -140,10 +141,10 @@ function Menu({ log, recent, bests, skill, onSkill, onGoal, onPlay }: { log: Tra
           {CATEGORIES.map((c, i) => {
             const s = SKILLS[c], on = skill === c && !query;
             return (
-              <li key={c} className={i === 0 ? "col-span-2 sm:col-span-1" : ""}>
-                <button aria-pressed={on} onClick={() => pick(on ? null : c)} className={`group relative block h-[92px] w-full overflow-hidden rounded-2xl text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 active:scale-[0.98] sm:h-[112px] ${on ? "ring-4 ring-ab-text ring-offset-2 ring-offset-ab-bg" : skill && !query ? "opacity-60 hover:opacity-100" : ""}`} style={{ background: TONE[s.cover] ?? s.color, color: s.ink }}>
-                  <span aria-hidden className="ab-hero-art absolute -right-3 top-0 aspect-square h-full transition-transform duration-500 group-hover:scale-110"><GameArt game={s.cover} cat={c} eager /></span>
-                  <span className="absolute inset-y-0 left-0 flex w-[66%] flex-col justify-end p-3"><span className="text-[18px] font-extrabold leading-5">{c}</span><span className="mt-0.5 text-[12px] font-semibold leading-[15px]">{s.line}</span></span>
+              <li key={c} className={i === 0 ? "col-span-2" : ""}>
+                <button aria-pressed={on} onClick={() => pick(on ? null : c)} className={`group relative block h-[92px] w-full overflow-hidden rounded-2xl text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 active:scale-[0.98] sm:h-[156px] ${on ? "ring-4 ring-ab-text ring-offset-2 ring-offset-ab-bg" : skill && !query ? "opacity-60 hover:opacity-100" : ""}`} style={{ background: TONE[s.cover] ?? s.color, color: inkOn(TONE[s.cover] ?? s.color) }}>
+                  <span aria-hidden className="ab-tile-pic absolute -right-3 top-0 aspect-square h-full transition-transform duration-500 group-hover:scale-110"><GameArt game={s.cover} cat={c} eager /></span>
+                  <span className="absolute inset-y-0 left-0 flex w-[66%] flex-col justify-end p-3 sm:w-full"><span className="text-[18px] font-extrabold leading-5">{c}</span><span className="mt-0.5 text-[12px] font-semibold leading-[15px]">{s.line}</span></span>
                   <span className="sr-only">, {count(c)} games</span>
                 </button>
               </li>
