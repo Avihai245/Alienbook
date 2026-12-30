@@ -67,20 +67,44 @@ export function wallBox(w: number, h: number, d: number, kind: number, seed: num
 }
 
 /** Fine wear for the ground: grit, patches and small bumps that a picture this large could never hold. `kind` 0 street, 1 earth and rock. */
-export function worn(m: THREE.MeshStandardMaterial, kind: 0 | 1, wet = 0) {
+export function worn(m: THREE.MeshStandardMaterial, kind: 0 | 1, wet = 0, vein?: THREE.ColorRepresentation) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uWet = { value: wet }; s.vertexShader = "varying vec3 vWP;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz;");
-    s.fragmentShader = `varying vec3 vWP; uniform float uWet; float grit,pool,hgt; ${HASH}
+    s.uniforms.uWet = { value: wet }; s.uniforms.uVein = { value: new THREE.Color(vein ?? "#000") }; s.vertexShader = "varying vec3 vWP;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz;");
+    s.fragmentShader = `varying vec3 vWP; uniform float uWet; uniform vec3 uVein; float grit,pool,hgt; ${HASH}
 void wear(){ vec2 p=vWP.xz; float d=length(cameraPosition-vWP), near=exp(-d*.035), mid=exp(-d*.008); float a=vn(p*9.), b=vn(p*31.), c=fn(p*.55), e=fn(p*.09+5.); pool=0.;
-  ${kind ? "vec2 q=p+vWP.y*vec2(.7,.4); float s1=fn(q*1.6), s2=vn(q*13.); hgt=(s1*.16+s2*.03*near)*mid; grit=1.+(s1-.45)*.55*mid+(s2-.5)*.4*near+(e-.45)*.4;" : "hgt=(a*.004+b*.006)*near; grit=1.+(b-.5)*.42*near+(a-.5)*.2*mid+(c-.45)*.34+(e-.45)*.34; pool=uWet*smoothstep(.56,.68,c*.6+e*.5);"} }
+  ${kind ? "vec2 q=p+vWP.y*vec2(.7,.4); float s1=fn(q*1.6), s2=vn(q*13.), s3=vn(q*47.)*.6+vn(q*113.)*.4, close=exp(-d*.12); hgt=(s1*.16+s2*.03*near+s3*.009*close)*mid; grit=1.+(s1-.45)*.55*mid+(s2-.5)*.4*near+(s3-.5)*.6*close+(e-.45)*.4;" : "hgt=(a*.004+b*.006)*near; grit=1.+(b-.5)*.42*near+(a-.5)*.2*mid+(c-.45)*.34+(e-.45)*.34; pool=uWet*smoothstep(.56,.68,c*.6+e*.5);"} }
 ` + s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n wear(); diffuseColor.rgb*=grit*(1.-pool*.45);").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor=mix(clamp(roughnessFactor*(1.12-grit*.12),0.,1.),.06,pool);")
-      .replace("#include <normal_fragment_maps>", "{ vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1); normal=normalize(abs(dt)*normal-sign(dt)*(dFdx(hgt)*r1+dFdy(hgt)*r2)*(1.-pool)); }"); };
+      .replace("#include <normal_fragment_maps>", "{ vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1); normal=normalize(abs(dt)*normal-sign(dt)*(dFdx(hgt)*r1+dFdy(hgt)*r2)*(1.-pool)); }")
+      .replace("#include <emissivemap_fragment>", vein ? "#include <emissivemap_fragment>\n { vec2 v=vWP.xz*.075; v+=vec2(fn(v*1.7),fn(v*1.7+9.))*1.6; float ln=abs(fn(v)-.47), dd=length(cameraPosition-vWP), k=smoothstep(.03,.0,ln)*smoothstep(.42,.62,fn(vWP.xz*.018+3.))*exp(-dd*.0035); totalEmissiveRadiance+=uVein*(k*k*2.2+k*.12); }" : "#include <emissivemap_fragment>"); };
   return m;
 }
 /** Shade where walls meet the ground. */
 export function footShade(list: { x: number; z: number; hx: number; hz: number }[], reach = 3.2) {
   const p: number[] = [], c: number[] = [], ix: number[] = []; for (const b of list) { const o = p.length / 3, R = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (const [a, d] of R) { p.push(b.x + a * b.hx, 0.035, b.z + d * b.hz); c.push(0, 0, 0, 0.62); } for (const [a, d] of R) { p.push(b.x + a * (b.hx + reach), 0.035, b.z + d * (b.hz + reach)); c.push(0, 0, 0, 0); } for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; ix.push(o + i, o + j, o + 4 + i, o + j, o + 4 + j, o + 4 + i); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 4)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); m.renderOrder = 1; return m;
+}
+/** A tuft of grass: one triangle a blade, lit like the ground it stands on. */
+export function blades(n: number, h: number, colors: string[], spread = 0.05) {
+  const p: number[] = [], nn: number[] = [], c: number[] = [], C = new THREE.Color();
+  for (let i = 0; i < n; i++) { const a = i * 2.4, x = Math.sin(a) * spread * i, z = Math.cos(a) * spread * i, t = h * (0.75 + (i % 4) * 0.2), b = a * 1.7, w = 0.035 + h * 0.02, l = 0.18 * h * i ** 0.5;
+    p.push(x - Math.cos(b) * w, 0, z - Math.sin(b) * w, x + Math.cos(b) * w, 0, z + Math.sin(b) * w, x + Math.sin(a) * l, t, z + Math.cos(a) * l); C.set(colors[i % colors.length]); for (const q of [0.55, 0.55, 1]) { nn.push(0, 1, 0); c.push(C.r * q, C.g * q, C.b * q); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); return g;
+}
+const PUFFS = [[0, 5.7, 0, 2], [1.7, 4.9, 0.6, 1.35], [-1.6, 5.1, -0.5, 1.45], [0.3, 4.9, -1.8, 1.3], [-0.4, 4.7, 1.7, 1.25]];
+/** A blossom tree: a trunk that forks towards every cloud of petals. */
+export function blossomTrunk() {
+  const g = new Shape(), v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z); g.add(new THREE.CylinderGeometry(0.17, 0.36, 2.6, 9, 4), "#5a4048", [0, 1.2, 0]);
+  for (const [x, y, z, q] of PUFFS) g.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(0, 2.2, 0), v(x * 0.35, 3.3, z * 0.3), v(x * 0.9, y + q * 0.2, z * 0.9)]), 4, 0.1, 5), "#5a4048"); return g.geometry();
+}
+/** Its petals: many small leaves that all take the light of the cloud they belong to. */
+export function blossomLeaves(n: number) {
+  const p: number[] = [], nn: number[] = [], c: number[] = [], C = new THREE.Color(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), tot = PUFFS.reduce((t, x) => t + x[3] ** 2, 0); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, k = Math.sqrt(900 / n) * 0.2;
+  for (const [x, y, z, q] of PUFFS) for (let i = 0; i < (n * q * q) / tot; i++) {
+    d.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).normalize(); const o = q * (0.72 + r() * 0.36), e = [x + d.x * o, y + d.y * o * 0.8, z + d.z * o]; a.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).cross(d).normalize().multiplyScalar(k * (0.7 + r() * 0.7)); b.crossVectors(d, a).addScaledVector(d, (r() - 0.5) * k);
+    C.set("#e88ab0").lerp(new THREE.Color("#ffe0ea"), r() * 0.9).multiplyScalar(0.62 + 0.38 * Math.max(0, d.y * 0.6 + 0.4));
+    for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(e[0] + a.x * u + b.x * w, e[1] + a.y * u + b.y * w, e[2] + a.z * u + b.z * w); nn.push(d.x, d.y, d.z); c.push(C.r, C.g, C.b); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); return g;
 }
 /** A palm: a ringed trunk that leans, and fronds with a row of narrow leaves on each side. */
 export function palmGeometry(rich: boolean) {

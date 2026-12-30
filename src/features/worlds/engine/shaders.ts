@@ -83,9 +83,9 @@ void main(){ vec3 V=normalize(cameraPosition-vP); float dist=length(cameraPositi
   ${kind === "glow" ? "c+=vec3(.05,.95,.8)*pow(h,4.)*1.9;" : "c+=vec3(.6,.7,.75)*smoothstep(.72,.86,h)*.12*amp;"} a=.94;` : kind === "lava" ? `
   float n=fb(vec3(p*.045,uT*.05)), k=fb(vec3(p*.16+n*3.,uT*.09)); float hot=smoothstep(.34,.66,k*.6+n*.5);
   c=mix(vec3(.05,.008,.004),vec3(1.4,.2,.02),hot)+vec3(2.6,1.2,.25)*pow(hot,6.); a=1.;` : `
-  float n=fb(vec3(p*.006,uT*.02)), k=fb(vec3(p*.02+n*2.,uT*.04)); float d=smoothstep(.28,.7,n*.55+k*.5);
-  c=mix(uZen*1.2+uHor*.2,uHor*1.1+uSunC*.22,d); a=.96;`}
-  float f=1.-exp(-pow(dist*uFog,2.)); vec3 fg=uFogC; c=mix(c,fg,f);
+  float n=fb(vec3(p*.006,uT*.02)), k=fb(vec3(p*.02+n*2.,uT*.04)); float d=smoothstep(.28,.7,n*.55+k*.5); vec2 o=normalize(uSun.xz+1e-4)*26.; float lit=n*.55+k*.5-(fb(vec3((p+o)*.006,uT*.02))*.55+fb(vec3((p+o)*.02+n*2.,uT*.04))*.5);
+  c=mix(uZen*1.2+uHor*.2,uHor*1.1+uSunC*.22,d)*(1.+clamp(lit*5.,-.45,.5)); a=1.;`}
+  float f=max(1.-exp(-pow(dist*uFog,2.)),smoothstep(1400.,5200.,dist)); vec3 fg=uFogC; c=mix(c,fg,f);${kind === "cloud" ? " a*=1.-smoothstep(3200.,7600.,dist);" : ""}
   gl_FragColor=vec4(c,a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -108,7 +108,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vW),p=vO; float l=d
     : `float h=H(p), b1=H(p+uL*.012); float bump=clamp((h-b1)*9.,-.6,.6); l=l+bump*step(-.1,l);
     ${id === 0 ? `float land=smoothstep(.485,.505,h); float ice=smoothstep(.8,.9,abs(p.y)+h*.12); c=mix(uA*(.6+h*.5),mix(uB,uC,smoothstep(.52,.66,h+abs(p.y)*-.12+.03)),land); c=mix(c,vec3(.92),ice); spec=(1.-land)*(1.-ice);
       float cl=smoothstep(.5,.74,fb(p*3.6+vec3(uT*.008,0,uT*.004)+fb(p*7.)*.7)); c=mix(c,vec3(1.),cl*.88); spec*=1.-cl;
-      float ci=smoothstep(.7,.8,n3(p*34.))*smoothstep(.55,.7,n3(p*9.))*land; em=vec3(1.,.68,.32)*ci*1.6*(1.-cl);`
+      float pop=smoothstep(.42,.72,n3(p*7.)*.6+n3(p*19.)*.4)*land, ci=pop*(smoothstep(.72,.9,n3(p*210.))*1.5+smoothstep(.78,.92,n3(p*92.))*.9+smoothstep(.5,.8,n3(p*40.))*.07); em=vec3(1.,.7,.38)*ci*1.5*(1.-cl*.85);`
     : id === 4 ? `float land=smoothstep(.47,.5,h); c=mix(uA,mix(uB*.45,uC*.6,smoothstep(.5,.7,h)),land); spec=1.-land; em=(uB*1.2*smoothstep(.62,.8,n3(p*16.))+uC*smoothstep(.66,.8,n3(p*11.+5.)))*land*.9;`
     : id === 6 ? `float cr=1.-smoothstep(.0,.05,abs(fb(p*4.+fb(p*6.))-.5)); c=mix(uA,uC,h); em=uB*cr*2.2+vec3(1.,.8,.3)*pow(cr,6.)*1.4;`
     : `float cr=0.; ${id === 1 ? "for(int i=0;i<3;i++){ float k=6.+float(i)*7.; vec3 q=p*k,ip=floor(q); vec3 o=vec3(hh(ip),hh(ip+3.),hh(ip+7.))*.5+.25; float s=length(fract(q)-o); cr+=smoothstep(.2,.27,s)*smoothstep(.36,.28,s)*.28-smoothstep(.25,.1,s)*.22; }" : ""} c=mix(uC,mix(uA,uB,smoothstep(.4,.65,h)),smoothstep(.25,.45,h))+cr*.5; ${id === 2 ? "c=mix(c,vec3(.95,.9,.86),smoothstep(.9,.95,abs(p.y)+h*.06));" : ""}`}`}
