@@ -44,6 +44,8 @@ test("@mobile choose a being, turn a photo into it, come back to a finished port
   await start.click();
   await expect(page.getByRole("status").filter({ hasText: "Reading your features" })).toBeVisible();
 
+  await expect(page.getByText("Creating your Tall White portrait")).toBeVisible();   // the job has started
+
   // leave while it runs; the finished portrait is there on return, although the original photo is not kept
   await page.reload();
   sql(`update portrait_jobs set status = 'done', image_url = ${lit(made)}, finished_at = now() where id = ${lit(job)}`);
