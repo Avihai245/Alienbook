@@ -1,6 +1,7 @@
 // Every World: who you can be, where you can go and what happens. Pure data, no three.js, so it can be tested and shown on
 // a page before the game itself is loaded.
 import type { SpeciesKey } from "@/features/species/species";
+import { HOMES, PERKS, RENT_MAX, SHIPS, clampKarma, type Home, type PerkKey } from "./economy";
 
 export type BeingKey = Extract<SpeciesKey, "human" | "grey" | "reptilian" | "nordic" | "mantis" | "blue_avian">;
 export type PowerKey = "slow" | "lift" | "shift" | "fly" | "leap" | "blink";
@@ -91,21 +92,29 @@ export const MISSIONS: Mission[] = [
 export const SIGNALS_PER_WORLD = 12;
 export const PAY = { signal: 50, cow: 40, car: 60, person: 30, escape: 75, ring: 25, world: 250 };
 
-export type Save = { being: BeingKey; dust: number; mission: number; signals: Partial<Record<WorldKey, number[]>>; seen: WorldKey[]; world: WorldKey; beamed: number };
-export const NEW_SAVE: Save = { being: "grey", dust: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0 };
+/** `dust` is everything ever earned and goes on the leaderboard. `credits` is what is left to spend. */
+export type Save = {
+  being: BeingKey; dust: number; credits: number; karma: number; mission: number; signals: Partial<Record<WorldKey, number[]>>; seen: WorldKey[]; world: WorldKey; beamed: number; jobs: number;
+  ships: ShipKind[]; ship: ShipKind | null; perks: PerkKey[]; homes: Partial<Record<WorldKey, Home>>; safe: number;
+};
+export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0 });
 /** Reads a save made by any version of the game. Anything that does not fit is dropped, never trusted. */
 export function readSave(raw: string | null): Save {
   try {
     const v = JSON.parse(raw ?? "null") as Partial<Save> | null;
-    if (!v || typeof v !== "object") return { ...NEW_SAVE, signals: {}, seen: [] };
-    const int = (n: unknown, max: number) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(max, Math.floor(n))) : 0);
-    const signals: Save["signals"] = {};
-    for (const w of WORLD_KEYS) { const s = v.signals?.[w]; if (Array.isArray(s)) signals[w] = [...new Set(s.filter((i) => Number.isInteger(i) && i >= 0 && i < SIGNALS_PER_WORLD))]; }
+    if (!v || typeof v !== "object") return freshSave();
+    const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n), int = (n: unknown, max: number) => (num(n) ? Math.max(0, Math.min(max, Math.floor(n))) : 0);
+    const signals: Save["signals"] = {}, homes: Save["homes"] = {}, dust = int(v.dust, MAX_DUST), some = <T,>(all: T[], got: unknown) => (Array.isArray(got) ? all.filter((x) => got.includes(x)) : []);
+    for (const w of WORLD_KEYS) {
+      const s = v.signals?.[w]; if (Array.isArray(s)) signals[w] = [...new Set(s.filter((i) => Number.isInteger(i) && i >= 0 && i < SIGNALS_PER_WORLD))];
+      const h = v.homes?.[w]; if (h && num(h.x) && num(h.z) && Math.hypot(h.x, h.z) < 1200 && num(h.level) && h.level >= 1) homes[w] = { x: h.x, z: h.z, level: Math.min(HOMES.length, Math.floor(h.level)) };
+    }
+    const ships = some(SHIPS.map((s) => s.key), v.ships), being = beingOf(v.being).key;
     return {
-      being: beingOf(v.being).key, dust: int(v.dust, MAX_DUST), mission: int(v.mission, MISSIONS.length), signals, beamed: int(v.beamed, 1e6),
-      seen: Array.isArray(v.seen) ? WORLD_KEYS.filter((w) => v.seen!.includes(w)) : [], world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth",
+      being, dust, credits: v.credits === undefined ? dust : int(v.credits, MAX_DUST), karma: num(v.karma) ? clampKarma(v.karma) : 0, mission: int(v.mission, MISSIONS.length), signals, beamed: int(v.beamed, 1e6), jobs: int(v.jobs, 1e6),
+      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX),
     };
-  } catch { return { ...NEW_SAVE, signals: {}, seen: [] }; }
+  } catch { return freshSave(); }
 }
 /** The most the leaderboard accepts (public.game_catalog, key every_world). */
 export const MAX_DUST = 1_000_000;

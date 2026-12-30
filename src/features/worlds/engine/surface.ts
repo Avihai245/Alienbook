@@ -70,7 +70,7 @@ export class Surface {
       c.copy(a[0]).lerp(a[1], smooth(0.35, 0.65, f)).lerp(a[2], smooth(0.08, 0.4, sl)); tint?.(x, z, y, sl, c); col.set([c.r, c.g, c.b], k * 3);
     }
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, p.getX(k) / 9, p.getZ(k) / 9);
+    const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, p.getX(k) / 4.3, p.getZ(k) / 4.3);
     const grain = canvasTex(256, 256, (x) => { const d = x.createImageData(256, 256); for (let i = 0; i < 65536; i++) { const u = i % 256, v = (i / 256) | 0; const q = 178 + noise(u * 0.11, v * 0.11) * 40 + noise(u * 0.4, v * 0.4) * 26 + this.r() * 26; d.data.set([q, q, q, 255], i * 4); } x.putImageData(d, 0, 0); }, true);
     const mesh = new THREE.Mesh(g, worn(new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: rough, metalness: 0 }), 1));
     mesh.receiveShadow = true; this.scene.add(mesh);
@@ -183,7 +183,7 @@ export class Surface {
   private earth() {
     this.city = true; const r = this.r, half = PITCH * (LINES + 0.5);
     const road = (x: number, z: number) => Math.min(Math.max(Math.abs(z), Math.max(0, x < 0 ? -x - 330 : x - 1040)), Math.hypot(Math.max(0, Math.abs(x - 148)), Math.max(0, 0 - z, z - 470)), Math.hypot(Math.max(0, Math.abs(x - 700)), Math.max(0, z, -z - 330)));
-    const flat = (x: number, z: number) => Math.max(smooth(70, 10, road(x, z)), smooth(half + 90, half, Math.max(Math.abs(x), Math.abs(z))), smooth(210, 140, Math.max(Math.abs(x - 700) * 0.95, Math.abs(z + 430))), smooth(190, 120, Math.hypot(x - 190, z - 560)));
+    const flat = (x: number, z: number) => Math.max(smooth(70, 10, road(x, z)), smooth(half + 90, half, Math.max(Math.abs(x), Math.abs(z))), smooth(210, 140, Math.max(Math.abs(x - 700) * 0.95, Math.abs(z + 430))), smooth(190, 120, Math.hypot(x - 190, z - 560)), smooth(70, 16, Math.hypot(Math.max(0, Math.abs(x - 358) - 44), Math.max(0, Math.abs(z + 44) - 10))));
     this.terrain((x, z) => {
       const d = Math.hypot(x, z); let h = 1 + fbm(x * 0.006 + 3, z * 0.006, 4) * 26 - 8;
       const mesa = smooth(0.54, 0.6, fbm(x * 0.0042 + 40, z * 0.0042 + 9, 3)) * smooth(260, 420, d); h += mesa * (46 + 30 * noise(x * 0.004, z * 0.004)) + mesa * fbm(x * 0.03, z * 0.03, 2) * 8;
@@ -220,7 +220,7 @@ export class Surface {
     this.site9(700, -430);
 
     // The desert: cactus, rocks, poles and a few words for whoever drives by.
-    const free = (x: number, z: number, y: number) => y > 0.2 && y < 40 && road(x, z) > 16 && Math.max(Math.abs(x), Math.abs(z)) > half + 12 && Math.hypot(x - 190, z - 560) > 150 && Math.max(Math.abs(x - 700), Math.abs(z + 430)) > 150;
+    const free = (x: number, z: number, y: number) => y > 0.2 && y < 40 && road(x, z) > 16 && Math.max(Math.abs(x), Math.abs(z)) > half + 12 && Math.hypot(x - 190, z - 560) > 150 && !(Math.abs(x - 358) < 56 && Math.abs(z + 44) < 22) && Math.max(Math.abs(x - 700), Math.abs(z + 430)) > 150;
     const cac = new Shape().add(new THREE.CapsuleGeometry(0.32, 3.4, 4, 9), "#4a6b3a", [0, 1.9, 0]).add(new THREE.CapsuleGeometry(0.2, 0.9, 4, 8), "#4a6b3a", [0.75, 2.2, 0]).add(new THREE.CapsuleGeometry(0.18, 0.5, 4, 8), "#4a6b3a", [0.5, 1.75, 0], 1, [0, 0, 1.5]).add(new THREE.CapsuleGeometry(0.19, 0.7, 4, 8), "#4a6b3a", [-0.68, 2.75, 0]).add(new THREE.CapsuleGeometry(0.17, 0.4, 4, 8), "#4a6b3a", [-0.42, 2.4, 0], 1, [0, 0, 1.5]).geometry();
     this.many(cac, this.m.rough, this.scatter(this.tier === "high" ? 420 : 180, free).map((p) => ({ p, s: 0.6 + r() * 0.9, ry: r() * 6 })));
     const bush = new Shape(); for (let i = 0; i < 9; i++) bush.add(cone(0.16, 0.9, 4), i % 2 ? "#7d7a48" : "#8f8a55", [Math.sin(i * 2.4) * 0.3, 0.34, Math.cos(i * 2.4) * 0.3], 1, [Math.cos(i * 2.4) * 0.6, 0, -Math.sin(i * 2.4) * 0.6]);

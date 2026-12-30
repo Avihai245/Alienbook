@@ -18,7 +18,7 @@ type Bolt = { m: THREE.Object3D; v: THREE.Vector3; life: number; yours: boolean 
 
 export type Ctx = {
   /** Where the player is, and what they are in. */
-  me: THREE.Vector3; meVel: THREE.Vector3; mode: "foot" | "car" | "ship"; car: Car | null; heat: number; hidden: boolean;
+  me: THREE.Vector3; meVel: THREE.Vector3; mode: "foot" | "car" | "ship"; car: Car | null; heat: number; hidden: boolean; /** People do not run from you. */ calm: boolean;
   hurt: (n: number) => void; noticed: (n: number) => void; boom: (at: THREE.Vector3, size: number, color: string) => void; sound: (k: "hit" | "zap" | "moo" | "thud", at: THREE.Vector3) => void;
 };
 let blobTex: THREE.Texture | null = null;
@@ -29,7 +29,7 @@ export function blob(w: number, l: number) {
 const COLORS = ["#c8203a", "#e8e0d0", "#2f6a8a", "#d8a22a", "#3a3f4a", "#7a3a9a", "#2a8a6a", "#d86a2a", "#9aa4b0"];
 
 export class Life {
-  cars: Car[] = []; people: Person[] = []; cows: Cow[] = []; helis: Heli[] = []; bolts: Bolt[] = []; seen = 0; private r = rng(7); private t = 0; private spawnT = 0;
+  cars: Car[] = []; people: Person[] = []; cows: Cow[] = []; helis: Heli[] = []; bolts: Bolt[] = []; seen = 0; onDown: (p: Person) => void = () => {}; private r = rng(7); private t = 0; private spawnT = 0;
   constructor(private s: Surface, private m: Mats, private tier: "high" | "low") {
     const hi = tier === "high", L = LINES;
     if (s.city) {
@@ -65,6 +65,8 @@ export class Life {
     if (goal) return o.sort((a, b) => Math.hypot(a[0] * PITCH - goal.x, a[1] * PITCH - goal.z) - Math.hypot(b[0] * PITCH - goal.x, b[1] * PITCH - goal.z))[0];
     return o[Math.floor(this.r() * o.length)];
   }
+  /** Somebody who waits at a place. */
+  guest(at: THREE.Vector3, look: { x: number; z: number }) { const p = this.person("human", stranger(this.r)); p.still = true; p.pos.copy(at); p.pos.y = this.s.floor(at.x, at.z, at.y + 1); p.home = p.pos.clone(); p.yaw = Math.atan2(look.x - at.x, look.z - at.z); this.sync(p); return p; }
   things(): Thing[] { return [...this.cars, ...this.people, ...this.cows].filter((x) => !x.gone); }
   remove(x: Thing) { x.gone = true; this.s.scene.remove(x.root); }
   /** Knocks everything near a point away from it. */
@@ -79,7 +81,7 @@ export class Life {
     for (const h of this.helis) if (!h.falling && h.pos.distanceTo(at) < rad + 4) { if (--h.hp <= 0) { h.falling = true; c.noticed(0.6); } hit++; }
     return hit;
   }
-  fling(x: Thing, v: THREE.Vector3) { x.loose = true; x.held = false; x.vel.copy(v); x.spin.set((this.r() - 0.5) * v.length() * 0.35, (this.r() - 0.5) * 3, (this.r() - 0.5) * v.length() * 0.35); if (x.kind === "person") x.down = 2.4 + this.r(); if (x.kind === "car" && x.role === "traffic") x.role = "parked"; }
+  fling(x: Thing, v: THREE.Vector3) { x.loose = true; x.held = false; x.vel.copy(v); x.spin.set((this.r() - 0.5) * v.length() * 0.35, (this.r() - 0.5) * 3, (this.r() - 0.5) * v.length() * 0.35); if (x.kind === "person") { if (x.down <= 0) this.onDown(x); x.down = 2.4 + this.r(); } if (x.kind === "car" && x.role === "traffic") x.role = "parked"; }
   shoot(from: THREE.Vector3, dir: THREE.Vector3, yours: boolean, color: string) { const g = new THREE.Group(); g.add(glow(color, yours ? 2.6 : 1.7), glow("#ffffff", yours ? 0.9 : 0.6)); g.position.copy(from); this.s.scene.add(g); this.bolts.push({ m: g, v: dir.clone().multiplyScalar(yours ? 115 : 62), life: 1.9, yours }); }
 
   /** Everything moves one step. `dt` is slowed when time is. */
@@ -164,7 +166,7 @@ export class Life {
     } else if (p.still) { if (far < 14) p.yaw = turn(p.yaw, Math.atan2(c.me.x - p.pos.x, c.me.z - p.pos.z), 4, dt); if (p.fear > 0) { p.fear -= dt; go(p.pos.x * 2 - c.me.x, p.pos.z * 2 - c.me.z, 7); } else if (p.home && Math.hypot(p.home.x - p.pos.x, p.home.z - p.pos.z) > 2) go(p.home.x, p.home.z, 2); }
     else {
       if (far > 175) { if (!this.place(p, c.me, 60, 150)) p.fig.root.visible = false; return; }
-      const scary = c.mode === "car" ? c.meVel.length() > 13 && far < 13 : c.mode === "ship" ? far < 26 : c.heat > 1.5 && far < 14; if (scary) p.fear = Math.max(p.fear, 3);
+      const scary = c.calm ? false : c.mode === "car" ? c.meVel.length() > 13 && far < 13 : c.mode === "ship" ? far < 26 : c.heat > 1.5 && far < 14; if (scary) p.fear = Math.max(p.fear, 3);
       if (p.fear > 0) { p.fear -= dt; go(p.pos.x * 2 - c.me.x, p.pos.z * 2 - c.me.z, 7.5); if (p.fear <= 0) this.corner(p); }
       else { if (Math.hypot(p.aim.x - p.pos.x, p.aim.z - p.pos.z) < 1.4) this.corner(p); go(p.aim.x, p.aim.z, p.pace, 5); }
     }
