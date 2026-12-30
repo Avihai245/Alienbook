@@ -124,7 +124,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await chip.click();
   const menu = a.getByRole("menu", { name: "Your account" });
   const hrefs = await menu.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("href")).filter(Boolean));
-  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/lists", "/stories/archive", "/scheduled", "/notifications", "/messages", "/insights", "/settings", "/safety", "/support"]);
+  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/lists", "/stories/archive", "/scheduled", "/notifications", "/messages", "/insights", "/membership", "/settings", "/safety", "/support"]);
   await a.screenshot({ path: `${SHOTS}/hub-menu-1024-a.png` });
   await a.keyboard.press("Escape");
   await expect(menu).toBeHidden();
