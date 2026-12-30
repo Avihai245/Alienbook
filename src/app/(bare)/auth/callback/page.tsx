@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { getMyProfile } from "@/lib/api";
 import { safeNext } from "@/features/auth/AuthScreen";
+import { env } from "@/lib/env";
+import { readLock } from "@/lib/waitlist-lock";
+import { NOT_IN_YET } from "@/features/waitlist/visit";
 import { Spinner } from "@/components/ui/Spinner";
 
 const EXPIRED = "This link has expired or was already used. Sign in, or ask for a new link.";
@@ -19,7 +22,11 @@ function Callback() {
     const sb = supabase();
     const code = params.get("code");
     const desc = params.get("error_description");
-    if (desc) { setErr(desc); return; }
+    if (desc) {
+      if (!/database error saving new user|waitlist/i.test(desc)) { setErr(desc); return; }
+      void readLock(env.supabaseUrl, env.supabaseAnonKey).then((on) => setErr(on ? NOT_IN_YET : "We couldn't create your account. Try again."));
+      return;
+    }
     (async () => {
       // supabase-js exchanges ?code automatically (detectSessionInUrl); fall back to an explicit exchange.
       let { data } = await sb.auth.getSession();

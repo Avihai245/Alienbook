@@ -1,180 +1,145 @@
 "use client";
-// Lineage Match, Lineage Trivia and Signal Pulse from Alienbook v2 (S:4171-4234), as React components.
-// They report a final score through onFinish; saving it is the caller's job (server-validated RPC).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Dna } from "lucide-react";
+// Lineage Match, Lineage Trivia and Signal Pulse, played inside the game stage. The stage shows the score, the result
+// and saves it: each of these only plays one round and reports onScore and onFinish. A new round is a new mount.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, X } from "lucide-react";
 import { SPECIES_LIST, type SpeciesInfo } from "@/features/species/species";
+import { LineagePhoto } from "@/features/species/LineagePhoto";
+import * as sfx from "./engine/sfx";
 
 function shuffle<T>(a: T[]): T[] {
   const x = a.slice();
   for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; }
   return x;
 }
-const code = (s: SpeciesInfo) => s.key.replace(/_/g, "").slice(0, 3).toUpperCase();
-
-function Finish({ title, sub, onAgain, onExit }: { title: string; sub: string; onAgain: () => void; onExit: () => void }) {
-  return (
-    <div className="mt-6 rounded-2xl border border-ab-line bg-ab-surf p-5 text-center" role="status">
-      <p className="text-[28px] font-extrabold text-ab-text">{title}</p>
-      <p className="mt-1 text-[15px] text-ab-muted">{sub}</p>
-      <div className="mt-4 flex justify-center gap-2">
-        <button onClick={onAgain} className="h-10 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Play again</button>
-        <button onClick={onExit} className="h-10 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]">All games</button>
-      </div>
-    </div>
-  );
-}
+export type RoundProps = { onScore: (n: number) => void; onFinish: (score: number) => void };
 
 // ── Lineage Match ────────────────────────────────────────────────────────
-type Card = { uid: number; key: string; name: string; code: string; color: string };
-export function MatchGame({ onFinish, onExit, status }: { onFinish: (moves: number) => void; onExit: () => void; status: string | null }) {
-  const deal = useCallback((): Card[] => {
-    const picks = shuffle(SPECIES_LIST).slice(0, 8);
-    return shuffle([...picks, ...picks].map((s, i) => ({ uid: i, key: s.key, name: s.name, code: code(s), color: s.badgeColor })));
-  }, []);
-  const [cards, setCards] = useState<Card[]>([]);
+type Card = { uid: number; s: SpeciesInfo };
+export function MatchGame({ onScore, onFinish }: RoundProps) {
+  const [cards] = useState<Card[]>(() => { const p = shuffle(SPECIES_LIST).slice(0, 8); return shuffle([...p, ...p].map((s, i) => ({ uid: i, s }))); });
   const [open, setOpen] = useState<number[]>([]);
   const [done, setDone] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
   const [lock, setLock] = useState(false);
-  const reported = useRef(false);
-  const restart = useCallback(() => { setCards(deal()); setOpen([]); setDone([]); setMoves(0); setLock(false); reported.current = false; }, [deal]);
-  useEffect(() => { restart(); }, [restart]);
-  const fin = cards.length > 0 && done.length === cards.length;
-  useEffect(() => { if (fin && !reported.current) { reported.current = true; onFinish(moves); } }, [fin, moves, onFinish]);
-
+  const cb = useRef({ onScore, onFinish }); cb.current = { onScore, onFinish };
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const flip = (c: Card) => {
     if (lock || open.includes(c.uid) || done.includes(c.uid)) return;
+    sfx.wake(); sfx.tick();
     const next = [...open, c.uid];
     if (next.length < 2) return setOpen(next);
-    const m = moves + 1; setMoves(m);
+    const m = moves + 1; setMoves(m); cb.current.onScore(m);
     const [a, b] = next.map((id) => cards.find((x) => x.uid === id)!);
-    if (a.key === b.key) { setDone((d) => [...d, a.uid, b.uid]); setOpen([]); }
-    else { setOpen(next); setLock(true); setTimeout(() => { setOpen([]); setLock(false); }, 750); }
+    if (a.s.key === b.s.key) {
+      const d = [...done, a.uid, b.uid]; setDone(d); setOpen([]); sfx.good(d.length / 2);
+      if (d.length === cards.length) timer.current = setTimeout(() => cb.current.onFinish(m), 700);
+    } else { setOpen(next); setLock(true); timer.current = setTimeout(() => { setOpen([]); setLock(false); }, 850); }
   };
   return (
-    <div className="mx-auto max-w-[560px] p-5">
-      <div className="flex items-center justify-between">
-        <BackBtn onExit={onExit} />
-        <p className="text-[14px] text-ab-muted">Moves <span className="font-bold tabular-nums text-ab-text">{moves}</span> · Pairs <span className="font-bold tabular-nums text-ab-text">{done.length / 2} of {cards.length / 2}</span></p>
-      </div>
-      <div className="mt-5 grid grid-cols-4 gap-2.5">
+    <div className="flex h-full w-full flex-col justify-center">
+      <p className="mb-3 text-center text-[15px] font-semibold text-white/80">Pairs found: <b className="tabular-nums text-white">{done.length / 2} of 8</b></p>
+      <div className="grid grid-cols-4 gap-2 sm:gap-2.5" style={{ perspective: 900 }}>
         {cards.map((c) => {
-          const up = open.includes(c.uid) || done.includes(c.uid), isDone = done.includes(c.uid);
+          const isDone = done.includes(c.uid), up = isDone || open.includes(c.uid);
           return (
-            <button key={c.uid} onClick={() => flip(c)} aria-label={up ? c.name : "Hidden card"} aria-pressed={up}
-              className={`flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-xl border transition-colors ${isDone ? "border-ab-accent bg-ab-accent/10" : up ? "border-ab-line2 bg-ab-surf" : "border-ab-line bg-ab-surf2 hover:border-ab-line2"}`}>
-              {up ? (<><span className="h-2 w-2 rounded-full" style={{ background: c.color }} /><span className="font-mono text-[14px] font-bold tracking-[0.12em] text-ab-text">{c.code}</span><span className="px-1 text-center text-[11px] leading-3 text-ab-muted">{c.name}</span></>)
-                : <Dna className="h-6 w-6 text-ab-line2" strokeWidth={1.25} />}
+            <button key={c.uid} onClick={() => flip(c)} aria-label={up ? c.s.name : "Hidden card"} aria-pressed={up} className="ab-flip relative aspect-[4/5] w-full" data-up={up || undefined}>
+              <span className="ab-flip-in absolute inset-0">
+                <span className="ab-flip-side flex items-center justify-center rounded-xl border-2 border-white/20 bg-gradient-to-br from-[#4d68ff] to-[#1b2fb8] shadow-[inset_0_2px_0_rgba(255,255,255,.35),0_5px_0_#101c7c]">
+                  <span aria-hidden className="h-2/5 w-2/5 rotate-45 rounded-lg border-4 border-[#d3f82b]" />
+                </span>
+                <span className={`ab-flip-side ab-flip-back overflow-hidden rounded-xl border-2 ${isDone ? "border-[#d3f82b]" : "border-white/70"} bg-black`}>
+                  <LineagePhoto species={c.s.key} />
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-1 pb-1 pt-5 text-center text-[11px] font-bold leading-3 text-white sm:text-[13px]">{c.s.name}</span>
+                </span>
+              </span>
             </button>
           );
         })}
       </div>
-      {fin ? <Finish title="All pairs matched" sub={`${moves} moves${status ? ` · ${status}` : ""}`} onAgain={restart} onExit={onExit} /> : null}
     </div>
   );
 }
 
 // ── Lineage Trivia ───────────────────────────────────────────────────────
 type Q = { text: string; correct: string; opts: { key: string; name: string }[] };
-export function TriviaGame({ onFinish, onExit, status }: { onFinish: (score: number) => void; onExit: () => void; status: string | null }) {
-  const make = useCallback((): Q[] => shuffle(SPECIES_LIST).slice(0, 8).map((s) => {
+export function TriviaGame({ onScore, onFinish }: RoundProps) {
+  const [qs] = useState<Q[]>(() => shuffle(SPECIES_LIST).slice(0, 8).map((s) => {
     const esc = s.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const text = s.description.replace(new RegExp(esc, "gi"), "▮▮▮▮");
-    const opts = shuffle([s, ...shuffle(SPECIES_LIST.filter((y) => y.key !== s.key)).slice(0, 3)]).map((o) => ({ key: o.key, name: o.name }));
-    return { text, correct: s.key, opts };
-  }), []);
-  const [qs, setQs] = useState<Q[]>([]);
+    return { text: s.description.replace(new RegExp(esc, "gi"), "▮▮▮▮"), correct: s.key, opts: shuffle([s, ...shuffle(SPECIES_LIST.filter((y) => y.key !== s.key)).slice(0, 3)]).map((o) => ({ key: o.key, name: o.name })) };
+  }));
   const [i, setI] = useState(0);
   const [score, setScore] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
-  const [fin, setFin] = useState(false);
-  const restart = useCallback(() => { setQs(make()); setI(0); setScore(0); setPicked(null); setFin(false); }, [make]);
-  useEffect(() => { restart(); }, [restart]);
   const q = qs[i];
-  const pick = (k: string) => { if (picked || !q) return; setPicked(k); if (k === q.correct) setScore((s) => s + 1); };
-  const next = () => {
-    if (!picked) return;
-    if (i + 1 < qs.length) { setI(i + 1); setPicked(null); return; }
-    setFin(true); onFinish(score);
-  };
+  const pick = (k: string) => { if (picked) return; sfx.wake(); setPicked(k); if (k === q.correct) { setScore(score + 1); onScore(score + 1); sfx.good(score); } else sfx.bad(); };
+  const next = () => { if (i + 1 < qs.length) { setI(i + 1); setPicked(null); } else onFinish(score); };
   return (
-    <div className="mx-auto max-w-[620px] p-5">
-      <div className="flex items-center justify-between"><BackBtn onExit={onExit} /><p className="text-[14px] text-ab-muted">Score <span className="font-bold tabular-nums text-ab-text">{score}</span></p></div>
-      {fin ? <Finish title={`${score} of ${qs.length}`} sub={status ?? "Round complete"} onAgain={restart} onExit={onExit} /> : q ? (
-        <>
-          <p className="mt-5 text-[13px] text-ab-muted">Question {i + 1} of {qs.length}</p>
-          <div className="mt-2 h-1 rounded-full bg-ab-line"><div className="h-full rounded-full bg-ab-accent transition-all" style={{ width: `${((i + (picked ? 1 : 0)) / qs.length) * 100}%` }} /></div>
-          <p className="mt-6 text-[13px] font-semibold uppercase tracking-[0.12em] text-ab-ink">Which lineage is this?</p>
-          <p className="mt-2 text-[20px] leading-7 text-ab-text" style={{ textWrap: "pretty" }}>{q.text}</p>
-          <div className="mt-5 grid gap-2">
-            {q.opts.map((o) => {
-              const isC = o.key === q.correct;
-              const st = !picked ? "border-ab-line hover:border-ab-line2 hover:bg-ab-text/[0.04]" : isC ? "border-ab-accent bg-ab-accent/10" : picked === o.key ? "border-ab-danger bg-ab-danger/10" : "border-ab-line opacity-60";
-              return (
-                <button key={o.key} onClick={() => pick(o.key)} disabled={!!picked} className={`flex h-12 items-center justify-between rounded-xl border px-4 text-left text-[16px] font-semibold text-ab-text transition-colors ${st}`}>
-                  <span>{o.name}</span><span className="text-[13px] text-ab-muted">{picked ? (isC ? "Correct" : picked === o.key ? "Incorrect" : "") : ""}</span>
-                </button>
-              );
-            })}
-          </div>
-          {picked ? <button autoFocus onClick={next} className="mt-5 h-11 w-full rounded-full bg-ab-text text-[15px] font-bold text-ab-bg hover:bg-ab-text/85">{i + 1 >= qs.length ? "See result" : "Next question"}</button> : null}
-        </>
-      ) : null}
+    <div className="mx-auto flex h-full w-full max-w-[560px] flex-col justify-center">
+      <div className="flex gap-1.5" aria-hidden>{qs.map((_, k) => <span key={k} className={`h-1.5 flex-1 rounded-full transition-colors ${k < i || (k === i && picked) ? "bg-[#d3f82b]" : "bg-white/20"}`} />)}</div>
+      <p className="mt-5 text-[14px] font-bold text-white/70">Question {i + 1} of {qs.length}: which family is this?</p>
+      <p key={i} className="ab-in mt-2 text-[19px] font-semibold leading-7 text-white sm:text-[22px] sm:leading-8" style={{ textWrap: "pretty" }}>{q.text}</p>
+      <div className="mt-5 grid grid-cols-2 gap-2.5">
+        {q.opts.map((o) => {
+          const right = o.key === q.correct, mine = picked === o.key;
+          return (
+            <button key={o.key} onClick={() => pick(o.key)} disabled={!!picked}
+              className={`relative flex min-w-0 items-center gap-2.5 overflow-hidden rounded-2xl border-2 p-2 text-left transition-all active:scale-[0.98] ${!picked ? "border-white/15 bg-white/10 hover:border-white/50" : right ? "border-[#d3f82b] bg-[#d3f82b]/20" : mine ? "border-[#ff4d5e] bg-[#ff4d5e]/20" : "border-white/10 bg-white/5 opacity-50"}`}>
+              <span aria-hidden className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-black sm:h-16 sm:w-16"><LineagePhoto species={o.key} />
+                {picked && (right || mine) ? <span className="absolute inset-0 flex items-center justify-center bg-black/60">{right ? <Check className="h-8 w-8 text-[#d3f82b]" strokeWidth={3.5} /> : <X className="h-8 w-8 text-[#ff8a96]" strokeWidth={3.5} />}</span> : null}</span>
+              <span className="min-w-0 flex-1 text-[15px] font-bold leading-[18px] text-white sm:text-[17px]">{o.name}<span className="sr-only">{picked ? (right ? ", correct" : mine ? ", wrong" : "") : ""}</span></span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-5 h-12">{picked ? <button autoFocus onClick={next} className="ab-in h-12 w-full rounded-full bg-white text-[16px] font-extrabold text-black hover:bg-white/90">{i + 1 >= qs.length ? "See result" : "Next question"}</button> : null}</div>
     </div>
   );
 }
 
 // ── Signal Pulse ─────────────────────────────────────────────────────────
-export function SignalPulse({ onFinish, onExit, status }: { onFinish: (score: number) => void; onExit: () => void; status: string | null }) {
+const VERDICT = ["Missed", "Close +1", "Good +2", "Perfect +3"];
+export function SignalPulse({ onScore, onFinish }: RoundProps) {
   const [round, setRound] = useState(0);
   const [score, setScore] = useState(0);
   const [last, setLast] = useState<number | null>(null);
-  const [pos, setPos] = useState(2);
-  const [fin, setFin] = useState(false);
-  const t0 = useRef(Date.now());
-  const posRef = useRef(2);
+  const dot = useRef<HTMLSpanElement>(null), bar = useRef<HTMLDivElement>(null);
+  const t0 = useRef(0), pos = useRef(2);
+  const fin = round >= 10;
   useEffect(() => {
     if (fin) return;
-    const id = setInterval(() => {
-      const sp = 1.1 + round * 0.2;
-      const p = 50 + 48 * Math.sin(((Date.now() - t0.current) / 1000) * sp * 2);
-      posRef.current = p; setPos(p);
-    }, 32);
-    return () => clearInterval(id);
+    let raf = 0; t0.current ||= Date.now();
+    const f = () => {
+      pos.current = 50 + 48 * Math.sin(((Date.now() - t0.current) / 1000) * (1.1 + round * 0.2) * 2);
+      if (dot.current && bar.current) dot.current.style.transform = `translate(${(pos.current / 100) * bar.current.clientWidth - 22}px, -50%)`;
+      raf = requestAnimationFrame(f);
+    };
+    raf = requestAnimationFrame(f);
+    return () => cancelAnimationFrame(raf);
   }, [round, fin]);
-  const lockSignal = useCallback(() => {
+  const lock = useCallback(() => {
     if (fin) return;
-    const err = Math.abs(posRef.current - 50); const got = err < 5 ? 3 : err < 13 ? 2 : err < 25 ? 1 : 0;
-    const r = round + 1, s = score + got;
-    setLast(got); setScore(s); setRound(r);
-    if (r >= 10) { setFin(true); onFinish(s); }
-  }, [fin, round, score, onFinish]);
+    sfx.wake();
+    const d = Math.abs(pos.current - 50), got = d < 5 ? 3 : d < 13 ? 2 : d < 25 ? 1 : 0, s = score + got;
+    if (got === 3) sfx.perfect(); else if (got) sfx.good(got); else sfx.bad();
+    setLast(got); setScore(s); setRound(round + 1); onScore(s);
+    if (round + 1 >= 10) setTimeout(() => onFinish(s), 700);
+  }, [fin, round, score, onScore, onFinish]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === " " && !fin && (e.target as HTMLElement)?.tagName !== "BUTTON") { e.preventDefault(); lockSignal(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === " " && !e.repeat && (e.target as HTMLElement)?.tagName !== "BUTTON") { e.preventDefault(); lock(); } };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [lockSignal, fin]);
-  const again = () => { t0.current = Date.now(); setRound(0); setScore(0); setLast(null); setFin(false); };
-  const labels = useMemo(() => ["Missed", "Close", "Good", "Perfect"], []);
+  }, [lock]);
   return (
-    <div className="mx-auto max-w-[620px] p-5">
-      <div className="flex items-center justify-between"><BackBtn onExit={onExit} /><p className="text-[14px] text-ab-muted">Round <span className="font-bold tabular-nums text-ab-text">{Math.min(round + 1, 10)}</span> of 10 · Score <span className="font-bold tabular-nums text-ab-text">{score}</span></p></div>
-      <div className="relative mt-10 h-16 overflow-hidden rounded-xl border border-ab-line2 bg-ab-surf" aria-hidden>
-        <div className="absolute inset-y-0 left-[43%] w-[14%] border-x border-ab-accent bg-ab-accent/15" />
-        <div className="absolute inset-y-1.5 w-1.5 -translate-x-1/2 rounded-full bg-ab-text" style={{ left: `${pos}%` }} />
+    <div className="mx-auto flex h-full w-full max-w-[560px] flex-col justify-center" onPointerDown={(e) => { if ((e.target as HTMLElement).tagName !== "BUTTON") lock(); }}>
+      <div className="flex gap-1.5" aria-hidden>{Array.from({ length: 10 }, (_, k) => <span key={k} className={`h-1.5 flex-1 rounded-full ${k < round ? "bg-[#d3f82b]" : "bg-white/20"}`} />)}</div>
+      <p key={round} className="ab-in mt-8 text-center text-[30px] font-extrabold text-white" aria-live="polite">{last == null ? "Tap in the bright middle" : VERDICT[last]}</p>
+      <div ref={bar} aria-hidden className="relative mt-8 h-24 overflow-hidden rounded-full border-2 border-white/15 bg-black/50">
+        <span className="absolute inset-y-0 left-[25%] w-[50%] bg-white/10" /><span className="absolute inset-y-0 left-[37%] w-[26%] bg-[#d3f82b]/35" /><span className="absolute inset-y-0 left-[45%] w-[10%] bg-[#d3f82b] shadow-[0_0_40px_#d3f82b]" />
+        <span ref={dot} className="absolute left-0 top-1/2 h-11 w-11 rounded-full bg-[radial-gradient(circle_at_35%_30%,#fff,#ff8ac0_45%,#ff2f86)] shadow-[0_0_26px_rgba(255,80,150,.8)]" />
       </div>
-      <p className="mt-4 text-center text-[18px] font-semibold text-ab-text" aria-live="polite">{last == null ? "Ready" : labels[last]}</p>
-      {fin ? <Finish title={`${score} of 30`} sub={status ?? "Round complete"} onAgain={again} onExit={onExit} />
-        : <button onClick={lockSignal} className="mt-6 h-12 w-full rounded-full bg-ab-accent text-[16px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover">Lock signal</button>}
+      <button onClick={lock} disabled={fin} className="mt-10 h-16 w-full rounded-full bg-[#d3f82b] text-[20px] font-extrabold text-black shadow-[0_6px_0_#8ba812] transition-transform active:translate-y-1 active:shadow-[0_2px_0_#8ba812]">Stop</button>
     </div>
-  );
-}
-
-export function BackBtn({ onExit }: { onExit: () => void }) {
-  return (
-    <button onClick={onExit} className="flex h-9 items-center gap-1.5 rounded-full border border-ab-line2 px-3 text-[14px] font-semibold text-ab-text hover:bg-ab-text/[0.06]">
-      <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="m12 19-7-7 7-7M19 12H5" /></svg>Games
-    </button>
   );
 }
