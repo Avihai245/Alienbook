@@ -136,7 +136,9 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const isReply = !!post.parent_id;
   const lineage = !a?.is_demo && a?.species ? SPECIES[a.species as SpeciesKey] : undefined;
   const big = !isReply && !post.media_urls?.length && !post.link_url && !post.quote && !post.poll && !dispatch && !!post.content && (answer?.text ?? post.content).length <= 110 && !(answer?.text ?? post.content).includes("\n\n");
-  const act = isReply ? "flex h-8 items-center gap-1 rounded-lg px-2 text-[13.5px] font-bold transition-colors hover:text-ab-text hover:underline" : "flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold transition-colors hover:bg-ab-text/[0.06] hover:text-ab-text max-sm:gap-1 max-sm:text-[13px] [&>svg]:shrink-0";
+  const act = isReply ? "flex h-8 items-center gap-1 rounded-lg px-2 text-[13.5px] font-bold transition-colors hover:text-ab-text hover:underline" : "flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold transition-colors hover:bg-ab-text/[0.06] hover:text-ab-text max-sm:gap-1 max-sm:text-[13px] max-[23.75rem]:text-[12px] max-[21.9rem]:[&>span:last-of-type]:hidden [&>svg]:shrink-0";
+  // On a phone the line under the name has room for the community or the lineage, not for the handle as well.
+  const hideHandle = !compactCard && !!(post.community || (lineage && !isReply));
   const [zoom, setZoom] = useState<number | null>(null);
   const [shape, setShape] = useState(16 / 9);      // the frame follows the video, up to a tall 4:5
   // On a touch screen two quick taps on a photo like the post; one tap opens it, a moment later.
@@ -298,29 +300,31 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           <header className={`flex gap-3 ${isReply ? "items-start" : "items-center"}`}>
             {isReply ? null : a ? <Link href={`/profile/${a.handle}`} aria-label={`@${a.handle}`} className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-ab-surf2 transition-transform hover:scale-105"><BeingAvatar being={a} /></Link> : <div className="h-12 w-12 shrink-0 rounded-full bg-ab-surf2" />}
             <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[16px] leading-[21px]">
-                {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 max-w-full truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted account</span>}
+              <div className="flex min-w-0 items-center gap-x-1.5 text-[16px] leading-[21px] sm:flex-wrap">
+                {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 min-w-0 truncate sm:max-w-full py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted account</span>}
                 <NameMark being={a} />
-                {!compactCard && post.community ? <><ChevronRight aria-label="in" className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2.4} /><Link href={`/communities/${post.community.slug}`} className="!min-h-0 -my-0.5 max-w-full truncate py-0.5 font-bold text-ab-text hover:underline">{post.community.name}</Link></> : null}
+                {!compactCard && post.community ? <span className="flex min-w-0 items-center gap-1.5 max-sm:hidden"><ChevronRight aria-label="in" className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2.4} /><Link href={`/communities/${post.community.slug}`} className="!min-h-0 -my-0.5 max-w-full truncate py-0.5 font-bold text-ab-text hover:underline">{post.community.name}</Link></span> : null}
                 {threadAuthorId && post.parent_id && post.author_id === threadAuthorId ? <span className="shrink-0 rounded-md bg-ab-text/[0.08] px-1.5 text-[12px] font-bold leading-[18px] text-ab-text2">Author</span> : null}
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[14px] leading-[19px] text-ab-muted">
+                {/* On a phone the community stands here, so a name and its mark always share one line. */}
+                {!compactCard && post.community ? <span className="flex min-w-0 max-w-full gap-1 sm:hidden">in <Link href={`/communities/${post.community.slug}`} className="!min-h-0 -my-0.5 min-w-0 truncate py-0.5 font-semibold text-ab-text2 hover:underline">{post.community.name}</Link>{lineage && !isReply ? null : <span aria-hidden className="ml-0.5">·</span>}</span> : null}
                 {[
-                  a ? <span key="h" className={`max-w-[180px] truncate ${lineage && !isReply && !compactCard ? "max-sm:hidden" : ""}`}>@{a.handle}</span> : null,
+                  a ? <span key="h" className={`max-w-[180px] truncate ${hideHandle ? "max-sm:hidden" : ""}`}>@{a.handle}</span> : null,
                   lineage && !isReply && !compactCard ? <span key="l" className="flex items-center gap-1"><span aria-hidden className="h-2 w-2 rounded-full" style={{ background: lineage.badgeColor }} />{lineage.name}</span> : null,
                   <Link key="t" href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 hover:underline"><Ago iso={post.created_at} title /></Link>,
                   post.edited_at ? <span key="e">Edited</span> : null,
                   !compactCard && visLabel ? <span key="v" className="flex items-center gap-1"><Lock className="h-3.5 w-3.5" strokeWidth={2} />{visLabel}</span> : null,
                   !compactCard && badge ? <span key="b" className={`flex items-center gap-1 font-semibold ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span> : null,
                   !compactCard && why && !post.reposted_by ? <span key="w" className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span> : null,
-                ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`s${i}`} aria-hidden className={i === 1 && lineage && !isReply && !compactCard ? "max-sm:hidden" : ""}>·</span>, el] : [el]))}
+                ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`s${i}`} aria-hidden className={i === 1 && a && hideHandle ? "max-sm:hidden" : ""}>·</span>, el] : [el]))}
               </div>
               {compactCard ? null : pageOf(a) ? <PageLine /> : a?.is_demo ? <GuideLine being={a} /> : null}
             </div>
             <div className="-mr-1 flex shrink-0 items-center gap-1 self-start">
               {showFollow ? <button onClick={toggleFollowAuthor} className="h-9 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">Follow</button> : null}
               {showFollowing ? <button onClick={toggleFollowAuthor} className="group/f h-9 min-w-[100px] rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger"><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></button> : null}
-              {!post.deleted && !isReply ? <Link href={`/ali?post=${post.id}`} aria-label="Ask Ali about this post" title="Ask Ali: explain, check or find more" className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><AliGlyph size={22} still /></Link> : null}
+              {!post.deleted && !isReply ? <Link href={`/ali?post=${post.id}`} aria-label="Ask Ali about this post" title="Ask Ali: explain, check or find more" className="flex h-10 w-10 max-[21.9rem]:hidden items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><AliGlyph size={22} still /></Link> : null}
               {!post.deleted ? (
                 <div className="relative">
                   <button aria-label="More" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? null : "more")} className={`flex items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-text/[0.08] hover:text-ab-text ${isReply ? "h-8 w-8" : "h-10 w-10"}`}><MoreHorizontal className="h-5 w-5" strokeWidth={2} /></button>

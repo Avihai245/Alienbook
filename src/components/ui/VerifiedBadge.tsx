@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { toast } from "@/components/ui/toast";
 import { PageSeal } from "@/features/pages/PageParts";
 import { pageOf } from "@/features/pages/pages";
@@ -29,6 +30,11 @@ export function VerifiedBadge({ mark, size = 16, className = "" }: { mark: Mark;
       <CheckMark mark={mark} size={size} />
     </span>
   );
+}
+
+/** A name on one line with its mark. When space runs out only the name shortens: the mark is never cut. */
+export function MarkedName({ being, className = "", children }: { being: Parameters<typeof NameMark>[0]["being"]; className?: string; children: ReactNode }) {
+  return <span className={`flex min-w-0 items-center gap-0.5 ${className}`}><span className="min-w-0 truncate">{children}</span><NameMark being={being} size={14} /></span>;
 }
 
 /** What stands beside a name: the seal for official pages, the Guide mark for Alienbook's other accounts, the check for members, or nothing. */

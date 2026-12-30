@@ -11,7 +11,7 @@ import { emitFollowChanged } from "@/features/posts/events";
 import { toast } from "@/components/ui/toast";
 import { toAppError, type AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
-import { NameMark } from "@/components/ui/VerifiedBadge";
+import { MarkedName } from "@/components/ui/VerifiedBadge";
 
 type Row = Profile & { viewer_following: boolean };
 
@@ -52,11 +52,11 @@ export function FollowList({ handle, kind }: { handle: string; kind: "followers"
             <li key={r.id} className="flex items-start gap-3 border-b border-ab-line px-4 py-3">
               <Link href={`/profile/${r.handle}`} aria-label={`@${r.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><BeingAvatar being={r} /></Link>
               <Link href={`/profile/${r.handle}`} className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-bold text-ab-text">{r.display_name}<NameMark being={r} className="ml-1 align-[-3px]" size={14} /></p>
+                <MarkedName being={r} className="text-[15px] font-bold text-ab-text">{r.display_name}</MarkedName>
                 <p className="truncate text-[15px] text-ab-muted">@{r.handle}</p>
                 {r.bio ? <p className="mt-1 line-clamp-2 text-[15px] text-ab-text">{r.bio}</p> : null}
               </Link>
-              {user && user.id !== r.id ? <button onClick={() => toggle(r)} className={r.viewer_following ? "h-8 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text" : "h-8 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg"}>{r.viewer_following ? "Following" : "Follow"}</button> : null}
+              {user && user.id !== r.id ? <button onClick={() => toggle(r)} className={r.viewer_following ? "h-9 shrink-0 rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text" : "h-9 shrink-0 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg"}>{r.viewer_following ? "Following" : "Follow"}</button> : null}
             </li>
           ))}
           {next ? <li><button onClick={more} className="w-full py-4 text-[15px] font-semibold text-ab-ink">Show more</button></li> : null}

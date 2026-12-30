@@ -189,8 +189,8 @@ export function ProfileScreen({ handle }: { handle: string }) {
       <div className="h-[160px] w-full sm:h-[230px]" style={banner} />
       <div className="px-4 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-y-3">
-          <div className="relative z-[1] -mt-[60px] h-[124px] w-[124px] shrink-0 overflow-hidden rounded-full border-[5px] border-[var(--ab-card)] bg-ab-surf2 sm:-mt-[84px] sm:h-[168px] sm:w-[168px]"><BeingAvatar being={p} size="lg" /></div>
-          <div className="ml-auto flex items-center gap-2 pt-3 max-sm:ml-0 max-sm:w-full max-sm:[&>button:last-child]:flex-1">
+          <div className="relative z-[1] -mt-[52px] h-[104px] w-[104px] shrink-0 overflow-hidden rounded-full border-[5px] border-[var(--ab-card)] bg-ab-surf2 sm:-mt-[84px] sm:h-[168px] sm:w-[168px]"><BeingAvatar being={p} size="lg" /></div>
+          <div className="ml-auto flex items-center gap-2 pt-3 max-[400px]:gap-1.5">
             {me ? (
               <>
                 <Link href="/insights" className="flex h-10 items-center gap-1.5 rounded-full border border-ab-line2 px-3.5 text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]"><BarChart3 className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden /><span className="max-[420px]:sr-only">Insights</span></Link>
@@ -235,7 +235,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
             <NameMark being={p} size={20} />
             {me && !p.verified && !p.is_demo && !restricted ? <Link href="/membership" className="ml-1.5 inline-flex h-7 items-center gap-1 rounded-full border border-ab-line2 pl-1.5 pr-2.5 text-[13px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.08]"><CheckMark size={16} />Get verified</Link> : null}
           </div>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[16px] leading-6 text-ab-muted">@{p.handle}{limited ? null : page ? <span>· {page.subject}</span> : <span className="inline-flex items-center gap-1.5">· <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: sp.badgeColor }} />{sp.name}</span>}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[16px] leading-6 text-ab-muted">@{p.handle}{limited ? null : page ? <span className="max-sm:w-full"><span aria-hidden className="max-sm:hidden">· </span>{page.subject}</span> : <span className="inline-flex items-center gap-1.5"><span aria-hidden className="max-sm:hidden">·</span><span aria-hidden className="h-2 w-2 rounded-full" style={{ background: sp.badgeColor }} />{sp.name}</span>}{p.viewer.followed_by ? <span className="ml-2 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted">Follows you</span> : null}{p.viewer.muted ? <span className="ml-2 inline-flex items-center gap-1 rounded bg-ab-text/[0.08] px-1 text-[12px] text-ab-muted"><VolumeX className="h-3 w-3" aria-hidden />Muted by you</span> : null}</p>
         </div>
         {memberLabel(memberNo) && !restricted ? (
           <span title="Member numbers are given once, in the order people joined" className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-bold ${isFounding(memberNo) ? "border-ab-accent/50 bg-ab-accent/10 text-ab-ink" : "border-ab-line2 text-ab-muted"}`}>

@@ -268,7 +268,7 @@ html[data-theme="dark"] { --ab-card: #141417; --ab-page: #08080a; } html[data-th
 .ab-page { background: var(--ab-page); }
 .ab-post, .ab-card { background: var(--ab-card); border-block: 1px solid var(--ab-line); margin-block: 8px; padding: 14px 16px 0; }
 .ab-card { padding: 16px; } .ab-post:has(> div:last-child [role="menu"]), .ab-post:has([role="menu"]) { z-index: 5; }
-.ab-bleed { margin-inline: -16px; }
+.ab-bleed { margin-inline: -16px; } @media (max-width: 767px) { .ab-bleed { margin-inline: -12px; } } /* a phone post has 12px sides */
 @media (min-width: 768px) {
   .ab-post, .ab-card { border: 1px solid var(--ab-line); border-radius: 18px; margin: 12px; }
   html[data-theme="light"] :is(.ab-post, .ab-card) { box-shadow: 0 1px 3px rgba(60, 50, 20, .07); }

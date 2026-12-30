@@ -12,7 +12,7 @@ import type { PushState } from "./push";
 import { chatTime } from "./format";
 import { dmMembersChanged, memberNames } from "./members";
 import type { Channel, InboxConversation } from "./types";
-import { NameMark } from "@/components/ui/VerifiedBadge";
+import { MarkedName } from "@/components/ui/VerifiedBadge";
 import { GroupAvatar } from "./GroupAvatar";
 import { ChannelAvatar, OfficialMark } from "./ChannelBits";
 
@@ -46,10 +46,10 @@ const Row = memo(function Row({ c, active, identity, uid, muted, pinned }: { c: 
       {c.type === "group" ? <span className="h-14 w-14 shrink-0"><GroupAvatar members={c.members} /></span> : <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={peer} /></span>}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
-          <span className={`truncate text-[16px] ${unread ? "font-extrabold" : "font-bold"} text-ab-text`}>
+          <MarkedName being={c.type === "dm" ? peer : null} className={`text-[16px] ${unread ? "font-extrabold" : "font-bold"} text-ab-text`}>
             {changed ? <ShieldAlert className="mr-1 inline h-4 w-4 align-[-2px] text-ab-danger" strokeWidth={2} aria-label="Members changed" /> : null}
-            {title}{c.type === "dm" ? <NameMark being={peer} className="ml-1 align-[-3px]" size={14} /> : null}
-          </span>
+            {title}
+          </MarkedName>
           <span className="flex shrink-0 items-center gap-1.5">
             {pinned ? <Pin className="h-3.5 w-3.5 text-ab-muted" strokeWidth={2} aria-label="Pinned" /> : null}
             {muted ? <BellOff className="h-3.5 w-3.5 text-ab-muted" strokeWidth={2} aria-label="Muted" /> : null}
