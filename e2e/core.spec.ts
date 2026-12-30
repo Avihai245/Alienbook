@@ -58,7 +58,9 @@ test("post, see it as another being, reply, react, follow, notify", async ({ bro
   await like.click(); await expect(like).toHaveAttribute("aria-pressed", "false");
   await like.click(); await expect(like).toHaveAttribute("aria-pressed", "true");
   // bookmark into Codex
+  await pb.waitForLoadState("networkidle");      // the reactions above are saved one after another
   await card.getByRole("button", { name: /Save to Bookmarks/ }).click();
+  await pb.waitForLoadState("networkidle"); await pb.waitForTimeout(500);
   await pb.goto("/bookmarks");
   await expect(pb.locator("article", { hasText: text })).toBeVisible();
   // reply from the post page
