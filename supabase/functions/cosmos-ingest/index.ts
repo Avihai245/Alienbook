@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
   if (!(await fromScheduler(req))) return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers });
   const last = await sb("/rest/v1/cosmos_ingested?select=created_at&order=created_at.desc&limit=1").then((r) => r.json()).catch(() => []);
   if (Array.isArray(last) && last[0] && Date.now() - new Date(last[0].created_at).getTime() < 4 * 60_000) return new Response(JSON.stringify({ throttled: true }), { status: 200, headers });
-  const guides = await sb("/rest/v1/profiles?is_demo=eq.true&account_status=eq.active&select=id&limit=200").then((r) => r.json()).catch(() => []);
+  const guides = await sb("/rest/v1/profiles?is_demo=eq.true&handle=neq.ali&account_status=eq.active&select=id&limit=200").then((r) => r.json()).catch(() => []);
   if (!Array.isArray(guides) || !guides.length) return new Response(JSON.stringify({ error: "no guides" }), { status: 200, headers });
 
   let made = 0;

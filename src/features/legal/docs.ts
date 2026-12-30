@@ -131,6 +131,8 @@ const privacy: LegalDoc = {
         ["Supabase, Inc.", "Database, authentication, file storage, realtime delivery and server functions (including fetching link previews)", "All categories above; hosted in [AWS region] on Amazon Web Services infrastructure"],
         ["Stripe, Inc. and its affiliates", "Taking payment for memberships, invoices, preventing payment fraud (only if you buy a membership)", "Email address, handle, account id, payment details you give to Stripe, billing history"],
         ["Amazon Web Services (AWS Amplify Hosting, Amazon CloudFront)", "Hosting and delivering the Alienbook web app, TLS termination, content delivery", "IP address, user agent, requested URLs in access logs"],
+        ["OpenAI", "Ali, the AI agent: answers, web search, pictures and turning your voice into text", "What you write to Ali, photos and voice recordings you send it, posts you ask about, and your display name, handle and lineage"],
+        ["ElevenLabs", "Reading Ali's answers aloud when you ask for it", "The text of the answer"],
         ["[Email delivery provider]", "Sending sign-up confirmations, password resets and security emails", "Email address, email content"],
         ["[Google / X — only if you choose to sign in with them]", "Single sign-on", "Identifiers they return to us, such as your email address"],
       ] } },
