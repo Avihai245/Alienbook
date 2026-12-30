@@ -13,6 +13,8 @@ export type ComposeState = {
   burst?: boolean;
   text?: string;
   media?: string[];
+  /** A question this post answers (question of the day, say hello): shown above the text, kept as a hashtag. */
+  prompt?: { q: string; tag: string } | null;
 };
 
 let state: ComposeState = { open: false };

@@ -100,6 +100,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const segCls = (on: boolean) =>
     `flex h-9 w-9 items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors xl:w-auto xl:flex-1 ${on ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:text-ab-text"}`;
   // Full-screen creation surfaces and chat have their own primary actions.
+  // The create button steps aside while you scroll down (it would cover the buttons under a post) and returns on the way up.
+  const [aside, setAside] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const on = () => { const y = window.scrollY; if (Math.abs(y - last) < 12) return; setAside(y > last && y > 160); last = y; };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   const hideFab = ["/messages", "/beams", "/create", "/studio"].some((p) => pathname === p || pathname.startsWith(p + "/"));
   // Reading surfaces have their own "Discuss" actions; the floating Create button would sit on the text (mobile).
   const readingPage = ["/wire", "/atlas", "/learn", "/channels", "/post", "/explore", "/ali", "/messages"].some((p) => pathname === p || pathname.startsWith(p + "/"));
@@ -291,7 +299,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Create (mobile): floating button above the tabs, as on X */}
       <GuestBar />
       {!hideFab && !readingPage && user ? (
-        <button onClick={openCompose} aria-label="Create" className="fixed bottom-[calc(70px+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-[0_6px_24px_rgba(211,248,43,0.4)] transition-transform active:scale-95 md:hidden">
+        <button onClick={openCompose} aria-label="Create" className={`fixed bottom-[calc(70px+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent shadow-[0_6px_24px_rgba(211,248,43,0.4)] transition-transform duration-300 focus-visible:translate-y-0 active:scale-95 md:hidden ${aside ? "translate-y-[160px]" : ""}`}>
           <Plus className="h-7 w-7" strokeWidth={2.5} />
         </button>
       ) : null}

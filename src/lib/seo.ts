@@ -22,3 +22,11 @@ export async function publicFeed(limit = 12): Promise<Post[]> {
   return ((data as { items?: Post[] } | null)?.items ?? []).slice(0, limit);
 }
 export function excerpt(s: string, n = 160) { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; }
+
+export type PublicCommunity = { slug: string; name: string; description: string | null; visibility: string; status: string; cover_url: string | null };
+export async function publicCommunity(slug: string): Promise<PublicCommunity | null> {
+  if (!/^[a-z0-9][a-z0-9-]{2,40}$/.test(slug)) return null;
+  const sb = anonServerClient(); if (!sb) return null;
+  const { data } = await sb.rpc("get_community", { _slug: slug });
+  return (data as PublicCommunity | null) ?? null;
+}

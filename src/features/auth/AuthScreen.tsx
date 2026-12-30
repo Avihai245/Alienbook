@@ -15,7 +15,7 @@ import { AuthHorizon, Telemetry } from "./AuthHorizon";
 import { env } from "@/lib/env";
 import { NeuroSignIn } from "@/features/neuro/NeuroSignIn";
 import { canUseDirectGoogle, startGoogleSignIn } from "./google";
-import { rememberInvite } from "./links";
+import { peekInvite, rememberInvite } from "./links";
 import { readLock } from "@/lib/waitlist-lock";
 import { NOT_IN_YET } from "@/features/waitlist/visit";
 
@@ -108,7 +108,7 @@ export function AuthScreen() {
       if (!agree) return setError("Please accept the Terms, Privacy Policy and Community Guidelines.");
       setBusy(true);
       try { if (!(await isHandleAvailable(h))) { setBusy(false); return setError(`@${h} is taken. Try another.`); } } catch { /* the database also enforces uniqueness */ }
-      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: h, display_name: fullName.trim(), birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString(), ...(inviteRef ? { ref: inviteRef } : {}) }, emailRedirectTo: redirectTo } });
+      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { handle: h, display_name: fullName.trim(), birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString(), ...(inviteRef || peekInvite() ? { ref: inviteRef || peekInvite() } : {}) }, emailRedirectTo: redirectTo } });
       setBusy(false);
       if (error) return setError(locked && /database error saving new user|waitlist/i.test(error.message) ? NOT_IN_YET : friendly(error.message));
       try { localStorage.setItem("alienbook_last_email", email.trim()); } catch { /* ignore */ }

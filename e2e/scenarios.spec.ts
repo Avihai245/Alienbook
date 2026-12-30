@@ -155,9 +155,9 @@ test("S04 create text, image, poll, followers-only and Burst posts", async ({ br
   await expect(page.getByText("Your post was sent")).toBeVisible();
   // burst
   await compose(page, `QA burst ${stamp}`);
-  await page.getByRole("button", { name: "Burst", exact: true }).click();
+  await page.getByRole("button", { name: "Story", exact: true }).click();
   await postBtn(page).click();
-  await expect(page.getByText("Burst shared for 24 hours")).toBeVisible();
+  await expect(page.getByText("Story shared for 24 hours")).toBeVisible();
 
   const rows = sql(`select string_agg(left(content, 40) || ':' || visibility || ':' || post_type || ':' || is_burst || ':' || coalesce(array_length(media_urls,1),0) || ':' || (select count(*) from polls where transmission_id = t.id), ' ; ' order by created_at) from transmissions t where author_id = ${lit(author.id)} and content like ${lit(`QA % ${stamp}%`)}`);
   expect(rows).toContain(`QA text ${stamp} #qa${stamp}:public:text:false:0:0`);

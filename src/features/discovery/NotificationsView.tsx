@@ -96,8 +96,8 @@ export function NotificationsView() {
           {list.error && list.items.length === 0 ? <EmptyState tone="error" title="The signal dropped" body={list.error.message} action="Try again" onAction={list.reload} /> : null}
           {!list.loading && !list.error && list.items.length === 0 ? (
             filter === "mentions"
-              ? <EmptyState title="Nothing to see here — yet" body="When another person mentions you or replies to you, you'll find it here." />
-              : <EmptyState title="Nothing to see here — yet" body="From likes to follows and replies, this is where all the action happens." />
+              ? <EmptyState title="No mentions yet" body="When someone writes to you in a post or a comment, you'll find it here." />
+              : <EmptyState title="Quiet for now" body="Likes, comments and new followers show up here. The fastest way to get the first one is to say something to someone." action="Find people" href="/explore?tab=beings" />
           ) : null}
           {list.items.length > 0 && !list.done ? (
             <div ref={sentinel} className="flex justify-center py-8">{list.loading ? <Spinner size={5} /> : list.error ? <button onClick={list.loadMore} className="font-bold text-ab-ink">Couldn&apos;t load more — retry</button> : null}</div>
