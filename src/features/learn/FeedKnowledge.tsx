@@ -8,7 +8,7 @@ import { KIND_LABEL, type Knowledge } from "./knowledge";
 
 export function KnowledgeCard({ k }: { k: Knowledge }) {
   return (
-    <article aria-label={`Knowledge: ${k.title}`} className="border-b border-ab-line px-4 py-4">
+    <article aria-label={`Knowledge: ${k.title}`} className="ab-card">
       <div className="rounded-2xl border border-ab-line bg-gradient-to-br from-ab-accent/[0.07] via-transparent to-transparent p-4">
         <p className="flex items-center gap-1.5 text-[13px] font-bold text-ab-ink"><Sparkles className="h-3.5 w-3.5" />{KIND_LABEL[k.kind] ?? "Alienbook"}</p>
         <Link href={hrefFor(k.ref)} className="mt-1.5 block text-[18px] font-extrabold leading-6 text-ab-text hover:underline">{k.title}</Link>

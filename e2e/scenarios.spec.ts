@@ -127,7 +127,7 @@ test("S03 edit profile: name, bio, links, avatar", async ({ browser }) => {
 // ── Posting ─────────────────────────────────────────────────────────────────────────────────────
 async function compose(page: Page, text: string) {
   await page.goto("/feed");
-  const box = page.getByLabel("Share something you learned today");
+  const box = page.getByLabel("What's on your mind?");
   await box.click();
   await box.fill(text);
 }
@@ -728,7 +728,7 @@ test("S29 network failure while posting: error shown, text kept, retry posts exa
   await a.ctx.setOffline(true);
   await postBtn(a.page).click();
   await expect(a.page.getByText(/Couldn.t send/)).toBeVisible();
-  await expect(a.page.getByLabel("Share something you learned today")).toHaveValue(`QA offline post ${stamp}`);
+  await expect(a.page.getByLabel("What's on your mind?")).toHaveValue(`QA offline post ${stamp}`);
   await a.ctx.setOffline(false);
   await postBtn(a.page).click();
   await expect(a.page.getByText("Your post was sent")).toBeVisible();

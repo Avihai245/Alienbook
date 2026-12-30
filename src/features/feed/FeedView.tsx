@@ -98,8 +98,8 @@ export function FeedView({ initial }: { initial?: Post[] }) {
 
   return (
     <div className="w-full">
-          <main className="relative z-[1] min-h-screen w-full border-ab-line bg-ab-bg md:border-x">
-            <h1 className="sr-only">Alienbook: disclosure news, ancient records and inner practice, with sources</h1>
+          <main className="relative z-[1] ab-page min-h-screen w-full border-ab-line pb-6 md:border-x">
+            <h1 className="sr-only">Alienbook: your home feed</h1>
             {!user ? <GuestWelcome /> : null}
             <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/75 backdrop-blur-xl md:top-0">
               <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="hidden h-[53px] w-full items-center px-4 text-left text-[20px] font-extrabold tracking-[-0.01em] text-ab-text md:flex" aria-label="Home, back to top">Home</button>
@@ -108,7 +108,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
                   {["foryou", "following", ...lists.map((l) => l.id)].map((t) => (
                     <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setSort("best"); if (t === "foryou" || t === "following") persist("ab_feed_tab", t); resetFresh(); }} className={`${tabCls(tab === t)} shrink-0 whitespace-nowrap px-4`}>
                       <span dir="auto" className="max-w-[160px] truncate">{t === "foryou" ? "For you" : t === "following" ? "Following" : lists.find((l) => l.id === t)?.name}</span>
-                      {tab === t ? <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
+                      {tab === t ? <span className="ab-in absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
                     </button>
                   ))}
                 </div>
@@ -135,7 +135,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
                 {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
                 {i === 3 && tab === "foryou" && !user && !authLoading ? <TodayCard /> : null}
                 {readAt(i) ? <ReadingCard r={readAt(i)!} /> : null}
-                {tab === "foryou" && i === 6 ? <div className="border-b border-ab-line p-4"><CipherCard /></div> : null}
+                {tab === "foryou" && i === 6 ? <div className="ab-card"><CipherCard /></div> : null}
                 {kAt(i) ? <KnowledgeCard k={kAt(i)!} /> : null}
                 <TransmissionCard post={p} />
               </Fragment>
@@ -167,8 +167,8 @@ export function FeedSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div aria-hidden>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="flex gap-3 border-b border-ab-line px-4 py-4">
-          <div className="ab-skeleton h-10 w-10 shrink-0 rounded-full" />
+        <div key={i} className="ab-post flex gap-3 !pb-5">
+          <div className="ab-skeleton h-12 w-12 shrink-0 rounded-full" />
           <div className="flex-1 space-y-2">
             <div className="ab-skeleton h-3.5 w-1/3 rounded" />
             <div className="ab-skeleton h-3.5 w-full rounded" />

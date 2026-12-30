@@ -38,11 +38,11 @@ const Row = memo(function Row({ c, active, identity, uid, muted, pinned }: { c: 
   const changed = dmMembersChanged(c);
   return (
     <Link href={`/messages/${c.id}`} aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ab-text/[0.04] ${active ? "bg-ab-text/[0.06]" : ""}`}>
-      <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={peer} /></span>
+      className={`mx-2 flex items-center gap-3 rounded-2xl px-2.5 py-2.5 transition-colors hover:bg-ab-text/[0.05] ${active ? "bg-ab-text/[0.08]" : ""}`}>
+      <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={peer} /></span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
-          <span className={`truncate text-[15px] ${unread ? "font-extrabold" : "font-bold"} text-ab-text`}>
+          <span className={`truncate text-[16px] ${unread ? "font-extrabold" : "font-bold"} text-ab-text`}>
             {changed ? <ShieldAlert className="mr-1 inline h-4 w-4 align-[-2px] text-ab-danger" strokeWidth={2} aria-label="Members changed" /> : null}
             {title}{c.members.some((m) => m.is_demo) ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}
           </span>
@@ -52,7 +52,7 @@ const Row = memo(function Row({ c, active, identity, uid, muted, pinned }: { c: 
             <span className={`shrink-0 text-[12px] ${unread ? "font-semibold text-ab-ink" : "text-ab-muted"}`}>{chatTime(c.last_message?.created_at ?? c.last_message_at)}</span>
           </span>
         </span>
-        <span className={`block truncate text-[14px] ${unread ? "font-semibold text-ab-text" : "text-ab-muted"}`}>
+        <span className={`mt-0.5 block truncate text-[15px] ${unread ? "font-semibold text-ab-text" : "text-ab-muted"}`}>
           {sub ?? <span className="ab-skeleton inline-block h-3 w-32 rounded-full align-middle" />}
         </span>
       </span>
@@ -66,7 +66,7 @@ export function ListSkeleton() {
     <div aria-label="Loading chats" role="status">
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="flex items-center gap-3 px-4 py-3">
-          <span className="ab-skeleton h-11 w-11 shrink-0 rounded-full" />
+          <span className="ab-skeleton h-14 w-14 shrink-0 rounded-full" />
           <span className="min-w-0 flex-1 space-y-2"><span className="ab-skeleton block h-3.5 w-1/2 rounded-full" /><span className="ab-skeleton block h-3 w-3/4 rounded-full" /></span>
         </div>
       ))}
@@ -98,7 +98,7 @@ export function ConversationList({ convs, error, onRetry, openId, identity, uid,
   return (
     <>
       <div className="flex h-[53px] shrink-0 items-center justify-between px-4">
-        <h1 className="text-[20px] font-bold text-ab-text">Chat</h1>
+        <h1 className="text-[24px] font-extrabold tracking-[-0.02em] text-ab-text">Chats</h1>
         <span className="flex items-center gap-1">
           {onEncryption ? <button type="button" onClick={onEncryption} aria-label="Encryption and devices" title="Encryption and devices" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><KeyRound className="h-5 w-5" strokeWidth={1.75} /></button> : null}
           <button type="button" onClick={onNew} aria-label="New chat" className="flex h-9 w-9 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><SquarePen className="h-5 w-5" strokeWidth={1.75} /></button>
@@ -118,14 +118,14 @@ export function ConversationList({ convs, error, onRetry, openId, identity, uid,
       </div>
       <p className="flex shrink-0 items-center gap-1.5 px-4 pb-2 text-[12px] text-ab-muted"><Lock className="h-3.5 w-3.5" strokeWidth={2} />End-to-end encrypted on your device</p>
       {banner}
-      {filter === "requests" ? <p className="shrink-0 px-4 pb-2 text-[13px] text-ab-muted">Message requests are from beings you don&apos;t follow. They won&apos;t know you&apos;ve seen a request until you accept it.</p> : null}
+      {filter === "requests" ? <p className="shrink-0 px-4 pb-2 text-[13px] text-ab-muted">Message requests are from people you don&apos;t follow. They won&apos;t know you&apos;ve seen a request until you accept it.</p> : null}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && !convs ? <EmptyState tone="error" title="Couldn't load your chats" body={error.message} action="Try again" onAction={onRetry} /> : null}
         {!convs && !error ? <ListSkeleton /> : null}
         {convs && convs.length === 0 && filter !== "requests" ? (
           <div className="px-6 py-10">
             <p className="text-[22px] font-extrabold text-ab-text">Welcome to your inbox</p>
-            <p className="mt-1 text-[15px] text-ab-muted">Start a private conversation with any being.</p>
+            <p className="mt-1 text-[15px] text-ab-muted">Write to anyone, privately.</p>
             <button type="button" onClick={onNew} className="mt-4 h-10 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent">New chat</button>
           </div>
         ) : null}

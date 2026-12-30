@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from "react";
 import type { CoverPreset } from "./types";
-import { RoomScene, ROOM_SCENES } from "./RoomScene";
+import { roomPicFor } from "./rooms";
 
 // Cover presets from the design's Community studio (coverBg in Alienbook v2.dc.html, script L5015).
 export const COVER_PRESETS: { key: CoverPreset; label: string }[] = [
@@ -65,23 +65,23 @@ function hexPoints(cx: number, cy: number, r: number) {
   return Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 3) * i + Math.PI / 6; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(" ");
 }
 
-/** Cover block: uploaded image when present, then the room's own scene, otherwise the preset gradient with art. */
-export function CommunityCover({ slug, accent, preset, coverUrl, className = "", children }: {
-  slug: string; accent: string | null; preset: CoverPreset | null; coverUrl: string | null; className?: string; children?: ReactNode;
+/** Cover block: the owner's upload, then the picture of the room's subject, then the preset gradient with art. */
+export function CommunityCover({ slug, name, topic, accent, preset, coverUrl, className = "", children }: {
+  slug: string; name?: string; topic?: string | null; accent: string | null; preset: CoverPreset | null; coverUrl: string | null; className?: string; children?: ReactNode;
 }) {
-  const p = presetFor(slug, preset);
+  const p = presetFor(slug, preset), room = coverUrl ? null : roomPicFor({ slug, name, topic });
   return (
-    <div className={`relative overflow-hidden ${className}`} style={{ background: coverBackground(p, accent) }}>
+    <div className={`relative overflow-hidden ${className}`} style={{ background: room ? room.bg : coverBackground(p, accent) }}>
       {coverUrl ? <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" />
-        : ROOM_SCENES[slug] ? <RoomScene slug={slug} className="absolute inset-0 h-full w-full" />
+        : room ? <img src={room.src} alt="" loading="lazy" decoding="async" className="ab-room-pic absolute left-1/2 top-0 aspect-square h-full max-w-none -translate-x-1/2 object-cover" />
         : <CosmicArt seed={slug} color={accent} preset={p} className="absolute inset-0 h-full w-full opacity-90 mix-blend-screen" />}
       {children}
     </div>
   );
 }
 
-export function CommunityBadge({ name, accent, avatarUrl, size = 48, className = "" }: { name: string; accent: string | null; avatarUrl: string | null; size?: number; className?: string }) {
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.44) };
-  if (avatarUrl) return <img src={avatarUrl} alt="" style={style} className={`shrink-0 rounded-xl object-cover ${className}`} />;
+export function CommunityBadge({ name, slug, topic, accent, avatarUrl, size = 48, className = "" }: { name: string; slug?: string; topic?: string | null; accent: string | null; avatarUrl: string | null; size?: number; className?: string }) {
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.44) }, src = avatarUrl ?? roomPicFor({ slug, name, topic })?.src;
+  if (src) return <img src={src} alt="" style={style} loading="lazy" decoding="async" className={`shrink-0 rounded-xl object-cover ${className}`} />;
   return <span aria-hidden style={{ ...style, background: accent || DEFAULT_ACCENT, color: "#0a0a0a" }} className={`flex shrink-0 items-center justify-center rounded-xl font-extrabold ${className}`}>{initialOf(name)}</span>;
 }

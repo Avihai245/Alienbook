@@ -58,7 +58,7 @@ export function CrossingCard({ c, titles }: { c: Crossing; titles: { id: string;
 export function ReadingCard({ r }: { r: Reading }) {
   const line = r.lines?.find((l) => (l.src?.length ?? 0) > 20 && l.en.length < 190) ?? null;
   return (
-    <article aria-label={`From the Reading Room: ${r.title}`} className="border-b border-ab-line px-4 py-4">
+    <article aria-label={`From the Reading Room: ${r.title}`} className="ab-card">
       <Link href={hrefOf(r.id)} className="group block overflow-hidden rounded-2xl border border-ab-line transition-colors hover:border-ab-line2">
         { }
         <img src={r.photo.src} alt={r.photo.alt} width={r.photo.w} height={r.photo.h} loading="lazy" decoding="async" className="aspect-[16/10] w-full bg-ab-surf2 object-cover object-top" />

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import {
-  Orbit, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, ChartNoAxesColumn, Bookmark, Share, Link as LinkIcon,
+  ChevronRight, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, Bookmark, Link as LinkIcon,
   Send, MessageSquare, Twitter, User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
@@ -21,6 +21,8 @@ import type { Post, ReactionType, ResonateVariant } from "@/lib/types";
 import { emitFollowChanged, emitPostPatched, emitPostRemoved, onFollowChanged, onPostPatched } from "./events";
 import { QuotedPost } from "./QuotedPost";
 import { PollView } from "./PollView";
+import { PhotoViewer } from "./PhotoViewer";
+import { SPECIES, type SpeciesKey } from "@/features/species/species";
 import { ReportDialog } from "@/features/safety/ReportDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EditPostDialog } from "./EditPostDialog";
@@ -45,7 +47,8 @@ export const COSMIC_REACTIONS: { key: ResonateVariant; glyph: string; label: str
   { key: "awe", glyph: "🌌", label: "Awe" },
   { key: "laugh", glyph: "😆", label: "Laugh" },
 ];
-const SHADOW = "shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]";
+const RLABEL: Record<string, string> = Object.fromEntries(COSMIC_REACTIONS.map((r) => [r.key, r.label]));
+const SHADOW = "shadow-[0_16px_50px_-8px_rgba(0,0,0,.55)]";
 const item = "flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]";
 const red = "flex w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-bold text-ab-danger transition-colors hover:bg-ab-text/[0.04]";
 const viewed = new Set<string>();
@@ -71,6 +74,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const { user, profile: me } = useAuth();
   const [post, setPost] = useState(initial);
   const [menu, setMenu] = useState<Menu>(null);
+  const [down, setDown] = useState(false);      // a menu opens downwards when the header would cover it above
   // Glyph picker: "hover" follows the mouse; "sticky" (long-press, keyboard, context menu) stays until dismissed.
   const [pop, setPop] = useState<false | "hover" | "sticky">(false);
   const [altOpen, setAltOpen] = useState<number | null>(null);
@@ -125,6 +129,13 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const showFollowing = !!user && !mine && !!a && following === true;
   const images = (post.media_urls ?? []).filter((u) => !isVideoUrl(u));
   const video = (post.media_urls ?? []).find(isVideoUrl);
+
+  // A reply is a bubble under a post; everything else is a full card.
+  const isReply = !!post.parent_id;
+  const lineage = !a?.is_demo && a?.species ? SPECIES[a.species as SpeciesKey] : undefined;
+  const big = !isReply && !post.media_urls?.length && !post.link_url && !post.quote && !post.poll && !dispatch && !!post.content && post.content.length <= 110 && !post.content.includes("\n\n");
+  const act = isReply ? "flex h-8 items-center gap-1 rounded-lg px-2 text-[13.5px] font-bold transition-colors hover:text-ab-text hover:underline" : "flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold transition-colors hover:bg-ab-text/[0.06] hover:text-ab-text max-sm:gap-1 max-sm:text-[13px] [&>svg]:shrink-0";
+  const [zoom, setZoom] = useState<number | null>(null);
 
   const requireAuth = () => { if (!user) { router.push("/auth?next=" + encodeURIComponent(location.pathname)); return false; } return true; };
 
@@ -258,51 +269,52 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const altOf = (src: string) => (alts[(post.media_urls ?? []).indexOf(src)] ?? "").trim();
 
   return (
-    <article ref={ref} aria-label={`Post by ${a?.display_name ?? "a deleted account"}`} className="relative border-b border-ab-line px-4 pt-3 transition-colors duration-150 hover:bg-ab-text/[0.02]">
+    <article ref={ref} data-reply={isReply || undefined} aria-label={`Post by ${a?.display_name ?? "a deleted account"}`} className={isReply ? "relative px-4 pt-3" : "ab-post relative"}>
       {post.reposted_by ? (
-        <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-bold leading-4 text-ab-muted"><Repeat2 className="h-3.5 w-3.5" strokeWidth={2} /><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 -my-1 py-1 hover:underline">{post.reposted_by.display_name} reposted</Link></div>
+        <div className="mb-2.5 flex items-center gap-2 border-b border-ab-line pb-2.5 text-[14px] leading-4 text-ab-muted"><Repeat2 className="h-4 w-4" strokeWidth={2.2} /><span><Link href={`/profile/${post.reposted_by.handle}`} className="!min-h-0 -my-1 py-1 font-bold text-ab-text hover:underline">{post.reposted_by.display_name}</Link> reposted</span></div>
       ) : null}
-      {!compactCard && (post.community || post.flair || badge || visLabel || (why && !post.reposted_by)) ? (
-        <div className="mb-1.5 flex items-center gap-1.5 pl-[52px] text-[13px] font-medium leading-4 text-ab-muted">
-          {[
-            post.community ? <Link key="c" href={`/communities/${post.community.slug}`} className="flex items-center gap-1.5 !min-h-0 -my-1 py-1 hover:underline"><Orbit className="h-3.5 w-3.5" strokeWidth={2} />{post.community.name}</Link> : null,
-            post.flair ? <span key="f" className="truncate rounded-full border px-2 text-[12px] font-semibold leading-[18px] text-ab-text" style={{ borderColor: post.flair.color }}>{post.flair.label}</span> : null,
-            badge ? <span key="b" className={`flex items-center gap-1 ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span> : null,
-            visLabel ? <span key="v" className="flex items-center gap-1"><Lock className="h-3 w-3" strokeWidth={2} />{visLabel}</span> : null,
-            why && !post.reposted_by ? <span key="w" className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span> : null,
-          ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`s${i}`} aria-hidden>·</span>, el] : [el]))}
-        </div>
-      ) : null}
-      <div className="flex gap-3">
-        <div className="flex shrink-0 flex-col items-center">
-          {a ? (
-            <Link href={`/profile/${a.handle}`} aria-label={`@${a.handle}`} className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ab-surf2 transition-opacity hover:opacity-90"><BeingAvatar being={a} /></Link>
-          ) : <div className="h-10 w-10 shrink-0 rounded-full bg-ab-surf2" />}
-          {showThreadLine ? <div className="mt-1 w-0.5 flex-1 bg-ab-line2" /> : null}
-        </div>
-        <div className="min-w-0 max-w-[720px] flex-1 pb-1">
-          <header className="flex items-start gap-2">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
-              {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted account</span>}
-              <NameMark being={a}  />
-              {a ? <span className="truncate text-ab-muted">@{a.handle}</span> : null}
-              <span className="text-ab-muted" aria-hidden>·</span>
-              <Link href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 text-ab-muted hover:underline"><Ago iso={post.created_at} title /></Link>
-              {post.edited_at ? <span className="shrink-0 text-ab-muted">· Edited</span> : null}
+      <div className={isReply ? "flex gap-2.5" : ""}>
+        {isReply ? (
+          <div className="flex shrink-0 flex-col items-center">
+            {a ? <Link href={`/profile/${a.handle}`} aria-label={`@${a.handle}`} className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={a} /></Link> : <div className="h-9 w-9 shrink-0 rounded-full bg-ab-surf2" />}
+            {showThreadLine ? <div className="mt-1 w-0.5 flex-1 bg-ab-line2" /> : null}
+          </div>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <div className={isReply ? "rounded-2xl rounded-tl-md bg-ab-surf2 px-3.5 pb-2.5 pt-2" : ""}>
+          <header className={`flex gap-3 ${isReply ? "items-start" : "items-center"}`}>
+            {isReply ? null : a ? <Link href={`/profile/${a.handle}`} aria-label={`@${a.handle}`} className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-ab-surf2 transition-transform hover:scale-105"><BeingAvatar being={a} /></Link> : <div className="h-12 w-12 shrink-0 rounded-full bg-ab-surf2" />}
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[16px] leading-[21px]">
+                {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 max-w-full truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted account</span>}
+                <NameMark being={a} />
+                {!compactCard && post.community ? <><ChevronRight aria-label="in" className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2.4} /><Link href={`/communities/${post.community.slug}`} className="!min-h-0 -my-0.5 max-w-full truncate py-0.5 font-bold text-ab-text hover:underline">{post.community.name}</Link></> : null}
+                {threadAuthorId && post.parent_id && post.author_id === threadAuthorId ? <span className="shrink-0 rounded-md bg-ab-text/[0.08] px-1.5 text-[12px] font-bold leading-[18px] text-ab-text2">Author</span> : null}
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[14px] leading-[19px] text-ab-muted">
+                {[
+                  a ? <span key="h" className="max-w-[180px] truncate">@{a.handle}</span> : null,
+                  lineage && !isReply && !compactCard ? <span key="l" className="flex items-center gap-1"><span aria-hidden className="h-2 w-2 rounded-full" style={{ background: lineage.badgeColor }} />{lineage.name}</span> : null,
+                  <Link key="t" href={`/post/${post.id}`} className="!min-h-0 -my-0.5 shrink-0 py-0.5 hover:underline"><Ago iso={post.created_at} title /></Link>,
+                  post.edited_at ? <span key="e">Edited</span> : null,
+                  !compactCard && visLabel ? <span key="v" className="flex items-center gap-1"><Lock className="h-3.5 w-3.5" strokeWidth={2} />{visLabel}</span> : null,
+                  !compactCard && badge ? <span key="b" className={`flex items-center gap-1 font-semibold ${badge.cls}`}><badge.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{badge.label}</span> : null,
+                  !compactCard && why && !post.reposted_by ? <span key="w" className="truncate" title="Why you're seeing this" data-rank-reason={post.rank_reason}><span className="sr-only">Why you&apos;re seeing this: </span>{why}</span> : null,
+                ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`s${i}`} aria-hidden>·</span>, el] : [el]))}
+              </div>
               {a?.is_demo && !compactCard ? <GuideLine being={a} /> : null}
             </div>
-            {threadAuthorId && post.parent_id && post.author_id === threadAuthorId ? <span className="mt-0.5 shrink-0 rounded border border-ab-line2 px-1.5 text-[12px] font-semibold leading-[18px] text-ab-muted">Author</span> : null}
-            <div className="-mt-1 flex shrink-0 items-center gap-1">
-              {showFollow ? <button onClick={toggleFollowAuthor} className="h-7 rounded-full bg-ab-text px-3.5 text-[13px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">Follow</button> : null}
-              {showFollowing ? <button onClick={toggleFollowAuthor} className="group/f h-7 min-w-[92px] rounded-full border border-ab-line2 px-3.5 text-[13px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger"><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></button> : null}
-              {!post.deleted ? <Link href={`/ali?post=${post.id}`} aria-label="Ask Ali about this post" title="Ask Ali: explain, check or find more" className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><AliGlyph size={20} still /></Link> : null}
+            <div className="-mr-1 flex shrink-0 items-center gap-1 self-start">
+              {showFollow ? <button onClick={toggleFollowAuthor} className="h-9 rounded-full bg-ab-text px-4 text-[14px] font-bold text-ab-bg transition-colors hover:bg-ab-text/85">Follow</button> : null}
+              {showFollowing ? <button onClick={toggleFollowAuthor} className="group/f h-9 min-w-[100px] rounded-full border border-ab-line2 px-4 text-[14px] font-bold text-ab-text transition-colors hover:border-ab-danger/25 hover:bg-ab-danger/10 hover:text-ab-danger"><span className="group-hover/f:hidden">Following</span><span className="hidden group-hover/f:inline">Unfollow</span></button> : null}
+              {!post.deleted && !isReply ? <Link href={`/ali?post=${post.id}`} aria-label="Ask Ali about this post" title="Ask Ali: explain, check or find more" className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-ab-accent/10"><AliGlyph size={22} still /></Link> : null}
               {!post.deleted ? (
                 <div className="relative">
-                  <button aria-label="More" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? null : "more")} className="flex h-[34px] w-[34px] items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-accent/10 hover:text-ab-ink"><MoreHorizontal className="h-[18px] w-[18px]" strokeWidth={2} /></button>
+                  <button aria-label="More" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? null : "more")} className={`flex items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-text/[0.08] hover:text-ab-text ${isReply ? "h-8 w-8" : "h-10 w-10"}`}><MoreHorizontal className="h-5 w-5" strokeWidth={2} /></button>
                   {menu === "more" ? (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-                      <div role="menu" className={`absolute right-0 top-9 z-50 w-[300px] overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
+                      <div role="menu" className={`ab-menu-r absolute right-0 top-10 z-50 w-[300px] overflow-hidden rounded-2xl border border-ab-line bg-ab-surf py-1.5 ${SHADOW}`}>
                         {menuItems.map((m) => (
                           <div key={m.label}>
                             {m.divider ? <div className="my-1 border-t border-ab-line" /> : null}
@@ -316,18 +328,19 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               ) : null}
             </div>
           </header>
+          {post.flair ? <span className="mt-2 inline-block max-w-full truncate rounded-full border px-2.5 text-[13px] font-bold leading-[22px] text-ab-text" style={{ borderColor: post.flair.color }}>{post.flair.label}</span> : null}
 
           {mine && post.moderation_state !== "visible" ? (
             <p className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md bg-ab-danger/10 px-2 py-1 text-[13px] font-semibold text-ab-danger"><EyeOff className="h-3.5 w-3.5" />{post.moderation_state === "hidden" ? "Hidden from others while moderators review it." : post.community ? `Removed by the moderators of ${post.community.name}.` : "Removed by moderators for breaking the Community Guidelines."} <Link href={`/safety/appeal?type=post&id=${post.id}`} className="underline">Request a review</Link></p>
           ) : null}
 
           {post.deleted ? (
-            <p className="mt-0.5 text-[15px] leading-5 text-ab-muted">This post was deleted by its author.</p>
+            <p className="mt-2 text-[15px] leading-5 text-ab-muted">This post was deleted by its author.</p>
           ) : (
             <>
               <TeachingFrame post={post}>
               {post.content ? (
-                <p dir="auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className={`mt-0.5 cursor-pointer whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text ${clamped ? "line-clamp-[10]" : ""}`}>
+                <p dir="auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className={`cursor-pointer whitespace-pre-wrap break-words text-ab-text ${isReply ? "mt-0.5 text-[15.5px] leading-[21px]" : big ? "mt-3 text-[23px] font-semibold leading-[31px] tracking-[-0.01em] [text-wrap:pretty]" : "mt-3 text-[16.5px] leading-[24px]"} ${clamped ? "line-clamp-[10]" : ""}`}>
                   {segments(dispatch?.body ?? post.content).map((s, i) =>
                     s.kind === "text" ? <span key={i}>{s.text}</span>
                     : s.kind === "hashtag" ? <Link key={i} href={`/explore?q=${encodeURIComponent("#" + s.tag)}`} className={textLink}>{s.text}</Link>
@@ -340,26 +353,25 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
               ) : null}
               {post.content ? <TranslateLink id={post.id} content={post.content} /> : null}
               </TeachingFrame>
-              {images.length > 1 ? (
-                <div className="ab-noscroll mt-3 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl">
-                  {images.map((src, i) => (
-                    <div key={src} className="relative w-[85%] shrink-0 snap-start">
-                      <img src={src} alt={altOf(src) || `Photo ${i + 1} of ${images.length}, no description`} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-2xl border border-ab-line object-cover" />
+              {images.length ? (
+                <div className={`${isReply ? "mt-2 overflow-hidden rounded-xl" : "ab-bleed mt-3"} ${images.length > 1 ? "grid grid-cols-2 gap-[3px]" : ""}`}>
+                  {images.slice(0, 4).map((src, i) => (
+                    <div key={src} className={`relative overflow-hidden bg-ab-surf2 ${images.length === 3 && i === 0 ? "col-span-2" : ""}`}>
+                      <button type="button" onClick={() => setZoom(i)} aria-label={`Open photo ${i + 1}${images.length > 1 ? ` of ${images.length}` : ""}`} className="block w-full">
+                        <img src={src} alt={altOf(src) || (images.length > 1 ? `Photo ${i + 1} of ${images.length}, no description` : a ? `Photo by ${a.display_name}, no description` : "Photo, no description")} loading="lazy" decoding="async"
+                          className={`w-full object-cover transition-transform duration-500 hover:scale-[1.015] ${images.length === 1 ? "max-h-[640px] min-h-[200px]" : images.length === 3 && i === 0 ? "aspect-[2/1]" : "aspect-square"}`} />
+                        {i === 3 && images.length > 4 ? <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-[30px] font-extrabold text-white">+{images.length - 4}</span> : null}
+                      </button>
                       {altOf(src) ? <AltBadge open={altOpen === i} onToggle={() => setAltOpen(altOpen === i ? null : i)} n={i + 1} /> : null}
                     </div>
                   ))}
-                </div>
-              ) : images.length === 1 ? (
-                <div className="relative mt-3">
-                  <img src={images[0]} alt={altOf(images[0]) || (a ? `Photo by ${a.display_name}, no description` : "Photo, no description")} loading="lazy" decoding="async" onDoubleClick={() => react("resonate", "resonate", true)} className="aspect-[4/3] w-full rounded-2xl border border-ab-line object-cover" />
-                  {altOf(images[0]) ? <AltBadge open={altOpen === 0} onToggle={() => setAltOpen(altOpen === 0 ? null : 0)} n={1} /> : null}
                 </div>
               ) : null}
               {altOpen !== null && images[altOpen] && altOf(images[altOpen]) ? (
                 <p id={`alt-${post.id}`} className="mt-2 rounded-xl border border-ab-line px-3 py-2 text-[14px] leading-5 text-ab-text"><span className="font-bold">Photo description{images.length > 1 ? ` (${altOpen + 1})` : ""}: </span>{altOf(images[altOpen])}</p>
               ) : null}
               {video ? (
-                <div className="relative mt-3 aspect-video w-full overflow-hidden rounded-2xl border border-ab-line bg-black">
+                <div className={`relative mt-3 aspect-video overflow-hidden bg-black ${isReply ? "w-full rounded-xl" : "ab-bleed"}`}>
                   <video src={video} controls playsInline preload="metadata" muted aria-label={altOf(video) || (a ? `Video by ${a.display_name}` : "Video")} className="absolute inset-0 h-full w-full object-contain" />
                 </div>
               ) : null}
@@ -416,29 +428,20 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
             <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-ab-muted"><MessageCircleOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />{replyLimit(post.reply_scope, a?.handle)}</p>
           ) : null}
 
+          </div>
           {!post.deleted ? (
-            <div className="-ml-2 mt-1 flex max-w-[480px] items-center justify-between text-ab-muted">
-              <button onClick={() => { if (!requireAuth()) return; compose.open({ replyTo: post }); }} aria-label={`Reply, ${post.counts.replies} replies`} className="group flex items-center text-[13px] transition-colors hover:text-ab-ink">
-                <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10"><MessageCircle className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
-                <span className="min-w-[2ch] tabular-nums">{compact(post.counts.replies)}</span>
-              </button>
-              <div className="relative">
-                <button onClick={() => setMenu(menu === "repost" ? null : "repost")} aria-label={`Repost, ${post.counts.transmit}`} aria-pressed={reposted}
-                  className={`group flex items-center text-[13px] transition-colors hover:text-[var(--ab-repost)] ${reposted ? "text-[var(--ab-repost)]" : ""}`}>
-                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-[var(--ab-repost)]/10"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
-                  <span className="min-w-[2ch] tabular-nums">{compact(post.counts.transmit)}</span>
-                </button>
-                {menu === "repost" ? (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-                    <div role="menu" className={`absolute left-0 top-9 z-50 w-48 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
-                      <button role="menuitem" onClick={close(async () => { if (await react("transmit")) toast(reposted ? "Repost removed" : "Reposted to your feed"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} />{reposted ? "Undo repost" : "Repost"}</button>
-                      <button role="menuitem" onClick={close(() => { if (requireAuth()) compose.open({ quote: post }); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><PenLine className="h-[18px] w-[18px]" strokeWidth={1.75} />Quote</button>
-                    </div>
-                  </>
-                ) : null}
-              </div>
-              <div className="relative"
+            <>
+              {!isReply && (post.counts.resonate || post.counts.replies || post.counts.transmit) ? (
+                <div className="mt-3 flex items-center gap-2 text-[14px] leading-5 text-ab-muted">
+                  {post.counts.resonate ? <Link href={`/post/${post.id}`} tabIndex={-1} aria-hidden className="flex items-center gap-1.5 hover:underline"><span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#ff4d6d] text-white"><Heart className="h-3 w-3" fill="currentColor" strokeWidth={0} /></span>{heartGlyph && resonated !== "resonate" ? <span className="-ml-1 text-[17px] leading-none">{heartGlyph}</span> : null}<span className="tabular-nums">{resonated ? (post.counts.resonate > 1 ? `You and ${compact(post.counts.resonate - 1)} ${post.counts.resonate === 2 ? "other" : "others"}` : "You") : compact(post.counts.resonate)}</span></Link> : null}
+                  <span className="flex-1" />
+                  {post.counts.replies ? <Link href={`/post/${post.id}`} className="!min-h-0 py-0.5 tabular-nums hover:underline">{compact(post.counts.replies)} {post.counts.replies === 1 ? "comment" : "comments"}</Link> : null}
+                  {post.counts.transmit ? <span className="tabular-nums">{compact(post.counts.transmit)} {post.counts.transmit === 1 ? "repost" : "reposts"}</span> : null}
+                  {post.counts.views >= 10 ? <span className="hidden tabular-nums sm:inline">{compact(post.counts.views)} views</span> : null}
+                </div>
+              ) : null}
+              <div className={isReply ? "ml-1 mt-0.5 flex items-center gap-1 text-ab-muted" : "mt-2.5 flex items-center border-t border-ab-line py-1 text-ab-text2"}>
+              <div className={isReply ? "relative flex" : "relative flex min-w-0 flex-1 max-sm:flex-auto"}
                 onMouseEnter={() => { if (pop === "sticky") return; if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop((p) => p || "hover"), 450); }}
                 onMouseLeave={() => { if (popTimer.current) clearTimeout(popTimer.current); popTimer.current = setTimeout(() => setPop((p) => (p === "hover" ? false : p)), 250); }}>
                 <button ref={heartRef} aria-label={`${resonated ? `Reacted: ${COSMIC_REACTIONS.find((r) => r.key === resonated)?.label ?? "Like"}` : "Like"}, ${post.counts.resonate}. Hold, or press the up arrow, for more reactions`}
@@ -448,43 +451,52 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   onPointerUp={() => { cancelPress(); if (longPressed.current) setTimeout(() => { longPressed.current = false; }, 350); /* swallow only the click of this press */ }}
                   onContextMenu={(e) => { e.preventDefault(); cancelPress(); openPicker(false); }} onKeyDown={heartKeyDown}
                   style={{ WebkitTouchCallout: "none", touchAction: "manipulation" }}
-                  className={`group flex select-none items-center text-[13px] transition-colors hover:text-ab-ink ${resonated ? "text-ab-ink" : ""}`}>
-                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10">
-                    {heartGlyph && resonated !== "resonate" ? <span className="text-[16px] leading-none" aria-hidden>{heartGlyph}</span> : <Heart className="h-[18px] w-[18px]" strokeWidth={1.75} fill={resonated ? "currentColor" : "none"} />}
+                  className={`${act} select-none ${resonated ? "font-bold text-[#ff4d6d]" : ""}`}>
+                  <span key={resonated ?? "off"} className={`relative flex h-6 w-6 items-center justify-center ${resonated ? "ab-pop" : ""}`}>
+                    {heartGlyph && resonated !== "resonate" ? <span className="text-[19px] leading-none" aria-hidden>{heartGlyph}</span> : <Heart className={isReply ? "h-[18px] w-[18px]" : "h-[21px] w-[21px]"} strokeWidth={1.9} fill={resonated ? "currentColor" : "none"} />}
                   </span>
-                  <span className="min-w-[2ch] tabular-nums">{compact(post.counts.resonate)}</span>
+                  <span>{resonated ? RLABEL[resonated] ?? "Like" : "Like"}</span>{isReply && post.counts.resonate ? <span className="tabular-nums">{compact(post.counts.resonate)}</span> : null}
                 </button>
                 {pop ? (
                   <>
                     {pop === "sticky" ? <div className="fixed inset-0 z-[55]" onClick={() => setPop(false)} onContextMenu={(e) => { e.preventDefault(); setPop(false); }} /> : null}
                     <div ref={popRef} id={`glyphs-${post.id}`} role="menu" aria-label="Choose a reaction" onKeyDown={pickerKeyDown}
-                      className={`absolute bottom-full left-0 z-[60] mb-1 flex items-center gap-0.5 rounded-full border border-ab-line bg-ab-bg p-1 ${SHADOW}`}>
+                      className={`absolute bottom-full left-0 z-[60] ab-menu mb-1.5 flex items-center gap-1 rounded-full border border-ab-line bg-ab-surf p-1.5 ${SHADOW}`}>
                       {COSMIC_REACTIONS.map((r) => (
                         <button key={r.key} role="menuitemradio" aria-checked={resonated === r.key} aria-label={resonated === r.key ? `${r.label}, selected. Activate to remove` : r.label} title={r.label}
                           onClick={() => { const refocus = pop === "sticky"; setPop(false); if (refocus) heartRef.current?.focus(); void react("resonate", r.key, resonated === r.key ? false : true); }}
-                          className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-125 focus-visible:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ab-accent motion-reduce:transition-none motion-reduce:hover:scale-100 ${resonated === r.key ? "bg-ab-accent/15" : ""}`}><span className="text-[20px] leading-none" aria-hidden>{r.glyph}</span></button>
+                          className={`flex h-12 w-12 items-center justify-center rounded-full transition-transform duration-200 hover:-translate-y-1.5 hover:scale-[1.3] focus-visible:-translate-y-1.5 focus-visible:scale-[1.3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ab-accent motion-reduce:transition-none motion-reduce:hover:scale-100 ${resonated === r.key ? "bg-ab-accent/15" : ""}`}><span className="text-[27px] leading-none" aria-hidden>{r.key === "resonate" ? "❤️" : r.glyph}</span></button>
                       ))}
                     </div>
                   </>
                 ) : null}
               </div>
-              <span className="group flex items-center text-[13px]" title="Views">
-                <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full"><ChartNoAxesColumn className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
-                <span className="min-w-[2ch] tabular-nums">{compact(post.counts.views)}</span>
-              </span>
-              <div className="flex items-center">
-                <button onClick={async () => { if (await react("codex")) toast(saved ? "Removed from Bookmarks" : "Saved to Bookmarks"); }} aria-label={saved ? "Remove from Bookmarks" : "Save to Bookmarks"} aria-pressed={saved}
-                  className={`group flex items-center text-[13px] transition-colors hover:text-ab-ink ${saved ? "text-ab-ink" : ""}`}>
-                  <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10"><Bookmark className="h-[18px] w-[18px]" strokeWidth={1.75} fill={saved ? "currentColor" : "none"} /></span>
+              <button onClick={() => { if (!requireAuth()) return; compose.open({ replyTo: post }); }} aria-label={`Reply, ${post.counts.replies} replies`} className={`${act} ${isReply ? "" : "max-sm:flex-auto"}`}>
+                {isReply ? null : <MessageCircle className="h-[21px] w-[21px]" strokeWidth={1.9} />}<span>{isReply ? "Reply" : "Comment"}</span>
+              </button>
+              <div className={isReply ? "relative flex" : "relative flex min-w-0 flex-1 max-sm:flex-auto"}>
+                <button onClick={(e) => { setDown(e.currentTarget.getBoundingClientRect().top < 240); setMenu(menu === "repost" ? null : "repost"); }} aria-label={`Repost, ${post.counts.transmit}`} aria-pressed={reposted}
+                  className={`${act} ${reposted ? "font-bold text-[var(--ab-repost)]" : ""}`}>
+                  <Repeat2 className={isReply ? "h-[18px] w-[18px]" : "h-[21px] w-[21px]"} strokeWidth={1.9} /><span>{reposted ? "Reposted" : "Repost"}</span>
                 </button>
-                <div className="relative">
-                  <button onClick={() => setMenu(menu === "share" ? null : "share")} aria-label="Share" aria-haspopup="menu" className="group flex items-center text-ab-muted transition-colors hover:text-ab-ink">
-                    <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors group-hover:bg-ab-accent/10"><Share className="h-[18px] w-[18px]" strokeWidth={1.75} /></span>
+                {menu === "repost" ? (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
+                    <div role="menu" className={`absolute ${down ? "top-full mt-1" : "bottom-full mb-1"} left-0 z-50 w-52 ab-menu overflow-hidden rounded-2xl border border-ab-line bg-ab-surf py-1 ${SHADOW}`}>
+                      <button role="menuitem" onClick={close(async () => { if (await react("transmit")) toast(reposted ? "Repost removed" : "Reposted to your feed"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} />{reposted ? "Undo repost" : "Repost"}</button>
+                      <button role="menuitem" onClick={close(() => { if (requireAuth()) compose.open({ quote: post }); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><PenLine className="h-[18px] w-[18px]" strokeWidth={1.75} />Quote</button>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+                <div className={isReply ? "relative flex" : "relative flex min-w-0 flex-1 max-sm:flex-auto"}>
+                  <button onClick={(e) => { setDown(e.currentTarget.getBoundingClientRect().top < 460); setMenu(menu === "share" ? null : "share"); }} aria-label="Share" aria-haspopup="menu" className={act}>
+                    <Share2 className={isReply ? "h-[17px] w-[17px]" : "h-[20px] w-[20px]"} strokeWidth={1.9} /><span className={isReply ? "sr-only" : ""}>Share</span>
                   </button>
                   {menu === "share" ? (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-                      <div role="menu" className={`absolute right-0 top-9 z-50 w-60 overflow-hidden rounded-xl border border-ab-line bg-ab-bg py-1 ${SHADOW}`}>
+                      <div role="menu" className={`absolute ${down ? "top-full mt-1" : "bottom-full mb-1"} right-0 z-50 w-60 ab-menu-r overflow-hidden rounded-2xl border border-ab-line bg-ab-surf py-1 ${SHADOW}`}>
                         <button role="menuitem" onClick={close(copy)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />Copy link</button>
                         {shareSheet ? <button role="menuitem" onClick={close(shareVia)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Share2 className="h-[18px] w-[18px]" strokeWidth={1.75} />Share via…</button> : null}
                         <button role="menuitem" onClick={close(() => { if (requireAuth()) setDialog("share"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Send className="h-[18px] w-[18px]" strokeWidth={1.75} />Send to a friend</button>
@@ -495,8 +507,12 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                     </>
                   ) : null}
                 </div>
+                <button onClick={async () => { if (await react("codex")) toast(saved ? "Removed from Bookmarks" : "Saved to Bookmarks"); }} aria-label={saved ? "Remove from Bookmarks" : "Save to Bookmarks"} aria-pressed={saved}
+                  className={`flex shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-ab-text/[0.06] hover:text-ab-text ${isReply ? "h-8 w-8" : "h-11 w-11"} ${saved ? "text-ab-ink" : ""}`}>
+                  <Bookmark className={isReply ? "h-[17px] w-[17px]" : "h-[21px] w-[21px]"} strokeWidth={1.9} fill={saved ? "currentColor" : "none"} />
+                </button>
               </div>
-            </div>
+            </>
           ) : <div className="h-3" />}
         </div>
       </div>
@@ -517,6 +533,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       {dialog === "scope" ? <ReplyScopeDialog id={post.id} value={post.reply_scope ?? "everyone"} onClose={() => setDialog(null)} onSaved={(s) => { setPost((p) => ({ ...p, reply_scope: s })); emitPostPatched({ id: post.id, patch: { reply_scope: s } }); }} /> : null}
       {dialog === "list" && a ? <AddToListDialog member={a} onClose={() => setDialog(null)} /> : null}
       {dialog === "share" ? <ShareToFriendDialog url={url} onClose={() => setDialog(null)} /> : null}
+      {zoom !== null ? <PhotoViewer images={images.map((src) => ({ src, alt: altOf(src) }))} start={zoom} onClose={() => setZoom(null)} /> : null}
       {viewersOpen ? <StoryViewersSheet tone="app" postId={post.id} onClose={() => setViewersOpen(false)} onCount={(n) => setPost((p) => ({ ...p, story: { seen: true, views: n } }))} /> : null}
     </article>
   );

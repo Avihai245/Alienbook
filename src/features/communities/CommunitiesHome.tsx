@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/toast";
 import { compact, pluralize } from "@/lib/format";
 import type { AppError } from "@/lib/errors";
 import { listCommunities } from "./api";
-import { CommunityBadge, CommunityCover } from "./art";
+import { CommunityCover } from "./art";
 import { CreateCommunityModal } from "./CreateCommunityModal";
 import { joinLabel, joinStateOf, useJoin } from "./useJoin";
 import type { CommunityCard, CommunityTab } from "./types";
@@ -64,10 +64,10 @@ export function CommunitiesHome() {
   const chip = (on: boolean) => `h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? "border-ab-text bg-ab-text text-ab-bg" : "border-ab-line2 text-ab-text2 hover:text-ab-text"}`;
 
   return (
-    <main className="@container min-h-screen border-ab-line md:border-x">
+    <main className="ab-page @container min-h-screen border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/80 backdrop-blur-xl md:top-0">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-          <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Communities</h1><p className="text-[13px] text-ab-muted">Each room has one subject. Find yours, or start it.</p></div>
+          <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Communities</h1><p className="text-[13px] text-ab-muted">Find your people, or start a place for them.</p></div>
           <button onClick={openCreate} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ab-accent px-5 text-[14px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Plus className="h-4 w-4" strokeWidth={2.5} />Create</button>
         </div>
         <div role="tablist" aria-label="Communities" className="flex">
@@ -136,23 +136,19 @@ function CommunityTile({ c, onChange }: { c: CommunityCard; onChange: (p: Partia
   const joined = j.state === "member" || j.state === "mod" || j.state === "owner";
   const locked = c.visibility !== "public";
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-ab-line bg-ab-surf transition-colors hover:border-ab-accent focus-within:border-ab-accent">
+    <div className="group relative flex flex-col overflow-hidden rounded-[18px] border border-ab-line bg-[var(--ab-card)] transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-ab-line2 focus-within:border-ab-accent">
       <Link href={`/communities/${c.slug}`} aria-label={c.name} className="absolute inset-0 z-[1] rounded-2xl focus:outline-none" />
-      <CommunityCover slug={c.slug} accent={c.accent} preset={c.cover_preset} coverUrl={c.cover_url} className="h-44 bg-ab-surf2">
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+      <CommunityCover slug={c.slug} name={c.name} topic={c.topic} accent={c.accent} preset={c.cover_preset} coverUrl={c.cover_url} className="h-44 bg-ab-surf2">
         {locked || c.status !== "active" ? (
-          <span className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur">
+          <span className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur">
             {c.status !== "active" ? <><ShieldCheck className="h-3.5 w-3.5" />{c.status === "suspended" ? "Suspended" : "Archived"}</>
               : <><Lock className="h-3.5 w-3.5" />{c.visibility === "private" ? "Private" : "Approval to join"}</>}
           </span>
         ) : null}
-        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4">
-          <CommunityBadge name={c.name} accent={c.accent} avatarUrl={c.avatar_url} size={48} className="shadow-lg ring-2 ring-black/40" />
-          <p className="min-w-0 text-[20px] font-extrabold leading-6 tracking-[-0.02em] text-white">{c.name}</p>
-        </div>
       </CommunityCover>
       <div className="flex flex-1 flex-col p-4">
-        <p className="line-clamp-2 flex-1 text-[14px] leading-5 text-ab-text2">{c.description || "No description yet."}</p>
+        <p className="mb-1 text-[20px] font-extrabold leading-6 tracking-[-0.015em] text-ab-text">{c.name}</p>
+        <p className="line-clamp-2 flex-1 text-[15px] leading-[21px] text-ab-text2">{c.description || "No description yet."}</p>
         <div className="mt-3 flex items-center gap-2">
           {c.faces.length ? <div className="flex -space-x-2" aria-hidden>{c.faces.slice(0, 4).map((p) => <div key={p.id} className="h-7 w-7 overflow-hidden rounded-full ring-2 ring-ab-surf"><BeingAvatar being={p} /></div>)}</div> : null}
           <span className="text-[13px] text-ab-muted">{pluralize(c.post_count, "post")}{c.topic ? ` · ${c.topic}` : ""}</span>
@@ -161,7 +157,7 @@ function CommunityTile({ c, onChange }: { c: CommunityCard; onChange: (p: Partia
           <span className="text-[13px] text-ab-text2">{compact(c.member_count) || "0"} {c.member_count === 1 ? "member" : "members"}{c.joins_7d > 0 ? <span className="ml-2 font-semibold text-ab-ink">+{c.joins_7d} this week</span> : null}</span>
           {c.status === "active" && j.state !== "owner" && j.state !== "banned" ? (
             <button onClick={() => j.act()} disabled={j.busy}
-              className={"relative z-[2] " + (joined || j.state === "requested" ? "h-8 rounded-full border border-ab-line2 px-4 text-[13px] font-bold text-ab-text hover:border-ab-danger/60 hover:text-ab-danger" : "h-8 rounded-full bg-ab-text px-4 text-[13px] font-bold text-ab-bg hover:opacity-90")}>
+              className={"relative z-[2] " + (joined || j.state === "requested" ? "h-10 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:border-ab-danger/60 hover:text-ab-danger" : "h-10 rounded-full bg-ab-text px-5 text-[15px] font-bold text-ab-bg hover:opacity-90")}>
               {joinLabel(j.state, c.visibility)}
             </button>
           ) : j.state === "owner" ? <span className="rounded-full bg-ab-accent/15 px-3 py-1 text-[12px] font-bold text-ab-ink">Owner</span> : null}
