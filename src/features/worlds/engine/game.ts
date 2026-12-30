@@ -15,6 +15,7 @@ import { Gates, Port, Traffic, buildHome, homeGround } from "./places";
 import { makeTunnel } from "./shaders";
 import { HOLE, Space } from "./space";
 import { CEILING, EDGE, LINES, PITCH, Surface } from "./surface";
+import { closeGraphics } from "./context";
 import { clamp, damp, glow, lerp, makeMats, rng, smooth, turn, type Mats } from "./util";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -26,7 +27,7 @@ export type Hud = {
   offer: { name: string; line: string; pay: number; streak: number } | null; goal: { n: number; name: string; text: string; dist: number | null; left: number | null; job: boolean } | null; signals: [number, number]; light: boolean; nearShip: boolean; shipHere: boolean; flying: boolean; carrying: boolean;
 };
 export type Note = { kind: "say" | "gain" | "big" | "warn"; text: string; sub?: string };
-type Opts = { being: BeingKey; save: Save; tier: "high" | "low"; marks: HTMLElement; map: HTMLCanvasElement; hud: (h: Hud) => void; note: (n: Note) => void; saved: (s: Save, why: "auto" | "mission") => void; busy: (label: string | null) => void };
+type Opts = { gl: WebGL2RenderingContext; lost: () => void; being: BeingKey; save: Save; tier: "high" | "low"; marks: HTMLElement; map: HTMLCanvasElement; hud: (h: Hud) => void; note: (n: Note) => void; saved: (s: Save, why: "auto" | "mission") => void; busy: (label: string | null) => void };
 
 /** Gets the first things you see ready, so nobody appears late. A file that fails is skipped, not waited for. */
 export async function warm(being: BeingKey) { await Promise.race([Promise.allSettled([loadBody(being), loadCar("sedan"), loadCar("coupe"), loadCar("pickup")]), new Promise((f) => setTimeout(f, 12000))]); }
@@ -49,7 +50,7 @@ export class Game {
 
   constructor(private canvas: HTMLCanvasElement, private o: Opts) {
     this.save = o.save; this.being = beingOf(o.being); this.save.being = this.being.key; this.kind = this.save.ship ?? this.being.ship; this.gal = galaxyWith(o.save.world);
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.1; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.info.autoReset = true;
+    this.gl = new THREE.WebGLRenderer({ canvas, context: o.gl }); this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.1; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.info.autoReset = true;
     this.ratio = Math.min(window.devicePixelRatio || 1, o.tier === "high" ? 1.75 : 1.35); this.mats = makeMats(); this.keep = new Set(Object.values(this.mats));
     if (o.tier === "high") { this.comp = new EffectComposer(this.gl, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 })); this.rp = new RenderPass(new THREE.Scene(), this.cam); this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.6, 1); this.comp.addPass(this.rp); this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass()); this.lens = new ShaderPass(LENS); this.comp.addPass(this.lens); }
     this.fig = makeBeing(this.being.key, this.mats); this.ship = makeShip(this.kind, this.shipColor(), this.mats); this.gates = new Gates(this.mats);
@@ -61,7 +62,7 @@ export class Game {
     this.resize(); this.load(this.save.world, "start"); this.missionStart(true); { const g = dailyGift(this.save, new Date()); if (g) { this.save.day = g.day; this.save.days = g.days; if (this.save.mission > 0 || this.save.dust > 0) setTimeout(() => { if (!this.dead) this.gain(g.pay, g.days > 1 ? `Day ${g.days} in a row` : "Welcome back"); }, 1800); } }
     canvas.addEventListener("webglcontextlost", this.onLost);
   }
-  private onLost = (e: Event) => { e.preventDefault(); this.lost = true; this.o.note({ kind: "warn", text: "The graphics stopped. Reload the page to go on. Your progress is saved." }); };
+  private onLost = (e: Event) => { e.preventDefault(); if (this.lost) return; this.lost = true; this.o.saved(this.save, "auto"); this.o.lost(); };
 
   // ——— worlds ———
   private load(key: WorldKey, how: "start" | "fall") {
@@ -378,7 +379,7 @@ export class Game {
     else { for (const g of this.sig) dot(g.p, "#e8ff7a", 3); for (const a of this.life!.cars) if (a.role === "agent") dot(a.pos, "#ff3a4a", 4); for (const p of this.life!.people) if (p.agent) dot(p.pos, "#ff3a4a", 3); for (const h of this.life!.helis) dot(h.pos, "#ff3a4a", 5); for (const w of this.life!.cows) dot(w.pos, "#ffffff", 2.4); for (const b of this.port!.berths) dot(b.pos, "#7ad0ff", 4); if (this.home) dot(this.home.at, "#ffcf7a", 6, true); if (this.shipAt !== "away" && this.mode !== "ship") dot(this.sp, this.being.color, 6, true); }
     const t = this.target(); if (t) { dot(t.at, "#0b0e0a", 8.5, true); dot(t.at, "#d3f82b", 6.5, true); } x.restore(); x.save(); x.translate(R, R); x.fillStyle = "#fff"; x.strokeStyle = "#000"; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -11); x.lineTo(8, 9); x.lineTo(0, 4); x.lineTo(-8, 9); x.closePath(); x.stroke(); x.fill(); x.restore();
   }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.canvas.removeEventListener("webglcontextlost", this.onLost); this.o.saved(this.save, "auto"); this.sound.stop(); this.detach(); this.s?.free(this.keep); this.space?.free(this.keep); for (const m of this.marks) m.el.remove(); for (const m of this.keep) m.dispose(); this.comp?.dispose(); this.gl.dispose(); }
+  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.canvas.removeEventListener("webglcontextlost", this.onLost); this.o.saved(this.save, "auto"); this.sound.stop(); this.detach(); this.s?.free(this.keep); this.space?.free(this.keep); for (const m of this.marks) m.el.remove(); for (const m of this.keep) m.dispose(); this.comp?.dispose(); this.gl.dispose(); closeGraphics(this.o.gl); }
   /** Lets a check, or a mission replay, start somewhere else. */
   goTo(w: WorldKey) { this.load(w, "start"); } galaxy(k: string) { const g = galaxyOf(k); const env = this.s?.env ?? this.space?.scene.environment ?? null; this.detach(); if (this.s) { this.s.env = null; this.s.free(this.keep); this.s = null; this.life?.leave(); this.life = null; } this.space?.free(this.keep); this.enterSpace(g, env, V(-60, 70, 420), V(0.1, -0.12, -1).normalize()); }
 }

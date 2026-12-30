@@ -12,6 +12,9 @@ import { MindLink } from "./MindLink";
 import { Onward } from "./Onward";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import type { Game, Hud, Note } from "./engine/game";
+import { closeGraphics, openGraphics } from "./engine/context";
+import { logClientEvent } from "@/lib/api";
+import { isChunkError, reloadForNewBuild } from "@/lib/chunkReload";
 
 const KEY = "ab_every_world", GAME = "every_world";
 const loadSave = (): Save => { try { return readSave(localStorage.getItem(KEY)); } catch { return readSave(null); } };
@@ -78,26 +81,43 @@ function Controls() {
 }
 
 const EMPTY: Hud = { mode: "foot", place: "Earth", credits: 0, karma: 0, dust: 0, heat: 0, health: 100, speed: 0, alt: 0, prompt: null, power: { name: "", ready: 1, on: 0 }, offer: null, goal: null, signals: [0, 12], light: false, nearShip: false, shipHere: false, flying: false, carrying: false };
+/** Why the game is not running: no 3D graphics, graphics that stopped, files that did not arrive, or our own mistake. */
+type Fail = { why: "graphics" | "stopped" | "files" | "crash"; detail: string };
+const FAILS: Record<Fail["why"], { title: string; text: string; go: string }> = {
+  graphics: { title: "3D graphics are off", text: "This browser did not give the game its 3D graphics. If you opened the game inside another app, open alienbook.io in Chrome, Safari, Edge or Firefox. If you are already there, turn on graphics acceleration in its settings and restart it.", go: "Try again" },
+  stopped: { title: "The graphics stopped", text: "Your device stopped the 3D graphics. Your progress is saved. Go on with lighter graphics.", go: "Go on" },
+  files: { title: "The game did not load", text: "Some of its files did not arrive. Your progress is saved. Load the page again to get the newest version.", go: "Load again" },
+  crash: { title: "The game could not start", text: "Something went wrong on our side, and it was reported. Your progress is saved.", go: "Try again" },
+};
+const words = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).slice(0, 180);
+
 type StageProps = { being: BeingKey; save: Save; tier: Tier; signedIn: boolean; onSaved: (s: Save, why: "auto" | "mission" | "leave") => void; onLeave: () => void; onTier: (t: Tier) => void };
 
 function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageProps) {
   const canvas = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null);
   const [hud, setHud] = useState<Hud>(EMPTY), [state, setState] = useState<"load" | "play" | "pause" | "link" | "leave" | "fail">("load"), [touch, setTouch] = useState(false), [busy, setBusy] = useState<string | null>("Earth"), [mute, setMute] = useState(false);
+  const [fail, setFail] = useState<Fail | null>(null);
   const [say, setSay] = useState<{ id: number; text: string } | null>(null), [big, setBig] = useState<{ id: number; text: string; sub?: string } | null>(null), [gains, setGains] = useState<{ id: number; text: string; warn: boolean }[]>([]);
-  const keep = useRef({ onSaved, being, save, tier }), st = useRef(state); st.current = state; keep.current.onSaved = onSaved;
+  const keep = useRef({ onSaved, onTier, being, save, tier }), st = useRef(state); st.current = state; keep.current.onSaved = onSaved; keep.current.onTier = onTier;
 
   useEffect(() => {
     const kept = keep.current; let g: Game | null = null, off = false, n = 0; const timers = new Set<ReturnType<typeof setTimeout>>(), later = (f: () => void, ms: number) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
     setTouch(matchMedia("(pointer: coarse)").matches); document.documentElement.style.overscrollBehavior = "none"; const was = document.body.style.overflow; document.body.style.overflow = "hidden";
     const note = (x: Note) => { const id = ++n; if (x.kind === "say") { setSay({ id, text: x.text }); later(() => setSay((s) => (s?.id === id ? null : s)), 6500); } else if (x.kind === "big") { setBig({ id, text: x.text, sub: x.sub }); later(() => setBig((s) => (s?.id === id ? null : s)), 3600); } else { setGains((l) => [...l.slice(-2), { id, text: x.text, warn: x.kind === "warn" }]); later(() => setGains((l) => l.filter((y) => y.id !== id)), 2800); } };
     const resize = () => g?.resize();
-    later(() => { void import("./engine/game").then(async ({ Game, warm }) => {
+    const stop = (why: Fail["why"], detail: string) => { if (off) return; void logClientEvent("error", `Every World: ${why}`, undefined, detail.slice(0, 200)); setFail({ why, detail }); setBusy(null); setState("fail"); if (document.pointerLockElement) document.exitPointerLock(); };
+    const engine = () => import("./engine/game"), wait = (ms: number) => new Promise<void>((f) => setTimeout(f, ms));
+    later(() => { void engine().catch(() => wait(900).then(engine)).then(async ({ Game, warm }) => {
       await warm(keep.current.being);
       if (off) return; const k = keep.current;
-      try { g = new Game(canvas.current!, { being: k.being, save: structuredClone(k.save), tier: k.tier, marks: marks.current!, map: map.current!, hud: setHud, note, saved: (s, w) => k.onSaved({ ...s }, w), busy: (l) => { if (!off) setBusy(l); } }); }
-      catch (e) { console.error(e); setState("fail"); return; }
+      const got = await openGraphics(canvas.current!, () => off);
+      if (off) { if (got.gl) closeGraphics(got.gl); return; }
+      if (!got.gl) { stop("graphics", got.why); return; }
+      const tier = got.full ? k.tier : "low";
+      try { g = new Game(canvas.current!, { gl: got.gl, lost: () => stop("stopped", tier), being: k.being, save: structuredClone(k.save), tier, marks: marks.current!, map: map.current!, hud: setHud, note, saved: (s, w) => k.onSaved({ ...s }, w), busy: (l) => { if (!off) setBusy(l); } }); }
+      catch (e) { console.error(e); closeGraphics(got.gl); if (k.tier === "high") { void logClientEvent("error", "Every World: high graphics failed", undefined, words(e)); k.onTier("low"); } else stop("crash", words(e)); return; }
       game.current = g; g.sound.wake(); g.start(); setBusy(null); st.current = "play"; setState("play"); window.addEventListener("resize", resize); if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: Game }).__world = g;
-    }).catch(() => setState("fail")); }, 60);
+    }).catch((e: unknown) => { if (off || (isChunkError(e) && reloadForNewBuild())) return; stop(isChunkError(e) ? "files" : "crash", words(e)); }); }, 60);
     return () => { off = true; timers.forEach(clearTimeout); window.removeEventListener("resize", resize); document.body.style.overflow = was; document.documentElement.style.overscrollBehavior = ""; if (document.pointerLockElement) document.exitPointerLock(); if (g) { const s = { ...g.save }; g.dispose(); kept.onSaved(s, "leave"); } game.current = null; };
   }, []);
 
@@ -166,7 +186,7 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
       </div>
 
       <div className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-[#05050b] transition-opacity duration-300 ${busy ? "opacity-100" : "opacity-0"}`} aria-hidden={!busy}>{busy ? <div className="flex flex-col items-center gap-5"><p className="text-[clamp(32px,6vw,60px)] font-extrabold tracking-[-0.03em]">{busy}</p><Spinner label="Loading" /></div> : null}</div>
-      {state === "fail" ? <Panel title="The game could not start"><p className="mt-2 text-[17px] leading-6 text-white/80">It needs 3D graphics (WebGL 2), and this browser did not allow them. Try the newest Chrome, Safari, Edge or Firefox, or another device.</p><button onClick={onLeave} className={`${btn} mt-6 h-14 w-full bg-[#d3f82b] text-[18px] font-extrabold text-[#0b0e0a]`}>Back</button></Panel> : null}
+      {state === "fail" && fail ? <Panel title={FAILS[fail.why].title}><p className="mt-2 text-[17px] leading-6 text-white/80">{FAILS[fail.why].text}</p><button autoFocus onClick={() => { if (fail.why === "files") location.reload(); else onTier("low"); }} className={`${btn} mt-6 h-14 w-full bg-[#d3f82b] text-[18px] font-extrabold text-[#0b0e0a]`}>{FAILS[fail.why].go}</button><button onClick={onLeave} className={`${btn} mt-2.5 h-12 w-full bg-white/12 text-[16px] font-bold hover:bg-white/20`}>Back</button><p className="mt-4 break-words text-[13px] leading-5 text-white/60">Details: {fail.why}, {fail.detail}</p></Panel> : null}
       {state === "link" && game.current ? <div role="dialog" aria-modal="true" aria-label="Jobs, ships and home" className="ab-in absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"><MindLink game={game.current} onClose={() => pause(false)} /></div> : null}
       {state === "leave" ? <Panel title="Where to?" onClose={() => pause(false)}><p className="mb-4 mt-1.5 text-[16px] leading-6 text-white/80">Your progress is saved. {signedIn ? "Come back any time." : <><Link replace href="/auth?next=/every-world" className="font-bold text-[#d3f82b] underline">Join Alienbook</Link> to {h.dust ? `put your ${h.dust.toLocaleString("en-US")} credits on the leaderboard` : "keep a score on the leaderboard"}.</>}</p><Onward replace /><button autoFocus onClick={() => pause(false)} className={`${btn} mt-4 h-14 w-full gap-2 bg-[#d3f82b] text-[18px] font-extrabold text-[#0b0e0a]`}><Play className="h-5 w-5" fill="currentColor" strokeWidth={0} />Keep playing</button></Panel> : null}
       {state === "pause" ? <Panel title="Paused" onClose={() => pause(false)}>
