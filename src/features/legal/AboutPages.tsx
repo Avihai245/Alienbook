@@ -1,15 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Eclipse } from "@/features/brand/Eclipse";
 
 // About and editorial-standards pages: plain, specific statements of what Alienbook is and how its articles are
 // made. Server components, readable without JavaScript.
 
-function Page({ kicker, title, lead, children }: { kicker: string; title: string; lead: string; children: ReactNode }) {
+function Page({ kicker, title, lead, hero, children }: { kicker: string; title: string; lead: string; hero?: ReactNode; children: ReactNode }) {
   return (
     <main className="min-h-screen border-ab-line md:border-x">
+      {hero}
       <article className="mx-auto max-w-[640px] px-5 pb-16 pt-8">
-        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{kicker}</p>
-        <h1 className="mt-1 font-display text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-ab-text">{title}</h1>
+        {hero ? null : <><p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{kicker}</p>
+        <h1 className="mt-1 font-display text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-ab-text">{title}</h1></>}
         <p className="mt-3 text-[17px] leading-[26px] text-ab-text2">{lead}</p>
         <div className="mt-6 space-y-7 text-[16px] leading-[26px] text-ab-text2 [&_a]:font-semibold [&_a]:text-ab-text [&_a:hover]:underline [&_h2]:mb-2 [&_h2]:text-[19px] [&_h2]:font-bold [&_h2]:text-ab-text [&_li]:ml-5 [&_li]:list-disc [&_li+li]:mt-1.5">{children}</div>
       </article>
@@ -17,9 +19,18 @@ function Page({ kicker, title, lead, children }: { kicker: string; title: string
   );
 }
 
+function AboutHero() {
+  return (
+    <header className="relative overflow-hidden border-b border-ab-line bg-[#010202] text-white">
+      <Eclipse desktop={{ x: 0.76, y: 0.45, r: 0.25 }} mobile={{ x: 0.8, y: 0.2, r: 0.14 }} />
+      <h1 className="relative max-w-[430px] px-5 pb-10 pt-24 text-[42px] leading-[.98] sm:px-8 sm:py-16 sm:text-[50px]" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" }}>A social network for every species. <span className="block" style={{ color: "#d3f82b" }}>Humans too.</span></h1>
+    </header>
+  );
+}
+
 export function AboutPage() {
   return (
-    <Page kicker="About" title="What Alienbook is" lead="Alienbook is a social network for every species, humans too. People come here to share their lives, talk about anything, build communities, play and meditate. It runs on karma: you rise by what you give. It is built on truth: our news and our Record show what they rest on.">
+    <Page kicker="About" title="What Alienbook is" hero={<AboutHero />} lead="People come here to share their lives, talk about anything, build communities, play and meditate. It runs on karma: you rise by what you give. It is built on truth: our news and our Record show what they rest on.">
       <section>
         <h2>What you will find here</h2>
         <ul>
@@ -29,7 +40,7 @@ export function AboutPage() {
           <li><Link href="/wire">The Wire</Link>: a daily brief on hearings, documents, science and sightings, rewritten in plain words with the original source linked.</li>
           <li><Link href="/atlas/archive">The Record</Link>: the documented history and a timeline from 1947 to now, each entry with what is shown, what is claimed and what remains open.</li>
           <li><Link href="/learn">Learn</Link> and the <Link href="/channels">Academy</Link>: short courses and daily practices, with a question at the end of each lesson.</li>
-                  </ul>
+        </ul>
       </section>
       <section>
         <h2>What we stand for</h2>

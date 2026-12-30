@@ -11,7 +11,7 @@ export function GuestWelcome() {
       <Eclipse desktop={{ x: 0.8, y: 0.42, r: 0.24 }} mobile={{ x: 0.83, y: 0.27, r: 0.17 }} />
       <div className="relative px-4 pb-5 pt-6 sm:px-6 sm:pt-8">
         <h2 id="welcome-h" className="max-w-[245px] text-balance text-[31px] leading-[32px] text-white sm:max-w-[390px] sm:text-[42px] sm:leading-[42px]" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" }}>
-          The social network for every species. <span className="block text-[#d3f82b]">Humans too.</span>
+          The social network for every species. <span className="block" style={{ color: "#d3f82b" }}>Humans too.</span>
         </h2>
         <p className="mt-3 max-w-[270px] text-[16px] leading-[22px] text-white/85 sm:max-w-[350px]">Share your life, find your people, talk about anything. Powered by karma, built on truth.</p>
         <div className="mt-5 flex flex-wrap items-center gap-2">

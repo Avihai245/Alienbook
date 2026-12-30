@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { getFrequency, type Frequency } from "@/lib/api-extra";
 import { LEVELS, levelFor } from "@/features/karma/levels";
 import { toAppError, type AppError } from "@/lib/errors";
+import { PageHero } from "@/components/ui/PageHero";
 import { ScreenHeader } from "./ui";
 
 // The real server weights (private.frequency_karma, record_learning and log_practice).
@@ -19,9 +20,9 @@ const LEARN_ACTIONS = [
 const ACTIONS = [
   { label: "Publish a post", pts: "+4", icon: Feather },
   { label: "Reply in a conversation", pts: "+2", icon: MessageCircle },
-  { label: "Resonate, activate or repost", pts: "+1", icon: Heart },
-  { label: "Receive resonance, an activation or a repost", pts: "+0.5", icon: Waves },
-  { label: "Receive a reply from another person", pts: "+1", icon: MessageSquare },
+  { label: "Like, react or repost", pts: "+1", icon: Heart },
+  { label: "Get a like, a reaction or a repost", pts: "+0.5", icon: Waves },
+  { label: "Get a reply from someone", pts: "+1", icon: MessageSquare },
   { label: "Gain a follower", pts: "+2", icon: UserPlus },
 ];
 const STATE = {
@@ -52,10 +53,11 @@ export function KarmaView() {
 
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <ScreenHeader title="Frequency" border={false} />
+      <ScreenHeader title="Karma" border={false} />
       {error && !k ? <div className="border-t border-ab-line"><EmptyState tone="error" title="The signal dropped" body={error.message} action="Try again" onAction={load} /></div> : (
         <>
-          <section className="relative overflow-hidden border-y border-ab-line px-6 pb-8 pt-10" aria-busy={!!pending}>
+          <PageHero as="h2" art="karma" tone="#FFB01F" title="You rise by what you give.">Share, answer and support others. More karma helps your posts reach further.</PageHero>
+          <section className="relative overflow-hidden border-y border-ab-line px-6 pb-8 pt-8" aria-busy={!!pending}>
             <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-20 blur-3xl" style={{ background: cur.color, boxShadow: `0 0 12px ${cur.color}` }} />
             <div className="relative flex items-center gap-6">
               <div className="relative h-[124px] w-[124px] shrink-0 rounded-full p-[3px]" role="img" aria-label={guest ? "Frequency ladder starts at 3D" : `${cur.dim} ${cur.name}, ${lv.pct}% of the way to the next level`}
@@ -66,7 +68,7 @@ export function KarmaView() {
                 </div>
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ab-muted">{guest ? "Frequency" : "Your frequency"}</p>
+                <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ab-muted">{guest ? "Everyone starts here" : "Your level"}</p>
                 <p className="mt-1 text-[31px] font-extrabold leading-9 tracking-[-0.02em] text-ab-text">{pending ? <span className="ab-skeleton inline-block h-8 w-40 rounded" /> : cur.name}</p>
                 <p className="mt-1 text-[15px] leading-5 text-ab-muted">{cur.line}</p>
               </div>
@@ -89,7 +91,7 @@ export function KarmaView() {
           {k ? (
             <>
               <section className="grid grid-cols-2 border-b border-ab-line sm:grid-cols-4" aria-label="Your activity">
-                {[["Transmissions", k.posts], ["Replies", k.replies], ["Resonance given", k.given], ["Followers", k.followers]].map(([l, v], i) => (
+                {[["Posts", k.posts], ["Replies", k.replies], ["Likes given", k.given], ["Followers", k.followers]].map(([l, v], i) => (
                   <div key={l as string} className={`border-ab-line px-4 py-4 ${i % 2 === 0 ? "border-r" : "sm:border-r"} ${i < 2 ? "border-b sm:border-b-0" : ""} last:border-r-0`}>
                     <p className="text-[20px] font-extrabold tabular-nums text-ab-text">{fmt(v as number)}</p><p className="text-[13px] text-ab-muted">{l}</p>
                   </div>
@@ -97,14 +99,14 @@ export function KarmaView() {
               </section>
               <section className="border-b border-ab-line px-4 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-4">
-                  <h2 className="text-[20px] font-extrabold text-ab-text">Karmic current</h2>
+                  <h2 className="text-[20px] font-extrabold text-ab-text">Give and take</h2>
                   <span className="text-[15px] font-bold" style={{ color: state.color }}>{state.label} · {flow}%</span>
                 </div>
                 <p className="mt-1 text-[15px] text-ab-muted">{state.line}</p>
                 <div className="mt-4 space-y-3">
                   {[
-                    { label: "Given", value: k.given_points, detail: `Posts ×4 · replies ×2 · resonance ×1 · learned (${fmt(k.learned ?? 0)})` },
-                    { label: "Received", value: k.received_points, detail: `Resonance ×0.5 (${fmt(k.received)}) · replies ×1 (${fmt(k.replies_received)}) · followers ×2 (${fmt(k.followers)})` },
+                    { label: "Given", value: k.given_points, detail: `Posts ×4 · replies ×2 · likes ×1 · learned (${fmt(k.learned ?? 0)})` },
+                    { label: "Received", value: k.received_points, detail: `Likes ×0.5 (${fmt(k.received)}) · replies ×1 (${fmt(k.replies_received)}) · followers ×2 (${fmt(k.followers)})` },
                   ].map((b) => (
                     <div key={b.label} className="flex items-center justify-between gap-4"><div className="min-w-0"><p className="text-[15px] font-semibold text-ab-text">{b.label}</p><p className="text-[13px] text-ab-muted">{b.detail}</p></div><p className="text-[17px] font-bold tabular-nums text-ab-text">{fmt(b.value)}</p></div>
                   ))}
@@ -114,18 +116,18 @@ export function KarmaView() {
           ) : null}
 
           <section className="border-b border-ab-line">
-            <h2 className="px-4 pb-1 pt-4 text-[20px] font-extrabold text-ab-text">The ascension ladder</h2>
+            <h2 className="px-4 pb-1 pt-4 text-[20px] font-extrabold text-ab-text">Seven levels</h2>
             <p className="px-4 pb-3 text-[15px] text-ab-muted">Your level shows on your profile. It reflects what you give and receive on Alienbook.</p>
             <ol>
               {LEVELS.map((L, i) => {
                 const reached = !!k && i <= lv.index, current = !!k && i === lv.index;
                 return (
                   <li key={L.key} aria-current={current ? "step" : undefined} className={`flex items-center gap-4 px-4 py-3.5 ${current ? "bg-ab-text/[0.04]" : ""}`}>
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-[13px] font-extrabold"
-                      style={reached ? { borderColor: L.color, color: L.color, background: L.color + "14" } : { borderColor: "var(--ab-line2)", color: "var(--ab-muted)" }}>{L.dim}</span>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 text-[14px] font-extrabold"
+                      style={{ borderColor: L.color, background: reached || guest ? L.color : "transparent", color: reached || guest ? "#101014" : "var(--ab-text)" }}>{L.dim}</span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-bold text-ab-text">{L.name} <span className="font-normal text-ab-muted">· {L.hz} Hz</span></p>
-                      <p className="truncate text-[13px] text-ab-muted">{L.line}</p>
+                      <p className="text-[14px] leading-[18px] text-ab-muted">{L.line}</p>
                     </div>
                     {current ? <span className="rounded-full bg-ab-text px-2.5 py-0.5 text-[12px] font-bold text-ab-bg">You</span> : null}
                     <span className="w-14 text-right text-[13px] tabular-nums text-ab-muted">{L.min.toLocaleString("en-US")}</span>
@@ -136,7 +138,7 @@ export function KarmaView() {
           </section>
 
           <section>
-            <h2 className="px-4 pb-2 pt-4 text-[20px] font-extrabold text-ab-text">How karma flows</h2>
+            <h2 className="px-4 pb-2 pt-4 text-[20px] font-extrabold text-ab-text">How you earn it</h2>
             <p className="px-4 text-[15px] text-ab-muted">Learning and practice count for up to 30 a day. Everything else counts as it happens.</p>
             <ul>
               {[...LEARN_ACTIONS, ...ACTIONS].map((a) => (
