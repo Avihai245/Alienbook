@@ -37,12 +37,13 @@ export function SoundHealing() {
   const { cur: track, playing, recent, liked, error: err } = p;
   const cur = track?.id ?? null;
   const [hour, setHour] = useState(12);
+  const [day, setDay] = useState(1); // set after mount: this page is prerendered, so the date must not come from the build
   const chips = useRef<HTMLDivElement>(null);
   const [view, setView] = useState("all"); // which category is shown
   const [week, setWeek] = useState<number | null>(null);
   const l = useLearning();
   const heardToday = practiceDone(l, "listen");
-  useEffect(() => { setHour(new Date().getHours()); hydratePlayer(); const want = new URLSearchParams(window.location.search).get("cat"); if (want && CHIPS.some(([k]) => k === want)) setView(want); }, []);
+  useEffect(() => { setHour(new Date().getHours()); setDay(new Date().getDate()); hydratePlayer(); const want = new URLSearchParams(window.location.search).get("cat"); if (want && CHIPS.some(([k]) => k === want)) setView(want); }, []);
   useEffect(() => { // minutes listened in the last seven days, from the server
     let on = true;
     void (async () => {
@@ -77,7 +78,7 @@ export function SoundHealing() {
   }, [track, p.open, p.watch]);
 
   const greeting = hour < 5 ? "Rest deeply tonight" : hour < 12 ? "Good morning. Tune your day." : hour < 18 ? "Slow down for a minute" : "Unwind and let go";
-  const heroT = useMemo(() => track ?? (hour >= 21 || hour < 5 ? trackById("delta")! : TRACKS[(new Date().getDate() * 7) % TRACKS.length]), [track, hour]);
+  const heroT = useMemo(() => track ?? (hour >= 21 || hour < 5 ? trackById("delta")! : TRACKS[(day * 7) % TRACKS.length]), [track, hour, day]);
   const art = (t: Track) => ({ background: trackArt(t) });
 
   const pick = (k: string) => { setView(k); if ((chips.current?.getBoundingClientRect().top ?? 0) < 0) chips.current?.scrollIntoView(); window.history.replaceState(null, "", k === "all" ? "/sound" : `/sound?cat=${k}`); };

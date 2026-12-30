@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
@@ -33,7 +34,7 @@ export default function ResetPassword() {
       <div className="w-full max-w-[400px]">
         <AlienbookLogo size={44} />
         <h1 className="mt-8 text-[40px] font-extrabold leading-[48px] tracking-[-0.03em] text-ab-text">Choose a new password</h1>
-        {!ready ? <p className="mt-4 text-[15px] text-ab-muted">Open this page from the link in your reset email. If the link expired, request a new one from the sign-in page.</p> : (
+        {!ready ? <><p className="mt-4 text-[15px] text-ab-muted">Open this page from the link in your reset email. If the link expired, request a new one from the sign-in page.</p><Link href="/auth" className="mt-6 inline-flex h-11 items-center rounded-full bg-ab-accent px-5 text-[15px] font-bold text-black hover:brightness-95">Go to sign in</Link></> : (
           <form onSubmit={submit} className="mt-7 space-y-4">
             <input type="password" aria-label="New password" autoComplete="new-password" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} className={cls} />
             <input type="password" aria-label="Repeat new password" autoComplete="new-password" placeholder="Repeat new password" value={pw2} onChange={(e) => setPw2(e.target.value)} className={cls} />
