@@ -148,3 +148,25 @@ html[data-auth="1"] .guest-only { display: none; }
   .ab-karma-wave, .ab-sky-line, .ab-sky-glow, .ab-sky-demo, .ab-room-fly, .ab-room-lock, .ab-room-bar, .ab-room-scan, .ab-room-rise, .ab-room-rays, .ab-room-wedge, .ab-room-turn, .ab-room-pulse, .ab-room-breath, .ab-room-wave { animation: none; }
   .ab-room-fly { transform: translate(250px, 48px); } .ab-room-bar:nth-child(n) { transform: scaleX(.3); }
 }
+
+/* The living mark: the logo's eyes blink now and again */
+.ab-logo-eye { transform-box: fill-box; transform-origin: center; animation: ab-blink 7s ease-in-out infinite; }
+@keyframes ab-blink { 0%, 95.5%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.06); } }
+
+/* Landing: headings rise as they come into view (where the browser can tie animation to scrolling) */
+@supports (animation-timeline: view()) {
+  .ab-rise { animation: ab-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+}
+@keyframes ab-rise { from { opacity: 0; transform: translateY(56px); } to { opacity: 1; transform: none; } }
+.ab-say { animation: ab-say .45s ease-out; }
+@keyframes ab-say { from { opacity: 0; transform: translateY(8px); } }
+
+/* The gathering: people shift their weight; the visitor's place glows; one of them turns round now and then */
+.ab-stand { animation: ab-stand 5s ease-in-out infinite alternate; }
+.ab-you { transform-box: fill-box; transform-origin: center; animation: ab-sky-glow 3.6s ease-in-out infinite; }
+.ab-peek { opacity: 0; animation: ab-peek 9s ease-in-out infinite; }
+@keyframes ab-stand { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
+@keyframes ab-peek { 0%, 30% { opacity: 0; } 36%, 58% { opacity: 1; } 60% { opacity: .1; } 62%, 80% { opacity: 1; } 86%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ab-logo-eye, .ab-rise, .ab-say, .ab-stand, .ab-you, .ab-peek { animation: none; } .ab-peek { opacity: 1; }
+}

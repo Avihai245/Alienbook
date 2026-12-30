@@ -23,3 +23,11 @@ test("Learn stays active on course pages and Saved on history", () => {
   assert.ok(isActive("/channels/abc/db-1", learn));
   assert.ok(isActive("/history", NAV_V2.find((n) => n.to === "/bookmarks")!));
 });
+
+test("Sound and Games are in the rail and lead the mobile drawer", () => {
+  for (const to of ["/sound", "/games"]) {
+    const n = NAV_V2.find((x) => x.to === to);
+    assert.ok(n && !n.offRail && !n.member, `${to} is open to everyone in the rail`);
+    assert.equal(n.group, "practice");
+  }
+});

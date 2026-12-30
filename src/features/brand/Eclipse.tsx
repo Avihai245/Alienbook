@@ -2,7 +2,7 @@
 // The Eclipse: Alienbook's logo as a real thing in the sky. A black disc crosses its star, the lime corona is the speech
 // bubble (its tail is a flare to the lower right), and then two almond eyes open in the dark and follow the pointer.
 // Same proportions as AlienbookLogo. WebGL; without it, or before it starts, the same picture as a still SVG.
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 import { reducedMotion } from "./useCanvasLoop";
 
 /** Where the disc sits, as fractions of the box: centre x and y, and its radius as a fraction of the shorter side. */
@@ -10,7 +10,7 @@ export type Place = { x: number; y: number; r: number };
 
 const VERT = "attribute vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }";
 const FRAG = `precision highp float;
-uniform vec2 uRes; uniform float uT, uOpen, uRise; uniform vec2 uLook; uniform vec3 uP;
+uniform vec2 uRes; uniform float uT, uOpen, uRise, uGate; uniform vec2 uLook; uniform vec3 uP;
 const vec3 LIME = vec3(.827,.973,.169);
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -64,7 +64,11 @@ void main(){
   // the eyes keep the logo's exact lime, brighter towards the middle
   col = mix(col, mix(LIME, vec3(.98,1.,.84), smoothstep(.8,.05,e)*.7), body*inside);
   col += (h21(sp+fract(uT)*91.)-.5)*.014;
-  gl_FragColor = vec4(col,1.);
+  // diving in: the eye opens from its middle like a pupil, and what lies behind the canvas shows through it
+  float hole = uGate*.985;
+  float gate = (1.-smoothstep(hole-.09,hole,e))*inside*step(.001,uGate);
+  col = mix(col, vec3(.98,1.,.84), exp(-abs(e-hole)*18.)*.6*step(.001,uGate)*body*inside);
+  gl_FragColor = vec4(col,1.)*(1.-gate);
 }`;
 
 /** The still picture: what shows before WebGL starts, without it, and to anyone who asked for less motion on old machines. */
@@ -84,8 +88,9 @@ function Still({ place }: { place: Place }) {
   );
 }
 
-export function Eclipse({ desktop, mobile, className = "" }: { desktop: Place; mobile?: Place; className?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+/** `dive` (0 to 1, read every frame) flies the viewer into the left eye until it is all around them. */
+export function Eclipse({ desktop, mobile, dive, className = "" }: { desktop: Place; mobile?: Place; dive?: RefObject<number>; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null), under = useRef<HTMLDivElement>(null);
   const m = mobile ?? desktop;
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
@@ -99,7 +104,7 @@ export function Eclipse({ desktop, mobile, className = "" }: { desktop: Place; m
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     const u = (n: string) => gl.getUniformLocation(pr, n);
-    const uRes = u("uRes"), uT = u("uT"), uOpen = u("uOpen"), uRise = u("uRise"), uLook = u("uLook"), uP = u("uP");
+    const uRes = u("uRes"), uT = u("uT"), uOpen = u("uOpen"), uRise = u("uRise"), uLook = u("uLook"), uP = u("uP"), uGate = u("uGate");
 
     const still = reducedMotion();
     let raf = 0, seen = true, t = 0, last = 0, W = 0, H = 0, d = 1, lost = false;
@@ -113,13 +118,20 @@ export function Eclipse({ desktop, mobile, className = "" }: { desktop: Place; m
     };
     const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
     const frame = () => {
-      const p = place(), s = still ? 60.4 : t;
+      const p = place(), s = still ? 60.4 : t, k = still ? 0 : dive?.current ?? 0;
+      if (under.current) under.current.style.visibility = k > 0 ? "hidden" : "visible";
+      if (k >= 1) return;
       // Eyes open once the corona is up, then blink now and again.
       const beat = s % 6.7, blink = s > 5 && beat < 0.24 ? Math.abs(beat - 0.12) / 0.12 : 1;
       gl.uniform2f(uRes, cv.width, cv.height); gl.uniform1f(uT, s);
-      gl.uniform1f(uRise, still ? 1 : 0.12 + 0.88 * ease((t - 0.1) / 2)); gl.uniform1f(uOpen, still ? 1 : ease((t - 1.5) / 0.9) * blink);
-      gl.uniform2f(uLook, look.x, look.y);
-      gl.uniform3f(uP, W * p.x * d, H * p.y * d, Math.min(W, H) * p.r * d);
+      gl.uniform1f(uRise, still ? 1 : 0.12 + 0.88 * ease((t - 0.1) / 2)); gl.uniform1f(uOpen, still ? 1 : Math.max(ease(k * 8), ease((t - 1.5) / 0.9) * blink));
+      const calm = 1 - ease(k * 4), r0 = Math.min(W, H) * p.r, far = Math.hypot(W, H) * 5.2;
+      gl.uniform2f(uLook, look.x * calm, look.y * calm);
+      // Exponential zoom reads as steady flight; meanwhile the left eye slides to the middle of the screen.
+      const R = r0 * Math.pow(far / r0, Math.pow(k, 1.25)), g = ease(k * 1.9);
+      const ex = W * p.x - 0.4 * r0 + (W / 2 - W * p.x + 0.4 * r0) * g, ey = H * p.y + 0.143 * r0 + (H / 2 - H * p.y - 0.143 * r0) * g;
+      gl.uniform3f(uP, (ex + 0.4 * R) * d, (ey - 0.143 * R) * d, R * d); gl.uniform1f(uGate, ease((k - 0.18) / 0.4));
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     const tick = (now: number) => {
@@ -147,9 +159,8 @@ export function Eclipse({ desktop, mobile, className = "" }: { desktop: Place; m
     };
   }, [desktop.x, desktop.y, desktop.r, m.x, m.y, m.r]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden bg-[#010202] ${className}`}>
-      <div className="absolute inset-0 md:hidden"><Still place={m} /></div>
-      <div className="absolute inset-0 hidden md:block"><Still place={desktop} /></div>
+    <div aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
+      <div ref={under} className="absolute inset-0"><div className="absolute inset-0 md:hidden"><Still place={m} /></div><div className="absolute inset-0 hidden md:block"><Still place={desktop} /></div></div>
       <canvas ref={ref} className="absolute inset-0 h-full w-full opacity-0" />
     </div>
   );

@@ -29,9 +29,9 @@ export function AlienbookLogo({
       <path d="M45 43 L57 59 L38 50 Z" fill="#d3f82b" />
       {/* Black circular alien face */}
       <circle cx="30" cy="26.5" r="17.5" fill="#0a0a0a" />
-      {/* Lime almond alien eyes */}
-      <ellipse cx="23" cy="29" rx="3.7" ry="6.1" fill="#d3f82b" transform="rotate(-20 23 29)" />
-      <ellipse cx="37" cy="29" rx="3.7" ry="6.1" fill="#d3f82b" transform="rotate(20 37 29)" />
+      {/* Lime almond alien eyes. They blink now and again (globals.css), so the mark is alive wherever it is. */}
+      <g transform="rotate(-20 23 29)"><ellipse cx="23" cy="29" rx="3.7" ry="6.1" fill="#d3f82b" className="ab-logo-eye" /></g>
+      <g transform="rotate(20 37 29)"><ellipse cx="37" cy="29" rx="3.7" ry="6.1" fill="#d3f82b" className="ab-logo-eye" /></g>
     </svg>
   );
 }
