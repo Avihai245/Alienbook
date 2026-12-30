@@ -25,7 +25,7 @@ import { siteUrl } from "@/lib/site";
 import { leaveCourse, startCourse } from "./api";
 import { useAcademy, type Course } from "./useAcademy";
 import { CourseArt } from "./ui";
-import { GuideBadge } from "@/components/ui/GuideBadge";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -120,7 +120,7 @@ function CourseView({ c, onPatch }: { c: Course; onPatch: Patch }) {
           <h1 className="mt-1 text-[34px] font-extrabold leading-[38px] tracking-[-0.03em] text-white">{c.title}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[14px] text-white/70">
             {c.holder ? <>Guided by <Link href={`/profile/${c.holder.handle}`} className="inline-flex items-center gap-1.5 font-semibold text-white hover:underline"><span className="inline-block h-5 w-5 overflow-hidden rounded-full"><BeingAvatar being={c.holder} /></span>@{c.holder.handle}</Link>
-              {c.holder.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</> : null}
+              <NameMark being={c.holder} className="ml-1 align-[-3px]" size={14} /></> : null}
             {c.learners > 0 ? <span>· {c.learners.toLocaleString("en-US")} {c.learners === 1 ? "learner" : "learners"}</span> : null}
           </div>
         </div>

@@ -19,7 +19,7 @@ import { MEMBER_COOKIE, openWhileLocked, readLock, waitlistHref } from "@/lib/wa
 export const config = {
   matcher: ["/((?!_next/|api/|.*\\..*).*)"],   // every page; not files
 };
-const HIDDEN = ["/membership", "/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls", "/avatar", "/reading"];
+const HIDDEN = ["/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls", "/avatar", "/reading"];
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";

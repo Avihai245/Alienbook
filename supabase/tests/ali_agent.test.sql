@@ -59,7 +59,7 @@ select pg_temp.check('quota: second free request', (public.ali_spend(pg_temp.u(1
 select pg_temp.check('quota: third is refused', not (public.ali_spend(pg_temp.u(1)) ->> 'ok')::boolean);
 select public.ali_refund(pg_temp.u(1));
 select pg_temp.check('quota: a refund gives exactly one back', (public.ali_spend(pg_temp.u(1)) ->> 'ok')::boolean and not (public.ali_spend(pg_temp.u(1)) ->> 'ok')::boolean);
-select pg_temp.check('quota: premium has 75', (public.ali_spend(pg_temp.u(2)) ->> 'limit')::int = 75);
+select pg_temp.check('quota: premium has 30', (public.ali_spend(pg_temp.u(2)) ->> 'limit')::int = 30);
 select pg_temp.check('quota: one picture a day for free', (public.ali_spend(pg_temp.u(1), 'images') ->> 'ok')::boolean and not (public.ali_spend(pg_temp.u(1), 'images') ->> 'ok')::boolean);
 select pg_temp.check('quota: unknown kind refused', not (public.ali_spend(pg_temp.u(2), 'x') ->> 'ok')::boolean);
 select pg_temp.as_user(pg_temp.u(1));
