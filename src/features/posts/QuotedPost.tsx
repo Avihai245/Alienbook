@@ -17,7 +17,7 @@ export function QuotedPost({ post }: { post: Post | { unavailable: true } }) {
       <div className="flex items-center gap-1.5 text-[15px] leading-5">
         <span className="h-5 w-5 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p.author} /></span>
         <span className="truncate font-bold text-ab-text">{p.author?.display_name ?? "Deleted account"}</span>
-        <NameMark being={p.author} />
+        <NameMark being={p.author} size={14} />
         <span className="truncate text-ab-muted">@{p.author?.handle ?? "unknown"} · <Ago iso={p.created_at} /></span>
       </div>
       {p.deleted ? <p className="mt-1 text-[15px] text-ab-muted">This post was deleted.</p> : <p dir="auto" className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">{p.content}</p>}

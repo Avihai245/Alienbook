@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PostDetail } from "@/features/thread/PostDetail";
 import { publicThread, excerpt } from "@/lib/seo";
 import { env } from "@/lib/env";
+import { dispatchOf } from "@/features/guides/guides";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -15,12 +16,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const who = post.author ? `${post.author.display_name} (@${post.author.handle})` : "Alienbook";
   const text = excerpt(post.content || "Shared a post");
   const img = post.media_urls?.find((u) => !/\.(mp4|webm|mov)(\?|$)/i.test(u));
+  // A Guide's dispatch is shared with the picture of the article behind it.
+  const dispatch = dispatchOf(post);
+  const card = img ?? (dispatch ? `${env.siteUrl}${dispatch.path}/opengraph-image` : undefined);
   return {
     title: `${who} on Alienbook: “${excerpt(post.content, 70)}”`,
     description: text,
     alternates: { canonical: `/post/${post.id}` },
-    openGraph: { type: "article", title: `${who} on Alienbook`, description: text, url: `/post/${post.id}`, publishedTime: post.created_at, images: img ? [{ url: img }] : undefined },
-    twitter: { card: img ? "summary_large_image" : "summary", title: `${who} on Alienbook`, description: text, images: img ? [img] : undefined },
+    openGraph: { type: "article", title: `${who} on Alienbook`, description: text, url: `/post/${post.id}`, publishedTime: post.created_at, images: card ? [{ url: card }] : undefined },
+    twitter: { card: card ? "summary_large_image" : "summary", title: `${who} on Alienbook`, description: text, images: card ? [card] : undefined },
     robots: { index: !post.author?.is_demo, follow: true },
   };
 }

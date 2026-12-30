@@ -10,7 +10,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
   return data as T;
 }
 
-export type Frequency = { posts: number; replies: number; given: number; received: number; replies_received: number; followers: number; karma: number; given_points: number; received_points: number; level_index: number };
+export type Frequency = { posts: number; replies: number; given: number; received: number; replies_received: number; followers: number; learned?: number; karma: number; given_points: number; received_points: number; level_index: number };
 export const getFrequency = (handle?: string) => rpc<Frequency | null>("get_frequency", { _handle: handle ?? null });
 export const getBursts = () => rpc<Post[]>("get_bursts");
 // Signed-in beings count once per post per day; guests too, under a random visitor key kept in their browser.

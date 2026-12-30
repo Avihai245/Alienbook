@@ -8,6 +8,7 @@ import { TOPICS } from "@/features/topics/topics";
 import { SPECIES } from "@/features/species/species";
 import { GAMES } from "@/features/extras/games/catalog";
 import { TRACKS } from "@/features/creative/sound-engine";
+import { READINGS } from "@/features/readings/readings";
 import { isLaunched } from "@/components/shell/nav";
 
 export type IndexItem = { kind: "lineage" | "topic" | "tracker" | "game" | "sound" | "page"; title: string; sub: string; text: string; href: string };
@@ -23,6 +24,10 @@ const PAGES: [href: string, title: string, text: string][] = [
   ["/atlas/archive", "Cases and files", "Official UFO and UAP files, videos, documents and hearings."],
   ["/atlas/tracker", "Disclosure Tracker", "Government programs, laws, hearings and releases on UAP by country."],
   ["/atlas/2027", "2027 Watch", "What is scheduled and what is only claimed about 2027, disclosure and contact."],
+  ["/atlas/readings", "The Reading Room", "Photographs of ancient tablets, manuscripts and signals, read line by line, with who read them and what is still unread."],
+  ["/learn/scripts", "Ancient scripts", "Short lessons: learn to read cuneiform, Maya and Greek numbers and other old writing."],
+  ["/learn/cipher", "Cipher of the day", "A daily code breaking puzzle: decipher a secret text."],
+  ["/guides", "The Guides", "Alienbook's AI Guides: who they are, what each one writes about and keeps."],
   ["/atlas/topics", "Topics", "Every subject on Alienbook with all its articles."],
   ["/learn", "Learn", "Lessons, quizzes and reading. Learning streak and points."],
   ["/channels", "Courses", "Academy courses with lessons and narration."],
@@ -67,6 +72,7 @@ export function siteIndex(): IndexItem[] {
     ...DOSSIERS.map((d): IndexItem => ({ kind: "lineage", title: SPECIES[d.key].name, sub: "The Record · Lineage", href: `/atlas/${d.key}`, text: [d.aka.join(", "), d.home, d.story[0], `How sceptics see it: ${d.skeptic}`].join(" ").slice(0, 900) })),
     ...TOPICS.map((t): IndexItem => ({ kind: "topic", title: t.title, sub: `Topic · ${t.group}`, href: `/atlas/t/${t.slug}`, text: t.lead })),
     ...TRACKER.map((r): IndexItem => ({ kind: "tracker", title: r.name, sub: `Disclosure Tracker · ${r.country}`, href: "/atlas/tracker", text: `${TYPE_LABEL[r.type]}, ${r.status}, ${r.start ?? "?"} to ${r.end ?? (r.status === "active" ? "today" : "?")}. ${r.summary}` })),
+    ...READINGS.map((r): IndexItem => ({ kind: "page", title: r.title, sub: `Reading Room · ${r.year}`, href: `/atlas/readings/${r.id}`, text: `${r.place}. ${r.lede} ${r.story[0] ?? ""}`.slice(0, 900) })),
     { kind: "page", title: "2027: what is scheduled", sub: "The Record · 2027 Watch", href: "/atlas/2027", text: JSON.stringify(HORIZON_SCHEDULED).replace(/["{}[\]]/g, " ").slice(0, 900) },
     ...GAMES.map((g): IndexItem => ({ kind: "game", title: g.name, sub: `Game · ${g.cat}`, href: `/games?game=${g.key}`, text: g.desc })),
     ...TRACKS.map((t): IndexItem => ({ kind: "sound", title: t.title, sub: `Sound · ${t.durLabel}`, href: `/sound?cat=${t.cat}`, text: `${t.desc} (${t.cat})` })),

@@ -1,6 +1,7 @@
 "use client";
 // This being's encryption identity on this device: loading it, backing it up (recovery code / passphrase),
 // restoring it on a new device, and resetting it. Design: docs/07-messaging-encryption.md.
+import { supabase } from "@/lib/supabase/client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cryptoSupported, fingerprintOfText, generateIdentity, identityFromSecret, parsePublicKey, type IdentitySecret, type OldKey } from "./crypto";
 import {
@@ -97,6 +98,11 @@ async function storeIdentity(userId: string, secret: IdentitySecret, local: Stor
   return stored;
 }
 
+async function hasNoConversations(userId: string): Promise<boolean> {
+  const { count, error } = await supabase().from("conversation_members").select("conversation_id", { count: "exact", head: true }).eq("user_id", userId);
+  return !error && count === 0;
+}
+
 async function loadState(userId: string): Promise<KeyState> {
   let local: StoredIdentity | null;
   try { local = await loadDeviceKey(userId); }
@@ -118,6 +124,13 @@ async function loadState(userId: string): Promise<KeyState> {
   if (local && local.publicText === published) return ready(local, slots);
   const fp = published ? await fingerprintOfText(published) : null;
   const methods = (["code", "passphrase"] as const).filter((m) => slots.some((s) => s.method === m && s.key_fingerprint === fp));
+  // A second device with no conversations yet has no history to lose: it takes over quietly instead of asking.
+  if (!methods.length && (await hasNoConversations(userId))) {
+    const { secret } = await generateIdentity(userId);
+    const fresh = await storeIdentity(userId, secret, local);
+    await publishKey(userId, fresh.publicText);
+    return ready(fresh, [], true);
+  }
   return methods.length ? { status: "needs-restore", methods } : { status: "needs-setup", reason: local ? "other-device" : "missing-local" };
 }
 

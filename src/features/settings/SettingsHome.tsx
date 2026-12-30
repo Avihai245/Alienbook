@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BadgeCheck, User, PenLine, LogOut, LogIn, KeyRound, ShieldCheck, Lock, Ban, Bell, Palette, Download, FileText, Shield, BarChart3, Bookmark, LifeBuoy, Scale, MessageCircle } from "lucide-react";
+import { BadgeCheck, User, PenLine, LogOut, LogIn, KeyRound, ShieldCheck, Lock, Ban, Bell, Palette, Download, FileText, Shield, BarChart3, Bookmark, LifeBuoy, Scale, MessageCircle, BrainCircuit, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useTheme } from "@/features/auth/theme";
 import { ScreenHeader } from "@/features/discovery/ui";
 import { CenterSpinner } from "@/components/ui/Spinner";
 import { listMySafety } from "@/lib/api";
 import { membershipLine } from "@/features/membership/plans";
+import { neuro, useNeuro } from "@/features/neuro/store";
 import { LinkRow, SectionTitle } from "./ui";
 
 /** /settings — the design's account block (M:1304-1318) plus links to every settings area. */
@@ -16,6 +17,7 @@ export function SettingsHome() {
   const router = useRouter();
   const { user, profile, loading, signOut, aal } = useAuth();
   const [theme] = useTheme();
+  const handsFree = useNeuro().on;
   const [safety, setSafety] = useState<{ blocked: number; muted: number; words: number } | null>(null);
   useEffect(() => {
     if (!user) return;
@@ -68,6 +70,8 @@ export function SettingsHome() {
 
         <SectionTitle>Display</SectionTitle>
         <LinkRow href="/settings/display" icon={Palette} label="Theme" sub={theme === "light" ? "White" : "Black"} />
+        <LinkRow href="/connect?next=/settings" icon={BrainCircuit} label="Hands-free control" sub={handsFree ? "On" : "For a brain implant, eye gaze or a head mouse"} />
+        {handsFree ? <button onClick={() => neuro.set({ on: false })} className="flex w-full items-center gap-4 px-4 py-3 text-left text-[15px] text-ab-text transition-colors hover:bg-ab-text/[0.03]"><X className="h-5 w-5 text-ab-muted" strokeWidth={1.75} />Turn off hands-free control</button> : null}
 
         {user ? (
           <>

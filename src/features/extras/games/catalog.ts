@@ -50,8 +50,12 @@ export function formatScore(g: GameEntry | undefined, score: number) {
   return `${score.toLocaleString("en-US")} ${g.unit}`;
 }
 
-/** Featured game rotates daily among the arcade games (design: S:4337). */
-export function featuredGame(): GameEntry {
-  const pool = GAMES.filter((g) => g.kind === "arcade");
-  return pool[Math.floor(Date.now() / 864e5) % pool.length] ?? GAMES[0];
+/** The ten that train something nameable: what each one asks of the mind, one a day on the Today card. */
+export const MIND_GAMES: [string, string][] = [
+  ["dualnback", "Working memory"], ["nback", "Working memory"], ["span_rev", "Working memory"], ["recall_mirror", "Spatial memory"], ["match", "Recall"],
+  ["stroop", "Attention"], ["gonogo", "Self-control"], ["rotate", "Spatial thinking"], ["sequence", "Reasoning"], ["math_surge", "Mental math"],
+];
+/** One of the ten each day, the same for everyone (UTC, like the karma day). */
+export function mindGameOfDay(now = Date.now()): GameEntry {
+  return GAME_BY_KEY.get(MIND_GAMES[Math.floor(now / 864e5) % MIND_GAMES.length][0]) ?? GAMES[0];
 }

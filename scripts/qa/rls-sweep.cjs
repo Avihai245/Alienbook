@@ -188,7 +188,7 @@ const userCol = (T, c) => ["auth.users", "public.profiles"].includes(T.fks[c]);
 // ── reviewed allow-lists (each entry must say why) ──
 // SELECT policies whose USING is literally true: public catalogs / public profile data.
 const PUBLIC_SELECT_TRUE = {
-  "public.editions": "published daily edition", "public.lesson_audio": "narration of public lessons", "public.topics": "topic pages are public", "public.topic_links": "which public articles belong to a topic",
+  "public.editions": "published daily edition", "public.lesson_audio": "recordings of public lessons, articles and documents", "public.topics": "topic pages are public", "public.topic_links": "which public articles belong to a topic",
   "public.wire_items": "public headlines (title, link, source)",
   "public.announcements": "platform announcements are broadcast to everyone",
   "public.avatars": "avatar appearance is part of the public profile",
@@ -641,7 +641,7 @@ const RULES = {
   insights_daily: { owner: ["user_id"], read: nobody },
   karma_events: { read: karmaRule }, karma_scored: { read: karmaRule },
   key_backups: { owner: ["user_id"], read: own("user_id") }, lesson_progress: { owner: ["user_id"], read: own("user_id") },
-  learning_events: { owner: ["user_id"], read: own("user_id") }, lesson_audio: { read: pub },
+  practice_sessions: { owner: ["user_id"], read: own("user_id") }, learning_events: { owner: ["user_id"], read: own("user_id") }, lesson_audio: { read: pub },
   link_previews: { read: nobody },
   list_members: { parent: { list_id: "LIST" }, read: (r, v) => (LISTS.has(r.list_id) ? LISTS.get(r.list_id).owner === v.name : U) },
   lists: { owner: ["owner_id"], read: own("owner_id") },                 // every list is private to its owner
