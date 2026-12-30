@@ -136,6 +136,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const big = !isReply && !post.media_urls?.length && !post.link_url && !post.quote && !post.poll && !dispatch && !!post.content && (answer?.text ?? post.content).length <= 110 && !(answer?.text ?? post.content).includes("\n\n");
   const act = isReply ? "flex h-8 items-center gap-1 rounded-lg px-2 text-[13.5px] font-bold transition-colors hover:text-ab-text hover:underline" : "flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold transition-colors hover:bg-ab-text/[0.06] hover:text-ab-text max-sm:gap-1 max-sm:text-[13px] [&>svg]:shrink-0";
   const [zoom, setZoom] = useState<number | null>(null);
+  const [shape, setShape] = useState(16 / 9);      // the frame follows the video, up to a tall 4:5
   // On a touch screen two quick taps on a photo like the post; one tap opens it, a moment later.
   const [heart, setHeart] = useState<{ i: number; n: number } | null>(null);
   const tap = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -383,8 +384,8 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 <p id={`alt-${post.id}`} className="mt-2 rounded-xl border border-ab-line px-3 py-2 text-[14px] leading-5 text-ab-text"><span className="font-bold">Photo description{images.length > 1 ? ` (${altOpen + 1})` : ""}: </span>{altOf(images[altOpen])}</p>
               ) : null}
               {video ? (
-                <div className={`relative mt-3 aspect-video overflow-hidden bg-black ${isReply ? "w-full rounded-xl" : "ab-bleed"}`}>
-                  <video src={video} controls playsInline preload="metadata" muted aria-label={altOf(video) || (a ? `Video by ${a.display_name}` : "Video")} className="absolute inset-0 h-full w-full object-contain" />
+                <div style={{ aspectRatio: shape }} className={`relative mt-3 max-h-[80svh] overflow-hidden bg-black ${isReply ? "w-full rounded-xl" : "ab-bleed"}`}>
+                  <video src={video} onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setShape(Math.min(16 / 9, Math.max(4 / 5, v.videoWidth / v.videoHeight))); }} controls playsInline preload="metadata" muted aria-label={altOf(video) || (a ? `Video by ${a.display_name}` : "Video")} className="absolute inset-0 h-full w-full object-contain" />
                 </div>
               ) : null}
               {dispatch && a ? (
