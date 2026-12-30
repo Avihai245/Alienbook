@@ -161,7 +161,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {chipMenu ? (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setChipMenu(false)} />
-                      <div role="menu" aria-label="Your account" className="absolute bottom-full left-0 z-50 mb-2 max-h-[calc(100vh-96px)] w-[260px] overflow-y-auto rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
+                      <div role="menu" aria-label="Your account" className="ab-menu absolute bottom-full left-0 z-50 mb-2 max-h-[calc(100vh-96px)] w-[260px] overflow-y-auto rounded-xl border border-ab-line bg-ab-bg py-1 shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]">
                         {mine.map((m) => (
                           <Link key={m.href} role="menuitem" href={m.href} className="flex w-full items-center gap-3 px-4 py-2.5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.04]"><m.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden />{m.label}</Link>
                         ))}
@@ -197,8 +197,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {drawer ? (
             <>
-              <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] md:hidden" onClick={() => setDrawer(false)} />
-              <aside aria-label="Menu" className="fixed inset-y-0 left-0 z-[61] flex w-[300px] max-w-[85vw] flex-col overflow-y-auto border-r border-ab-line bg-ab-bg pb-[env(safe-area-inset-bottom)] md:hidden">
+              <div className="ab-fade fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] md:hidden" onClick={() => setDrawer(false)} />
+              <aside aria-label="Menu" className="ab-drawer fixed inset-y-0 left-0 z-[61] flex w-[300px] max-w-[85vw] flex-col overflow-y-auto border-r border-ab-line bg-ab-bg pb-[env(safe-area-inset-bottom)] md:hidden">
                 <div className="flex items-center justify-between px-4 pb-2 pt-4">
                   <Link href={profile ? `/profile/${profile.handle}` : "/auth"} className="h-10 w-10 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={profile} /></Link>
                   <button onClick={() => setDrawer(false)} aria-label="Close menu" className="flex h-11 w-11 items-center justify-center rounded-full text-ab-text hover:bg-ab-text/[0.08]"><X className="h-5 w-5" strokeWidth={2} /></button>
