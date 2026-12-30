@@ -14,6 +14,10 @@ import { LEGAL_DOCS } from "@/features/legal/docs";
 // the most-used rail entries, so every destination can always be reached from here.
 type Row = { label: string; href: string; icon: LucideIcon | "ali"; member?: boolean };
 const GROUPS: { title: string; rows: Row[] }[] = [
+  { title: "Practice", rows: [
+    { label: "Sound", href: "/sound", icon: AudioLines }, { label: "Games", href: "/games", icon: Gamepad2 },
+    { label: "Your arrival file", href: "/arrival", icon: Telescope },
+  ] },
   { title: "Knowledge", rows: [
     { label: "The Wire", href: "/wire", icon: Newspaper }, { label: "The Record", href: "/atlas", icon: Landmark }, { label: "Topics", href: "/atlas/topics", icon: Hash }, { label: "Disclosure Tracker", href: "/atlas/tracker", icon: Landmark },
     { label: "Timeline", href: "/atlas/timeline", icon: History }, { label: "Cases", href: "/atlas/archive", icon: FileText },
@@ -24,10 +28,6 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     { label: "Communities", href: "/communities", icon: Users }, { label: "Gatherings", href: "/gatherings", icon: CalendarDays },
     { label: "Beams", href: "/beams", icon: Clapperboard }, { label: "Who to follow", href: "/follow", icon: UserPlus },
     { label: "Invite a friend", href: "/invite", icon: Send, member: true },
-  ] },
-  { title: "Practice", rows: [
-    { label: "Your arrival file", href: "/arrival", icon: Telescope },
-    { label: "Breath & Sound", href: "/sound", icon: AudioLines }, { label: "Games", href: "/games", icon: Gamepad2 },
   ] },
   { title: "You", rows: [
     { label: "Saved", href: "/bookmarks", icon: Bookmark, member: true }, { label: "Reading history", href: "/history", icon: History },
