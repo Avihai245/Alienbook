@@ -3,12 +3,13 @@
 // name is required, it can be chosen with a press instead of typing, and all of it can wait until after a look around.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Check, CircleAlert, Compass, RefreshCw } from "lucide-react";
+import { ArrowRight, BrainCircuit, Check, CircleAlert, Compass, RefreshCw } from "lucide-react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
 import { isSpeciesKey, type SpeciesKey } from "@/features/species/species";
 import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { BeingStudio } from "@/features/avatar/BeingStudio";
 import { Stage } from "@/features/avatar/Stage";
+import { NeuroSetup } from "@/features/neuro/NeuroSetup";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "./AuthProvider";
 import { followUser, isHandleAvailable, joinCommunity, suggestBeings, updateMyProfile } from "@/lib/api";
@@ -72,6 +73,7 @@ export function Onboarding() {
   const [step, setStep] = useState(params.get("start") ? 1 : 0);
   const go = (n: number) => { setStep(n); window.scrollTo(0, 0); };
   const [voice, setVoice] = useState(false);
+  const [neuro, setNeuro] = useState(false); // connecting a brain interface, eye gaze or a switch, before anything else
   const [species, setSpecies] = useState<SpeciesKey | null>(null);
   const [aura, setAura] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -182,6 +184,7 @@ export function Onboarding() {
   );
 
   if (!user || !profile) return <main className="flex min-h-screen items-center justify-center"><Spinner /></main>;
+  if (neuro) return <NeuroSetup onDone={() => { setNeuro(false); window.scrollTo(0, 0); }} />;
   return (
     <main className={`mx-auto min-h-screen w-full px-4 pb-10 pt-5 sm:pt-8 ${step < 2 ? "max-w-[560px] lg:max-w-[1040px]" : "max-w-[560px]"}`}>
       <div className="flex items-center justify-between"><AlienbookWordmark size={32} />{step ? <p className="text-[14px] font-semibold text-ab-muted">Step {step} of {steps.length}</p> : null}</div>
@@ -204,6 +207,7 @@ export function Onboarding() {
                 <button type="button" onClick={lookAround} className={second}><Compass className="h-5 w-5" />Look around first</button>
               </div>
               <p className="mt-3 text-center text-[13px] leading-[18px] text-ab-muted">Three short steps, and only your name is required.</p>
+              <button type="button" onClick={() => setNeuro(true)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-center text-[14px] font-bold text-ab-ink"><BrainCircuit className="h-5 w-5 shrink-0" />I use a brain interface, eye gaze or a switch</button>
               {err ? <p role="alert" className="mt-3 text-[14px] text-ab-danger">{err}</p> : null}
             </div>
           ) : (

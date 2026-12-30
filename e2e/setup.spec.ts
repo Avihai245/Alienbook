@@ -71,3 +71,19 @@ test("@mobile look around first: reading is open, joining in asks for a name, an
   await page.waitForURL(/\/explore/);
   await expect(bar).toHaveCount(0);
 });
+
+test("@mobile hands-free: connect first, then the setup screens keep clear of the strip", async ({ page }) => {
+  const u = await fresh("sc");
+  await enter(page, u);
+  await page.getByRole("button", { name: "I use a brain interface, eye gaze or a switch" }).click();
+  await expect(page.getByRole("heading", { name: "Bring your cursor here" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome to Alienbook" })).toBeVisible();
+  await page.evaluate(() => document.documentElement.setAttribute("data-neuro", "")); // the room the strip takes, without its timing
+  for (const next of ["Set up my account", null]) {
+    if (next) await page.getByRole("button", { name: next }).click();
+    await noHorizontalScroll(page);
+    const free = await page.evaluate(() => { const rail = parseFloat(getComputedStyle(document.body).paddingRight); return rail > 0 && [...document.querySelectorAll("main button, main input")].every((e) => { const b = e.getBoundingClientRect(); return !b.width || (b.right <= innerWidth - rail + 1 && b.height >= 44); }); });
+    expect(free).toBe(true);
+  }
+});
