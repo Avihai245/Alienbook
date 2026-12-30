@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { readingById } from "@/features/readings/readings";
+import { lessonById } from "@/features/readings/scripts";
 import { briefRefOf, callingOf, DESK, dispatchOf, isPlaceholderBio, isTeaching, orderOf, realSources } from "@/features/guides/guides";
 import { photoFor } from "@/features/guides/photos";
 import type { Post } from "@/lib/types";
@@ -10,9 +12,21 @@ const post = (p: Record<string, unknown> = {}) => ({ id: "p", author: { handle: 
   link_url: `https://alienbook.io/wire/${id}`, link_preview: { title: "Headline" }, deleted: false, parent_id: null, poll: null, ...p }) as unknown as Post;
 
 test("the roster is exactly the Guide desk's, in the same three groups", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/20261224175135_guide_desk_fix.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../../supabase/migrations/20261230170000_guide_notes.sql", import.meta.url), "utf8");
   const desks = [...sql.matchAll(/(?:then|else) array\[([^\]]+)\]/g)].map((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort());
   assert.deepEqual(desks, ["navigators", "tuners", "keepers"].map((o) => Object.keys(DESK).filter((h) => DESK[h].order === o).sort()));
+});
+
+test("every note the desk can post names a Guide on the roster and a page that exists", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/20261230170000_guide_notes.sql", import.meta.url), "utf8");
+  const rows = [...sql.matchAll(/^  \('([a-z0-9-]+)', '(everyday|document)', '([a-z_]+)', '((?:[^']|'')+)', (?:null|'([^']+)'), (?:null|'(?:[^']|'')+'), (?:null|'https:\/\/alienbook\.io(\/[^']+)')\)/gm)];
+  assert.ok(rows.length >= 50 && rows.length === (sql.match(/^  \('/gm) ?? []).length);
+  for (const [, ref, , handle, , path, image] of rows) {
+    assert.ok(DESK[handle], ref);
+    const m = path && /^\/(?:atlas\/readings|learn\/scripts)\/(.+)$/.exec(path);
+    if (path) assert.ok(path === "/learn/cipher" || (m && (readingById(m[1]) || lessonById(m[1]))), `${ref}: ${path}`);
+    if (image) assert.ok(existsSync(new URL(`../../public${image}`, import.meta.url)), `${ref}: ${image}`);
+  }
 });
 
 test("links the desk writes lead back to their article", () => {

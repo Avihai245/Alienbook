@@ -368,7 +368,8 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 </>
               ) : post.link_url && !post.media_urls?.length && ownPath(post.link_url) ? (
                 <Link href={ownPath(post.link_url)!} onClick={(e) => e.stopPropagation()} className="mt-3 flex overflow-hidden rounded-2xl border border-ab-line transition-colors hover:bg-ab-text/[0.03]">
-                  <PlateTile icon={ownIcon(ownPath(post.link_url)!)} size={null} className="min-h-[108px] w-[108px] self-stretch rounded-none border-0 border-r border-ab-line sm:w-[128px]" />
+                  {post.link_preview?.image_url ? <span aria-hidden className="min-h-[108px] w-[108px] shrink-0 self-stretch border-r border-ab-line bg-ab-surf2 bg-cover bg-top sm:w-[128px]" style={{ backgroundImage: `url("${encodeURI(post.link_preview.image_url)}")` }} />
+                    : <PlateTile icon={ownIcon(ownPath(post.link_url)!)} size={null} className="min-h-[108px] w-[108px] self-stretch rounded-none border-0 border-r border-ab-line sm:w-[128px]" />}
                   <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-2.5">
                     <span className="truncate text-[13px] leading-4 text-ab-muted">alienbook.io · {ownSection(ownPath(post.link_url)!)}</span>
                     <span className="line-clamp-2 text-[15px] leading-5 text-ab-text">{post.link_preview?.title ?? "Read on Alienbook"}</span>
@@ -537,5 +538,5 @@ function AltBadge({ open, onToggle, n }: { open: boolean; onToggle: () => void; 
 
 function safeHost(u: string) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } }
 
-const ownSection = (path: string) => (path.startsWith("/wire") ? "News" : path.startsWith("/atlas") ? "The Record" : path.startsWith("/channels") ? "Course" : "Alienbook");
-const ownIcon = (path: string): LucideIcon => (path.startsWith("/wire") ? FileSearch : path.startsWith("/atlas") ? Landmark : path.startsWith("/channels") ? GraduationCap : Sparkles);
+const ownSection = (path: string) => (path.startsWith("/wire") ? "News" : path.startsWith("/atlas") ? "The Record" : path.startsWith("/learn") ? "Learn" : path.startsWith("/channels") ? "Course" : "Alienbook");
+const ownIcon = (path: string): LucideIcon => (path.startsWith("/wire") ? FileSearch : path.startsWith("/atlas") ? Landmark : path.startsWith("/channels") || path.startsWith("/learn") ? GraduationCap : Sparkles);
