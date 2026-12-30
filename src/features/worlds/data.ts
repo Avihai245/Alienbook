@@ -30,7 +30,7 @@ export type World = {
   stars: number; nebula: [string, string]; air: boolean;
 };
 export const WORLDS: Record<WorldKey, World> = {
-  earth: { key: "earth", name: "Earth", say: "Halo City, coast and desert", gravity: 20, seed: 47, zenith: "#0a1030", horizon: "#ff7a4a", ground: ["#8a5a3c", "#b98055", "#5e3d30"], fog: 0.00115, sun: "#ffc79c", sunPower: 2.5, soft: "#a8a4ff", softPower: 2.3, stars: 0.75, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  earth: { key: "earth", name: "Earth", say: "Halo City, coast and desert", gravity: 20, seed: 47, zenith: "#2b5f9f", horizon: "#efd8bd", ground: ["#94714f", "#b8946a", "#6d503c"], fog: 0.0009, sun: "#ffd9ae", sunPower: 4.4, soft: "#c6cfd8", softPower: 1.05, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   moon: { key: "moon", name: "The Moon", say: "One sixth of the weight", gravity: 4.2, seed: 11, zenith: "#000003", horizon: "#04050a", ground: ["#6d6d72", "#97979c", "#47474d"], fog: 0.00012, sun: "#fff4e2", sunPower: 3.6, soft: "#4a5a80", softPower: 0.5, stars: 1, nebula: ["#1a2050", "#30204a"], air: false },
   mars: { key: "mars", name: "Mars", say: "Red dust and a small colony", gravity: 9, seed: 23, zenith: "#2b1218", horizon: "#e08a58", ground: ["#a4492a", "#cf6f42", "#6b2b1d"], fog: 0.0013, sun: "#ffd9b0", sunPower: 2.6, soft: "#c07860", softPower: 1, stars: 0.45, nebula: ["#40203a", "#5a2a20"], air: true },
   veya: { key: "veya", name: "Veya", say: "The forest that glows", gravity: 14, seed: 88, zenith: "#0b0633", horizon: "#127a78", ground: ["#17324a", "#1f5a58", "#24204f"], fog: 0.0015, sun: "#9fd8ff", sunPower: 1.5, soft: "#5b6cff", softPower: 1.5, stars: 1, nebula: ["#0a8a8a", "#a02ac0"], air: true },

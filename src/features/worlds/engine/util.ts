@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -86,4 +87,10 @@ export function freeScene(root: THREE.Object3D, keep: Set<THREE.Material>) {
     }
     if (o instanceof THREE.InstancedMesh) o.dispose();
   });
+}
+
+/** Loads a model. Its pictures are read as ordinary images, which the site's security rules allow; the loader's own way is blocked by them. */
+export function loadModel(name: string) {
+  const l = new GLTFLoader(); l.register((p) => { (p as unknown as { textureLoader: THREE.TextureLoader }).textureLoader = new THREE.TextureLoader(); return { name: "plain-images" }; });
+  return l.loadAsync(`/games/worlds/${name}.glb`);
 }

@@ -1,8 +1,7 @@
 // Things that move: cars, ships, a helicopter and cows.
 import * as THREE from "three";
 import type { ShipKind } from "../data";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { Shape, box, cap, clamp, cone, cyl, glow, lerp, sph, type Mats } from "./util";
+import { loadModel, Shape, box, cap, clamp, cone, cyl, glow, lerp, sph, type Mats } from "./util";
 
 export type CarLook = "sedan" | "coupe" | "pickup" | "agent" | "rover";
 export type CarMesh = { root: THREE.Group; body: THREE.Group; wheels: THREE.Object3D[]; siren?: THREE.Object3D[]; len: number; wide: number; r: number; /** Weight: leans on its springs. Called every frame while it is near. */ feel: (dt: number, go: number, yaw: number) => void; /** Fewer triangles far away. */ far: (metres: number) => void; brake: (on: boolean) => void };
@@ -16,7 +15,7 @@ const bodies = new Map<string, Body>(), waiting = new Map<string, Promise<Body>>
 /** The sculpted bodies (scripts/worlds/cars.py) are loaded once and shared by every car. */
 export function loadCar(look: CarLook): Promise<Body | null> {
   const f = SIZE[look].file; if (!f) return Promise.resolve(null); const got = waiting.get(f); if (got) return got;
-  const p = new GLTFLoader().loadAsync(`/games/worlds/${f}.glb`).then((g) => {
+  const p = loadModel(f).then((g) => {
     const l: THREE.Mesh[] = []; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) l.push(o as THREE.Mesh); }); const m = l[0].material as THREE.MeshStandardMaterial; for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 4;
     const b: Body = { near: l[0].geometry, far: l[1].geometry, maps: { map: m.map!, normalMap: m.normalMap!, roughnessMap: m.roughnessMap!, emissiveMap: m.emissiveMap! } }; bodies.set(f, b); return b;
   }); waiting.set(f, p); p.catch(() => waiting.delete(f)); return p;

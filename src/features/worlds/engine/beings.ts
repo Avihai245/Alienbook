@@ -1,9 +1,8 @@
 // The beings: rigged bodies loaded from /games/worlds, moved by hand-written gait curves instead of recorded clips,
 // so the feet keep up with any speed and one motion runs into the next.
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { BeingKey } from "../data";
-import { clamp, damp, lerp, smooth, type Mats } from "./util";
+import { loadModel, clamp, damp, lerp, smooth, type Mats } from "./util";
 
 /** Which body to use. Without one, the body of the kind itself. */
 export type Dress = { model?: string };
@@ -18,11 +17,10 @@ export const stranger = (r: () => number): Dress => ({ model: PEOPLE[Math.floor(
 
 type Body = { geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial; bones: { name: string; at: THREE.Vector3; parent: number }[]; inverse: THREE.Matrix4[] };
 const shelf = new Map<string, Promise<Body>>(), here = new Map<string, Body>();
-const loader = new GLTFLoader();
 export function loadBody(name: string): Promise<Body> {
   let p = shelf.get(name);
   if (!p) {
-    p = loader.loadAsync(`/games/worlds/${name}.glb`).then((g) => {
+    p = loadModel(name).then((g) => {
       let mesh: THREE.SkinnedMesh | null = null; g.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh; });
       const m = mesh as THREE.SkinnedMesh | null; if (!m) throw new Error(`No body in ${name}`);
       const material = m.material as THREE.MeshStandardMaterial; material.emissiveIntensity = 1.6; material.envMapIntensity = 0.9; for (const t of [material.map, material.normalMap]) if (t) t.anisotropy = 4;

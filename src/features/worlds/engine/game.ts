@@ -1,6 +1,7 @@
 // Every World, running: the player, the camera, what the keys do, missions, and moving between worlds.
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -25,10 +26,14 @@ export type Hud = {
 export type Note = { kind: "say" | "gain" | "big" | "warn"; text: string; sub?: string };
 type Opts = { being: BeingKey; save: Save; tier: "high" | "low"; marks: HTMLElement; map: HTMLCanvasElement; hud: (h: Hud) => void; note: (n: Note) => void; saved: (s: Save, why: "auto" | "mission") => void; busy: (label: string | null) => void };
 
+/** The lens: things rush past at the edges when you are fast, corners are a little darker, colours a little richer. */
+const LENS = { uniforms: { tDiffuse: { value: null }, uRush: { value: 0 }, uHurt: { value: 0 }, uT: { value: 0 } }, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+  fragmentShader: "varying vec2 u; uniform sampler2D tDiffuse; uniform float uRush,uHurt,uT; void main(){ vec2 d=u-.5; float r=length(d*vec2(1.25,1.)); vec3 c; if(uRush>.01){ c=vec3(0.); float k=uRush*smoothstep(.12,.75,r)*.11, j=fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5); for(int i=0;i<9;i++){ float f=(float(i)+j)/9.; c+=texture2D(tDiffuse,u-d*k*f).rgb; } c/=9.; } else c=texture2D(tDiffuse,u).rgb; float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.1); c=mix(c,c*c*(3.-2.*c),.22); c*=1.-smoothstep(.45,1.05,r)*.34; c=mix(c,vec3(l*1.1,0.,.02),uHurt*smoothstep(.3,.8,r)*.6); c+=(fract(sin(dot(gl_FragCoord.xy+uT,vec2(12.98,78.23)))*43758.5)-.5)*.018; gl_FragColor=vec4(c,1.); }" };
+
 export class Game {
   held: Held = { x: 0, y: 0, run: false, up: false, down: false, beam: false, fire: false };
   save: Save; sound = new Sound(); mode: Mode = "foot"; paused = false;
-  private gl: THREE.WebGLRenderer; private cam = new THREE.PerspectiveCamera(62, 1, 0.25, 9000); private comp: EffectComposer | null = null; private rp: RenderPass | null = null; private bloom: UnrealBloomPass | null = null; private mats: Mats; private keep: Set<THREE.Material>;
+  private gl: THREE.WebGLRenderer; private cam = new THREE.PerspectiveCamera(62, 1, 0.25, 9000); private comp: EffectComposer | null = null; private rp: RenderPass | null = null; private bloom: UnrealBloomPass | null = null; private lens: ShaderPass | null = null; private rush = 0; private mats: Mats; private keep: Set<THREE.Material>;
   private s: Surface | null = null; private life: Life | null = null; private sparks: Sparks | null = null; private space: Space | null = null; private tunnel: { scene: THREE.Scene; mesh: ReturnType<typeof makeTunnel>; t: number; to: Galaxy } | null = null; private gal: Galaxy;
   private being: Being; private fig!: Figure; private mask: Figure | null = null; private shade = blob(1.1, 1.1); private pos = V(); private vel = V(); private yaw = 0; private ground = true; private fly = false; private leaping = false;
   private cy = 0; private cp = -0.12; private dist = 5; private idleLook = 0; private shake = 0; private car: Car | null = null; private ship: ShipMesh; private sp = V(); private sv = V(); private sy = 0; private sPitch = 0; private roll = 0; private shipAt: "away" | "coming" | "here" = "away"; private shipTo = V(); private light = false; private psi = 0;
@@ -39,7 +44,7 @@ export class Game {
     this.save = o.save; this.being = beingOf(o.being); this.save.being = this.being.key; this.gal = galaxyWith(o.save.world);
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.1; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.info.autoReset = true;
     this.ratio = Math.min(window.devicePixelRatio || 1, o.tier === "high" ? 1.75 : 1.35); this.mats = makeMats(); this.keep = new Set(Object.values(this.mats));
-    if (o.tier === "high") { this.comp = new EffectComposer(this.gl); this.rp = new RenderPass(new THREE.Scene(), this.cam); this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.55, 0.9); this.comp.addPass(this.rp); this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass()); }
+    if (o.tier === "high") { this.comp = new EffectComposer(this.gl, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 })); this.rp = new RenderPass(new THREE.Scene(), this.cam); this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.6, 1); this.comp.addPass(this.rp); this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass()); this.lens = new ShaderPass(LENS); this.comp.addPass(this.lens); }
     this.fig = makeBeing(this.being.key, this.mats); this.ship = makeShip(this.being.ship, this.being.color, this.mats);
     const bg = new THREE.CylinderGeometry(1.2, 8, 1, 32, 1, true); bg.translate(0, -0.5, 0);
     this.beamMesh = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(this.being.color) } }, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 u; uniform float uT; uniform vec3 uC; void main(){ float r=.5+.5*sin(u.y*34.-uT*14.); float a=(.16+.2*r)*smoothstep(0.,.25,u.y)*(.6+.6*u.y); gl_FragColor=vec4(uC*1.4,a); }" })); this.beamMesh.visible = false;
@@ -176,7 +181,7 @@ export class Game {
   /** For checks: run the world without drawing it. */
   step(dt: number, n = 1) { for (let i = 0; i < n; i++) this.update(dt); }
   private frame(dt: number) { if (dt) this.update(dt); this.view(dt || 0.016); this.draw(); if (this.t > this.hudT) { this.hudT = this.t + 0.1; this.tellHud(); this.paintMap(); } if (this.t > this.saveT) { this.saveT = this.t + 12; this.o.saved(this.save, "auto"); } }
-  private draw() { const sc = this.tunnel ? this.tunnel.scene : this.space ? this.space.scene : this.s!.scene; if (this.comp) { this.rp!.scene = sc; this.comp.render(); } else this.gl.render(sc, this.cam); }
+  private draw() { const sc = this.tunnel ? this.tunnel.scene : this.space ? this.space.scene : this.s!.scene; if (this.comp) { const v = this.mode === "car" && this.car ? smooth(16, 58, Math.hypot(this.car.vel.x, this.car.vel.z)) * 0.8 : this.mode === "ship" ? smooth(45, 175, this.sv.length()) : this.mode === "space" ? (this.space?.warp ?? 0) * 0.9 : this.fly ? smooth(20, 46, this.vel.length()) * 0.6 : 0; this.rush = lerp(this.rush, v, 0.12); const u = this.lens!.uniforms; u.uRush.value = this.rush; u.uHurt.value = clamp(1 - this.hurtT * 2.2, 0, 1); u.uT.value = this.t % 7; this.rp!.scene = sc; this.comp.render(); } else this.gl.render(sc, this.cam); }
 
   private update(dt: number) {
     if (this.busy) return; this.t += dt; this.idleLook += dt; this.fireT -= dt; if (this.held.fire) this.shoot();
