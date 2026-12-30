@@ -4,7 +4,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Eclipse } from "@/features/brand/Eclipse";
-import { ArrivalForm } from "@/features/arrival/ArrivalForm";
+import { StarFinder } from "@/features/star/StarFinder";
 import { RecordGalaxy } from "@/features/atlas/RecordGalaxy";
 import { TIMELINE } from "@/features/atlas/timeline";
 import { PathSky } from "@/features/learn/PathSky";
@@ -122,11 +122,7 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
           <div className={`${wrap} py-20 md:py-28`}><H id="games">Play with your mind.</H><P>{GAMES.length} quick games for memory, focus and reflexes. This one is playing itself. Take over.</P><div className="mt-10"><GameRoom /></div></div>
         </section>
 
-        <section aria-labelledby="arrive" className="border-t border-white/12"><div className={`${wrap} py-20 md:py-28`}>
-          <H id="arrive">When did you arrive on Earth?</H>
-          <P>Enter your birth date. You get the Moon on that day, the star whose light is as old as you are, and what was happening on the Record.</P>
-          <div className="mt-8"><ArrivalForm /></div>
-        </div></section>
+        <StarFinder as="h2" className="border-t border-white/12" />
 
         <section aria-labelledby="learn" className="border-t border-white/12 pt-20 md:pt-28">
           <div className={wrap}><H id="learn">Finish a lesson, light a star.</H><P>Each path is a constellation. Read a short lesson to the end, earn karma, and its star stays lit for you.</P></div>
