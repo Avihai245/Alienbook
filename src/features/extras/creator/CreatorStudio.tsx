@@ -15,7 +15,7 @@ export function CreatorStudio() {
   const tools: { icon: React.ReactNode; title: string; sub: string; go: () => void }[] = [
     { icon: <PenLine className="h-6 w-6" strokeWidth={2} />, title: "Post", sub: "Text, photos, polls", go: need(() => compose.open({})) },
     { icon: <ImageIcon className="h-6 w-6" strokeWidth={2} />, title: "Editor", sub: "Filters, text, music", go: need(() => router.push("/create")) },
-    { icon: <Clapperboard className="h-6 w-6" strokeWidth={2} />, title: "Beam", sub: "Short videos", go: need(() => router.push("/beams/create")) },
+    { icon: <Clapperboard className="h-6 w-6" strokeWidth={2} />, title: "Reel", sub: "Short videos", go: need(() => router.push("/beams/create")) },
     { icon: <AudioLines className="h-6 w-6" strokeWidth={2} />, title: "Space", sub: "Live audio", go: need(() => router.push("/spaces")) },
     { icon: <ScanFace className="h-6 w-6" strokeWidth={2} />, title: "Avatar", sub: "Your lineage portrait", go: need(() => router.push("/avatar")) },
     { icon: <Users className="h-6 w-6" strokeWidth={2} />, title: "Community", sub: "Build your group", go: need(() => router.push("/communities")) },

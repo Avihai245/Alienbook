@@ -22,6 +22,8 @@ import { formatRelative, useNow } from "@/lib/format";
 import { siteUrl, timeUntil } from "@/lib/site";
 import type { Post, Profile } from "@/lib/types";
 import { isVideo, markStorySeen } from "./api";
+import { TryLens } from "@/features/lens/TryLens";
+import { withoutLensTag } from "@/features/lens/lenses";
 import { StoryViewersSheet } from "./StoryViewersSheet";
 
 export type StoryGroup = { author: Profile; posts: Post[] };
@@ -40,7 +42,7 @@ function slidesOf(g: StoryGroup): Slide[] {
   }
   return out;
 }
-/** Where to start inside a group: the first burst this viewer has not seen yet. */
+/** Where to start inside a group: the first story this viewer has not seen yet. */
 function firstUnseen(g: StoryGroup): number {
   const s = slidesOf(g);
   const i = s.findIndex((x) => !x.post.story?.seen);
@@ -48,7 +50,7 @@ function firstUnseen(g: StoryGroup): number {
 }
 
 /**
- * Full-screen Burst viewer. Bursts are grouped per author; each photo/video of a burst is one slide.
+ * Full-screen Story viewer. Stories are grouped per author; each photo/video of a story is one slide.
  * Tap right/left (or ← →) to move, hold (or Space / the pause button) to pause, Esc to close.
  * Auto-advance is off when the system asks for reduced motion.
  */
@@ -143,7 +145,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
 
-  // A new slide: reset progress; a seen-by-me burst is recorded on the server (never for my own).
+  // A new slide: reset progress; a seen-by-me story is recorded on the server (never for my own).
   useEffect(() => {
     elapsed.current = 0; setMediaError(false);
     if (barRef.current) barRef.current.style.transform = "scaleX(0)";
@@ -223,7 +225,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
   const remove = async () => {
     try {
       await deleteTransmission(post.id);
-      toast("Your burst was deleted");
+      toast("Your story was deleted");
       emitPostRemoved(post.id); onRemoved?.(post.id);
       const rest = groups.map((g) => ({ ...g, posts: g.posts.filter((p) => p.id !== post.id) })).filter((g) => g.posts.length > 0);
       if (rest.length === 0) { close(); return; }
@@ -235,17 +237,17 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
   const btn = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
   const sheetItem = "flex min-h-12 w-full items-center gap-3 px-5 py-3 text-left text-[15px] font-bold text-white transition-colors hover:bg-white/10";
   const views = post.story?.views ?? 0;
-  const label = `Burst ${slide.index + 1} of ${slides.length} by ${a.display_name}`;
+  const label = `Story ${slide.index + 1} of ${slides.length} by ${a.display_name}`;
 
   return createPortal(
     <>
-      <div ref={boxRef} role="dialog" aria-modal="true" aria-label={`Bursts by ${a.display_name} (@${a.handle})`} onKeyDown={trapTab}
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-label={`Stories by ${a.display_name} (@${a.handle})`} onKeyDown={trapTab}
         className="fixed inset-0 z-[90] flex items-center justify-center bg-black md:bg-black/95" data-testid="story-viewer">
         <p className="sr-only" role="status" aria-live="polite">{label}. {slide.media ? (slide.alt || (video ? "Video" : "Photo without a description")) + ". " : ""}{post.content}</p>
 
-        <button onClick={() => step(-1)} aria-label="Previous burst" disabled={pos.g === 0 && pos.s === 0}
+        <button onClick={() => step(-1)} aria-label="Previous story" disabled={pos.g === 0 && pos.s === 0}
           className={`${btn} absolute left-4 top-1/2 z-20 hidden -translate-y-1/2 bg-white/10 disabled:opacity-30 md:flex`}><ChevronLeft className="h-6 w-6" /></button>
-        <button onClick={() => step(1)} aria-label="Next burst"
+        <button onClick={() => step(1)} aria-label="Next story"
           className={`${btn} absolute right-4 top-1/2 z-20 hidden -translate-y-1/2 bg-white/10 md:flex`}><ChevronRight className="h-6 w-6" /></button>
 
         <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#0b0b12] md:aspect-[9/16] md:h-[min(94vh,900px)] md:w-auto md:rounded-2xl">
@@ -282,7 +284,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
               <Link href={`/profile/${a.handle}`} onClick={close} className="flex min-w-0 items-center gap-2 rounded-full pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
                 <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-white/10"><BeingAvatar being={a} /></span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[14px] font-bold leading-5 text-white">{mine ? "Your burst" : a.display_name}</span>
+                  <span className="block truncate text-[14px] font-bold leading-5 text-white">{mine ? "Your story" : a.display_name}</span>
                   <span className="flex items-center gap-1 text-[12px] leading-4 text-white/80">
                     <time dateTime={post.created_at}>{formatRelative(post.created_at, now)}</time>
                     {post.visibility === "followers" ? <><span aria-hidden>·</span><Lock className="h-3 w-3" aria-hidden /><span>Followers</span></> : null}
@@ -294,7 +296,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
                 <button data-autofocus onClick={() => setUserPaused((v) => !v)} aria-label={userPaused ? "Play" : "Pause"} aria-pressed={userPaused} className={btn}>{userPaused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}</button>
                 {video ? <button onClick={() => setMuted((v) => !v)} aria-label={muted ? "Turn sound on" : "Turn sound off"} aria-pressed={!muted} className={btn}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button> : null}
                 <button onClick={() => setOverlay("menu")} aria-label="More options" aria-haspopup="menu" aria-expanded={overlay === "menu"} className={btn}><MoreHorizontal className="h-5 w-5" /></button>
-                <button onClick={close} aria-label="Close bursts" className={btn}><X className="h-5 w-5" /></button>
+                <button onClick={close} aria-label="Close stories" className={btn}><X className="h-5 w-5" /></button>
               </span>
             </div>
             {reduced && userPaused ? <p className="mt-1 text-[12px] text-white/80">Autoplay is off because your device asks for reduced motion. Press play or use the arrows.</p> : null}
@@ -303,21 +305,22 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
 
           {/* keyboard / screen-reader navigation on phones (the tap zones are pointer-only) */}
           <div className="relative z-10 flex justify-between px-2 md:hidden">
-            <button onClick={() => step(-1)} className="sr-only rounded bg-black/70 px-3 py-2 text-[13px] font-bold text-white focus:not-sr-only">Previous burst</button>
-            <button onClick={() => step(1)} className="sr-only rounded bg-black/70 px-3 py-2 text-[13px] font-bold text-white focus:not-sr-only">Next burst</button>
+            <button onClick={() => step(-1)} className="sr-only rounded bg-black/70 px-3 py-2 text-[13px] font-bold text-white focus:not-sr-only">Previous story</button>
+            <button onClick={() => step(1)} className="sr-only rounded bg-black/70 px-3 py-2 text-[13px] font-bold text-white focus:not-sr-only">Next story</button>
           </div>
 
           {/* caption + actions */}
           <div className="relative z-10 mt-auto px-3 pb-3">
-            {slide.media && post.content ? <p dir="auto" className="mb-3 line-clamp-4 whitespace-pre-wrap break-words px-1 text-[15px] leading-5 text-white [text-shadow:0_1px_8px_rgba(0,0,0,.9)]">{post.content}</p> : null}
+            {slide.media ? <TryLens content={post.content} over className="mb-2.5" onClick={close} /> : null}
+            {slide.media && withoutLensTag(post.content) ? <p dir="auto" className="mb-3 line-clamp-4 whitespace-pre-wrap break-words px-1 text-[15px] leading-5 text-white [text-shadow:0_1px_8px_rgba(0,0,0,.9)]">{withoutLensTag(post.content)}</p> : null}
             {mine ? (
               <div className="flex items-center gap-2">
                 <button onClick={() => setOverlay("viewers")} aria-haspopup="dialog" className="flex h-11 min-w-0 items-center gap-2 rounded-full bg-white/15 px-4 text-[14px] font-bold text-white hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" data-testid="story-seen-by">
                   <Eye className="h-[18px] w-[18px]" />Seen by {views.toLocaleString("en-US")}
                 </button>
                 <span className="ml-auto flex items-center">
-                  <button onClick={() => setOverlay("share")} aria-label="Share burst" aria-haspopup="menu" className={btn}><Share className="h-5 w-5" /></button>
-                  <button onClick={() => setOverlay("delete")} aria-label="Delete burst" className={btn}><Trash2 className="h-5 w-5" /></button>
+                  <button onClick={() => setOverlay("share")} aria-label="Share story" aria-haspopup="menu" className={btn}><Share className="h-5 w-5" /></button>
+                  <button onClick={() => setOverlay("delete")} aria-label="Delete story" className={btn}><Trash2 className="h-5 w-5" /></button>
                 </span>
               </div>
             ) : expired ? null : (
@@ -333,7 +336,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
                     <button type="button" onClick={resonate} aria-label={post.viewer?.resonate ? "Unlike" : "Like"} aria-pressed={!!post.viewer?.resonate} className={btn} data-testid="story-resonate">
                       <Heart className="h-[22px] w-[22px]" fill={post.viewer?.resonate ? "var(--ab-accent)" : "none"} stroke={post.viewer?.resonate ? "var(--ab-accent)" : "currentColor"} />
                     </button>
-                    <button type="button" onClick={() => setOverlay("share")} aria-label="Share burst" aria-haspopup="menu" className={btn}><Share className="h-5 w-5" /></button>
+                    <button type="button" onClick={() => setOverlay("share")} aria-label="Share story" aria-haspopup="menu" className={btn}><Share className="h-5 w-5" /></button>
                   </>
                 )}
               </form>
@@ -343,27 +346,27 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
           {/* sheets */}
           {overlay === "menu" || overlay === "share" ? (
             <div className="absolute inset-0 z-30 flex items-end bg-black/50" onClick={() => setOverlay(null)}>
-              <div role="menu" aria-label={overlay === "menu" ? "Burst options" : "Share burst"} onClick={(e) => e.stopPropagation()} className="w-full rounded-t-2xl bg-[#16161f] pb-3 pt-2">
+              <div role="menu" aria-label={overlay === "menu" ? "Story options" : "Share story"} onClick={(e) => e.stopPropagation()} className="w-full rounded-t-2xl bg-[#16161f] pb-3 pt-2">
                 {overlay === "share" ? (
                   <>
                     <button role="menuitem" autoFocus className={sheetItem} onClick={() => { setOverlay(null); void copyLink(url); }}><LinkIcon className="h-5 w-5" />Copy link</button>
-                    {canNativeShare() ? <button role="menuitem" className={sheetItem} onClick={async () => { setOverlay(null); if (!(await nativeShare({ url, title: `Burst by ${a.display_name} on Alienbook` }))) void copyLink(url); }}><Share className="h-5 w-5" />Share via…</button> : null}
+                    {canNativeShare() ? <button role="menuitem" className={sheetItem} onClick={async () => { setOverlay(null); if (!(await nativeShare({ url, title: `Story by ${a.display_name} on Alienbook` }))) void copyLink(url); }}><Share className="h-5 w-5" />Share via…</button> : null}
                     <button role="menuitem" className={sheetItem} onClick={() => { if (requireAuth()) setOverlay("dm"); }}><Send className="h-5 w-5" />Send in a message</button>
-                    {post.visibility === "followers" ? <p className="px-5 pt-1 text-[13px] text-white/75">Only {mine ? "your" : `@${a.handle}'s`} followers can open this link, and only until the burst expires.</p>
-                      : <p className="px-5 pt-1 text-[13px] text-white/75">The link stops working for others when the burst expires.</p>}
+                    {post.visibility === "followers" ? <p className="px-5 pt-1 text-[13px] text-white/75">Only {mine ? "your" : `@${a.handle}'s`} followers can open this link, and only until the story expires.</p>
+                      : <p className="px-5 pt-1 text-[13px] text-white/75">The link stops working for others when the story expires.</p>}
                   </>
                 ) : mine ? (
                   <>
                     <button role="menuitem" autoFocus className={sheetItem} onClick={() => setOverlay("viewers")}><Eye className="h-5 w-5" />See who viewed</button>
                     <button role="menuitem" className={sheetItem} onClick={() => { setOverlay(null); void copyLink(url); }}><LinkIcon className="h-5 w-5" />Copy link</button>
-                    <Link role="menuitem" href="/stories/archive" onClick={close} className={sheetItem}><Eye className="h-5 w-5 opacity-0" aria-hidden />Burst archive</Link>
-                    <button role="menuitem" className={`${sheetItem} !text-[#ff6b81]`} onClick={() => setOverlay("delete")}><Trash2 className="h-5 w-5" />Delete burst</button>
+                    <Link role="menuitem" href="/stories/archive" onClick={close} className={sheetItem}><Eye className="h-5 w-5 opacity-0" aria-hidden />Story archive</Link>
+                    <button role="menuitem" className={`${sheetItem} !text-[#ff6b81]`} onClick={() => setOverlay("delete")}><Trash2 className="h-5 w-5" />Delete story</button>
                   </>
                 ) : (
                   <>
                     <button role="menuitem" autoFocus className={sheetItem} onClick={() => { setOverlay(null); void copyLink(url); }}><LinkIcon className="h-5 w-5" />Copy link</button>
                     <Link role="menuitem" href={`/post/${post.id}`} onClick={close} className={sheetItem}><Send className="h-5 w-5 opacity-0" aria-hidden />Open as a post</Link>
-                    <button role="menuitem" className={`${sheetItem} !text-[#ff6b81]`} onClick={() => { if (requireAuth()) setOverlay("report"); }}><Flag className="h-5 w-5" />Report burst</button>
+                    <button role="menuitem" className={`${sheetItem} !text-[#ff6b81]`} onClick={() => { if (requireAuth()) setOverlay("report"); }}><Flag className="h-5 w-5" />Report story</button>
                   </>
                 )}
                 <button role="menuitem" className={`${sheetItem} justify-center text-white/80`} onClick={() => setOverlay(null)}>Cancel</button>
@@ -377,7 +380,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
       <div className="relative z-[100]">
         {overlay === "dm" ? <ShareToFriendDialog url={url} onClose={() => setOverlay(null)} /> : null}
         <ReportDialog open={overlay === "report"} onClose={() => setOverlay(null)} targetType="transmission" targetId={post.id} onReported={() => step(1)} />
-        <ConfirmDialog open={overlay === "delete"} onClose={() => setOverlay(null)} title="Delete this burst?" confirmLabel="Delete" danger
+        <ConfirmDialog open={overlay === "delete"} onClose={() => setOverlay(null)} title="Delete this story?" confirmLabel="Delete" danger
           body="It disappears for everyone right away and is not kept in your archive. This can't be undone." onConfirm={remove} />
       </div>
     </>,

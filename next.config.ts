@@ -19,13 +19,14 @@ const localMedia = isDev ? " http://127.0.0.1:54321" : supabaseOrigin.startsWith
 // 'unsafe-inline'; 'unsafe-eval' is only allowed in development for React Refresh.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  // 'wasm-unsafe-eval' only allows compiling WebAssembly (the on-device face tracking of the lenses), never eval() of text.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
   "script-src-attr 'none'",   // no inline event handlers, ever
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:" + localMedia,
   "media-src 'self' blob: https:" + localMedia,
-  `connect-src 'self' ${supabaseOrigin} ${supabaseWs}`.trim(),
+  `connect-src 'self' blob: ${supabaseOrigin} ${supabaseWs}`.trim(),
   "worker-src 'self' blob:",
   "frame-src 'none'",
   "manifest-src 'self'",
@@ -56,6 +57,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The versioned face-tracking runtime never changes under its address.
+      { source: "/vision/:version/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      { source: "/vision/:file", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
       // Private areas must never be cached by shared caches or indexed.
       {
         source: "/(admin|messages|settings|notifications|bookmarks)(.*)",

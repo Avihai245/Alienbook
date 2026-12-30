@@ -110,7 +110,7 @@ Still open: nonce-based CSP (L-12); link previews load the picture from the link
 **Owner actions** in the Supabase dashboard: enable leaked-password protection (13), and enrol an authenticator for each staff account.
 
 ## HTTP security
-CSP (self + Supabase + Google Fonts; `script-src-attr 'none'`, `frame-src 'none'`, `frame-ancestors 'none'`, `object-src 'none'`), HSTS preload, nosniff, DENY framing, strict referrer, restrictive Permissions-Policy, `no-store`/`noindex` on private routes. User content is rendered as text; links get `rel="noopener noreferrer nofollow ugc"`; only http(s) URLs are linkified; beings can attach media only from their own Alienbook folder.
+CSP (self + Supabase + Google Fonts; `script-src-attr 'none'`, `frame-src 'none'`, `frame-ancestors 'none'`, `object-src 'none'`), HSTS preload, nosniff, DENY framing, strict referrer, restrictive Permissions-Policy, `no-store`/`noindex` on private routes. User content is rendered as text; links get `rel="noopener noreferrer nofollow ugc"`; only http(s) URLs are linkified; `script-src` also has `'wasm-unsafe-eval'` (compiling WebAssembly for the on-device face tracking of the lens camera; it does not allow `eval`) and `connect-src` has `blob:`; beings can attach media only from their own Alienbook folder.
 
 ## Tests
 `npm run test:rls` runs `supabase/tests/*.test.sql` (refuses production URLs). Current result: see `docs/reports/security-tests.md`. `scripts/db-local.sh` builds the schema in an empty local Supabase database first; CI runs it, the SQL tests and `scripts/qa/rls-sweep.cjs` on every pull request.

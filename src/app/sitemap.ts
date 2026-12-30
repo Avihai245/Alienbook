@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { TOPICS } from "@/features/topics/topics";
 import { anonServerClient } from "@/lib/supabase/server";
+import { LENSES } from "@/features/lens/lenses";
 import { env } from "@/lib/env";
 import { READINGS } from "@/features/readings/readings";
 import { LESSONS } from "@/features/readings/scripts";
@@ -15,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = env.siteUrl;
   const out: MetadataRoute.Sitemap = ["", "/feed", "/arrival", "/every-world", "/star", "/waitlist", "/explore", "/communities", "/channels", "/species", "/guides", "/atlas", "/atlas/readings", "/learn/scripts", "/learn/cipher", "/atlas/tracker", "/atlas/timeline", "/atlas/archive", "/atlas/2027", "/wire", "/wire/today", "/wire/s/disclosure", "/wire/s/space", "/wire/s/frontier", "/learn", "/membership", "/about", "/connect", "/about/editorial", "/legal/terms", "/legal/privacy", "/legal/community-guidelines"]
     .map((p) => ({ url: `${base}${p}`, changeFrequency: "daily", priority: p === "" ? 1 : 0.6 }));
+  for (const l of LENSES) out.push({ url: `${base}/lens${l.id === "none" ? "" : `/${l.id}`}`, changeFrequency: "monthly", priority: 0.7 });
   const sb = anonServerClient();
   if (!sb) return out;
   const [{ data: profiles }, { data: posts }, { data: comms }] = await Promise.all([

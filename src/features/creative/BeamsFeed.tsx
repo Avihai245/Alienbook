@@ -1,6 +1,6 @@
 "use client";
 // /beams — vertical short-video feed (design M:1455-1490, S:5239-5271) over REAL video posts.
-// The design's generated "kin" scene beams, fake counts and canned insights are intentionally gone.
+// The design's generated "kin" scene reels, fake counts and canned insights are intentionally gone.
 import { queueView } from "@/lib/api-extra";
 import { compose } from "@/components/shell/compose-store";
 import Link from "next/link";
@@ -23,6 +23,8 @@ import type { AppError } from "@/lib/errors";
 import type { Post, ReactionType } from "@/lib/types";
 import { useKnowledge, type Knowledge } from "@/features/learn/knowledge";
 import { KnowledgeReel } from "@/features/learn/KnowledgeReel";
+import { TryLens } from "@/features/lens/TryLens";
+import { withoutLensTag } from "@/features/lens/lenses";
 import { NameMark } from "@/components/ui/VerifiedBadge";
 
 export const CARD_TAG = "FrequencyCard";
@@ -67,7 +69,7 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
   const down = useRef({ x: 0, y: 0 });
   const [open, setOpen] = useState(false);
   const [paused, setPaused] = useState(false);
-  // A Beam counts as a view after 1.5 s on screen, once per session.
+  // A Reel counts as a view after 1.5 s on screen, once per session.
   useEffect(() => {
     if (!active || beamViewed.has(post.id)) return;
     const t = setTimeout(() => { beamViewed.add(post.id); queueView(post.id); }, 1500);
@@ -81,7 +83,7 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
   useEffect(() => setPost(initial), [initial]);
   useEffect(() => onPostPatched(({ id, patch }) => { if (id === post.id) setPost((p) => ({ ...p, ...patch } as Post)); }), [post.id]);
 
-  // Autoplay (muted unless the viewer turned sound on) only while this beam is the visible one.
+  // Autoplay (muted unless the viewer turned sound on) only while this reel is the visible one.
   useEffect(() => {
     const v = vref.current; if (!v) return;
     v.muted = muted;
@@ -109,12 +111,12 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
   async function share() {
     const url = `${siteUrl()}/post/${post.id}`;
     try {
-      if (navigator.share) await navigator.share({ url, title: a ? `${a.display_name} on Alienbook` : "Alienbook beam" });
+      if (navigator.share) await navigator.share({ url, title: a ? `${a.display_name} on Alienbook` : "Alienbook reel" });
       else { await navigator.clipboard.writeText(url); toast("Link copied"); }
     } catch { /* share sheet dismissed */ }
   }
   const liked = !!post.viewer?.resonate, saved = !!post.viewer?.codex, reposted = !!post.viewer?.transmit;
-  const long = post.content.length > 90 || post.content.split("\n").length > 2;
+  const words = withoutLensTag(post.content), long = words.length > 90 || words.split("\n").length > 2;
   // Reels-style rail: bare icons with a soft shadow, numbers only when there is something to count.
   const rail = "flex flex-col items-center gap-1 text-[12px] font-semibold [text-shadow:0_1px_3px_rgba(0,0,0,.6)] transition-transform active:scale-90";
   const ico = "h-7 w-7 drop-shadow-[0_1px_3px_rgba(0,0,0,.55)]";
@@ -142,12 +144,12 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
   }
 
   return (
-    <section data-bid={post.id} aria-label={a ? `Beam by ${a.display_name}` : "Beam"} className="relative flex h-full w-full snap-start snap-always items-center justify-center">
+    <section data-bid={post.id} aria-label={a ? `Reel by ${a.display_name}` : "Reel"} className="relative flex h-full w-full snap-start snap-always items-center justify-center">
       <div className="relative h-full w-full max-w-[470px] select-none overflow-hidden bg-black md:h-[calc(100%-24px)] md:rounded-2xl" onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }} onPointerUp={onTap}>
         {!video ? <FrequencyCard id={post.id} text={cardText(post.content)} active={active} /> : null}
         {video ? (
           <video ref={vref} src={video} loop playsInline muted={muted} preload={active ? "auto" : "metadata"} className="absolute inset-0 h-full w-full object-cover"
-            onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(v.currentTime / v.duration); }} aria-label="Beam video. Tap to pause or play, double tap to like." />
+            onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(v.currentTime / v.duration); }} aria-label="Reel video. Tap to pause or play, double tap to like." />
         ) : null}
         {paused && active ? <span aria-hidden className="pointer-events-none absolute inset-0 m-auto flex h-20 w-20 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"><Play className="h-10 w-10 translate-x-0.5" fill="currentColor" strokeWidth={0} /></span> : null}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/50 to-transparent" />
@@ -167,9 +169,10 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
               <button onClick={follow} disabled={followed} className="shrink-0 rounded-lg border border-white/70 px-2.5 py-1 text-[13px] font-semibold text-white backdrop-blur-sm transition-colors enabled:hover:bg-white/15 disabled:border-white/30 disabled:text-white/60">{followed ? "Following" : "Follow"}</button>
             ) : null}
           </div>
-          {post.content && video ? (
+          <TryLens content={post.content} over className="mt-2.5" />
+          {withoutLensTag(post.content) && video ? (
             <p onClick={() => setOpen((o) => !o)} className={`mt-2.5 cursor-pointer text-[14px] leading-[19px] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)] ${open ? "max-h-40 overflow-y-auto" : "line-clamp-2"}`} style={{ whiteSpace: "pre-wrap" }}>
-              {segments(post.content).map((sg, i) => <span key={i} className={sg.kind === "hashtag" ? "font-semibold text-[#d3f82b]" : sg.kind === "mention" ? "font-semibold" : undefined}>{sg.text}</span>)}
+              {segments(withoutLensTag(post.content)).map((sg, i) => <span key={i} className={sg.kind === "hashtag" ? "font-semibold text-[#d3f82b]" : sg.kind === "mention" ? "font-semibold" : undefined}>{sg.text}</span>)}
               {long && !open ? <span className="font-semibold text-white/70"> … more</span> : null}
             </p>
           ) : null}
@@ -212,7 +215,7 @@ export function BeamsFeed() {
     while (v < vids.length || c < cs.length) { for (let k = 0; k < 2 && c < cs.length; k++) out.push(cs[c++]); if (v < vids.length) out.push(vids[v++]); }
     return out;
   }, [src.items, cards.items, tab]);
-  // Knowledge reels (a 60-second read with one question) join For you after every fourth beam.
+  // Knowledge reels (a 60-second read with one question) join For you after every fourth reel.
   const knowledge = useKnowledge();
   const stream = useMemo(() => {
     const out: ({ t: "p"; p: Post } | { t: "k"; k: Knowledge })[] = [];
@@ -222,7 +225,7 @@ export function BeamsFeed() {
   const scroller = useRef<HTMLDivElement>(null);
   const more = useSentinel(useCallback(() => { void src.loadMore(); if (tab === "foryou" && !cards.done) void cards.loadMore(); }, [src, cards, tab]), (!src.done || (tab === "foryou" && !cards.done)) && !src.loading && !cards.loading && !src.error);
 
-  // The beam that fills most of the viewport is the active one.
+  // The reel that fills most of the viewport is the active one.
   useEffect(() => {
     const root = scroller.current; if (!root) return;
     const io = new IntersectionObserver((entries) => {
@@ -233,7 +236,7 @@ export function BeamsFeed() {
   }, [stream]);
   useEffect(() => { if (!active && items[0]) setActive(items[0].id); }, [items, active]);
 
-  // Keyboard: ↑/↓ (or j/k) step between beams, m toggles sound.
+  // Keyboard: ↑/↓ (or j/k) step between reels, m toggles sound.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement; if (t && /input|textarea|select/i.test(t.tagName)) return;
@@ -252,42 +255,42 @@ export function BeamsFeed() {
 
   return (
     <main className="relative h-[calc(100dvh-54px-env(safe-area-inset-bottom))] overflow-hidden bg-black md:h-screen md:border-x md:border-ab-line">
-      <h1 className="sr-only">Beams</h1>
+      <h1 className="sr-only">Reels</h1>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-3 pt-[calc(10px+env(safe-area-inset-top))] [&>*]:pointer-events-auto">
-        <div role="tablist" aria-label="Beams feed" className="flex items-center gap-4 pl-1">
+        <div role="tablist" aria-label="Reels feed" className="flex items-center gap-4 pl-1">
           <button role="tab" aria-selected={tab === "foryou"} onClick={() => setTab("foryou")} className={pill(tab === "foryou")}>For you</button>
           <button role="tab" aria-selected={tab === "following"} onClick={() => setTab("following")} className={pill(tab === "following")}>Following</button>
         </div>
         <div className="flex items-center gap-1 text-white">
           <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Mute"} aria-pressed={!muted} className="flex h-10 w-10 items-center justify-center rounded-full drop-shadow-[0_1px_3px_rgba(0,0,0,.6)] hover:bg-white/10">{muted ? <VolumeX className="h-6 w-6" strokeWidth={1.9} /> : <Volume2 className="h-6 w-6" strokeWidth={1.9} />}</button>
           {user ? <button onClick={() => compose.open({ text: `\n\n#${CARD_TAG}` })} aria-label="Make a frequency card" className="flex h-10 w-10 items-center justify-center rounded-full drop-shadow-[0_1px_3px_rgba(0,0,0,.6)] hover:bg-white/10"><Type className="h-6 w-6" strokeWidth={1.9} /></button> : null}
-          <Link href="/beams/create" aria-label="Create a beam" className="flex h-10 w-10 items-center justify-center rounded-full drop-shadow-[0_1px_3px_rgba(0,0,0,.6)] hover:bg-white/10"><Camera className="h-[26px] w-[26px]" strokeWidth={1.9} /></Link>
+          <Link href="/lens?next=/beams" aria-label="Record a reel" className="flex h-10 w-10 items-center justify-center rounded-full drop-shadow-[0_1px_3px_rgba(0,0,0,.6)] hover:bg-white/10"><Camera className="h-[26px] w-[26px]" strokeWidth={1.9} /></Link>
         </div>
       </div>
 
       {needsSignIn ? (
         <div className="flex h-full flex-col items-center justify-center px-8 text-center">
-          <p className="text-[22px] font-extrabold text-white">Beams from people you follow</p>
+          <p className="text-[22px] font-extrabold text-white">Reels from people you follow</p>
           <p className="mt-1 max-w-[320px] text-[14px] leading-5 text-white/70">Sign in to see videos from people you follow.</p>
           <Link href="/auth?next=/beams" className="mt-5 inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Sign in</Link>
         </div>
       ) : src.error && !items.length ? (
-        <div className="flex h-full items-center justify-center [&_p]:!text-white"><EmptyState tone="error" title="Beams didn't load" body={src.error.message} action="Try again" onAction={() => void src.reload()} /></div>
+        <div className="flex h-full items-center justify-center [&_p]:!text-white"><EmptyState tone="error" title="Reels didn't load" body={src.error.message} action="Try again" onAction={() => void src.reload()} /></div>
       ) : empty ? (
         <div className="flex h-full flex-col items-center justify-center px-8 text-center">
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-ab-accent/15 text-[#d3f82b]"><Clapperboard className="h-8 w-8" strokeWidth={1.75} /></span>
-          <p className="mt-4 text-[22px] font-extrabold text-white">No beams here yet</p>
-          <p className="mt-1 max-w-[320px] text-[14px] leading-5 text-white/70">{tab === "following" ? "Beams are videos only. Follow people to fill this tab, or upload the first video yourself." : "Beams are videos only. Be the first to share one."}</p>
-          <Link href="/beams/create" className="mt-5 inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Make a beam</Link>
+          <p className="mt-4 text-[22px] font-extrabold text-white">No reels here yet</p>
+          <p className="mt-1 max-w-[320px] text-[14px] leading-5 text-white/70">{tab === "following" ? "Reels are videos only. Follow people to fill this tab, or upload the first video yourself." : "Reels are videos only. Be the first to share one."}</p>
+          <Link href="/lens?next=/beams" className="mt-5 inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover">Make a reel</Link>
         </div>
       ) : (
         <div ref={scroller} className="ab-noscroll h-full snap-y snap-mandatory overflow-y-auto scroll-smooth">
           {stream.map((x, i) => x.t === "p"
             ? <Beam key={x.p.id} post={x.p} muted={muted} active={active === x.p.id} showFollow={tab === "foryou"} />
             : <KnowledgeReel key={`k${i}:${x.k.ref}`} k={x.k} active={active === `k:${x.k.ref}`} />)}
-          {!items.length && src.loading ? <div className="flex h-full items-center justify-center"><Spinner label="Loading beams" /></div> : null}
+          {!items.length && src.loading ? <div className="flex h-full items-center justify-center"><Spinner label="Loading reels" /></div> : null}
           <div ref={more} className="h-px w-full" />
-          {items.length && src.loading ? <div className="flex justify-center py-6"><Spinner label="Loading more beams" /></div> : null}
+          {items.length && src.loading ? <div className="flex justify-center py-6"><Spinner label="Loading more reels" /></div> : null}
         </div>
       )}
     </main>

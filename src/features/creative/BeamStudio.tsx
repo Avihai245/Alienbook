@@ -1,5 +1,5 @@
 "use client";
-// /beams/create — Beam Studio (design M:1492-1534, S:5147-5226). Record with the camera or upload a
+// /beams/create — Reel Studio (design M:1492-1534, S:5147-5226). Record with the camera or upload a
 // video (≤50 MB, MP4/WebM/MOV), or start from an animated template; edit on-device (filters, FX, text,
 // captions, synthesized music, trim, speed) and post as a real `beam` post.
 import Link from "next/link";
@@ -17,6 +17,8 @@ import type { Visibility } from "@/lib/types";
 import { chip } from "./OverlayLayer";
 import { CATALOG, CATS, PRESETS, ReelEngine, SCENES, TRACKS, fillTokens, sceneThumb, type Caption, type FxKey, type Params, type PresetKey, type TextLayer } from "./reel-engine";
 import { publishCreation } from "./publish";
+import { takeHandedOver } from "@/features/lens/keep";
+import { lensTag } from "@/features/lens/lenses";
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_SECONDS = 90;
@@ -79,6 +81,8 @@ export function BeamStudio() {
     e.onTick = (t, pl) => { setTime(t); setPlaying(pl); };
     eng.current = e;
     setPref(readPref());
+    const h = takeHandedOver();       // "Edit" in the lens camera
+    if (h) { setCaption(lensTag(h.lens) ? `\n\n${lensTag(h.lens)}` : ""); void loadSrc(h.blob); }
     return () => {
       e.destroy(); eng.current = null;
       stream.current?.getTracks().forEach((t) => t.stop());
@@ -104,7 +108,7 @@ export function BeamStudio() {
       const t1 = Math.min(d, MAX_SECONDS);
       e.set({ trim: [0, t1] });
       setP((cur) => ({ ...cur, trim: [0, t1] })); setDur(d); setTime(0); setScene(null); setStep("edit"); setTab("filters");
-      if (d > MAX_SECONDS) setErr(`Beams can be up to ${MAX_SECONDS} seconds. The end was trimmed; adjust it under Edit.`);
+      if (d > MAX_SECONDS) setErr(`Reels can be up to ${MAX_SECONDS} seconds. The end was trimmed; adjust it under Edit.`);
       e.seek(0);
     } catch { srcFile.current = null; setErr("This video can't be opened. Try an MP4 or WebM file."); }
   }
@@ -209,7 +213,7 @@ export function BeamStudio() {
     if (untouched && srcFile.current) return srcFile.current;
     const e = eng.current!;
     const blob = await e.export((v) => setProg(v * 0.85));
-    if (blob.size > MAX_BYTES) throw { message: "The rendered beam is over 50 MB. Trim it shorter and try again." };
+    if (blob.size > MAX_BYTES) throw { message: "The rendered reel is over 50 MB. Trim it shorter and try again." };
     return blob;
   }
 
@@ -221,7 +225,7 @@ export function BeamStudio() {
       eng.current?.pause();
       const blob = await render();
       await publishCreation(user.id, { files: [blob], content: caption.trim(), postType: "beam", visibility: audience, onProgress: (v) => setProg(0.85 + v * 0.15) });
-      toast("Your beam is live", "It appears in Beams and on your profile.");
+      toast("Your reel is live", "It appears in Reels and on your profile.");
       router.push("/beams");
     } catch (e) {
       setBusy(null);
@@ -261,10 +265,10 @@ export function BeamStudio() {
     <main className="@container min-h-screen border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/85 px-4 pb-2.5 pt-2.5 backdrop-blur-xl md:top-0">
         <div className="flex items-center gap-3">
-          <button onClick={() => { eng.current?.pause(); router.push("/beams"); }} aria-label="Back to Beams" className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ab-text/[0.08]"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></button>
+          <button onClick={() => { eng.current?.pause(); router.push("/beams"); }} aria-label="Back to Reels" className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ab-text/[0.08]"><ArrowLeft className="h-5 w-5" strokeWidth={2} /></button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[18px] font-extrabold leading-6 text-ab-text">New beam · <span className="text-ab-ink">{["Select", "Edit", "Share"][stp - 1]}</span></h1>
-            <p className="truncate text-[13px] text-ab-muted">{stp === 1 ? "Pick a template, upload a video or record one." : stp === 2 ? "Add filters, text, captions or music. Tap Next when you're happy." : "Write a caption and share your beam."}</p>
+            <h1 className="text-[18px] font-extrabold leading-6 text-ab-text">New reel · <span className="text-ab-ink">{["Select", "Edit", "Share"][stp - 1]}</span></h1>
+            <p className="truncate text-[13px] text-ab-muted">{stp === 1 ? "Pick a template, upload a video or record one." : stp === 2 ? "Add filters, text, captions or music. Tap Next when you're happy." : "Write a caption and share your reel."}</p>
           </div>
           {stp === 2 && !busy ? <button onClick={() => setTab("post")} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ab-accent px-4 text-[14px] font-extrabold text-ab-onaccent hover:bg-ab-accent-hover">Next<ArrowRight className="h-4 w-4" strokeWidth={2.5} /></button> : null}
           {stp === 3 && !busy ? <button onClick={publish} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ab-accent px-4 text-[14px] font-extrabold text-ab-onaccent hover:bg-ab-accent-hover"><Send className="h-4 w-4" strokeWidth={2.5} />Share</button> : null}
@@ -282,13 +286,13 @@ export function BeamStudio() {
       <div className="grid gap-5 p-4 @3xl:grid-cols-[320px_1fr]">
         <div className={`mx-auto w-full max-w-[320px] ${step === "source" && !cam ? "hidden @3xl:block" : ""} @3xl:sticky @3xl:top-[130px] @3xl:self-start`}>
           <div className="relative aspect-[9/16] overflow-hidden rounded-2xl border border-ab-line bg-black">
-            <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none" aria-label="Beam preview" />
+            <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none" aria-label="Reel preview" />
             {step === "source" ? (
               <div className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center ${cam ? "justify-end bg-gradient-to-t from-black/80 to-transparent" : "bg-black/85"}`}>
                 {!cam ? (
                   <>
                     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ab-accent/15 text-ab-ink"><Clapperboard className="h-7 w-7" strokeWidth={1.75} /></span>
-                    <p className="text-[20px] font-extrabold text-white">Start a new beam</p>
+                    <p className="text-[20px] font-extrabold text-white">Start a new reel</p>
                     <button onClick={() => fileRef.current?.click()} className={`w-full ${primaryBtn}`}><Upload className="h-4 w-4" strokeWidth={2} />Upload video</button>
                     <button onClick={startCam} disabled={camStarting} aria-busy={camStarting} className={`w-full ${ghostBtn} !border-white/40 !text-white disabled:opacity-70`}><Video className="h-4 w-4" strokeWidth={2} />{camStarting ? "Starting camera…" : "Record with camera"}</button>
                     <p className="text-[12px] text-white/60">Or pick a template on the right</p>
@@ -321,7 +325,7 @@ export function BeamStudio() {
                 <button onClick={() => fileRef.current?.click()} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ab-accent px-4 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Upload className="h-4 w-4" strokeWidth={2} />Upload video</button>
                 <button onClick={startCam} disabled={camStarting} aria-busy={camStarting} className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-ab-line2 px-4 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06] disabled:opacity-70"><Video className="h-4 w-4" strokeWidth={2} />{camStarting ? "Starting camera…" : "Record"}</button>
               </div>
-              <p className="mt-2 text-[12px] text-ab-muted">MP4, WebM or MOV · up to 50 MB · beams are up to {MAX_SECONDS} seconds.</p>
+              <p className="mt-2 text-[12px] text-ab-muted">MP4, WebM or MOV · up to 50 MB · reels are up to {MAX_SECONDS} seconds.</p>
               {!cam ? errBox : null}
               <h2 className="mt-6 text-[22px] font-extrabold text-ab-text">Or start from a template</h2>
               <p className="mt-1 text-[14px] text-ab-muted">Animated scenes rendered on your device. Edit every line before you share.</p>
@@ -347,7 +351,7 @@ export function BeamStudio() {
             </>
           ) : (
             <>
-              <div role="tablist" aria-label="Edit beam" className="ab-noscroll flex gap-1 overflow-x-auto">
+              <div role="tablist" aria-label="Edit reel" className="ab-noscroll flex gap-1 overflow-x-auto">
                 {tabs.map(([k, l, I]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={"flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition-colors " + (tab === k ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:bg-ab-text/[0.06]")}><I className="h-4 w-4" strokeWidth={2} />{l}</button>)}
               </div>
               <div className="mt-4 rounded-2xl border border-ab-line p-4">
@@ -467,7 +471,7 @@ export function BeamStudio() {
                     <div className="mt-1 flex flex-wrap gap-2">{([["public", "Everyone"], ["followers", "Followers"]] as [Visibility, string][]).map(([k, l]) => <button key={k} aria-pressed={audience === k} onClick={() => setAudience(k)} className={chip(audience === k)}>{l}</button>)}</div>
                     <p className="mt-3 text-[12px] text-ab-muted">{untouched ? "No edits: your original video is posted as is." : "Your edits are rendered on this device in real time, then uploaded."}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={publish} disabled={!!busy} className={primaryBtn}><Send className="h-4 w-4" strokeWidth={2} />{user ? "Post beam" : "Sign in to post"}</button>
+                      <button onClick={publish} disabled={!!busy} className={primaryBtn}><Send className="h-4 w-4" strokeWidth={2} />{user ? "Post reel" : "Sign in to post"}</button>
                       <button onClick={download} disabled={!!busy} className={ghostBtn}><Download className="h-4 w-4" strokeWidth={2} />Save to device</button>
                       <button onClick={startOver} disabled={!!busy} className="h-11 rounded-full px-4 text-[14px] font-bold text-ab-muted hover:text-ab-text">Start over</button>
                     </div>
@@ -482,12 +486,12 @@ export function BeamStudio() {
       {busy ? (
         <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-black/75 backdrop-blur-md" role="status" aria-live="polite">
           <div className="relative h-20 w-20"><span className="absolute inset-0 animate-spin rounded-full border-[3px] border-white/15 border-t-ab-accent" /><span className="absolute inset-0 flex items-center justify-center text-[16px] font-extrabold tabular-nums text-white">{Math.round(prog * 100)}%</span></div>
-          <p className="text-[18px] font-extrabold text-white">{busy === "post" ? "Sharing your beam" : "Rendering your beam"}</p>
+          <p className="text-[18px] font-extrabold text-white">{busy === "post" ? "Sharing your reel" : "Rendering your reel"}</p>
           <div className="h-1.5 w-56 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-ab-accent transition-[width] duration-200" style={{ width: Math.round(prog * 100) + "%" }} /></div>
           <p className="text-[13px] text-white/70">{untouched ? "Uploading." : "Rendering and uploading. Keep this tab open."}</p>
         </div>
       ) : null}
-      {!user ? <p className="px-4 pb-6 text-[13px] text-ab-muted"><Link href="/auth?next=/beams/create" className="font-semibold text-ab-ink underline underline-offset-2">Sign in</Link> to post your beam.</p> : null}
+      {!user ? <p className="px-4 pb-6 text-[13px] text-ab-muted"><Link href="/auth?next=/beams/create" className="font-semibold text-ab-ink underline underline-offset-2">Sign in</Link> to post your reel.</p> : null}
     </main>
   );
 }

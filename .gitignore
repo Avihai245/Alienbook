@@ -15,3 +15,5 @@ next-env.d.ts
 supabase/.temp/
 supabase/.branches/
 .next-verify/
+# face-tracking runtime, copied from node_modules by scripts/vision-assets.mjs
+public/vision/*/

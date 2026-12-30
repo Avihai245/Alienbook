@@ -34,7 +34,7 @@ export function CreditsPage() {
     { icon: ScanFace, title: "Lineage portrait", cost: c?.costs.portrait ?? 40, href: "/avatar" },
     { icon: ImagePlus, title: "Kit photo", cost: c?.costs.scene ?? 20, href: "/avatar" },
     { icon: Sparkles, title: "Full photo kit (3 photos)", cost: (c?.costs.scene ?? 20) * 3, href: "/avatar" },
-    { icon: MessageCircle, title: "Ali, translations, games, Beams", cost: 0, href: "/ali" },
+    { icon: MessageCircle, title: "Ali, translations, games, Reels", cost: 0, href: "/ali" },
   ].filter((s) => isLaunched(s.href));
   return (
     <main className="min-h-screen border-ab-line md:border-x">

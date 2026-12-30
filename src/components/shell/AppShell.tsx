@@ -65,7 +65,7 @@ function personalLinks(handle: string): { href: string; label: string; icon: Luc
     { href: `/profile/${handle}?edit=1`, label: "Edit profile", icon: PenLine },
     { href: "/bookmarks", label: "Saved", icon: Bookmark },
     { href: "/lists", label: "Lists", icon: List },
-    { href: "/stories/archive", label: "Your bursts", icon: Timer },
+    { href: "/stories/archive", label: "Your stories", icon: Timer },
     { href: "/scheduled", label: "Scheduled", icon: CalendarClock },
     { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/messages", label: "Messages", icon: MessageCircle },

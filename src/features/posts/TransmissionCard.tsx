@@ -7,6 +7,7 @@ import {
   ChevronRight, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, Bookmark, Link as LinkIcon,
   User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
+import { TryLens } from "@/features/lens/TryLens";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { toast } from "@/components/ui/toast";
 import { compose } from "@/components/shell/compose-store";
@@ -388,6 +389,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   <video src={video} onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setShape(Math.min(16 / 9, Math.max(4 / 5, v.videoWidth / v.videoHeight))); }} controls playsInline preload="metadata" muted aria-label={altOf(video) || (a ? `Video by ${a.display_name}` : "Video")} className="absolute inset-0 h-full w-full object-contain" />
                 </div>
               ) : null}
+              {post.media_urls?.length ? <TryLens content={post.content} className="mt-3" /> : null}
               {dispatch && a ? (
                 <>
                   <DispatchCard author={a} dispatch={dispatch} postId={post.id} />

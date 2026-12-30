@@ -1,5 +1,5 @@
 // Content & stories (phase 2): the whole content world from three beings' points of view.
-// Local stack only (expires bursts and reads rows as postgres). Self-cleaning: the three throwaway beings
+// Local stack only (expires stories and reads rows as postgres). Self-cleaning: the three throwaway beings
 // are deleted in afterAll. Screenshots (1440 and 390) go to E2E_SHOTS when set.
 //   E2E_SUPABASE_ANON_KEY=… npx playwright test e2e/content-stories.spec.ts --project=desktop
 import { closeSync, ftruncateSync, mkdirSync, openSync, rmSync } from "node:fs";
@@ -60,7 +60,7 @@ async function ctxFor(browser: Browser, u: QaUser | null, opts: { viewport?: { w
 }
 const card = (page: Page, text: string) => page.locator("article", { hasText: text }).first();
 const viewer = (page: Page) => page.getByTestId("story-viewer");
-/** The visible text/caption of the current burst (the viewer also announces it in a live region). */
+/** The visible text/caption of the current story (the viewer also announces it in a live region). */
 const storyText = (page: Page, t: string) => viewer(page).locator("p:not(.sr-only)", { hasText: t });
 const count = (q: string) => Number(sql(q));
 const notif = (to: QaUser, from: QaUser, type: string) =>
@@ -68,37 +68,37 @@ const notif = (to: QaUser, from: QaUser, type: string) =>
 
 async function openRailStory(page: Page, name: RegExp) {
   await page.goto("/feed");
-  const tile = page.getByRole("region", { name: "Bursts" }).getByRole("button", { name });
+  const tile = page.getByRole("region", { name: "Stories" }).getByRole("button", { name });
   await expect(tile).toBeVisible({ timeout: 60_000 });
   await tile.click();
   await expect(viewer(page)).toBeVisible();
 }
 
 // ── A. stories ──────────────────────────────────────────────────────────────────────────────────
-test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen by 2” with both names → expiry → archive", async ({ browser }) => {
+test("story lifecycle: A posts a photo story → B and C view → A sees “Seen by 2” with both names → expiry → archive", async ({ browser }) => {
   const text = `CS story ${stamp}`;
   const a = await ctxFor(browser, A);
 
-  // A shares a photo burst from the rail, with an image description.
+  // A shares a photo story, with an image description.
   await a.page.goto("/feed");
-  const chooser = a.page.waitForEvent("filechooser");
-  await a.page.getByRole("region", { name: "Bursts" }).getByRole("button", { name: "Share a burst" }).click();
-  await (await chooser).setFiles(media("story.png"));
-  const dialog = a.page.getByRole("dialog", { name: "New post" });
-  await expect(dialog.getByRole("button", { name: "Story", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await dialog.getByRole("button", { name: "Add description to photo 1" }).click();
-  await dialog.getByLabel(/Description of photo 1/).fill("A colourful test pattern");
-  await dialog.getByLabel("What's on your mind?").fill(text);
+  // The rail opens the camera (e2e/lens.spec.ts); a photo with a description goes through the composer.
+  await expect(a.page.getByRole("region", { name: "Stories" }).getByRole("button", { name: "Share a story" })).toBeVisible();
+  await a.page.getByLabel("What's on your mind?").click();
+  await a.page.locator('input[type="file"]').first().setInputFiles(media("story.png"));
+  await a.page.getByRole("button", { name: "Story", exact: true }).click();
+  await a.page.getByRole("button", { name: "Add description to photo 1" }).click();
+  await a.page.getByLabel(/Description of photo 1/).fill("A colourful test pattern");
+  await a.page.getByLabel("What's on your mind?").fill(text);
   await shot(a.page, "01-compose-burst-1440");
-  await dialog.getByRole("button", { name: "Post", exact: true }).click();
+  await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
   await expect(a.page.getByText("Story shared for 24 hours")).toBeVisible({ timeout: 60_000 });
   const sid = sql(`select id from transmissions where content = ${lit(text)}`);
   expect(sql(`select is_burst::text || '|' || (expires_at between now() + interval '23 hours' and now() + interval '25 hours')::text || '|' || media_alt[1] || '|' || post_type from transmissions where id = ${lit(sid)}`))
     .toBe("true|true|A colourful test pattern|image");
-  // own burst first in the rail, without a reload
-  await expect(a.page.getByRole("region", { name: "Bursts" }).getByRole("button", { name: "Your bursts, 1 live" })).toBeVisible();
+  // own story first in the rail, without a reload
+  await expect(a.page.getByRole("region", { name: "Stories" }).getByRole("button", { name: "Your stories, 1 live" })).toBeVisible();
   // the author's own view is never counted
-  await a.page.getByRole("button", { name: "Your bursts, 1 live" }).click();
+  await a.page.getByRole("button", { name: "Your stories, 1 live" }).click();
   await expect(a.page.getByTestId("story-seen-by")).toHaveText(/Seen by 0/);
   await a.page.keyboard.press("Escape");
   await expect(viewer(a.page)).toBeHidden();
@@ -106,7 +106,7 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
 
   // B (follower) views it in the full-screen viewer: resonate + reply; seen state is stored on the server.
   const b = await ctxFor(browser, B);
-  await openRailStory(b.page, new RegExp(`Bursts by @${A.handle}, new`));
+  await openRailStory(b.page, new RegExp(`Stories by @${A.handle}, new`));
   await expect(viewer(b.page).getByRole("img", { name: "A colourful test pattern" })).toBeVisible();
   await expect.poll(() => count(`select count(*) from story_views where transmission_id = ${lit(sid)} and viewer_id = ${lit(B.id)}`)).toBe(1);
   await expect(viewer(b.page).getByTestId("story-seen-by")).toHaveCount(0);        // no viewer list for viewers
@@ -118,11 +118,11 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   await viewer(b.page).getByRole("button", { name: "Send reply" }).click();
   await expect(b.page.getByText("Reply sent")).toBeVisible();
   // share: copy link
-  await viewer(b.page).getByRole("button", { name: "Share burst" }).click();
+  await viewer(b.page).getByRole("button", { name: "Share story" }).click();
   await b.page.getByRole("menuitem", { name: "Copy link" }).click();
   expect(await b.page.evaluate(() => navigator.clipboard.readText())).toContain(`/post/${sid}`);
   // send in a DM opens the existing friend picker above the viewer
-  await viewer(b.page).getByRole("button", { name: "Share burst" }).click();
+  await viewer(b.page).getByRole("button", { name: "Share story" }).click();
   await b.page.getByRole("menuitem", { name: "Send in a message" }).click();
   await expect(b.page.getByRole("dialog", { name: "Send to a friend" })).toBeVisible();
   await b.page.getByRole("dialog", { name: "Send to a friend" }).getByRole("button", { name: "Close" }).click();
@@ -134,20 +134,20 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   expect(notif(A, B, "comment")).toBe(1);
   // seen ring after a reload (server-side state, a fresh page)
   await b.page.goto("/feed");
-  await expect(b.page.getByRole("region", { name: "Bursts" }).getByRole("button", { name: new RegExp(`Bursts by @${A.handle}, seen`) })).toBeVisible({ timeout: 60_000 });
+  await expect(b.page.getByRole("region", { name: "Stories" }).getByRole("button", { name: new RegExp(`Stories by @${A.handle}, seen`) })).toBeVisible({ timeout: 60_000 });
   // viewing twice never adds a second row
-  await b.page.getByRole("button", { name: new RegExp(`Bursts by @${A.handle}, seen`) }).click();
+  await b.page.getByRole("button", { name: new RegExp(`Stories by @${A.handle}, seen`) }).click();
   await expect(viewer(b.page)).toBeVisible();
   await b.page.keyboard.press("Escape");
 
   // C (stranger, phone, keyboard-free tap navigation) views it too.
   const c = await ctxFor(browser, C, { viewport: PHONE, touch: true });
-  await openRailStory(c.page, new RegExp(`Bursts by @${A.handle}, new`));
+  await openRailStory(c.page, new RegExp(`Stories by @${A.handle}, new`));
   await expect.poll(() => count(`select count(*) from story_views where transmission_id = ${lit(sid)} and viewer_id = ${lit(C.id)}`)).toBe(1);
   await viewer(c.page).getByRole("button", { name: "Pause" }).click();
   await shot(c.page, "03-viewer-other-390");
   await noHorizontalScroll(c.page);
-  await viewer(c.page).getByRole("button", { name: "Close bursts" }).click();
+  await viewer(c.page).getByRole("button", { name: "Close stories" }).click();
 
   // The viewer list is the author's only — REST and RPC agree.
   expect((await rpc(B.jwt, "get_story_viewers", { _tid: sid })).status).toBe(403);
@@ -158,7 +158,7 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
 
   // A sees "Seen by 2" and both names.
   await a.page.goto("/feed");
-  await a.page.getByRole("button", { name: "Your bursts, 1 live" }).click();
+  await a.page.getByRole("button", { name: "Your stories, 1 live" }).click();
   await expect(a.page.getByTestId("story-seen-by")).toHaveText(/Seen by 2/);
   await a.page.getByTestId("story-seen-by").click();
   const list = a.page.getByTestId("story-viewers");
@@ -191,8 +191,8 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   await b.page.goto(`/post/${sid}`);
   await expect(b.page.getByText("This post is unavailable")).toBeVisible({ timeout: 60_000 });
   await b.page.goto("/feed");
-  await expect(b.page.getByRole("region", { name: "Bursts" })).toBeVisible({ timeout: 60_000 });
-  await expect(b.page.getByRole("button", { name: new RegExp(`Bursts by @${A.handle}`) })).toHaveCount(0);
+  await expect(b.page.getByRole("region", { name: "Stories" })).toBeVisible({ timeout: 60_000 });
+  await expect(b.page.getByRole("button", { name: new RegExp(`Stories by @${A.handle}`) })).toHaveCount(0);
   expect((await rpc<{ recorded: boolean }>(B.jwt, "record_story_view", { _tid: sid })).body.recorded).toBe(false);
   await shot(b.page, "05-expired-gone-for-B-1440");
 
@@ -200,7 +200,7 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   await a.page.goto(`/post/${sid}`);
   await expect(card(a.page, text).getByText(/Expired — in your archive/)).toBeVisible({ timeout: 60_000 });
   await a.page.goto("/stories/archive");
-  await expect(a.page.getByRole("heading", { name: "Burst archive" })).toBeVisible({ timeout: 60_000 });
+  await expect(a.page.getByRole("heading", { name: "Story archive" })).toBeVisible({ timeout: 60_000 });
   await expect(a.page.getByText("Expired").first()).toBeVisible();
   await expect(a.page.getByRole("button", { name: "Seen by 2. Show viewers" })).toBeVisible();
   await shot(a.page, "06-archive-1440");
@@ -216,11 +216,11 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   await expect(b.page.getByText(text)).toHaveCount(0);
 
   // Delete from the archive viewer.
-  await a.page.getByRole("button", { name: /Open burst from/ }).first().click();
+  await a.page.getByRole("button", { name: /Open story from/ }).first().click();
   await expect(viewer(a.page)).toBeVisible();
-  await viewer(a.page).getByRole("button", { name: "Delete burst" }).click();
+  await viewer(a.page).getByRole("button", { name: "Delete story" }).click();
   await a.page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(a.page.getByText("Your burst was deleted")).toBeVisible();
+  await expect(a.page.getByText("Your story was deleted")).toBeVisible();
   // it had a reply, so it is tombstoned: content gone, never listed again
   expect(sql(`select (deleted_at is not null)::text || '|' || content || '|' || cardinality(media_urls) from transmissions where id = ${lit(sid)}`)).toBe("true||0");
   expect((await rpc<{ items: { id: string }[] }>(A.jwt, "get_my_bursts")).body.items.map((i) => i.id)).not.toContain(sid);
@@ -228,36 +228,36 @@ test("story lifecycle: A posts a photo burst → B and C view → A sees “Seen
   await Promise.all([a.ctx.close(), b.ctx.close(), c.ctx.close()]);
 });
 
-test("story viewer: text + video bursts, keyboard navigation, reduced motion, delete while live", async ({ browser }) => {
+test("story viewer: text + video stories, keyboard navigation, reduced motion, delete while live", async ({ browser }) => {
   const a = await ctxFor(browser, A);
-  // a text burst and a video burst through the composer
+  // a text story and a video story through the composer
   await a.page.goto("/feed");
   const box = a.page.getByLabel("What's on your mind?");
-  await box.click(); await box.fill(`CS text burst ${stamp}`);
+  await box.click(); await box.fill(`CS text story ${stamp}`);
   await a.page.getByRole("button", { name: "Story", exact: true }).click();
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
-  await expect.poll(() => count(`select count(*) from transmissions where content = ${lit(`CS text burst ${stamp}`)} and is_burst`), { timeout: 60_000 }).toBe(1);
+  await expect.poll(() => count(`select count(*) from transmissions where content = ${lit(`CS text story ${stamp}`)} and is_burst`), { timeout: 60_000 }).toBe(1);
   await expect(box).toHaveValue("");
-  await box.click(); await box.fill(`CS video burst ${stamp}`);
+  await box.click(); await box.fill(`CS video story ${stamp}`);
   await a.page.locator('input[type="file"]').first().setInputFiles(media("clip.webm"));
   await a.page.getByRole("button", { name: "Story", exact: true }).click();
   await a.page.getByRole("button", { name: "Post", exact: true }).last().click();
-  await expect.poll(() => count(`select count(*) from transmissions where content = ${lit(`CS video burst ${stamp}`)} and is_burst`), { timeout: 60_000 }).toBe(1);
-  const vid = sql(`select id from transmissions where content = ${lit(`CS video burst ${stamp}`)}`);
+  await expect.poll(() => count(`select count(*) from transmissions where content = ${lit(`CS video story ${stamp}`)} and is_burst`), { timeout: 60_000 }).toBe(1);
+  const vid = sql(`select id from transmissions where content = ${lit(`CS video story ${stamp}`)}`);
   expect(sql(`select post_type || '|' || (media_urls[1] ~ '\\.webm$')::text from transmissions where id = ${lit(vid)}`)).toBe("video|true");
 
   // B walks through A's group with the keyboard only.
   const b = await ctxFor(browser, B);
-  await openRailStory(b.page, new RegExp(`Bursts by @${A.handle}, new`));
+  await openRailStory(b.page, new RegExp(`Stories by @${A.handle}, new`));
   const v = viewer(b.page);
-  await expect(storyText(b.page, `CS text burst ${stamp}`)).toBeVisible();
+  await expect(storyText(b.page, `CS text story ${stamp}`)).toBeVisible();
   await expect(v.getByRole("button", { name: "Pause" })).toBeFocused();                   // focus moves into the dialog
   await b.page.keyboard.press("Space");                                                    // pause / play from the keyboard
   await expect(v.getByRole("button", { name: "Play" })).toBeFocused();
   await b.page.keyboard.press("Space");
   await expect(v.getByRole("button", { name: "Pause" })).toBeFocused();
   await b.page.keyboard.press("ArrowRight");
-  await expect(storyText(b.page, `CS video burst ${stamp}`)).toBeVisible();
+  await expect(storyText(b.page, `CS video story ${stamp}`)).toBeVisible();
   const playing = await v.locator("video").evaluate(async (el: HTMLVideoElement) => {
     for (let i = 0; i < 80 && (el.readyState < 2 || el.currentTime === 0); i++) await new Promise((r) => setTimeout(r, 100));
     return { ready: el.readyState, t: el.currentTime, w: el.videoWidth, muted: el.muted };
@@ -269,18 +269,18 @@ test("story viewer: text + video bursts, keyboard navigation, reduced motion, de
   await v.getByRole("button", { name: "Turn sound on" }).click();
   await expect(v.getByRole("button", { name: "Turn sound off" })).toBeVisible();
   await b.page.keyboard.press("ArrowLeft");
-  await expect(storyText(b.page, `CS text burst ${stamp}`)).toBeVisible();
+  await expect(storyText(b.page, `CS text story ${stamp}`)).toBeVisible();
   await b.page.keyboard.press("Escape");
   await expect(v).toBeHidden();
-  await expect.poll(() => count(`select count(*) from story_views sv join transmissions t on t.id = sv.transmission_id where t.author_id = ${lit(A.id)} and sv.viewer_id = ${lit(B.id)} and t.content like ${lit(`CS % burst ${stamp}`)}`)).toBe(2);
+  await expect.poll(() => count(`select count(*) from story_views sv join transmissions t on t.id = sv.transmission_id where t.author_id = ${lit(A.id)} and sv.viewer_id = ${lit(B.id)} and t.content like ${lit(`CS % story ${stamp}`)}`)).toBe(2);
 
   // Reduced motion: nothing auto-advances; the being moves on their own.
   const c = await ctxFor(browser, C, { reducedMotion: true, viewport: PHONE, touch: true });
-  await openRailStory(c.page, new RegExp(`Bursts by @${A.handle}, new`));
+  await openRailStory(c.page, new RegExp(`Stories by @${A.handle}, new`));
   await expect(viewer(c.page).getByText(/Autoplay is off/)).toBeVisible();
   await expect(viewer(c.page).getByRole("button", { name: "Play" })).toBeVisible();
   await c.page.waitForTimeout(7000);                                                        // longer than a slide
-  await expect(storyText(c.page, `CS text burst ${stamp}`)).toBeVisible();
+  await expect(storyText(c.page, `CS text story ${stamp}`)).toBeVisible();
   await shot(c.page, "07-viewer-reduced-motion-390");
   // hold = pause (no navigation), tap right = next
   const box2 = await viewer(c.page).getByTestId("story-surface").boundingBox();
@@ -288,22 +288,22 @@ test("story viewer: text + video bursts, keyboard navigation, reduced motion, de
   await viewer(c.page).getByTestId("story-surface").dispatchEvent("pointerdown", { button: 0, pointerType: "touch", clientX: box2.x + box2.width * 0.8, clientY: box2.y + box2.height / 2 });
   await c.page.waitForTimeout(500);
   await viewer(c.page).getByTestId("story-surface").dispatchEvent("pointerup", { button: 0, pointerType: "touch", clientX: box2.x + box2.width * 0.8, clientY: box2.y + box2.height / 2 });
-  await expect(storyText(c.page, `CS text burst ${stamp}`)).toBeVisible();
+  await expect(storyText(c.page, `CS text story ${stamp}`)).toBeVisible();
   await c.page.touchscreen.tap(box2.x + box2.width * 0.8, box2.y + box2.height / 2);
-  await expect(storyText(c.page, `CS video burst ${stamp}`)).toBeVisible();
-  await viewer(c.page).getByRole("button", { name: "Close bursts" }).click();
+  await expect(storyText(c.page, `CS video story ${stamp}`)).toBeVisible();
+  await viewer(c.page).getByRole("button", { name: "Close stories" }).click();
 
-  // A deletes the live video burst from the viewer: it leaves the rail for everyone at once.
+  // A deletes the live video story from the viewer: it leaves the rail for everyone at once.
   await a.page.goto("/feed");
-  await a.page.getByRole("button", { name: "Your bursts, 2 live" }).click();
+  await a.page.getByRole("button", { name: "Your stories, 2 live" }).click();
   await viewer(a.page).getByRole("button", { name: "Pause" }).click();                     // the clip is 3 s long: hold it while we look
   await a.page.keyboard.press("ArrowRight");
-  await expect(storyText(a.page, `CS video burst ${stamp}`)).toBeVisible();
+  await expect(storyText(a.page, `CS video story ${stamp}`)).toBeVisible();
   await expect(viewer(a.page).getByTestId("story-seen-by")).toHaveText(/Seen by 2/);
   await shot(a.page, "08-viewer-own-video-1440");
-  await viewer(a.page).getByRole("button", { name: "Delete burst" }).click();
+  await viewer(a.page).getByRole("button", { name: "Delete story" }).click();
   await a.page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(a.page.getByText("Your burst was deleted")).toBeVisible();
+  await expect(a.page.getByText("Your story was deleted")).toBeVisible();
   expect(count(`select count(*) from transmissions where id = ${lit(vid)}`)).toBe(0);
   expect(count(`select count(*) from story_views where transmission_id = ${lit(vid)}`)).toBe(0);
   const rail = (await rpc<{ id: string }[]>(B.jwt, "get_bursts")).body.map((p) => p.id);
@@ -672,9 +672,9 @@ test("save/unsave → Bookmarks; repost and quote; share menu; report a post and
   await b.ctx.close();
 });
 
-test("visibility: followers-only and protected posts/bursts, and block effects, from three points of view", async ({ browser }) => {
+test("visibility: followers-only and protected posts/stories, and block effects, from three points of view", async ({ browser }) => {
   const fo = await post(A, `CS followers only ${stamp}`, { visibility: "followers" });
-  const fb = await post(A, `CS followers burst ${stamp}`, { visibility: "followers", is_burst: true });
+  const fb = await post(A, `CS followers story ${stamp}`, { visibility: "followers", is_burst: true });
   const b = await ctxFor(browser, B);
   const c = await ctxFor(browser, C);
   await b.page.goto(`/post/${fo}`);
@@ -707,7 +707,7 @@ test("visibility: followers-only and protected posts/bursts, and block effects, 
   expect((await restCall(A.jwt, `privacy_settings?user_id=eq.${A.id}`, { method: "PATCH", body: JSON.stringify({ protected_account: false }) })).status).toBeLessThan(300);
   expect(sql(`select is_protected::text from profiles where id = ${lit(A.id)}`)).toBe("false");
 
-  // block: A blocks B → B loses A's posts and bursts, cannot react/reply, even deep in A's thread via C's reply
+  // block: A blocks B → B loses A's posts and stories, cannot react/reply, even deep in A's thread via C's reply
   const cReply = await post(C, `CS reply by C ${stamp}`, { parent_id: pub });
   expect((await rpc(A.jwt, "set_block", { _target: B.id, _blocked: true })).status).toBe(200);
   await b.page.goto(`/post/${pub}`);

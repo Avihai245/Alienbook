@@ -124,7 +124,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await chip.click();
   const menu = a.getByRole("menu", { name: "Your account" });
   const hrefs = await menu.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("href")).filter(Boolean));
-  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/lists", "/stories/archive", "/scheduled", "/notifications", "/messages", "/insights", "/settings", "/safety", "/support"]);
+  expect(hrefs).toEqual([`/profile/${A.handle}`, `/profile/${A.handle}?edit=1`, "/bookmarks", "/lists", "/stories/archive", "/scheduled", "/notifications", "/messages", "/insights", "/membership", "/settings", "/safety", "/support"]);
   await a.screenshot({ path: `${SHOTS}/hub-menu-1024-a.png` });
   await a.keyboard.press("Escape");
   await expect(menu).toBeHidden();
@@ -160,7 +160,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await expect(a.getByRole("button", { name: `Open menu for @${A.handle}` })).toBeVisible({ timeout: 90_000 });
   await a.getByRole("button", { name: `Open menu for @${A.handle}` }).click();
   const drawer = a.getByRole("complementary", { name: "Menu" });
-  for (const name of ["Profile", "Notifications", "Messages", "Edit profile", "Saved", "Your bursts", "Insights", "Settings and privacy", "Safety and appeals", "Support"]) {
+  for (const name of ["Profile", "Notifications", "Messages", "Edit profile", "Saved", "Your stories", "Insights", "Settings and privacy", "Safety and appeals", "Support"]) {
     await expect(drawer.getByRole("link", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}(, \\d+ unread)?$`) })).toBeVisible();
   }
   await drawer.getByRole("navigation", { name: "Your account" }).scrollIntoViewIfNeeded();
