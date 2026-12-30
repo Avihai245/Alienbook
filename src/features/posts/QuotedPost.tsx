@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Play } from "lucide-react";
 import { Ago } from "@/components/ui/Ago";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
-import { GuideBadge } from "@/components/ui/GuideBadge";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 import { isVideoUrl } from "@/lib/api";
 import type { Post } from "@/lib/types";
 
@@ -17,7 +17,7 @@ export function QuotedPost({ post }: { post: Post | { unavailable: true } }) {
       <div className="flex items-center gap-1.5 text-[15px] leading-5">
         <span className="h-5 w-5 shrink-0 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={p.author} /></span>
         <span className="truncate font-bold text-ab-text">{p.author?.display_name ?? "Deleted account"}</span>
-        {p.author?.is_demo ? <GuideBadge size={14} /> : null}
+        <NameMark being={p.author} size={14} />
         <span className="truncate text-ab-muted">@{p.author?.handle ?? "unknown"} · <Ago iso={p.created_at} /></span>
       </div>
       {p.deleted ? <p className="mt-1 text-[15px] text-ab-muted">This post was deleted.</p> : <p dir="auto" className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">{p.content}</p>}

@@ -1,6 +1,6 @@
 import {
   Home, Search, Bell, Mail, GraduationCap, Users, Clapperboard, Newspaper, Landmark,
-  User, AudioLines, Gamepad2, CircleEllipsis, Bookmark, CalendarDays, ShieldCheck, type LucideIcon,
+  User, AudioLines, Gamepad2, BadgeCheck, CircleEllipsis, Bookmark, CalendarDays, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 
 export type NavGroup = "main" | "practice" | "discover" | "create" | "grow";
@@ -35,6 +35,7 @@ export const NAV_V2: NavItem[] = [
   { to: "/atlas", label: "The Record", icon: Landmark, group: "discover" },
   { to: "/sound", label: "Sound", say: "Meditate, rest, focus", icon: AudioLines, group: "practice" },
   { to: "/games", label: "Games", say: "Train your mind", icon: Gamepad2, group: "practice" },
+  { to: "/membership", label: "Membership", icon: BadgeCheck, group: "grow" },
   { to: "/wire", label: "The Wire", icon: Newspaper, offRail: true, group: "discover" },
   { to: "/bookmarks", label: "Saved", icon: Bookmark, member: true, also: ["/history"], group: "grow" },
   { to: "/channels", label: "Courses", icon: GraduationCap, offRail: true, group: "discover" },
@@ -49,7 +50,7 @@ export const NAV_V2: NavItem[] = [
 /** Features that exist in code but are not ready for the public (no payments, no real-time rooms yet). They are
  * kept out of every menu and out of search engines until they work end to end; the pages stay reachable by URL
  * for staff testing. Remove a route from here the day it is ready. */
-export const NOT_LAUNCHED = ["/membership", "/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls", "/avatar", "/reading"] as const;
+export const NOT_LAUNCHED = ["/creator", "/creators", "/business", "/ads", "/shop", "/dating", "/spaces", "/calls", "/avatar", "/reading"] as const;
 export const isLaunched = (href: string) => !NOT_LAUNCHED.some((r) => href === r || href.startsWith(r + "/"));
 
 // Mobile bottom bar: the five tabs of X. Home, Explore, Communities, Notifications, Messages. The profile lives behind

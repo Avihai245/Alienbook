@@ -28,7 +28,7 @@ import { MembersList } from "./MembersList";
 import { ModTools } from "./ModTools";
 import { joinLabel, joinStateOf, useJoin, type JoinState } from "./useJoin";
 import type { CommunityDetail, Member } from "./types";
-import { GuideBadge } from "@/components/ui/GuideBadge";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 
 type Tab = "posts" | "members" | "about" | "moderation";
 
@@ -138,7 +138,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
             {c.post_count != null ? <span>· {pluralize(c.post_count, "post")}</span> : null}
             {c.topic ? <span>· {c.topic}</span> : null}
             {c.visibility !== "public" ? <span className="flex items-center gap-1">· <Lock className="h-3.5 w-3.5" />{c.visibility === "private" ? "Private" : "Approval to join"}</span> : null}
-            <span>{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link>{c.owner.is_demo ? <GuideBadge className="ml-1 align-[-3px]" size={14} /> : null}</> : null}</span>
+            <span>{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link><NameMark being={c.owner} className="ml-1 align-[-3px]" size={14} /></> : null}</span>
           </p>
           {c.description ? <p dir="auto" className="mt-3 max-w-[560px] whitespace-pre-line text-[16px] leading-6 text-ab-text">{c.description}</p> : null}
           <div className="mt-4 flex gap-2">

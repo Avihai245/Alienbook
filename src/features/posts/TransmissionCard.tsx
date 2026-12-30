@@ -31,7 +31,7 @@ import { siteUrl, timeUntil } from "@/lib/site";
 import { canNativeShare, copyLink, nativeShare } from "./share";
 import { markStorySeen } from "@/features/stories/api";
 import { StoryViewersSheet } from "@/features/stories/StoryViewersSheet";
-import { GuideBadge } from "@/components/ui/GuideBadge";
+import { NameMark } from "@/components/ui/VerifiedBadge";
 import { PlateTile } from "@/components/ui/PlateTile";
 import { hideReply } from "@/features/social/api";
 import { replyLimit } from "@/features/social/replyScope";
@@ -71,7 +71,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const pathname = usePathname();
   const router = useRouter();
   const now = useNow();
-  const { user } = useAuth();
+  const { user, profile: me } = useAuth();
   const [post, setPost] = useState(initial);
   const [menu, setMenu] = useState<Menu>(null);
   const [down, setDown] = useState(false);      // a menu opens downwards when the header would cover it above
@@ -214,8 +214,8 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const openPost = () => router.push(`/post/${post.id}`);
 
   const menuItems: { icon: typeof User; label: string; cls: string; click: () => void; divider?: boolean }[] = mine ? [
-    // The server allows edits for 24 hours (content.edit_window_hours); after that the item is gone.
-    ...(!post.parent_id && !post.deleted && Date.now() - new Date(post.created_at).getTime() < 24 * 3_600_000 ? [{ icon: PenLine, label: "Edit post", cls: item, click: close(() => setDialog("edit")) }] : []),
+    // The server allows edits for 24 hours (longer for members); after that the item is gone.
+    ...(!post.parent_id && !post.deleted && Date.now() - new Date(post.created_at).getTime() < (me?.membership?.edit_hours ?? 24) * 3_600_000 ? [{ icon: PenLine, label: "Edit post", cls: item, click: close(() => setDialog("edit")) }] : []),
     ...(!post.parent_id ? [{ icon: Pin, label: post.pinned ? "Unpin from your profile" : "Pin to your profile", cls: item, click: close(async () => {
       try { await editTransmission(post.id, { pinned: !post.pinned }); setPost((p) => ({ ...p, pinned: !p.pinned })); toast(post.pinned ? "Unpinned from your profile" : "Pinned to your profile"); }
       catch (e) { toast.error("Couldn't pin", (e as AppError).message); }
@@ -287,7 +287,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[16px] leading-[21px]">
                 {a ? <Link href={`/profile/${a.handle}`} className="!min-h-0 -my-0.5 max-w-full truncate py-0.5 font-bold text-ab-text hover:underline">{a.display_name}</Link> : <span className="font-bold text-ab-muted">Deleted account</span>}
-                {a?.is_demo ? <GuideBadge /> : null}
+                <NameMark being={a} />
                 {!compactCard && post.community ? <><ChevronRight aria-label="in" className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2.4} /><Link href={`/communities/${post.community.slug}`} className="!min-h-0 -my-0.5 max-w-full truncate py-0.5 font-bold text-ab-text hover:underline">{post.community.name}</Link></> : null}
                 {threadAuthorId && post.parent_id && post.author_id === threadAuthorId ? <span className="shrink-0 rounded-md bg-ab-text/[0.08] px-1.5 text-[12px] font-bold leading-[18px] text-ab-text2">Author</span> : null}
               </div>

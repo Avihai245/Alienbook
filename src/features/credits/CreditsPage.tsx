@@ -13,7 +13,7 @@ import { isLaunched } from "@/components/shell/nav";
 import { claimDaily, refreshCredits, useCredits } from "./credits";
 
 type Row = { id: number; delta: number; reason: string; created_at: string };
-const REASON: Record<string, string> = { welcome: "Welcome gift", karma: "Karma earned", daily: "Daily check-in", portrait: "Lineage portrait", scene: "Kit photo", refund: "Refund (creation didn’t finish)", purchase: "Purchase", grant: "Gift from Alienbook" };
+const REASON: Record<string, string> = { welcome: "Welcome gift", karma: "Karma earned", daily: "Daily check-in", portrait: "Lineage portrait", scene: "Kit photo", refund: "Refund (creation didn’t finish)", purchase: "Purchase", grant: "Gift from Alienbook", membership: "Monthly member credits" };
 
 export function CreditsPage() {
   const { user } = useAuth();

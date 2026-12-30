@@ -2,6 +2,7 @@
 // Account deletion helpers. Storage objects are owned by the user (owner-only delete policies), so the
 // client removes them BEFORE calling delete_my_account (after which the session can no longer act).
 import { supabase } from "@/lib/supabase/client";
+import { endMembership } from "@/features/membership/api";
 import { deleteMyAccount, exportMyData, listConversations } from "@/lib/api";
 
 type Entry = { name: string; id: string | null };
@@ -65,8 +66,10 @@ export async function downloadMyData(handle: string) {
   return blob.size;
 }
 
-/** Full deletion: storage first, then the database account (handle re-typed as confirmation). */
+/** Full deletion: the paid plan first, then storage, then the database account (handle re-typed as confirmation). */
 export async function deleteAccountCompletely(uid: string, confirmHandle: string, onProgress?: (msg: string) => void) {
+  onProgress?.("Checking your membership…");
+  await endMembership();                       // a failure stops here: never delete an account that would still be charged
   await removeMyStorage(uid, onProgress);
   onProgress?.("Deleting your account…");
   await deleteMyAccount(confirmHandle);

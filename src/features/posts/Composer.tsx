@@ -24,7 +24,7 @@ import { REPLY_SCOPES } from "@/features/social/replyScope";
 import { useMyCommunities } from "./useMyCommunities";
 import { useMentionSuggest } from "./useMentionSuggest";
 
-const MAX = 2200;
+const FREE_MAX = 2200;
 const EMOJI = ["🛸", "👽", "🌌", "🪐", "☄️", "🚀", "🌠", "🔭", "✨", "🌟", "💫", "☀️", "🌈", "🔮", "🧿", "🕉️", "🙏", "💚", "🔥", "🌊", "🌱", "🦋", "🐉", "🦄", "🎉", "💯", "🫶", "😂", "😍", "🥹", "😎", "🤯", "❤️", "👏", "🤝", "🌙"];
 export const FREQUENCIES: { key: FrequencyTag; label: string }[] = [
   { key: "StarMessage", label: "Star Message" },
@@ -60,6 +60,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   autoFocus?: boolean;
 }) {
   const { user, profile } = useAuth();
+  const MAX = profile?.membership?.post_chars ?? FREE_MAX;      // longer for members; the server enforces it
   const pathname = usePathname() || "/feed";
   const [text, setText] = useState(initialText);
   const [focused, setFocused] = useState(variant !== "inline");
