@@ -40,7 +40,7 @@ export function Spaces() {
           </ul>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Link href="/sound" className="inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Headphones className="h-4 w-4" strokeWidth={2} />Open Sound Healing</Link>
-            <Link href="/beams/create" className="inline-flex h-11 items-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Clapperboard className="h-4 w-4" strokeWidth={2} />Record a beam instead</Link>
+            <Link href="/beams/create" className="inline-flex h-11 items-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Clapperboard className="h-4 w-4" strokeWidth={2} />Record a reel instead</Link>
           </div>
         </div>
       </section>

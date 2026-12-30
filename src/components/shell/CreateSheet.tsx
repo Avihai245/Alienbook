@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { X, Image as ImageIcon, Clapperboard, ListTodo, Wand2, PenLine } from "lucide-react";
+import { X, Aperture, Image as ImageIcon, Clapperboard, ListTodo, Wand2, PenLine } from "lucide-react";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose, createSheet, useCreateSheet } from "./compose-store";
@@ -13,8 +13,9 @@ export function CreateSheet() {
   const go = (fn: () => void) => () => { createSheet.close(); fn(); };
   const tile = "flex flex-col items-center gap-2 rounded-2xl border border-ab-line bg-ab-surf py-4 transition-all hover:-translate-y-0.5 hover:border-ab-accent active:scale-95";
   const tiles = [
+    { label: "Camera", sub: "Live lenses", icon: Aperture, on: () => router.push("/lens") },
     { label: "Photo / Video", sub: "To your feed", icon: ImageIcon, on: () => compose.open({ pickMedia: true }) },
-    { label: "Beam", sub: "Short video", icon: Clapperboard, on: () => router.push("/beams/create") },
+    { label: "Reel", sub: "Short video", icon: Clapperboard, on: () => router.push("/beams/create") },
     { label: "Poll", sub: "Ask the field", icon: ListTodo, on: () => compose.open({ poll: true }) },
     { label: "Editor", sub: "Filters, text, music", icon: Wand2, on: () => router.push("/create") },
     { label: "Text", sub: "Quick thought", icon: PenLine, on: () => compose.open() },

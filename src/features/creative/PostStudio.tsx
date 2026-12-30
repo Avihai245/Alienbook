@@ -214,7 +214,7 @@ export function PostStudio() {
                 </div>
                 <div className="mt-4 rounded-2xl border border-ab-line p-4">
                   {it?.kind === "video" ? (
-                    <p className="text-[14px] leading-5 text-ab-muted">Videos are posted as they are. For trim, filters, text and music, <Link href="/beams/create" className="font-semibold text-ab-ink underline underline-offset-2">make a beam</Link> instead.</p>
+                    <p className="text-[14px] leading-5 text-ab-muted">Videos are posted as they are. For trim, filters, text and music, <Link href="/beams/create" className="font-semibold text-ab-ink underline underline-offset-2">make a reel</Link> instead.</p>
                   ) : it ? (
                     <>
                       {tab === "crop" ? (
@@ -284,7 +284,7 @@ export function PostStudio() {
               {busy ? <div className="h-2 overflow-hidden rounded-full bg-ab-surf2" role="progressbar" aria-valuenow={Math.round(prog * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-ab-accent transition-[width]" style={{ width: Math.round(prog * 100) + "%" }} /></div> : null}
               <div className="flex flex-wrap gap-2">
                 <button onClick={share} disabled={!ok || busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent hover:bg-ab-accent-hover disabled:opacity-50">{busy ? <Spinner size={5} label="Sharing" /> : <Send className="h-4 w-4" strokeWidth={2} />}{busy ? "Sharing…" : user ? "Share post" : "Sign in to share"}</button>
-                <Link href="/beams/create" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Clapperboard className="h-4 w-4" strokeWidth={2} />Make a beam instead</Link>
+                <Link href="/beams/create" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-ab-line2 px-5 text-[15px] font-bold text-ab-text hover:bg-ab-text/[0.06]"><Clapperboard className="h-4 w-4" strokeWidth={2} />Make a reel instead</Link>
               </div>
             </div>
           </div>

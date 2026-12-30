@@ -14,7 +14,7 @@ import { getMyBursts, isVideo, type ArchiveCursor } from "./api";
 import { StoryViewer } from "./StoryViewer";
 import { StoryViewersSheet } from "./StoryViewersSheet";
 
-/** /stories/archive — every burst I shared, live and expired. Expired bursts are visible to me only. */
+/** /stories/archive — every story I shared, live and expired. Expired stories are visible to me only. */
 export function StoryArchive() {
   const { user, profile, loading: authLoading } = useAuth();
   const now = useNow();
@@ -37,13 +37,13 @@ export function StoryArchive() {
   const openPost = items?.find((p) => p.id === open);
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <BackHeader title="Burst archive" sub={items ? `${items.length}${next ? "+" : ""} ${items.length === 1 ? "burst" : "bursts"} · only you can see this page` : undefined} />
+      <BackHeader title="Story archive" sub={items ? `${items.length}${next ? "+" : ""} ${items.length === 1 ? "story" : "stories"} · only you can see this page` : undefined} />
       {authLoading ? <CenterSpinner /> : !user ? (
-        <EmptyState title="Your bursts, kept for you" body="Sign in to see the bursts you shared." action="Sign in" href="/auth?next=/stories/archive" />
+        <EmptyState title="Your stories, kept for you" body="Sign in to see the stories you shared." action="Sign in" href="/auth?next=/stories/archive" />
       ) : error && !items ? (
         <EmptyState tone="error" title="The signal dropped" body="We couldn't load your archive. Check your connection and try again." action="Retry" onAction={() => load()} />
       ) : items === null ? <CenterSpinner /> : items.length === 0 ? (
-        <EmptyState title="No bursts yet" body="A burst is a photo, video or thought that disappears for others after 24 hours. Yours stay here for you." action="Share a burst" onAction={() => compose.open({ burst: true, pickMedia: true })} />
+        <EmptyState title="No stories yet" body="A story is a photo, video or thought that disappears for others after 24 hours. Yours stay here for you." action="Share a story" onAction={() => compose.open({ burst: true, pickMedia: true })} />
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3">
@@ -53,7 +53,7 @@ export function StoryArchive() {
               const views = p.story?.views ?? 0;
               return (
                 <li key={p.id} className="overflow-hidden rounded-2xl border border-ab-line">
-                  <button onClick={() => setOpen(p.id)} aria-label={`Open burst from ${fullDate(p.created_at)}`} className="relative block aspect-[9/14] w-full overflow-hidden bg-[#141a3a] text-left">
+                  <button onClick={() => setOpen(p.id)} aria-label={`Open story from ${fullDate(p.created_at)}`} className="relative block aspect-[9/14] w-full overflow-hidden bg-[#141a3a] text-left">
                     {media && isVideo(media) ? <video src={media} muted playsInline preload="metadata" className="h-full w-full object-cover" />
                       : media ? <img src={media} alt={p.media_alt?.[0] ?? ""} loading="lazy" className="h-full w-full object-cover" />
                       : <span className="flex h-full w-full items-center justify-center bg-[radial-gradient(120%_90%_at_20%_10%,#3a1d6e_0%,#141a3a_55%,#0b0b12_100%)] p-3 text-center text-[14px] font-bold leading-5 text-white"><span className="line-clamp-6 break-words">{p.content}</span></span>}
@@ -69,7 +69,7 @@ export function StoryArchive() {
               );
             })}
           </ul>
-          {next ? <button disabled={busy} onClick={() => load(next)} className="w-full border-t border-ab-line px-4 py-3 text-center text-[15px] font-bold text-ab-ink hover:bg-ab-text/[0.03]">{busy ? "Loading…" : "Show older bursts"}</button> : null}
+          {next ? <button disabled={busy} onClick={() => load(next)} className="w-full border-t border-ab-line px-4 py-3 text-center text-[15px] font-bold text-ab-ink hover:bg-ab-text/[0.03]">{busy ? "Loading…" : "Show older stories"}</button> : null}
         </>
       )}
       {openPost && profile ? <StoryViewer groups={[{ author: openPost.author ?? profile, posts: [openPost] }]} startGroup={0} startPostId={openPost.id}

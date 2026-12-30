@@ -15,7 +15,7 @@ export type IndexItem = { kind: "lineage" | "topic" | "tracker" | "game" | "soun
 
 /** What each page is for, in the words people use when they ask how to do something. */
 const PAGES: [href: string, title: string, text: string][] = [
-  ["/feed", "Home", "The feed: For you, Following. Write a post, a thread, a poll or a Burst (a story that disappears)."],
+  ["/feed", "Home", "The feed: For you, Following. Write a post, a thread, a poll or a Story (a photo, video or thought that disappears after 24 hours)."],
   ["/explore", "Explore and search", "Search posts, people, articles, communities and hashtags. Trending topics."],
   ["/wire", "The Wire", "The newsroom: today's news about UFO, UAP, space and archaeology, with sources."],
   ["/wire/today", "The Daily Brief", "Today's edition: the most important stories of the day in one page."],
@@ -37,8 +37,9 @@ const PAGES: [href: string, title: string, text: string][] = [
   ["/communities", "Communities", "Find, join or create a community."],
   ["/gatherings", "Gatherings", "Events, online and in person. RSVP."],
   ["/gatherings/new", "Host a gathering", "Create a new event."],
-  ["/beams", "Beams", "Short vertical videos, like reels."],
-  ["/beams/create", "Make a Beam", "Create a short video."],
+  ["/lens", "Camera and lenses", "Take a photo or video with live face filters: Reptilian, Grey, Universe, Third eye. Share it as a story, a reel or a post."],
+  ["/beams", "Reels", "Short vertical videos."],
+  ["/beams/create", "Make a Reel", "Create a short video."],
   ["/studio", "Studio", "Design a picture post with templates."],
   ["/bookmarks", "Saved", "Posts and articles you saved, bookmarks."],
   ["/scheduled", "Scheduled posts", "Posts waiting to be published. Change or cancel them."],

@@ -7,7 +7,7 @@ import { emitPostCreated } from "@/features/posts/events";
 import type { Visibility } from "@/lib/types";
 
 export async function publishCreation(userId: string, opts: {
-  files: Blob[]; content: string; postType?: "image" | "video" | "beam" | "text"; visibility?: Visibility; onProgress?: (p: number) => void;
+  files: Blob[]; content: string; postType?: "image" | "video" | "beam" | "text"; visibility?: Visibility; story?: boolean; onProgress?: (p: number) => void;
 }): Promise<string> {
   const urls: string[] = [];
   for (let i = 0; i < opts.files.length; i++) {
@@ -18,6 +18,7 @@ export async function publishCreation(userId: string, opts: {
     content: opts.content.trim().slice(0, 2200),
     media_urls: urls,
     visibility: opts.visibility ?? "public",
+    is_burst: opts.story ?? false,   // a story: gone after 24 hours
     post_type: opts.postType ?? (urls.length ? undefined : "text"),
   });
   opts.onProgress?.(1);

@@ -8,7 +8,7 @@ import type { AppError } from "@/lib/errors";
 import { formatRelative, useNow } from "@/lib/format";
 import { getStoryViewers, type StoryViewer, type StoryViewersPage } from "./api";
 
-/** "Seen by N": the author-only list of beings who viewed a burst (the server refuses everyone else). */
+/** "Seen by N": the author-only list of beings who viewed a story (the server refuses everyone else). */
 export function StoryViewersSheet({ postId, onClose, onNavigate, onCount, tone = "dark" }: {
   postId: string; onClose: () => void; onNavigate?: () => void; onCount?: (n: number) => void; tone?: "dark" | "app";
 }) {
@@ -34,18 +34,18 @@ export function StoryViewersSheet({ postId, onClose, onNavigate, onCount, tone =
   const text = dark ? "text-white" : "text-ab-text", muted = dark ? "text-white/75" : "text-ab-muted";
   return (
     <div className={dark ? "absolute inset-0 z-30 flex items-end bg-black/50" : "fixed inset-0 z-50 flex items-end justify-center bg-ab-muted/40 md:items-center"} onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Who viewed this burst" onClick={(e) => e.stopPropagation()} data-testid="story-viewers"
+      <div role="dialog" aria-modal="true" aria-label="Who viewed this story" onClick={(e) => e.stopPropagation()} data-testid="story-viewers"
         className={dark ? "flex max-h-[75%] w-full flex-col rounded-t-2xl bg-[#16161f]" : "flex max-h-[80vh] w-full max-w-[480px] flex-col rounded-t-2xl bg-ab-bg md:rounded-2xl"}>
         <div className="flex h-14 shrink-0 items-center gap-2 px-4">
           <Eye className={`h-5 w-5 ${text}`} aria-hidden />
           <h2 className={`text-[17px] font-bold ${text}`} aria-live="polite">{count === null ? "Viewers" : `Seen by ${count.toLocaleString("en-US")}`}</h2>
           <button autoFocus onClick={onClose} aria-label="Close viewers" className={`ml-auto flex h-10 w-10 items-center justify-center rounded-full ${text} ${dark ? "hover:bg-white/15" : "hover:bg-ab-text/[0.1]"}`}><X className="h-5 w-5" /></button>
         </div>
-        <p className={`px-4 pb-2 text-[13px] ${muted}`}>Only you can see who viewed your burst. Your own views aren&apos;t counted.</p>
+        <p className={`px-4 pb-2 text-[13px] ${muted}`}>Only you can see who viewed your story. Your own views aren&apos;t counted.</p>
         <div className="min-h-0 flex-1 overflow-y-auto pb-3">
           {items === null && !error ? <div className="flex justify-center py-8"><Spinner size={5} /></div> : null}
           {error ? <div className="px-4 py-6 text-center"><p className={`text-[15px] ${muted}`}>{error}</p><button onClick={() => load()} className={`mt-2 text-[15px] font-bold underline ${text}`}>Try again</button></div> : null}
-          {items && items.length === 0 && !error ? <p className={`px-4 py-8 text-center text-[15px] ${muted}`}>No one has viewed this burst yet.</p> : null}
+          {items && items.length === 0 && !error ? <p className={`px-4 py-8 text-center text-[15px] ${muted}`}>No one has viewed this story yet.</p> : null}
           <ul>
             {items?.map((v) => (
               <li key={v.id}>

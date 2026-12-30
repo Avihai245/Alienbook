@@ -21,7 +21,7 @@ const PLACES: { label: string; href: string; say: string; art: string; tone: str
   { label: "Ask Ali", href: "/ali", say: "Your AI guide. Ask anything", art: "ali", tone: "#B9E417" },
   { label: "Communities", href: "/communities", say: "Rooms to talk and share", art: "communities", tone: "#FF8A3D" },
   { label: "The Wire", href: "/wire", say: "Today's news, explained", art: "wire", tone: "#27BDF5" },
-  { label: "Beams", href: "/beams", say: "Short videos", art: "beams", tone: "#FF4A97" },
+  { label: "Reels", href: "/beams", say: "Short videos", art: "beams", tone: "#FF4A97" },
   { label: "Explore", href: "/explore", say: "Search and what is new", art: "explore", tone: "#1E1B4B", ink: "#fff" },
   { label: "Gatherings", href: "/gatherings", say: "Meet at a set time", art: "gatherings", tone: "#19C37D" },
   { label: "Karma", href: "/karma", say: "Your level and how to grow", art: "karma", tone: "#FFB01F" },

@@ -160,7 +160,7 @@ test("hub: every personal destination is reachable from the account menu (deskto
   await expect(a.getByRole("button", { name: `Open menu for @${A.handle}` })).toBeVisible({ timeout: 90_000 });
   await a.getByRole("button", { name: `Open menu for @${A.handle}` }).click();
   const drawer = a.getByRole("complementary", { name: "Menu" });
-  for (const name of ["Profile", "Notifications", "Messages", "Edit profile", "Saved", "Your bursts", "Insights", "Settings and privacy", "Safety and appeals", "Support"]) {
+  for (const name of ["Profile", "Notifications", "Messages", "Edit profile", "Saved", "Your stories", "Insights", "Settings and privacy", "Safety and appeals", "Support"]) {
     await expect(drawer.getByRole("link", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}(, \\d+ unread)?$`) })).toBeVisible();
   }
   await drawer.getByRole("navigation", { name: "Your account" }).scrollIntoViewIfNeeded();
