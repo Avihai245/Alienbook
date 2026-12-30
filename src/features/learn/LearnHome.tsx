@@ -8,6 +8,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { DAILY_CAP, hrefFor, isDone, useLearning } from "./learning";
 import { PATHS } from "./paths";
 import { useTodayQuest } from "./today";
+import { CipherCard } from "@/features/readings/ScriptsHome";
 import { LineageLeague } from "./LineageLeague";
 import { ConstellationArt, PathSky } from "./PathSky";
 
@@ -59,6 +60,13 @@ export function LearnHome() {
             );
           })}
         </ul>
+      </section>
+
+      <section className="border-b border-ab-line px-5 py-6 md:px-8">
+        <h2 className="text-[20px] font-extrabold text-ab-text">Read the past yourself</h2>
+        <p className="mt-1 text-[16px] leading-6 text-ab-muted">Babylonian, Maya and Greek numbers, a page from 1561, and the message we sent to the stars.</p>
+        <Link href="/learn/scripts" className="mt-4 inline-flex h-11 items-center rounded-full bg-ab-accent px-6 text-[15px] font-bold text-ab-onaccent">Start a lesson</Link>
+        <CipherCard className="mt-5" />
       </section>
 
       <LineageLeague />

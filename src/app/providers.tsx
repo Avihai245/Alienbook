@@ -6,6 +6,7 @@ import { SoundDock } from "@/features/creative/SoundDock";
 import { ErrorReporter } from "@/features/monitoring/ErrorReporter";
 import { MemberPass } from "@/features/waitlist/MemberPass";
 import { StaffPass } from "@/features/admin/StaffPass";
+import { NeuroLayer } from "@/features/neuro/NeuroLayer";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
@@ -15,6 +16,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ErrorReporter />
       <StaffPass />
       <MemberPass />
+      <NeuroLayer />
       <Toaster />
     </AuthProvider>
   );

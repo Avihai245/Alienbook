@@ -92,8 +92,8 @@ export function WaitlistPage() {
           <>
             <p className="text-[17px] leading-[26px] text-white/85 md:text-[19px]">In 1947, the world looked up. It never stopped asking.</p>
             <h1 className="mx-auto mt-3 text-balance text-[clamp(42px,7vw,84px)] leading-[.98]" style={display}>Now, something is <span className="text-[#d3f82b]">looking back.</span></h1>
-            <p className="mx-auto mt-4 text-[21px] font-bold leading-7 text-white md:text-[23px]">Not from here. Made for humans.</p>
-            <p className={`mx-auto mt-2 max-w-[640px] text-balance text-[18px] leading-[27px] text-white ${dark}`}>The social network for open minds. Opening soon. The list gets in first.</p>
+            <p className="mx-auto mt-4 max-w-[330px] text-balance text-[21px] font-bold leading-7 text-white md:max-w-none md:text-[23px]">A social network for every being, humans included.</p>
+            <p className={`mx-auto mt-2 max-w-[640px] text-balance text-[18px] leading-[27px] text-white ${dark}`}>Friends, communities and conversation, run on karma. Opening soon.</p>
             {known ? (
               <div className="mx-auto mt-7 max-w-[480px] rounded-2xl border border-white/20 bg-black/80 p-5">
                 <p className="text-[19px] font-bold">You are already on the list.</p>
@@ -124,7 +124,7 @@ export function WaitlistPage() {
 function Joined({ me, onLeave }: { me: Place; onLeave: () => void }) {
   const [asking, setAsking] = useState(false);
   const link = `${typeof window === "undefined" ? env.siteUrl : window.location.origin}/waitlist?ref=${me.code}`;
-  const text = "Not from here. Made for humans. I'm on the waitlist for Alienbook, the social network for open minds.";
+  const text = "I'm on the waitlist for Alienbook, a social network for every being, humans included.";
   const copy = async () => { try { await navigator.clipboard.writeText(link); toast("Link copied"); } catch { toast.error("Couldn't copy", link); } };
   const share = async () => {
     if (typeof navigator.share !== "function") return copy();

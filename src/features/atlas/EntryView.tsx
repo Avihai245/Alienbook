@@ -8,6 +8,8 @@ import { BackHeader } from "@/features/thread/PostDetail";
 import { BriefArticle, BriefPending } from "@/features/briefs/BriefArticle";
 import { fetchBrief, hostOf, type Brief } from "@/features/briefs/brief";
 import { siteUrl } from "@/lib/site";
+import { ReadingLinks } from "@/features/readings/parts";
+import { readingsAbout } from "@/features/readings/readings";
 import { LedgerBadge } from "./Ledger";
 import { entries } from "./entries";
 
@@ -34,6 +36,7 @@ export function EntryView({ kind, id, initialBrief }: { kind: "archive" | "timel
         <p className="mt-3 text-[16px] leading-7 text-ab-muted">{e.lead}</p>
         {e.watchFor ? <p className="mt-3 rounded-xl bg-ab-surf p-3 text-[14px] leading-6 text-ab-muted"><b className="text-ab-text">What to watch for: </b>{e.watchFor}</p> : null}
       </header>
+      <ReadingLinks list={readingsAbout(e.ref)} title="Read the original" className="border-b border-ab-line px-5 py-5 md:px-8" />
       <section className="pt-6">
         {brief === undefined ? <div className="space-y-3 px-5 pb-6 md:px-8"><div className="ab-skeleton h-6 w-3/4 rounded" /><div className="ab-skeleton h-48 rounded-2xl" /></div>
           : brief ? <BriefArticle brief={brief} discussText={`${brief.question ?? e.title}\n${here}\n\n#Disclosure `} discussNext={e.href} />

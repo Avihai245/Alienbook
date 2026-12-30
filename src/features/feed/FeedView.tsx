@@ -1,6 +1,9 @@
 "use client";
 import { TodayCard } from "@/features/learn/TodayCard";
 import { KnowledgeCard, useFeedKnowledge } from "@/features/learn/FeedKnowledge";
+import { CipherCard } from "@/features/readings/ScriptsHome";
+import { ReadingCard } from "@/features/readings/parts";
+import { feedReadings } from "@/features/readings/readings";
 import { useKnowledge } from "@/features/learn/knowledge";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
@@ -56,6 +59,9 @@ export function FeedView({ initial }: { initial?: Post[] }) {
   // Knowledge cards join For you every 6 posts (things you have not read yet).
   const knowledge = useFeedKnowledge(useKnowledge());
   // One knowledge card every 10 posts on For you, never above the fold.
+  // A document from the Reading Room before the 2nd post, then every 10: the first differs from day to day.
+  const [readings] = useState(() => feedReadings(Math.floor(Date.now() / 86_400_000)));
+  const readAt = (i: number) => (tab === "foryou" && i % 10 === 1 ? readings[Math.floor(i / 10)] : undefined);
   const kAt = (i: number) => (tab === "foryou" && i > 0 && i % 10 === 7 ? knowledge[Math.floor(i / 10) % Math.max(1, knowledge.length)] : undefined);
   const sentinel = useSentinel(feed.loadMore, !feed.done && !feed.loading && feed.items.length > 0);
 
@@ -128,6 +134,8 @@ export function FeedView({ initial }: { initial?: Post[] }) {
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}
                 {adAt(i) ? <SponsoredCard key={adAt(i)!.ad_id} ad={adAt(i)!} /> : null}
                 {i === 3 && tab === "foryou" && !user && !authLoading ? <TodayCard /> : null}
+                {readAt(i) ? <ReadingCard r={readAt(i)!} /> : null}
+                {tab === "foryou" && i === 6 ? <div className="border-b border-ab-line p-4"><CipherCard /></div> : null}
                 {kAt(i) ? <KnowledgeCard k={kAt(i)!} /> : null}
                 <TransmissionCard post={p} />
               </Fragment>
