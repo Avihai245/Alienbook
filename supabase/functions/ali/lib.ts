@@ -85,7 +85,7 @@ export function cleanUrl(u: string): string | null {
 export function plainReply(s: string, max = 900): string {
   const t = stripMarkers(s)
     .replace(/\(?\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)\)?/g, (_, label, url) => (/^https?:|\w\.\w/.test(label) ? cleanUrl(url) ?? "" : `${label} ${cleanUrl(url) ?? ""}`))
-    .replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#{1,4}\s+/gm, "").replace(/^\s*[-*]\s+/gm, "• ").replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^#{1,4}\s+/gm, "").replace(/^\s*[-*]\s+/gm, "• ").replace(/`([^`]+)`/g, "$1").replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1$2")
     .replace(/(^|\s)@ali\b/gi, "$1Ali").trim();
   if (t.length <= max) return t;
   const cut = t.slice(0, max - 1);

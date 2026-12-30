@@ -646,6 +646,7 @@ const RULES = {
   list_members: { parent: { list_id: "LIST" }, read: (r, v) => (LISTS.has(r.list_id) ? LISTS.get(r.list_id).owner === v.name : U) },
   lists: { owner: ["owner_id"], read: own("owner_id") },                 // every list is private to its owner
   membership_waitlist: { owner: ["user_id"], read: own("user_id") },
+  memberships: { owner: ["user_id"], read: own("user_id") },
   mentions: { parent: { transmission_id: "FO" }, read: (r, v) => canSee(r.transmission_id, v) },
   message_key_copies: { owner: ["user_id"], read: own("user_id") },
   message_reactions: { owner: ["user_id"], parent: { conversation_id: "CONV" }, read: (r, v) => conv(r.conversation_id, v) },
