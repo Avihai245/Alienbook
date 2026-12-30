@@ -31,7 +31,7 @@ export type World = {
   stars: number; nebula: [string, string]; air: boolean;
 };
 export const WORLDS: Record<WorldKey, World> = {
-  earth: { key: "earth", name: "Earth", say: "Halo City, coast and desert", gravity: 20, seed: 47, zenith: "#2b5f9f", horizon: "#efd8bd", ground: ["#94714f", "#b8946a", "#6d503c"], fog: 0.0009, sun: "#ffd9ae", sunPower: 4.4, soft: "#c6cfd8", softPower: 1.05, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  earth: { key: "earth", name: "Earth", say: "Las Vegas, the desert and Area 51", gravity: 20, seed: 47, zenith: "#2a3f86", horizon: "#f2b48a", ground: ["#94714f", "#b8946a", "#6d503c"], fog: 0.0009, sun: "#ffc48a", sunPower: 4, soft: "#b9b8d8", softPower: 0.95, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   moon: { key: "moon", name: "The Moon", say: "One sixth of the weight", gravity: 4.2, seed: 11, zenith: "#000003", horizon: "#04050a", ground: ["#6d6d72", "#97979c", "#47474d"], fog: 0.00012, sun: "#fff4e2", sunPower: 3.6, soft: "#4a5a80", softPower: 0.5, stars: 1, nebula: ["#1a2050", "#30204a"], air: false },
   mars: { key: "mars", name: "Mars", say: "Red dust and a small colony", gravity: 9, seed: 23, zenith: "#2b1218", horizon: "#e08a58", ground: ["#a4492a", "#cf6f42", "#6b2b1d"], fog: 0.0013, sun: "#ffd9b0", sunPower: 2.6, soft: "#c07860", softPower: 1, stars: 0.45, nebula: ["#40203a", "#5a2a20"], air: true },
   veya: { key: "veya", name: "Veya", say: "The forest that glows", gravity: 14, seed: 88, zenith: "#0b0633", horizon: "#127a78", ground: ["#23403a", "#3a6a4c", "#3a3350"], fog: 0.0015, sun: "#bfe4ff", sunPower: 2, soft: "#9fc0b8", softPower: 1.2, stars: 1, nebula: ["#0a8a8a", "#a02ac0"], air: true },
@@ -69,16 +69,20 @@ export const galaxyWith = (w: WorldKey): Galaxy => GALAXIES.find((g) => g.bodies
 export type Ask =
   | { do: "reach"; world: WorldKey; at: string; r: number }
   | { do: "drive" } | { do: "escape" } | { do: "board" } | { do: "beam"; n: number }
+  | { do: "take" } | { do: "job" } | { do: "own" } | { do: "nest" }
   | { do: "space" } | { do: "land"; world: WorldKey } | { do: "light" } | { do: "galaxy"; galaxy: GalaxyKey };
 export type Mission = { key: string; name: string; goal: string; say: string; ask: Ask; pay: number; /** Agents come when it starts. */ heat?: number; /** Seconds to do it in. */ within?: number };
 export const MISSIONS: Mission[] = [
-  { key: "town", name: "New in town", goal: "Walk to the light at the Eclipse Diner", say: "You made it down. Good. Walk to the light, and act normal. Whatever that is here.", ask: { do: "reach", world: "earth", at: "diner", r: 7 }, pay: 100 },
-  { key: "wheels", name: "Borrow some wheels", goal: "Get into any car", say: "They move around in metal boxes. Take one. We will give it back.", ask: { do: "drive" }, pay: 100 },
-  { key: "pier", name: "Make it to the pier", goal: "Reach the pier before the time runs out", say: "Now see how fast it goes. West, to the water.", ask: { do: "reach", world: "earth", at: "pier", r: 12 }, pay: 200, within: 75 },
+  { key: "town", name: "New in town", goal: "Walk to the light at the Eclipse Diner", say: "You made it down. Good. Walk to the light, and act normal. Whatever that is here.", ask: { do: "reach", world: "earth", at: "diner", r: 7 }, pay: 150 },
+  { key: "wheels", name: "Borrow some wheels", goal: "Get into any car", say: "They move around in metal boxes. Take one. We will give it back.", ask: { do: "drive" }, pay: 150 },
+  { key: "pier", name: "Make it to the pier", goal: "Reach the pier before the time runs out", say: "Now see how fast it goes. West, down the main street, to the water.", ask: { do: "reach", world: "earth", at: "pier", r: 12 }, pay: 300, within: 75 },
   { key: "noticed", name: "They noticed", goal: "Lose the agents: get far away, or out of sight", say: "Black cars behind you. Do not stop. They forget what they cannot see.", ask: { do: "escape" }, pay: 300, heat: 2 },
-  { key: "call", name: "Call it with your mind", goal: "Call your ship, then get in", say: "Close your eyes. Think of your ship. It has been listening the whole time.", ask: { do: "board" }, pay: 200 },
-  { key: "field", name: "Field study", goal: "Beam up 5 cows at the farm", say: "Nobody back home believes in cows. Bring five.", ask: { do: "beam", n: 5 }, pay: 400 },
-  { key: "hangar", name: "The locked hangar", goal: "Get the star map out of Site 9", say: "They took something of ours in 1947. It is in the open hangar, in the desert. Go and get it.", ask: { do: "reach", world: "earth", at: "hangar", r: 7 }, pay: 600 },
+  { key: "call", name: "Call it with your mind", goal: "Call your ship, then get in", say: "Close your eyes. Think of your ship. It has been listening the whole time.", ask: { do: "board" }, pay: 300 },
+  { key: "needle", name: "Park on the Spindle", goal: "Land on top of the Spindle tower and step out", say: "See the tall one with the round head? They charge people to go up there. Park on it.", ask: { do: "reach", world: "earth", at: "needle", r: 13 }, pay: 500 },
+  { key: "field", name: "Field study", goal: "Beam up 5 cows at the farm", say: "Nobody back home believes in cows. Bring five.", ask: { do: "beam", n: 5 }, pay: 600 },
+  { key: "work", name: "An honest living", goal: "Finish any job", say: "Ships cost money here. Somebody always needs something. Take a job and see it through.", ask: { do: "job" }, pay: 500 },
+  { key: "take", name: "They leave them out", goal: "Walk up to a parked ship and take it", say: "In the square, and at the port east of town, they park ships in the open. Walk up to one you like and get in.", ask: { do: "take" }, pay: 500 },
+  { key: "hangar", name: "The locked hangar", goal: "Get the star map out of Area 51", say: "They took something of ours in 1947. It is in the open hangar, in the desert. Go and get it.", ask: { do: "reach", world: "earth", at: "hangar", r: 7 }, pay: 600 },
   { key: "leave", name: "Leave Earth", goal: "Fly straight up until the sky turns black", say: "You have the map. Up. Keep going when the air stops.", ask: { do: "space" }, pay: 400, heat: 3 },
   { key: "step", name: "One small step", goal: "Land on the Moon and find the monolith", say: "It has been standing there longer than they have been walking. Touch it.", ask: { do: "reach", world: "moon", at: "monolith", r: 9 }, pay: 600 },
   { key: "light", name: "Faster than light", goal: "Go to light speed in open space", say: "Point at nothing, and let go.", ask: { do: "light" }, pay: 300 },
@@ -86,18 +90,26 @@ export const MISSIONS: Mission[] = [
   { key: "home", name: "They were waiting", goal: "Land on Veya and walk into the circle of lights", say: "Down there. Every kind of being, in one place. They kept a place for you.", ask: { do: "reach", world: "veya", at: "circle", r: 10 }, pay: 1500 },
   { key: "islands", name: "Nothing underneath", goal: "Land on Nimbus and reach the highest island", say: "Do not look down. There is no down.", ask: { do: "reach", world: "nimbus", at: "crown", r: 10 }, pay: 1500 },
   { key: "throne", name: "The throne of glass", goal: "Cross the next black hole and climb the throne on Draxis", say: "One galaxy left. They say a king sits there. The chair is empty.", ask: { do: "reach", world: "draxis", at: "throne", r: 10 }, pay: 2500 },
+  { key: "own", name: "Papers and all", goal: "Buy a ship of your own", say: "You have flown what you borrowed long enough. Buy one. The dealer is in your mind already.", ask: { do: "own" }, pay: 1500 },
+  { key: "nest", name: "Somewhere to land", goal: "Build a home on any world", say: "Every traveller needs a door to come back to. Pick a world, find some flat ground, and build.", ask: { do: "nest" }, pay: 2000 },
+  { key: "back", name: "Back where it started", goal: "Go back to Las Vegas and stand under the welcome sign", say: "You know three galaxies now. Go and read that sign again. It means something else this time.", ask: { do: "reach", world: "earth", at: "sign", r: 9 }, pay: 5000 },
 ];
+/** The story as it was in the first version, so that saves from then go on from the same place. */
+const STORY_1 = ["town", "wheels", "pier", "noticed", "call", "field", "hangar", "leave", "step", "light", "hole", "home", "islands", "throne", "own"];
 
 /** Glowing signals to find on each world. */
 export const SIGNALS_PER_WORLD = 12;
-export const PAY = { signal: 50, cow: 40, car: 60, person: 30, escape: 75, ring: 25, world: 250 };
+export const PAY = { signal: 75, cow: 60, car: 90, person: 30, escape: 150, close: 10, ring: 25, world: 250 };
 
 /** `dust` is everything ever earned and goes on the leaderboard. `credits` is what is left to spend. */
 export type Save = {
   being: BeingKey; dust: number; credits: number; karma: number; mission: number; signals: Partial<Record<WorldKey, number[]>>; seen: WorldKey[]; world: WorldKey; beamed: number; jobs: number;
   ships: ShipKind[]; ship: ShipKind | null; perks: PerkKey[]; homes: Partial<Record<WorldKey, Home>>; safe: number;
+  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[];
 };
-export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0 });
+export const TIPS = ["take", "fly", "drive", "space", "offer"] as const;
+export type TipKey = (typeof TIPS)[number];
+export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 2, streak: 0, day: "", days: 0, tips: [] });
 /** Reads a save made by any version of the game. Anything that does not fit is dropped, never trusted. */
 export function readSave(raw: string | null): Save {
   try {
@@ -111,10 +123,14 @@ export function readSave(raw: string | null): Save {
     }
     const ships = some(SHIPS.map((s) => s.key), v.ships), being = beingOf(v.being).key;
     return {
-      being, dust, credits: v.credits === undefined ? dust : int(v.credits, MAX_DUST), karma: num(v.karma) ? clampKarma(v.karma) : 0, mission: int(v.mission, MISSIONS.length), signals, beamed: int(v.beamed, 1e6), jobs: int(v.jobs, 1e6),
-      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX),
+      being, dust, credits: v.credits === undefined ? dust : int(v.credits, MAX_DUST), karma: num(v.karma) ? clampKarma(v.karma) : 0, mission: v.v === 2 ? int(v.mission, MISSIONS.length) : MISSIONS.findIndex((m) => m.key === STORY_1[int(v.mission, STORY_1.length - 1)]), signals, beamed: int(v.beamed, 1e6), jobs: int(v.jobs, 1e6),
+      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 2, streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips),
     };
   } catch { return freshSave(); }
+}
+/** Credits for coming back: more for every day in a row, up to a week. Days are counted in UTC. */
+export function dailyGift(s: { day: string; days: number }, now: Date): { day: string; days: number; pay: number } | null {
+  const day = now.toISOString().slice(0, 10); if (s.day >= day) return null; const was = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10), days = s.day === was ? s.days + 1 : 1; return { day, days, pay: 200 * Math.min(7, days) };
 }
 /** The most the leaderboard accepts (public.game_catalog, key every_world). */
 export const MAX_DUST = 1_000_000;

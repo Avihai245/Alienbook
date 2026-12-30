@@ -45,13 +45,15 @@ export const heatFor = (karma: number) => (karma <= -30 ? 1.35 : karma >= 30 ? 0
 export const karmaOk = (need: number | undefined, karma: number) => need === undefined || (need >= 0 ? karma >= need : karma <= need);
 
 // ——— jobs: a row of places to reach, in order ———
-export type JobKind = "taxi" | "courier" | "rings" | "streets" | "rescue" | "smuggle";
+export type JobKind = "chapel" | "getaway" | "delivery" | "flight" | "postcards" | "taxi" | "courier" | "rings" | "streets" | "rescue" | "smuggle";
 export type Step = { world: WorldKey; x: number; y: number; z: number; r: number; label: string; by: "car" | "ship" | "foot" | "any"; /** Must stand still there. */ stop?: boolean; /** A ring to fly or drive through. */ ring?: boolean };
 export type Job = { kind: JobKind; name: string; line: string; pay: number; karma: number; within?: number; heat?: number; steps: Step[] };
 type P = { x: number; y: number; z: number };
 export type Site = { world: WorldKey; from: P; city: boolean; /** The highest thing under a point, roofs too, for things that hang in the air. */ spot: (near: P, min: number, max: number) => P; ground: (x: number, z: number) => number; street: () => P; places: Record<string, P> };
 /** Where parcels go on each world. */
 export const DROPS: Record<WorldKey, { place: string; label: string }> = { earth: { place: "diner", label: "Eclipse Diner, Earth" }, moon: { place: "monolith", label: "The monolith, the Moon" }, mars: { place: "colony", label: "New Halo, Mars" }, veya: { place: "circle", label: "The circle of lights, Veya" }, nimbus: { place: "crown", label: "The highest island, Nimbus" }, draxis: { place: "throne", label: "The throne, Draxis" } };
+/** How high above the street the sights are passed, clear of their roofs. */
+const TOP: Record<string, number> = { sphere: 62, pyramid: 70, needle: 196, paris: 116, wheel: 92 };
 const far: Record<WorldKey, number> = { earth: 0, moon: 0, mars: 0, veya: 1, nimbus: 1, draxis: 2 };
 const flat = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z), ten = (n: number) => Math.round(n / 10) * 10;
 
@@ -59,19 +61,28 @@ const flat = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z), ten = (n: number)
 export function makeJobs(s: Site, r: () => number): Job[] {
   const at = (p: P, o: Omit<Step, "world" | "x" | "y" | "z">): Step => ({ world: s.world, x: p.x, y: p.y, z: p.z, ...o }), out: Job[] = [];
   if (s.city) {
+    const k = s.places, near = (p: P, r: number, label: string, by: Step["by"], o: Partial<Step> = {}) => at(p, { r, label, by, ...o });
     const a = s.street(); let b = s.street(); for (let i = 0; i < 12 && flat(a, b) < 180; i++) b = s.street(); const d = flat(a, b);
-    out.push({ kind: "taxi", name: "Taxi", line: "Somebody needs to be across town. They tip well for speed.", pay: ten(120 + d * 0.9), karma: 2, within: Math.round(28 + flat(s.from, a) / 9 + d / 12), steps: [at(a, { r: 7, label: "Pick them up", by: "car", stop: true }), at(b, { r: 8, label: "Drop them off", by: "car", stop: true })] });
+    out.push({ kind: "taxi", name: "Taxi", line: "Somebody needs to be across town. They tip well for speed.", pay: ten(180 + d * 1.1), karma: 2, within: Math.round(28 + flat(s.from, a) / 9 + d / 12), steps: [at(a, { r: 7, label: "Pick them up", by: "car", stop: true }), at(b, { r: 8, label: "Drop them off", by: "car", stop: true })] });
     const way: Step[] = []; let q = s.street(); for (let i = 0; i < 9; i++) { let n = s.street(); for (let k = 0; k < 14 && (flat(q, n) < 70 || flat(q, n) > 190); k++) n = s.street(); q = n; way.push(at(q, { r: 9, label: `Gate ${i + 1} of 9`, by: "car", ring: true })); }
-    out.push({ kind: "streets", name: "Street race", line: "Nine gates through the city. No rules, one clock.", pay: 650, karma: 0, within: Math.round(way.reduce((t, w, i) => t + (i ? flat(way[i - 1], w) : flat(s.from, w)) / 12, 24)), steps: way });
-    if (s.places.pier && s.places.gate) out.push({ kind: "smuggle", name: "No questions", line: "Take the box from the pier to the gate of Site 9. Someone will notice.", pay: 1100, karma: -6, heat: 3, steps: [at(s.places.pier, { r: 9, label: "Get the box", by: "any" }), at(s.places.gate, { r: 12, label: "Site 9, the gate", by: "any" })] });
+    out.push({ kind: "streets", name: "Street race", line: "Nine gates through the city. No rules, one clock.", pay: 850, karma: 0, within: Math.round(way.reduce((t, w, i) => t + (i ? flat(way[i - 1], w) : flat(s.from, w)) / 12, 24)), steps: way });
+    if (s.places.pier && s.places.gate) out.push({ kind: "smuggle", name: "No questions", line: "Take the box from the pier to the gate of Area 51. Someone will notice.", pay: 1500, karma: -6, heat: 3, steps: [at(s.places.pier, { r: 9, label: "Get the box", by: "any" }), at(s.places.gate, { r: 12, label: "Area 51, the gate", by: "any" })] });
+    if (k.chapel) { let h = s.street(); for (let i = 0; i < 12 && flat(h, k.chapel) < 200; i++) h = s.street(); out.push({ kind: "chapel", name: "Get them to the chapel", line: "Two people who met an hour ago. The chapel closes soon. Do not ask.", pay: ten(420 + flat(h, k.chapel) * 0.6), karma: 3, within: Math.round(30 + flat(s.from, h) / 9 + flat(h, k.chapel) / 12), steps: [near(h, 8, "Pick up the couple", "car", { stop: true }), near({ ...k.chapel, x: k.chapel.x + 9 }, 12, "The chapel", "car", { stop: true })] }); }
+    if (k.lucky && k.port) out.push({ kind: "getaway", name: "Getaway driver", line: "Somebody comes out of the Lucky Star in a hurry. Get them to a ship at the port.", pay: 1300, karma: -4, heat: 2.5, steps: [near(k.lucky, 9, "Outside the Lucky Star", "car", { stop: true }), near(k.port, 26, "The port", "car", { stop: true })] });
+    { const way: Step[] = []; let p = s.from, d2 = 0; for (let i = 0; i < 4; i++) { let n = s.street(); for (let q = 0; q < 14 && (flat(p, n) < 60 || flat(p, n) > 230); q++) n = s.street(); d2 += flat(p, n); p = n; way.push(near(n, 8, i ? `Door ${i} of 3` : "Pick up the noodles", "car", { stop: true })); } out.push({ kind: "delivery", name: "Hot noodles", line: "Three doors, one bag, and it is getting cold.", pay: ten(260 + d2 * 0.8), karma: 1, within: Math.round(34 + d2 / 10), steps: way }); }
+    const tour = ([["sphere", "The Eye"], ["pyramid", "The Pyramid"], ["needle", "The Spindle"], ["paris", "Petit Paris"], ["wheel", "The Big Wheel"]] as const).filter(([q]) => k[q]);
+    if (tour.length > 3) { out.push({ kind: "flight", name: "The five sights by air", line: "Tourists from Saturn. They paid for all of it, and they paid well.", pay: 900, karma: 2, within: 110, steps: tour.map(([q, label]) => { const p = k[q]; return near({ x: p.x, y: TOP[q], z: p.z }, 16, label, "ship", { ring: true }); }) });
+      out.push({ kind: "postcards", name: "Wish you were here", line: "Someone back home collects pictures of this street. Stand still in front of three of them.", pay: 480, karma: 2, steps: ([["fountains", "The fountains"], ["sphere", "The Eye"], ["sign", "The welcome sign"]] as const).filter(([q]) => k[q]).map(([q, label]) => near(k[q], 7, label, "foot", { stop: true })) }); }
   } else {
-    const p = s.spot(s.from, 220, 520); out.push({ kind: "rescue", name: "Lost signal", line: "An explorer went quiet out there. Go and stand next to them.", pay: 520, karma: 8, steps: [at(p, { r: 5, label: "Find the explorer", by: "foot" }), at(s.from, { r: 14, label: "Bring them back", by: "any" })] });
+    const p = s.spot(s.from, 220, 520); out.push({ kind: "rescue", name: "Lost signal", line: "An explorer went quiet out there. Go and stand next to them.", pay: 800, karma: 8, steps: [at(p, { r: 5, label: "Find the explorer", by: "foot" }), at(s.from, { r: 14, label: "Bring them back", by: "any" })] });
   }
   const n = 10, o = r() * 6.283, rings: Step[] = []; for (let i = 0; i < n; i++) { const a = o + i * 0.62, q = 170 + 120 * Math.sin(i * 1.3 + o), x = s.from.x * 0.4 + Math.cos(a) * q, z = s.from.z * 0.4 + Math.sin(a) * q; rings.push(at({ x, y: Math.max(Math.max(s.ground(x, z), 0) + 28, s.city ? 82 + 26 * Math.sin(i * 1.9) : 0), z }, { r: 13, label: `Ring ${i + 1} of ${n}`, by: "ship", ring: true })); }
-  out.push({ kind: "rings", name: "Sky rings", line: "Ten rings in the sky. Fly through them before the light goes out.", pay: 700, karma: 0, within: 75, steps: rings });
+  out.push({ kind: "rings", name: "Sky rings", line: "Ten rings in the sky. Fly through them before the light goes out.", pay: 900, karma: 0, within: 75, steps: rings });
   const to = (Object.keys(DROPS) as WorldKey[]).filter((w) => w !== s.world), w = to[Math.floor(r() * to.length)], hop = Math.abs(far[w] - far[s.world]);
   out.push({ kind: "courier", name: "Parcel to " + DROPS[w].label.split(", ")[1], line: `Fly it to ${DROPS[w].label}. It hums a little. That is normal.`, pay: 700 + hop * 900, karma: 2, steps: [{ world: w, x: 0, y: 0, z: 0, r: 12, label: DROPS[w].label, by: "any" }] });
   return out;
 }
 /** What a finished job pays: more with the right ship, and a tip for the time left. */
-export const jobPay = (j: Job, left: number | null, shipPay: number) => ten(j.pay * shipPay + (j.within && left ? j.pay * 0.5 * Math.min(1, left / j.within) : 0));
+export const jobPay = (j: Job, left: number | null, shipPay: number, streak = 0) => ten((j.pay * shipPay + (j.within && left ? j.pay * 0.5 * Math.min(1, left / j.within) : 0)) * streakPay(streak));
+/** Every job in a row pays a tenth more, up to double. Failing or dropping one starts the row again. */
+export const streakPay = (streak: number) => 1 + Math.min(10, Math.max(0, streak)) / 10;

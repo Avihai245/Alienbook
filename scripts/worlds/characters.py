@@ -330,7 +330,7 @@ def human():
     person("human", "male", "caucasian", "caucasian", "male_casualsuit05", "shoes02", "short02", 1.84, 0.74, 0.5, size=2048, haircolor="#3a2415", eyes="green", extra={"chin/chin-width-incr": 0.35, "head/head-square": 0.4, "chin/chin-prominent-incr": 0.3})
 
 
-# The people of Halo City. Everyone is made up.
+# The people of Las Vegas. Everyone is made up.
 @make
 def p1():
     person("p1", "female", "african", "african", "female_casualsuit02", "shoes05", "afro01", 1.70, 0.5, 0.45, clothes=shirt("#d9a52c"), wipe=[(0.81, 0.24, 0.11)], eyes="brown")
