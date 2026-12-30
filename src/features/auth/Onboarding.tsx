@@ -1,37 +1,84 @@
 "use client";
-// Setting up a profile: name, character, people. One question per screen; only the name is required, and everything is
-// saved as you go, so leaving halfway loses nothing.
-import { useEffect, useRef, useState } from "react";
+// Setting up a profile with Ali beside you: a welcome, your name, your character, your people. One question per screen. Only the
+// name is required, it can be chosen with a press instead of typing, and all of it can wait until after a look around.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, Compass, RefreshCw } from "lucide-react";
 import { AlienbookWordmark } from "@/components/brand/AlienbookWordmark";
 import { isSpeciesKey, type SpeciesKey } from "@/features/species/species";
+import { LineagePhoto } from "@/features/species/LineagePhoto";
 import { BeingStudio } from "@/features/avatar/BeingStudio";
+import { Stage } from "@/features/avatar/Stage";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { useAuth } from "./AuthProvider";
 import { followUser, isHandleAvailable, joinCommunity, suggestBeings, updateMyProfile } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
-import { safeNext } from "./AuthScreen";
+import { safeNext } from "@/lib/safe-next";
+import { setupLater } from "@/lib/setup-gate";
 import { takeInvite } from "./links";
 import { listCommunities } from "@/features/communities/api";
 import type { CommunityCard } from "@/features/communities/types";
 import { ageOn, MIN_AGE } from "./age";
+import { AliGuide, type Help } from "./AliGuide";
+import { freeUsername, isPlaceholder, MOODS, suggestNames, usernameFrom, usernameProblem, type Mood } from "./names";
+import { lookAroundHref } from "./OnboardingGate";
 import { supabase } from "@/lib/supabase/client";
 import type { AppError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
+import { Spinner } from "@/components/ui/Spinner";
 import { GuideBadge } from "@/components/ui/GuideBadge";
+
+const PARADE: SpeciesKey[] = ["reptilian", "lyran", "pleiadian", "grey", "anunnaki", "mantis"];
+const GUIDE: { line: string; help: Help[] }[] = [
+  { line: "Hi, I'm Ali. I'll help you settle in. Set up your account now, or look around first and do it later.", help: [
+    { q: "What is Alienbook?", a: "A social network for people who look up and wonder. There are posts, rooms to talk in, daily stories with their sources, and things to learn." },
+    { q: "Do I need my real name?", a: "No. Most people pick a name for the being they want to be. I can suggest some." },
+    { q: "What if I do it later?", a: "You can read everything right away. When you want to post, follow or send a message, I'll ask you for a name." }] },
+  { line: "What should people call you? Type any name, or tell me the mood and press one of my ideas.", help: [
+    { q: "Name or username?", a: "The name is what people read. The username is your address here, it is yours alone, and people use it to mention you." },
+    { q: "Can I change it?", a: "Yes. Change your name whenever you like, and your username once a week, in your profile." },
+    { q: "Who sees my email?", a: "It is not shown on your profile. People see only the name, the username and what you share." }] },
+  { line: "Now the fun part. Choose the being you become. With a photo you get a character of your own, without one you get a ready portrait.", help: [
+    { q: "What is a being?", a: "The kind of character that stands for you here, like a Reptilian or a Lyran. Each has its own look and world, taken from the stories people tell about them." },
+    { q: "What happens to my photo?", a: "It is sent once to our image service, OpenAI, to make your character. Alienbook does not save the photo." },
+    { q: "What if I change my mind?", a: "Change your being or picture any time from the avatar page. You can also skip this now." }] },
+  { line: "Last step. Join a room or follow someone, so there is something waiting for you inside. You can also go straight in.", help: [
+    { q: "What is a room?", a: "A place for one subject, where members post and talk. You can leave any time." },
+    { q: "Who are the Guides?", a: "Automated accounts run by Alienbook. They always carry a Guide mark, so you know they are not people." },
+    { q: "Must I choose now?", a: "No. You will find rooms under Communities and people under Explore." }] },
+];
+
+/** Who you could be: portraits that pass slowly behind the words. */
+function useParade(chosen: SpeciesKey | null) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (chosen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setI((n) => (n + 1) % PARADE.length), 4500);
+    return () => clearInterval(t);
+  }, [chosen]);
+  return chosen ?? PARADE[i];
+}
+function Parade({ being }: { being: SpeciesKey }) {
+  const all = PARADE.includes(being) ? PARADE : [being];
+  return <>{all.map((k) => <span key={k} className={`absolute inset-0 transition-opacity duration-[1600ms] ${k === being ? "opacity-100" : "opacity-0"}`}><LineagePhoto species={k} className="object-top" /></span>)}</>;
+}
 
 export function Onboarding() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const { user, profile, loading, refreshProfile } = useAuth();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(params.get("start") ? 1 : 0);
   const go = (n: number) => { setStep(n); window.scrollTo(0, 0); };
+  const [voice, setVoice] = useState(false);
   const [species, setSpecies] = useState<SpeciesKey | null>(null);
   const [aura, setAura] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
+  const [own, setOwn] = useState(false); // the username was typed by hand, so it no longer follows the name
+  const [status, setStatus] = useState<"idle" | "checking" | "free" | "taken">("idle");
+  const [mood, setMood] = useState<Mood>("mysterious");
+  const [page, setPage] = useState(0);
   const [birth, setBirth] = useState("");
   // Email sign-ups confirm their age on the sign-up form; Google/Apple sign-ups confirm it here.
   const needsAge = !!user && !(user.user_metadata as Record<string, unknown> | undefined)?.age_confirmed_at;
@@ -41,26 +88,51 @@ export function Onboarding() {
   const [rooms, setRooms] = useState<CommunityCard[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [followed, setFollowed] = useState<string[]>([]);
+  const being = useParade(species);
+  const myId = profile?.id;
 
   useEffect(() => { if (!loading && !user) router.replace("/auth?next=/onboarding"); }, [loading, user, router]);
-  // Google and other sign-ins cannot carry an invite code in the account itself, so it is credited here.
+  // Google and other sign-ins cannot carry an invite code in the account itself, so it is credited here, on the welcome:
+  // the code is only good for a day, and someone who looks around first may set up later than that.
   useEffect(() => { if (!user) return; const code = takeInvite(); if (code) void supabase().rpc("claim_invite", { _code: code }).then(() => undefined, () => undefined); }, [user]);
   // Fill the form once per person: the profile is fetched again in the background and must not undo what is being typed.
   const filled = useRef<string | null>(null);
   useEffect(() => {
     if (!profile || filled.current === profile.id) return;
     filled.current = profile.id;
-    setName(profile.display_name); setHandle(profile.handle);
-    const wanted = next.startsWith("/avatar") ? new URLSearchParams(next.split("?")[1] ?? "").get("species") : null;
+    // A name nobody chose (it can come from the start of the email address) is never offered as if it were theirs.
+    if (!isPlaceholder(profile)) { setName(profile.display_name); setHandle(profile.handle); setOwn(true); }
+    const wanted = next.startsWith("/avatar") ? new URLSearchParams(next.split("?")[1] ?? "").get("species") : profile.species;
     if (isSpeciesKey(wanted)) setSpecies(wanted);
   }, [profile, next]);
+
+  const isFree = useCallback((h: string) => isHandleAvailable(h, myId), [myId]);
+  // The username follows the name until it is edited, and is always one that is free.
+  useEffect(() => {
+    const wanted = own ? handle : usernameFrom(name);
+    if (!own && !wanted) setHandle("");
+    if (!wanted || (own && usernameProblem(wanted))) { setStatus("idle"); return; }
+    let on = true;
+    setStatus("checking");
+    const t = setTimeout(() => {
+      (own ? isFree(wanted).then((ok) => { if (on) setStatus(ok ? "free" : "taken"); })
+        : freeUsername(wanted, isFree).then((h) => { if (!on) return; setHandle(h ?? wanted); setStatus(h ? "free" : "taken"); }))
+        .catch(() => { if (!on) return; if (!own) setHandle(wanted); setStatus("idle"); }); // checked again when saving
+    }, 350);
+    return () => { on = false; clearTimeout(t); };
+  }, [name, own, own ? handle : "", isFree]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const lookAround = () => {
+    if (!user) return;
+    if (!setupLater.choose(user.id)) return setErr("Your browser is blocking storage, so this choice can't be remembered. Choose a name to go in.");
+    window.speechSynthesis?.cancel();
+    router.replace(lookAroundHref(next));
+  };
 
   const finishIdentity = async () => {
     if (!profile) return;
     setErr(null);
-    const h = handle.toLowerCase();
-    if (!/^[a-z0-9_]{3,20}$/.test(h)) return setErr("Usernames are 3–20 characters: letters, numbers and _.");
-    if (!name.trim()) return setErr("Add a display name.");
+    if (!name.trim()) return setErr("Choose a name first. Type one, or press one of the ideas.");
     if (needsAge) {
       const age = ageOn(birth);
       if (age === null) return setErr("Enter your date of birth.");
@@ -68,9 +140,16 @@ export function Onboarding() {
     }
     setBusy(true);
     try {
+      // Continue can be pressed before the check above has answered.
+      const h = own ? handle : await freeUsername(usernameFrom(name), isFree);
+      if (!h) { setBusy(false); return setErr("Add a username with letters from A to Z, so people can mention you."); }
+      const bad = usernameProblem(h);
+      if (bad) { setBusy(false); return setErr(bad); }
+      if (own && h !== profile.handle && !(await isFree(h))) { setBusy(false); setStatus("taken"); return setErr(`@${h} is taken. Try another.`); }
+      setHandle(h);
       if (needsAge) await supabase().auth.updateUser({ data: { birth_year: Number(birth.slice(0, 4)), age_confirmed_at: new Date().toISOString() } });
-      if (h !== profile.handle && !(await isHandleAvailable(h, profile.id))) { setBusy(false); return setErr(`@${h} is taken.`); }
       await updateMyProfile(profile.id, { display_name: name.trim(), handle: h, onboarding_complete: true });
+      setupLater.clear(profile.id);
       await refreshProfile();
       const [people, list] = await Promise.all([suggestBeings(4).catch(() => []), listCommunities("trending", { limit: 6 }).catch(() => ({ items: [] as CommunityCard[] }))]);
       setWho(people); setRooms(list.items.filter((r) => r.visibility === "public"));
@@ -84,45 +163,87 @@ export function Onboarding() {
     const r = await Promise.allSettled(chosen.map((id) => joinCommunity(id)));
     setBusy(false);
     if (r.some((x) => x.status === "rejected")) toast.error("Some rooms couldn't be joined", "You can join them any time under Communities.");
-    toast("Welcome to Alienbook");
+    toast(`Welcome, ${name.trim()}`);
     router.replace(next.startsWith("/avatar") ? "/feed" : next); // the avatar studio's work was just done here
   };
 
-  const btn = "h-12 w-full rounded-full bg-ab-accent text-[16px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-60";
+  const btn = "flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ab-accent text-[16px] font-bold text-ab-onaccent transition-colors hover:bg-ab-accent-hover disabled:opacity-60";
+  const second = "flex h-14 w-full items-center justify-center gap-2 rounded-full border border-ab-line2 text-[16px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.06] disabled:opacity-60";
   const field = "h-14 w-full rounded-xl border border-ab-line2 bg-transparent px-3 text-[17px] text-ab-text focus:border-ab-accent focus:outline-none";
   const steps = ["Your name", "Your character", "Your people"];
-  const title = step === 1 ? "What should we call you?" : "Find your people";
-  const sub = step === 1 ? "You can change this any time." : "Join a room or follow someone, and your feed starts full.";
-  return (
-    <main className="mx-auto min-h-screen w-full max-w-[560px] px-4 pb-8 pt-6 sm:pt-10">
-      <div className="flex items-center justify-between"><AlienbookWordmark size={32} /><p className="text-[14px] font-semibold text-ab-muted">Step {step} of {steps.length}</p></div>
-      <ol className="mt-4 flex gap-2" aria-label="Progress">
-        {steps.map((s, i) => <li key={s} className={`h-1.5 flex-1 rounded-full ${i < step ? "bg-ab-accent" : "bg-ab-line2"}`} aria-current={i === step - 1 ? "step" : undefined}><span className="sr-only">{s}</span></li>)}
-      </ol>
-      <div className="h-6" />
-      {step !== 2 ? <><h1 className="text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">{title}</h1><p className="mb-6 mt-1 text-[15px] leading-5 text-ab-muted">{sub}</p></> : null}
+  const guide = <AliGuide line={GUIDE[step].line} help={GUIDE[step].help} voice={voice} onVoice={setVoice} />;
+  const problem = own && handle ? usernameProblem(handle) : null;
+  const card = (
+    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-5 pt-24">
+      {step === 0 ? <><p className="text-[30px] font-black leading-8 tracking-[-0.02em] text-white sm:text-[38px] sm:leading-10">Who will you be here?</p><p className="mt-1.5 text-[14px] leading-5 text-white/80">A new name. A new face. You choose both.</p></>
+        : <><p className="text-[13px] font-semibold text-white/75">This is how people will see you</p><p className="mt-1 break-words text-[30px] font-black leading-9 tracking-[-0.02em] text-white">{name.trim() || "Your name"}</p><p className="text-[15px] text-white/80">@{handle || "username"}</p></>}
+    </div>
+  );
 
-      {step === 1 ? (
-        <form onSubmit={(e) => { e.preventDefault(); void finishIdentity(); }} className="space-y-4" noValidate>
-          <label className="block"><span className="mb-1 block text-[14px] font-semibold text-ab-text">Name</span>
-            <input value={name} maxLength={50} autoComplete="name" onChange={(e) => setName(e.target.value)} className={field} /></label>
-          <label className="block"><span className="mb-1 block text-[14px] font-semibold text-ab-text">Username</span>
-            <span className="relative block"><span aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-ab-muted">@</span>
-              <input value={handle} maxLength={20} autoCapitalize="none" autoComplete="username" spellCheck={false} onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} className={`${field} pl-8`} /></span></label>
-          {needsAge ? (
+  if (!user || !profile) return <main className="flex min-h-screen items-center justify-center"><Spinner /></main>;
+  return (
+    <main className={`mx-auto min-h-screen w-full px-4 pb-10 pt-5 sm:pt-8 ${step < 2 ? "max-w-[560px] lg:max-w-[1040px]" : "max-w-[560px]"}`}>
+      <div className="flex items-center justify-between"><AlienbookWordmark size={32} />{step ? <p className="text-[14px] font-semibold text-ab-muted">Step {step} of {steps.length}</p> : null}</div>
+      {step ? (
+        <ol className="mt-4 flex gap-2" aria-label="Progress">
+          {steps.map((s, i) => <li key={s} className={`h-1.5 flex-1 rounded-full ${i < step ? "bg-ab-accent" : "bg-ab-line2"}`} aria-current={i === step - 1 ? "step" : undefined}><span className="sr-only">{s}</span></li>)}
+        </ol>
+      ) : null}
+      <div className="h-5" />
+
+      {step < 2 ? (
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-10">
+          <Stage species={being} className={`mb-5 w-full lg:sticky lg:top-8 lg:mb-0 lg:h-[min(76svh,680px)] ${step === 0 ? "h-[30svh] min-h-[200px]" : "h-[210px]"}`} over={card}><Parade being={being} /></Stage>
+          {step === 0 ? (
             <div>
-              <label htmlFor="ob-birth" className="mb-1 block text-[14px] font-semibold text-ab-text">Date of birth</label>
-              <input id="ob-birth" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" max={new Date().toISOString().slice(0, 10)} className={field} />
-              <p className="mt-1 text-[13px] text-ab-muted">You must be {MIN_AGE} or older. We keep only your birth year, never show it.</p>
+              <h1 className="text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Welcome to Alienbook</h1>
+              <div className="mt-4">{guide}</div>
+              <div className="mt-5 space-y-2.5">
+                <button type="button" onClick={() => go(1)} className={btn}>Set up my account<ArrowRight className="h-5 w-5" /></button>
+                <button type="button" onClick={lookAround} className={second}><Compass className="h-5 w-5" />Look around first</button>
+              </div>
+              <p className="mt-3 text-center text-[13px] leading-[18px] text-ab-muted">Three short steps, and only your name is required.</p>
+              {err ? <p role="alert" className="mt-3 text-[14px] text-ab-danger">{err}</p> : null}
             </div>
-          ) : null}
-          {err ? <p role="alert" className="text-[14px] text-ab-danger">{err}</p> : null}
-          <button type="submit" disabled={busy || !profile} className={btn}>{busy ? "Saving…" : "Continue"}</button>
-        </form>
+          ) : (
+            <form onSubmit={(e) => { e.preventDefault(); void finishIdentity(); }} noValidate>
+              <h1 className="text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">What should we call you?</h1>
+              <div className="mt-4">{guide}</div>
+              <label className="mt-5 block"><span className="mb-1 block text-[14px] font-semibold text-ab-text">Name</span>
+                <input value={name} maxLength={50} autoComplete="nickname" placeholder="Any name you like" onChange={(e) => setName(e.target.value)} className={field} /></label>
+              <div role="group" aria-label="Mood" className="mt-4 flex flex-wrap gap-2">
+                {MOODS.map((m) => <button key={m.id} type="button" aria-pressed={mood === m.id} onClick={() => { setMood(m.id); setPage(0); }} className={`h-11 rounded-full px-4 text-[14px] font-bold transition-colors ${mood === m.id ? "bg-ab-text text-ab-bg" : "text-ab-muted hover:text-ab-text"}`}>{m.label}</button>)}
+              </div>
+              <div role="group" aria-label="Name ideas" className="mt-2 grid grid-cols-2 gap-2">
+                {suggestNames(mood, page).map((n) => <button key={n} type="button" aria-pressed={name === n} onClick={() => { setName(n); setOwn(false); setErr(null); }} className={`min-h-[52px] rounded-2xl border px-3 text-[16px] font-bold text-ab-text transition-colors ${name === n ? "border-ab-accent bg-ab-accent/10" : "border-ab-line2 hover:bg-ab-text/[0.05]"}`}>{n}</button>)}
+              </div>
+              <button type="button" onClick={() => setPage((p) => p + 1)} className="mt-1 flex h-11 items-center gap-2 text-[14px] font-bold text-ab-ink"><RefreshCw className="h-4 w-4" />More ideas</button>
+              <label className="mt-3 block"><span className="mb-1 block text-[14px] font-semibold text-ab-text">Username</span>
+                <span className="relative block"><span aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-ab-muted">@</span>
+                  <input value={handle} maxLength={20} autoCapitalize="none" autoComplete="off" spellCheck={false} aria-describedby="ob-username" onChange={(e) => { const v = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""); setHandle(v); setOwn(v !== ""); }} className={`${field} pl-8`} /></span></label>
+              <p id="ob-username" aria-live="polite" className={`mt-1 flex min-h-5 items-center gap-1.5 text-[13px] leading-5 ${problem || status === "taken" ? "text-ab-danger" : "text-ab-muted"}`}>
+                {problem ? <><CircleAlert className="h-4 w-4 shrink-0" />{problem}</> : status === "taken" ? <><CircleAlert className="h-4 w-4 shrink-0" />@{handle} is taken. Try another.</>
+                  : status === "checking" ? "Checking…" : status === "free" ? <><Check className="h-4 w-4 shrink-0 text-ab-ink" />@{handle} is free</>
+                    : name.trim() && !handle ? "Add a username with letters from A to Z." : "We make one from your name. You can change it."}
+              </p>
+              {needsAge ? (
+                <div className="mt-3">
+                  <label htmlFor="ob-birth" className="mb-1 block text-[14px] font-semibold text-ab-text">Date of birth</label>
+                  <input id="ob-birth" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" max={new Date().toISOString().slice(0, 10)} className={field} />
+                  <p className="mt-1 text-[13px] text-ab-muted">You must be {MIN_AGE} or older. We keep only your birth year, never show it.</p>
+                </div>
+              ) : null}
+              {err ? <p role="alert" className="mt-3 text-[14px] text-ab-danger">{err}</p> : null}
+              <button type="submit" disabled={busy} className={`${btn} mt-5`}>{busy ? "Saving…" : "Continue"}</button>
+              <button type="button" onClick={lookAround} className="mt-1 h-11 w-full text-[14px] font-bold text-ab-muted hover:text-ab-text">Look around first</button>
+            </form>
+          )}
+        </div>
       ) : null}
 
       {/* A guest who picked a being before joining keeps it: the choice travels in the address they come back to. */}
-      {step === 2 ? <BeingStudio species={species} aura={aura} onSpecies={(k, a) => { setSpecies(k); if (a) setAura(a); }} onDone={() => go(3)} skip={{ label: "Skip for now", onClick: () => go(3) }} /> : null}
+      {step === 2 ? <><div className="mb-6">{guide}</div><BeingStudio species={species} aura={aura} onSpecies={(k, a) => { setSpecies(k); if (a) setAura(a); }} onDone={() => go(3)} skip={{ label: "Skip for now", onClick: () => go(3) }} /></> : null}
+      {step === 3 ? <><h1 className="text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Find your people</h1><div className="mb-6 mt-4">{guide}</div></> : null}
 
       {step === 3 ? (
         <section>

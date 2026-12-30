@@ -15,15 +15,15 @@ test("guest sees the public feed with demo labels and no console errors", async 
 test("new being signs up and completes onboarding", async ({ page }) => {
   const handle = `e2e_${stamp}`.slice(0, 20);
   await page.goto("/auth?mode=signup");
-  await page.getByLabel("Full name").fill("E2E Being");
-  await page.getByLabel("Username").fill(handle);
   await page.getByLabel("Email").fill(`${handle}@test.local`);
   await page.getByLabel("Password", { exact: true }).fill("E2e-password-123");
   await page.getByLabel("Date of birth").fill("1990-05-17");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/onboarding/);
-  await expect(page.getByRole("heading", { name: "What should we call you?" })).toBeVisible();
+  await page.getByRole("button", { name: "Set up my account" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("E2E Being");
+  await page.getByLabel("Username").fill(handle);
   await page.getByRole("button", { name: "Continue" }).click();
   // with the photo transformation switched on, the studio first asks: with a photo or without
   const without = page.getByRole("button", { name: "Without a photo" });

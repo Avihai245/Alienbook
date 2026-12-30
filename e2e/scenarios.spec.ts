@@ -40,15 +40,16 @@ async function openMore(page: Page, text: string) {
 test("S01 signup → onboarding lands on the feed with the chosen identity", async ({ page }) => {
   const h = `qasu${stamp}`;
   await page.goto("/auth?mode=signup");
-  await page.getByLabel("Full name").fill("QA Signup");
-  await page.getByLabel("Username").fill(h);
   await page.getByLabel("Email").fill(`${h}@test.local`);
   await page.getByLabel("Password", { exact: true }).fill(`Qa-pass-${stamp}-1`);
   await page.getByLabel("Date of birth").fill("1990-05-17");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/onboarding/);
-  await expect(page.getByRole("heading", { name: "What should we call you?" })).toBeVisible();
+  expect(sql(`select p.handle ~ '^being_[0-9a-f]{8}$' from profiles p join auth.users u on u.id = p.id where u.email = ${lit(`${h}@test.local`)}`)).toBe("t"); // never the start of the email
+  await page.getByRole("button", { name: "Set up my account" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("QA Signup");
+  await page.getByLabel("Username").fill(h);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Skip for now" }).click(); // the character can wait
   await expect(page.getByRole("heading", { name: "Find your people" })).toBeVisible();

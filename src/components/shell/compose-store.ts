@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { Post } from "@/lib/types";
+import { setupGate } from "@/lib/setup-gate";
 
 // Global composer state so any screen (card Quote, Create sheet, FAB) can open the same modal.
 export type ComposeState = {
@@ -20,7 +21,7 @@ const listeners = new Set<() => void>();
 const set = (s: ComposeState) => { state = s; listeners.forEach((l) => l()); };
 
 export const compose = {
-  open: (opts: Omit<ComposeState, "open"> = {}) => set({ open: true, ...opts }),
+  open: (opts: Omit<ComposeState, "open"> = {}) => { if (!setupGate.ask()) set({ open: true, ...opts }); },
   close: () => set({ open: false }),
   get: () => state,
 };
@@ -33,7 +34,7 @@ export function useCompose() {
 let sheet = false;
 const sheetListeners = new Set<() => void>();
 export const createSheet = {
-  open: () => { sheet = true; sheetListeners.forEach((l) => l()); },
+  open: () => { if (setupGate.ask()) return; sheet = true; sheetListeners.forEach((l) => l()); },
   close: () => { sheet = false; sheetListeners.forEach((l) => l()); },
 };
 export function useCreateSheet() {
