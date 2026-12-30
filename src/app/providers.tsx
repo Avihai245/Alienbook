@@ -4,6 +4,7 @@ import { AuthProvider } from "@/features/auth/AuthProvider";
 import { Toaster } from "@/components/ui/toast";
 import { SoundDock } from "@/features/creative/SoundDock";
 import { ErrorReporter } from "@/features/monitoring/ErrorReporter";
+import { MemberPass } from "@/features/waitlist/MemberPass";
 import { StaffPass } from "@/features/admin/StaffPass";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -13,6 +14,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <SoundDock />
       <ErrorReporter />
       <StaffPass />
+      <MemberPass />
       <Toaster />
     </AuthProvider>
   );

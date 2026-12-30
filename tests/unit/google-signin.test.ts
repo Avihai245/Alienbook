@@ -21,7 +21,7 @@ test("Google returns people to this site", () => {
 });
 
 test("a reply is accepted only for the request this tab started", () => {
-  assert.deepEqual(readGoogleReply("#id_token=t&state=s1", pending, 2000), { token: "t", nonce: "n1", next: "/feed" });
+  assert.deepEqual(readGoogleReply("#id_token=t&state=s1", pending, 2000), { token: "t", nonce: "n1", next: "/feed", waitlist: false });
   for (const [hash, p, now] of [["#id_token=t&state=other", pending, 2000], ["#id_token=t&state=s1", null, 2000], ["#state=s1", pending, 2000], ["#id_token=t&state=s1", pending, 1000 + 16 * 60_000], ["", pending, 2000]] as const) {
     assert.ok("error" in readGoogleReply(hash, p, now));
   }
