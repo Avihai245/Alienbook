@@ -16,6 +16,8 @@ import { env } from "@/lib/env";
 import { NeuroSignIn } from "@/features/neuro/NeuroSignIn";
 import { canUseDirectGoogle, startGoogleSignIn } from "./google";
 import { peekInvite, rememberInvite } from "./links";
+import { lastAccount, type LastAccount } from "./remember";
+import { BeingAvatar } from "@/components/ui/BeingAvatar";
 import { readLock } from "@/lib/waitlist-lock";
 import { NOT_IN_YET } from "@/features/waitlist/visit";
 
@@ -74,7 +76,11 @@ export function AuthScreen() {
   useEffect(() => { if (resend.wait <= 0) return; const t = setTimeout(() => setResend((r) => ({ ...r, wait: r.wait - 1 })), 1000); return () => clearTimeout(t); }, [resend.wait]);
   const [focusOpen, setFocusOpen] = useState(false);
 
-  useEffect(() => { try { const e = localStorage.getItem("alienbook_last_email"); if (e) setEmail(e); } catch { /* ignore */ } }, []);
+  const [last, setLast] = useState<LastAccount | null>(null);
+  useEffect(() => {
+    const a = lastAccount.get(); setLast(a);
+    try { const e = a?.email ?? localStorage.getItem("alienbook_last_email"); if (e) setEmail(e); } catch { /* ignore */ }
+  }, []);
   useEffect(() => {
     if (loading || !user) return;
     if (profile && !profile.onboarding_complete) router.replace("/onboarding?next=" + encodeURIComponent(next));
@@ -145,14 +151,21 @@ export function AuthScreen() {
     setResend({ busy: false, wait: 60, note: error ? friendly(error.message) : "Sent again. It can take a minute." });
   };
 
-  const oauth = async (provider: Provider, label: string) => {
+  const oauth = async (provider: Provider, label: string, hint?: string) => {
     setError(null);
     if (provider === "google" && canUseDirectGoogle(env.googleClientId, window.location.host)) {
       // Storage or crypto can be unavailable in locked-down browsers: Supabase's own redirect still works there.
-      try { await startGoogleSignIn(env.googleClientId, next); return; } catch { /* fall through */ }
+      try { await startGoogleSignIn(env.googleClientId, next, false, hint); return; } catch { /* fall through */ }
     }
-    const { error } = await supabase().auth.signInWithOAuth({ provider, options: { redirectTo, scopes: provider === "azure" ? "email" : undefined } });
+    const { error } = await supabase().auth.signInWithOAuth({ provider, options: { redirectTo, scopes: provider === "azure" ? "email" : undefined, queryParams: provider === "google" && hint ? { login_hint: hint } : undefined } });
     if (error) setError(/not enabled|unsupported provider/i.test(error.message) ? `Sign-in with ${label} is being connected. Use email for now.` : friendly(error.message));
+  };
+
+  const comeBack = () => {
+    if (!last) return;
+    setMode("login"); setError(null); setEmail(last.email);
+    if (last.how === "google") void oauth("google", "Google", last.email);
+    else document.getElementById("auth-password")?.focus();
   };
 
   const heading = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
@@ -180,6 +193,15 @@ export function AuthScreen() {
             </div>
           ) : (
             <>
+              {last && mode !== "reset" ? (
+                <div className="mt-7 rounded-2xl border border-ab-line2 p-3">
+                  <button type="button" onClick={comeBack} className="flex min-h-14 w-full items-center gap-3 rounded-xl p-1 text-left transition-colors hover:bg-ab-text/[0.06]">
+                    <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full"><BeingAvatar being={last} /></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-bold text-ab-text">Continue as {last.display_name}</span><span className="block truncate text-[14px] text-ab-muted">@{last.handle}{last.how === "google" ? " · with Google" : ""}</span></span>
+                  </button>
+                  <button type="button" onClick={() => { lastAccount.forget(); setLast(null); setEmail(""); }} className="mt-1 h-11 w-full text-[14px] font-semibold text-ab-muted hover:text-ab-text">Use a different account</button>
+                </div>
+              ) : null}
               <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
                 {mode === "signup" ? (
                   <div className="space-y-4">
@@ -198,7 +220,7 @@ export function AuthScreen() {
                 <input type="email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="Email" className={inputCls} />
                 {mode !== "reset" ? (
                   <div className="relative">
-                    <input type={showPw ? "text" : "password"} aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="Password" className={`${inputCls} pr-12`} />
+                    <input id="auth-password" type={showPw ? "text" : "password"} aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="Password" className={`${inputCls} pr-12`} />
                     <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-text/[0.08] hover:text-ab-text">{showPw ? <EyeOff className="h-5 w-5" strokeWidth={1.75} /> : <Eye className="h-5 w-5" strokeWidth={1.75} />}</button>
                   </div>
                 ) : null}

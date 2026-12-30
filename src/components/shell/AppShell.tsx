@@ -149,7 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 );
               })}
             </ul>
-            <button onClick={openCompose} className="mt-4 flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full ab-grad text-[17px] font-bold text-white transition-colors hover:bg-ab-accent-hover active:bg-ab-accent-press xl:w-[90%]">
+            <button onClick={openCompose} className={`${user ? "" : "guest-only "}mt-4 flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full ab-grad text-[17px] font-bold text-white transition-colors hover:bg-ab-accent-hover active:bg-ab-accent-press xl:w-[90%]`}>
               <Feather className="h-6 w-6 xl:hidden" strokeWidth={2} /><span className="hidden xl:inline">{user ? "Post" : "Join Alienbook"}</span>
             </button>
             <div className="mt-auto shrink-0 pb-3 pt-3">
