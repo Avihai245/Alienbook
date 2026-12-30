@@ -178,7 +178,7 @@ export function Onboarding() {
   const problem = own && handle ? usernameProblem(handle) : null;
   const card = (
     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-5 pt-24">
-      {step === 0 ? <><p className="text-[30px] font-black leading-8 tracking-[-0.02em] text-white sm:text-[38px] sm:leading-10">Who will you be here?</p><p className="mt-1.5 text-[14px] leading-5 text-white/80">Not from here. Made for humans too.</p></>
+      {step === 0 ? <><p className="text-[30px] font-black leading-8 tracking-[-0.02em] text-white sm:text-[38px] sm:leading-10">The social network for every species. Humans too.</p><p className="mt-1.5 text-[14px] leading-5 text-white/80">Who will you be here?</p></>
         : <><p className="text-[13px] font-semibold text-white/75">This is how people will see you</p><p className="mt-1 break-words text-[30px] font-black leading-9 tracking-[-0.02em] text-white">{name.trim() || "Your name"}</p><p className="text-[15px] text-white/80">@{handle || "username"}</p></>}
     </div>
   );
