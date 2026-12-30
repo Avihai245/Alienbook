@@ -359,14 +359,14 @@ test("post with photo + alt text, @mention autocomplete, hashtag; edit shows “
   await a.page.getByLabel("Post text").fill(`CS photo ${stamp} edited, hi @${C.handle}`);
   await a.page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(a.page.getByText("Post updated")).toBeVisible();
-  await expect(card(a.page, `CS photo ${stamp} edited`).getByText("· Edited")).toBeVisible();
+  await expect(card(a.page, `CS photo ${stamp} edited`).getByText("Edited", { exact: true })).toBeVisible();
   expect(sql(`select edit_count || '|' || (select count(*) from transmission_revisions where transmission_id = t.id) || '|' || media_alt[1] from transmissions t where id = ${lit(pid)}`)).toBe("1|1|A fractal coastline in blue and gold");
   expect(sql(`select string_agg(p.handle, ',') from mentions m join profiles p on p.id = m.mentioned_id where m.transmission_id = ${lit(pid)}`)).toBe(C.handle);
   expect(notif(C, A, "mention")).toBe(1);
   // another being sees the edit and the label after a reload
   const b = await ctxFor(browser, B, { viewport: PHONE, touch: true });
   await b.page.goto(`/post/${pid}`);
-  await expect(card(b.page, `CS photo ${stamp} edited`).getByText("· Edited")).toBeVisible({ timeout: 60_000 });
+  await expect(card(b.page, `CS photo ${stamp} edited`).getByText("Edited", { exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(card(b.page, `CS photo ${stamp} edited`).getByRole("img", { name: "A fractal coastline in blue and gold" })).toBeVisible();
   await noHorizontalScroll(b.page);
   await shot(b.page, "10-post-alt-390");

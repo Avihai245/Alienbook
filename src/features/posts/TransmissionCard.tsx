@@ -74,6 +74,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   const { user } = useAuth();
   const [post, setPost] = useState(initial);
   const [menu, setMenu] = useState<Menu>(null);
+  const [down, setDown] = useState(false);      // a menu opens downwards when the header would cover it above
   // Glyph picker: "hover" follows the mouse; "sticky" (long-press, keyboard, context menu) stays until dismissed.
   const [pop, setPop] = useState<false | "hover" | "sticky">(false);
   const [altOpen, setAltOpen] = useState<number | null>(null);
@@ -474,14 +475,14 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 {isReply ? null : <MessageCircle className="h-[21px] w-[21px]" strokeWidth={1.9} />}<span>{isReply ? "Reply" : "Comment"}</span>
               </button>
               <div className={isReply ? "relative flex" : "relative flex min-w-0 flex-1 max-sm:flex-auto"}>
-                <button onClick={() => setMenu(menu === "repost" ? null : "repost")} aria-label={`Repost, ${post.counts.transmit}`} aria-pressed={reposted}
+                <button onClick={(e) => { setDown(e.currentTarget.getBoundingClientRect().top < 240); setMenu(menu === "repost" ? null : "repost"); }} aria-label={`Repost, ${post.counts.transmit}`} aria-pressed={reposted}
                   className={`${act} ${reposted ? "font-bold text-[var(--ab-repost)]" : ""}`}>
                   <Repeat2 className={isReply ? "h-[18px] w-[18px]" : "h-[21px] w-[21px]"} strokeWidth={1.9} /><span>{reposted ? "Reposted" : "Repost"}</span>
                 </button>
                 {menu === "repost" ? (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-                    <div role="menu" className={`absolute bottom-full left-0 z-50 mb-1 w-52 ab-menu overflow-hidden rounded-2xl border border-ab-line bg-ab-surf py-1 ${SHADOW}`}>
+                    <div role="menu" className={`absolute ${down ? "top-full mt-1" : "bottom-full mb-1"} left-0 z-50 w-52 ab-menu overflow-hidden rounded-2xl border border-ab-line bg-ab-surf py-1 ${SHADOW}`}>
                       <button role="menuitem" onClick={close(async () => { if (await react("transmit")) toast(reposted ? "Repost removed" : "Reposted to your feed"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Repeat2 className="h-[18px] w-[18px]" strokeWidth={1.75} />{reposted ? "Undo repost" : "Repost"}</button>
                       <button role="menuitem" onClick={close(() => { if (requireAuth()) compose.open({ quote: post }); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><PenLine className="h-[18px] w-[18px]" strokeWidth={1.75} />Quote</button>
                     </div>
@@ -489,13 +490,13 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                 ) : null}
               </div>
                 <div className={isReply ? "relative flex" : "relative flex min-w-0 flex-1 max-sm:flex-auto"}>
-                  <button onClick={() => setMenu(menu === "share" ? null : "share")} aria-label="Share" aria-haspopup="menu" className={act}>
+                  <button onClick={(e) => { setDown(e.currentTarget.getBoundingClientRect().top < 460); setMenu(menu === "share" ? null : "share"); }} aria-label="Share" aria-haspopup="menu" className={act}>
                     <Share2 className={isReply ? "h-[17px] w-[17px]" : "h-[20px] w-[20px]"} strokeWidth={1.9} /><span className={isReply ? "sr-only" : ""}>Share</span>
                   </button>
                   {menu === "share" ? (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-                      <div role="menu" className={`absolute bottom-full right-0 z-50 mb-1 w-60 ab-menu-r overflow-hidden rounded-2xl border border-ab-line bg-ab-surf py-1 ${SHADOW}`}>
+                      <div role="menu" className={`absolute ${down ? "top-full mt-1" : "bottom-full mb-1"} right-0 z-50 w-60 ab-menu-r overflow-hidden rounded-2xl border border-ab-line bg-ab-surf py-1 ${SHADOW}`}>
                         <button role="menuitem" onClick={close(copy)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />Copy link</button>
                         {shareSheet ? <button role="menuitem" onClick={close(shareVia)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Share2 className="h-[18px] w-[18px]" strokeWidth={1.75} />Share via…</button> : null}
                         <button role="menuitem" onClick={close(() => { if (requireAuth()) setDialog("share"); })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold text-ab-text transition-colors hover:bg-ab-text/[0.04]"><Send className="h-[18px] w-[18px]" strokeWidth={1.75} />Send to a friend</button>
