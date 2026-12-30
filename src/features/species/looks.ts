@@ -11,7 +11,7 @@ export const LOOKS: Record<SpeciesKey, string> = {
   andromedan: "Silver-lavender skin with faint galaxies, silver eyes",
   orion: "Copper-red skin, sharp features, star marks on the brow",
   mantis: "A green mantis: triangular face, huge eyes, antennae",
-  human: "Your human face with a golden glow and starlit eyes",
+  human: "A human face with a golden glow and starlit eyes",
   grey: "The classic Grey: smooth grey skin, big black almond eyes",
   nordic: "Tall and fair, platinum hair, clear blue eyes",
   tall_white: "Very pale, with a long face and pale lilac eyes",

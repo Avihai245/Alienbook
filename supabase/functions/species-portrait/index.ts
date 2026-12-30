@@ -8,7 +8,7 @@
 // current portrait (from our own storage only) into a preset scene.
 // Secrets: OPENAI_API_KEY (required), OPENAI_IMAGE_MODEL (optional, default gpt-image-2.5-sunburst), ALLOWED_ORIGINS.
 import { FORMATS, KITS, VIBES } from "./kits.ts";
-import { FACES, WORLDS } from "./worlds.ts";
+import { FACES, NEW_FACE, WORLDS } from "./worlds.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -76,7 +76,9 @@ function promptFor(species: string, aura: string, hasRef: boolean) {
   return [
     `Image 1 is a photo of a person. Transform this person completely into ${FACES[species] ?? LOOKS[species]}, and show the whole character.`,
     hasRef ? "Image 2 is the reference for this kind of being: match its anatomy, skin, scales, fur or feathers, eye type and materials." : "",
-    "Let the person echo only faintly, as proportion and presence: how wide or long the head is, the spacing and tilt of the eyes, the build, the apparent age and gender presentation, the angle and mood of the expression.",
+    NEW_FACE.has(species)
+      ? "Use the photo only for the build, the apparent age and the gender presentation. Do not use the face in it at all: this is a different individual with a different head shape, jaw, chin, eye shape and spacing, nose, lips and cheeks. Do not repeat the person's smile, look or head tilt; the mouth is closed and calm."
+      : "Let the person echo only faintly, as proportion and presence: how wide or long the head is, the spacing and tilt of the eyes, the build, the apparent age and gender presentation, the angle and mood of the expression.",
     "Everything else is new. Someone who knows this person must not recognise them: replace the brow, nose, mouth, cheeks, ears, eyes and skin with the being's own anatomy, and remove the person's hairline, hairstyle, eyebrows, moustache and beard completely. Carry over no birthmarks, scars, tattoos, jewellery, glasses, clothes, logos, readable text or background. It is a true being, never a human in make-up, face paint, a mask or a costume.",
     `One single character, standing, three-quarter view, from the top of the head to the middle of the thighs, fully clothed in ${wardrobe}. The head is upright, horizontally centred, about one quarter of the height of the frame, with a little space above it, looking at the camera; hands visible and anatomically consistent.`,
     "It must look real: a living creature photographed on a film set, believable weight and volume, real skin, scale, fur or feather micro-detail with pores and small imperfections, subsurface light, moist eyes with catchlights, real fabric and metal, 50mm lens.",
