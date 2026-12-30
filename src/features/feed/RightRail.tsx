@@ -2,6 +2,7 @@
 // The right column, in the classic order: search, (for guests) the sign-up box, What's happening, Who to follow,
 // tonight's sky, and the footer. On Explore the centre column already has What's happening and Who to follow, so the
 // rail leaves them out.
+import { authHref } from "@/features/auth/links";
 import { SkyNow } from "@/features/sky/SkyNow";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ export function RightRail({ explore = false }: { explore?: boolean }) {
     suggestBeings(3).then(setWho).catch(() => setWho([]));
   }, [user]);
   const follow = async (p: Profile) => {
-    if (!user) { router.push("/auth"); return; }
+    if (!user) { router.push(authHref()); return; }
     try { const r = await followUser(p.id); emitFollowChanged(p.id, r.state); setWho((w) => w.filter((x) => x.id !== p.id)); toast(r.state === "requested" ? `Request sent to @${p.handle}` : `Following @${p.handle}`); }
     catch (e) { toast.error("Couldn't follow", (e as AppError).message); }
   };

@@ -64,7 +64,7 @@ insert into public.follows (follower_id, following_id) values
   ('40000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000010');   -- friend → mutual
 insert into public.mutes (muter_id, target_type, target) values ('40000000-0000-4000-8000-000000000001', 'being', '40000000-0000-4000-8000-000000000007');
 
--- posts (as the database owner; counters set like the demo automation does)
+-- posts (as the database owner; every row starts at zero, so the counters are set right after)
 insert into public.transmissions (id, author_id, content, created_at, resonate_count) values
   ('44000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000002', 'friend post', now() - interval '2 hours', 5),
   ('44000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000006', 'stranger post same engagement', now() - interval '2 hours', 5),
@@ -79,6 +79,10 @@ insert into public.transmissions (id, author_id, content, created_at, visibility
 insert into public.transmissions (id, author_id, content, created_at, resonate_count)
 select ('45000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, '40000000-0000-4000-8000-000000000003', 'star post ' || n, now() - make_interval(mins => 30 + n), 400
   from generate_series(1, 12) n;
+update public.transmissions t set resonate_count = v.n from (values
+  ('44000000-0000-4000-8000-000000000001'::uuid, 5), ('44000000-0000-4000-8000-000000000002', 5), ('44000000-0000-4000-8000-000000000004', 500),
+  ('44000000-0000-4000-8000-000000000007', 40), ('44000000-0000-4000-8000-000000000008', 2)) v(id, n) where t.id = v.id;
+update public.transmissions set resonate_count = 400 where id::text like '45000000-0000-4000-8000-%';
 -- real reactions: 30 from accounts created minutes ago, 10 from established ones
 insert into public.reactions (user_id, transmission_id, type)
 select ('41000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, '44000000-0000-4000-8000-000000000005', 'resonate' from generate_series(1, 30) n;

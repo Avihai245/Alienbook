@@ -1,11 +1,11 @@
 "use client";
-// A shared pool of finished briefs (with their quick checks) for knowledge cards in the feed and in Beams.
+// A shared pool of finished briefs for knowledge cards in the feed and in Beams.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 
 export type Knowledge = {
   ref: string; kind: "wire" | "archive" | "timeline"; title: string; summary: string | null;
-  key_points: string[] | null; quiz: { q: string; options: string[]; answer: number; why: string }[] | null;
+  key_points: string[] | null;
 };
 
 let pool: Knowledge[] | null = null;
@@ -13,10 +13,10 @@ let pending: Promise<Knowledge[]> | null = null;
 
 async function load(): Promise<Knowledge[]> {
   const [w, a] = await Promise.all([
-    supabase().from("briefs").select("ref,kind,title,summary,key_points,quiz").eq("kind", "wire").order("updated_at", { ascending: false }).limit(60),
-    supabase().from("briefs").select("ref,kind,title,summary,key_points,quiz").in("kind", ["archive", "timeline"]).limit(80),
+    supabase().from("briefs").select("ref,kind,title,summary,key_points").eq("kind", "wire").order("updated_at", { ascending: false }).limit(60),
+    supabase().from("briefs").select("ref,kind,title,summary,key_points").in("kind", ["archive", "timeline"]).limit(80),
   ]);
-  const all = [...((w.data ?? []) as Knowledge[]), ...((a.data ?? []) as Knowledge[])].filter((k) => k.summary && k.quiz?.length);
+  const all = [...((w.data ?? []) as Knowledge[]), ...((a.data ?? []) as Knowledge[])].filter((k) => k.summary && k.key_points?.length);
   // Interleave news with the Record so the stream alternates fresh and timeless.
   const news = all.filter((k) => k.kind === "wire"), rec = shuffle(all.filter((k) => k.kind !== "wire"));
   const out: Knowledge[] = [];

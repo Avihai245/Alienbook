@@ -23,7 +23,7 @@ export function LineageLeague() {
         <span className="text-[12px] text-ab-muted">This week · resets Monday</span>
       </div>
       {d === null ? <div className="ab-skeleton mt-4 h-32 rounded-2xl" /> : rows.length === 0 ? (
-        <p className="mt-3 text-[15px] leading-6 text-ab-muted">The week is young and the board is open. Every piece you read and every quick check you answer lifts your lineage{mine ? <> (<b className="text-ab-text">{SPECIES[mine].name}</b>)</> : null}.</p>
+        <p className="mt-3 text-[15px] leading-6 text-ab-muted">The week is young and the board is open. Every piece you read and each daily practice lifts your lineage{mine ? <> (<b className="text-ab-text">{SPECIES[mine].name}</b>)</> : null}.</p>
       ) : (
         <>
           <ol className="mt-4 space-y-2">

@@ -1,4 +1,6 @@
 "use client";
+import { authHref } from "@/features/auth/links";
+import { usePathname } from "next/navigation";
 import { uuid } from "@/lib/uuid";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -58,6 +60,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   autoFocus?: boolean;
 }) {
   const { user, profile } = useAuth();
+  const pathname = usePathname() || "/feed";
   const [text, setText] = useState(initialText);
   const [focused, setFocused] = useState(variant !== "inline");
   const [media, setMedia] = useState<Media[]>(() => (initialMedia ?? []).slice(0, 4).map((u) => ({ file: new File([], "image.jpg", { type: "image/jpeg" }), url: u, kind: "image" as const, alt: "", uploaded: u })));
@@ -208,8 +211,8 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   if (!user) {
     if (variant === "reply") return (
       <div className="flex items-center justify-between gap-3 border-b border-ab-line px-4 py-3">
-        <p className="text-[15px] text-ab-muted">Sign in to join the conversation.</p>
-        <Link href="/auth" className="h-9 rounded-full bg-ab-accent px-4 py-2 text-[14px] font-bold leading-5 text-ab-onaccent">Sign in</Link>
+        <p className="text-[15px] text-ab-muted">Join the conversation.</p>
+        <Link href={authHref("signup", pathname)} className="h-9 shrink-0 rounded-full bg-ab-accent px-4 py-2 text-[14px] font-bold leading-5 text-ab-onaccent">Sign up</Link>
       </div>
     );
     return null;
