@@ -46,7 +46,7 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
             <Gathering you={false} className="h-[26vw] md:!w-1/2 md:h-[13vw]" /><Gathering you={false} className="hidden !w-1/2 -scale-x-100 md:block md:h-[13vw]" />
           </div>
           <div className={`${wrap} relative mt-auto w-full pb-7 md:my-auto md:pb-24`}>
-            <h1 className="max-w-[640px] text-balance text-[clamp(42px,7vw,92px)] leading-[.96] text-white" style={display}>Not from here. Made for <span className="text-[#d3f82b]">humans.</span></h1>
+            <h1 className="max-w-[640px] text-balance text-[clamp(42px,7vw,92px)] leading-[.96] text-white" style={display}>Not from here.<br />Made for <span className="whitespace-nowrap text-[#d3f82b]">humans too.</span></h1>
             <p className="mt-4 max-w-[480px] text-[18px] leading-[26px] text-white/90 md:mt-5 md:text-[20px] md:leading-[29px]">The social network for every open mind on Earth. Talk, find your people, play, meditate and raise your karma.</p>
             <div className="mt-6 flex flex-wrap items-center gap-3"><JoinLink className="h-[52px] px-7 text-[17px] md:h-14 md:px-8">Join free</JoinLink><Link href="/feed" className="inline-flex h-[52px] items-center rounded-full border border-white/40 bg-black/40 px-6 text-[17px] font-bold text-white hover:bg-white/10 hover:text-white md:h-14">Look around first</Link></div>
           </div>
@@ -158,7 +158,7 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
           <Eclipse desktop={{ x: 0.5, y: 0.69, r: 0.31 }} mobile={{ x: 0.5, y: 0.735, r: 0.45 }} />
           <div className={`${wrap} relative pt-20 text-center md:pt-24`}>
             <h2 id="join" className="mx-auto max-w-[1160px] text-balance text-[clamp(42px,7vw,88px)] leading-[.98] text-white" style={display}>There is a place here for you.</h2>
-            <p className="mx-auto mt-5 max-w-[600px] text-[18px] leading-[27px] text-white/90 md:text-[20px] md:leading-[30px]">For the ones who wonder, the ones who doubt, and the ones who just want a better conversation. Humans first. Everyone else is welcome too.</p>
+            <p className="mx-auto mt-5 max-w-[600px] text-[18px] leading-[27px] text-white/90 md:text-[20px] md:leading-[30px]">For the ones who wonder, the ones who doubt, and the ones who just want a better conversation. Every human, and everyone else.</p>
             <div className="mt-7"><JoinLink>Take your place</JoinLink></div>
             <p className="mt-4 text-[16px] text-white/85">The first {FOUNDING_LIMIT.toLocaleString("en-US")} members keep their number for life.</p>
           </div>

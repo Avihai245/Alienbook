@@ -11,7 +11,7 @@ export function GuestWelcome() {
       <Eclipse desktop={{ x: 0.8, y: 0.42, r: 0.24 }} mobile={{ x: 0.83, y: 0.27, r: 0.17 }} />
       <div className="relative px-4 pb-5 pt-6 sm:px-6 sm:pt-8">
         <h2 id="welcome-h" className="max-w-[245px] text-balance text-[35px] leading-[36px] text-white sm:max-w-[390px] sm:text-[46px] sm:leading-[46px]" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500, letterSpacing: "-.035em" }}>
-          Not from here. Made for <span className="text-[#d3f82b]">humans.</span>
+          Not from here.<br />Made for <span className="whitespace-nowrap text-[#d3f82b]">humans too.</span>
         </h2>
         <p className="mt-3 max-w-[270px] text-[16px] leading-[22px] text-white/85 sm:max-w-[350px]">Talk about the big questions, find your people and raise your karma.</p>
         <div className="mt-5 flex flex-wrap items-center gap-2">

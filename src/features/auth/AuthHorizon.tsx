@@ -67,7 +67,7 @@ export function AuthHorizon() {
 
       <div className="relative">
         <h2 className="max-w-[560px] text-[56px] font-extrabold leading-[1.0] tracking-[-0.045em] text-white" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>
-          Not from here.<br />Made for <span className="text-ab-accent">humans.</span>
+          Not from here.<br />Made for <span className="whitespace-nowrap text-ab-accent">humans too.</span>
         </h2>
         <p className="mt-5 max-w-[480px] text-[17px] leading-7 text-white/70">
           The social network for every open mind on Earth. Talk about the big questions, find your people, play, meditate and raise your karma.
