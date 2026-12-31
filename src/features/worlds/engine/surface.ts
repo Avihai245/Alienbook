@@ -49,9 +49,12 @@ export class Surface {
     this.env = this.reflect();
     this.lamp.copy(this.sunDir);
     this.scene.environment = this.env.texture; this.scene.environmentIntensity = key === "moon" ? 0.25 : 0.75;
-    const ck = CITY[key]; if (ck) { const raw = cityReady(ck); if (!raw) throw new Error("The map of this city is not loaded"); this.city = true; this.map = new CityMap(raw); TOWNS[ck](this); } else (this as unknown as Record<string, () => void>)[key]();
+    const ck = CITY[key]; if (ck) { const raw = cityReady(ck); if (!raw) throw new Error("The map of this city is not loaded"); this.city = true; this.map = new CityMap(raw); TOWNS[ck](this); this.standClear(); } else (this as unknown as Record<string, () => void>)[key]();
     this.findSignals();
   }
+
+  /** Where you stop to look at a famous place is never inside a wall. */
+  private standClear() { for (const c of this.cards) { const p = this.places[c.key], free = (x: number, z: number) => { const q = V(x, this.floor(x, z, p.y + 2) + 0.2, z), o = q.clone(); return Math.abs(q.y - p.y) < 3 && (!this.push(q, 0.8, 1.6) || q.distanceTo(o) < 0.3); }; if (free(p.x, p.z)) continue; find: for (let r = 6; r < 90; r += 5) for (let a = 0; a < 6.28; a += 0.4) { const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (free(x, z)) { p.set(x, this.floor(x, z, p.y + 2), z); break find; } } } }
 
   // ——— the shape of the ground ———
   /** A wider ground, with its middle somewhere else. */

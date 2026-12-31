@@ -1,4 +1,7 @@
+"""Downloads the open map data (Overture Maps) of the cities in Every World.
+usage: python3 fetch-map.py  (writes to MAP_DIR, by default /tmp/map; needs pyarrow)"""
 import sys,os,time,json,pickle
+D=os.environ.get('MAP_DIR','/tmp/map'); os.makedirs(D,exist_ok=True)
 from concurrent.futures import ThreadPoolExecutor
 import pyarrow.fs as fs, pyarrow.parquet as pq, pyarrow as pa, pyarrow.compute as pc
 from urllib.parse import urlparse
@@ -13,7 +16,7 @@ def S():
 F=S(); R='overturemaps-us-west-2/release/2026-12-16.0'
 AREAS={'vegas':(-115.215,36.070,-115.105,36.190),'nyc':(-74.022,40.698,-73.940,40.802),'la':(-118.375,34.040,-118.220,34.125),'sf':(-122.520,37.755,-122.385,37.835)}
 def index(t,ty):
-    p=f'/tmp/map/idx-{ty}.pkl'
+    p=f'{D}/idx-{ty}.pkl'
     if os.path.exists(p): return pickle.load(open(p,'rb'))
     files=[x.path for x in F.get_file_info(fs.FileSelector(f'{R}/theme={t}/type={ty}'))]
     def one(f):
@@ -32,7 +35,7 @@ def get(area,t,ty,cols):
         f=lambda k:pc.struct_field(B,k)
         return T.filter(pc.and_(pc.and_(pc.less_equal(f('xmin'),b[2]),pc.greater_equal(f('xmax'),b[0])),pc.and_(pc.less_equal(f('ymin'),b[3]),pc.greater_equal(f('ymax'),b[1]))))
     with ThreadPoolExecutor(8) as ex: P=list(ex.map(rd,hit))
-    T=pa.concat_tables(P); pq.write_table(T,f'/tmp/map/{area}-{ty}.parquet'); print(area,ty,len(hit),'groups',T.num_rows,flush=True)
+    T=pa.concat_tables(P); pq.write_table(T,f'{D}/{area}-{ty}.parquet'); print(area,ty,len(hit),'groups',T.num_rows,flush=True)
 if __name__=='__main__':
     t0=time.time(); ty=sys.argv[1]; th=sys.argv[2]; cols=sys.argv[3].split(',')
     try: index(th,ty); print('index',ty,round(time.time()-t0,1),flush=True)

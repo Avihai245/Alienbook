@@ -1,11 +1,11 @@
 """Turns open map data (Overture Maps, OpenStreetMap contributors, AWS terrain tiles) into one small file for each city.
-usage: python3 pack.py vegas|nyc|sf  (reads /tmp/map/<city>-*.parquet, made by get.py)"""
+usage: python3 cities.py vegas|nyc|sf  (reads MAP_DIR, by default /tmp/map, filled by fetch-map.py; needs numpy, pyarrow, shapely)"""
 import sys,math,json,gzip,struct,io,heapq,os,time,urllib.request
 import numpy as np, pyarrow.parquet as pq, shapely
 from shapely import STRtree
 from shapely.geometry import box as sbox, Polygon, LineString, Point
 from shapely.ops import unary_union
-CITY=sys.argv[1]; T0=time.time(); D='/tmp/map/'
+CITY=sys.argv[1]; T0=time.time(); D=os.environ.get('MAP_DIR','/tmp/map')+'/'
 def log(*a): print(round(time.time()-T0,1),*a,flush=True)
 C={
  'vegas':dict(o=(-115.17275,36.11500),b=(-115.2100,36.0725,-115.1250,36.1810),hills=False,
