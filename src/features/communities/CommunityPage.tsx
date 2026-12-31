@@ -1,7 +1,7 @@
 "use client";
 import { Portal } from "./Portal";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CircleCheck, EyeOff, Link as LinkIcon, Lock, Pin, PinOff, Send, ShieldAlert, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -32,7 +32,7 @@ import { NameMark } from "@/components/ui/VerifiedBadge";
 
 type Tab = "posts" | "members" | "about" | "moderation";
 
-export function CommunityPage({ slug }: { slug: string }) {
+export function CommunityPage({ slug, first }: { slug: string; first?: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [c, setC] = useState<CommunityDetail | null>(null);
@@ -56,7 +56,7 @@ export function CommunityPage({ slug }: { slug: string }) {
     try { const raw = new URLSearchParams(location.search).get("tab"), t = raw === "mod" ? "moderation" : raw; if (t === "members" || t === "moderation" || t === "about") setTab(t); } catch { /* ignore */ }
   }, []);
 
-  if (state === "loading") return <main className="min-h-screen border-ab-line md:border-x"><HeroSkeleton /><CenterSpinner /></main>;
+  if (state === "loading") return <main className="min-h-screen border-ab-line md:border-x">{first ? <><BackBar />{first}</> : <><HeroSkeleton /><CenterSpinner /></>}</main>;
   if (state === "missing") return (
     <main className="min-h-screen border-ab-line md:border-x">
       <BackBar />

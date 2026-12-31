@@ -7,6 +7,7 @@ import { ShareButton } from "@/features/share/ShareButton";
 import { siteUrl } from "@/lib/site";
 import { ReadingLinks } from "@/features/readings/parts";
 import { readingsAbout } from "@/features/readings/readings";
+import { answerHref, answersAbout } from "@/features/answers/answers";
 
 export const revalidate = 3600;
 export function generateStaticParams() { return TOPICS.map((t) => ({ slug: t.slug })); }
@@ -14,7 +15,7 @@ export function generateStaticParams() { return TOPICS.map((t) => ({ slug: t.slu
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const t = topicBySlug((await params).slug);
   if (!t) return { title: "Topic" };
-  return { title: `${t.title} · The Record`, description: t.lead, alternates: { canonical: `/atlas/t/${t.slug}` }, openGraph: { title: t.title, description: t.lead, url: `/atlas/t/${t.slug}` } };
+  return { title: `${t.title}: Cases, News and Timeline`, description: t.lead, alternates: { canonical: `/atlas/t/${t.slug}` }, openGraph: { title: t.title, description: t.lead, url: `/atlas/t/${t.slug}` } };
 }
 
 const mono = "font-mono text-[11px] font-medium uppercase tracking-[0.1em]";
@@ -41,6 +42,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
   const t = topicBySlug((await params).slug);
   if (!t) notFound();
   const c = await topicContent(t);
+  const asked = answersAbout(`/atlas/t/${t.slug}`);
   const related = TOPICS.filter((x) => x.group === t.group && x.slug !== t.slug).slice(0, 8);
   const ld = { "@context": "https://schema.org", "@type": "CollectionPage", name: t.title, description: t.lead, about: t.title };
   return (
@@ -54,6 +56,12 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
         <div className="mt-4"><ShareButton url={`${siteUrl()}/atlas/t/${t.slug}`} text={`${t.title}: everything on the record, with sources`} /></div>
       </header>
       <ReadingLinks list={readingsAbout(`/atlas/t/${t.slug}`)} title="Original documents" className="border-b border-ab-line px-5 py-6 md:px-8" />
+      {asked.length ? (
+        <section aria-labelledby="ask-h" className="border-b border-ab-line px-5 py-6 md:px-8">
+          <h2 id="ask-h" className="text-[18px] font-bold text-ab-text">People ask</h2>
+          <ul className="mt-1">{asked.map((a) => <li key={a.slug}><Link href={answerHref(a)} className="inline-block py-1.5 text-[17px] font-semibold text-ab-ink hover:underline">{a.q}</Link></li>)}</ul>
+        </section>
+      ) : null}
       {c.record.length ? (
         <section aria-labelledby="rec-h">
           <h2 id="rec-h" className={`${mono} px-5 pb-2 pt-6 text-ab-muted md:px-8`}>The Record, in order</h2>

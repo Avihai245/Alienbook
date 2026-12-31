@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { compose } from "@/components/shell/compose-store";
@@ -37,11 +37,12 @@ function DropCap({ text, color }: { text: string; color: string }) {
   return <><span aria-hidden className="ab-tint float-left mr-3 mt-1 text-[64px] font-extrabold leading-[52px]" style={{ "--tint": color } as CSSProperties}>{m[2]}</span><span className="sr-only">{m[2]}</span><Rich text={m[1] + text.slice(m[0].length)} /></>;
 }
 
-export function LessonReader({ id, lessonId }: { id: string; lessonId: string }) {
+/** `first` is the lesson as the server rendered it: shown until the course data arrives, and what search engines read. */
+export function LessonReader({ id, lessonId, first }: { id: string; lessonId: string; first?: ReactNode }) {
   const { courses, error, reload, patch } = useAcademy();
   if (!UUID.test(id)) return <Shell><EmptyState title="This lesson doesn't exist" body="The link may be mistyped." action="Browse courses" href="/channels" /></Shell>;
   if (error && !courses) return <Shell><EmptyState tone="error" title="The signal dropped" body={error.message} action="Try again" onAction={reload} /></Shell>;
-  if (!courses) return <Shell><CenterSpinner /></Shell>;
+  if (!courses) return <Shell>{first ?? <CenterSpinner />}</Shell>;
   const c = courses.find((x) => x.id === id);
   if (!c) return <Shell><EmptyState title="This course doesn't exist" body="The link may be mistyped, or the course was removed." action="Browse courses" href="/channels" /></Shell>;
   const idx = c.lessons.findIndex((l) => l.id === lessonId);

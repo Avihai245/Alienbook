@@ -68,11 +68,11 @@ export function useStart(c: Course | null, onStarted: () => void) {
   return { start, busy, dialog, label };
 }
 
-export function CoursePage({ id }: { id: string }) {
+export function CoursePage({ id, first }: { id: string; first?: ReactNode }) {
   const { courses, error, reload, patch } = useAcademy();
   if (!UUID.test(id)) return <CourseMissing />;
   if (error && !courses) return <Shell><EmptyState tone="error" title="The signal dropped" body={error.message} action="Try again" onAction={reload} /></Shell>;
-  if (!courses) return <Shell><div className="ab-skeleton h-[300px]" aria-hidden /><CenterSpinner /></Shell>;
+  if (!courses) return <Shell>{first ?? <><div className="ab-skeleton h-[300px]" aria-hidden /><CenterSpinner /></>}</Shell>;
   const c = courses.find((x) => x.id === id);
   if (!c) return <CourseMissing />;
   if (!c.lessons.length) return <Shell back><EmptyState title="Lessons are on their way" body={`“${c.title}” has no published lessons yet. Check back soon.`} action="Browse courses" href="/channels" /></Shell>;

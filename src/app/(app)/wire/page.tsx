@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { env } from "@/lib/env";
 import { WireIndex } from "@/features/wire/WireIndex";
 
 export const revalidate = 600;
 export const metadata: Metadata = {
-  title: "The Wire · Read worldwide, every 30 minutes",
-  description: "UAP disclosure, the sky and the ancient record, read from sources in eight languages every 30 minutes and written up by the Alienbook newsroom, every source linked.",
-  alternates: { canonical: "/wire" },
+  title: "UFO News Today: UAP, Space and Ancient Discoveries",
+  description: "The latest UFO and UAP news, space discoveries and archaeology, gathered from reports in eight languages and explained in plain words. Every story lists its sources.",
+  alternates: { canonical: "/wire", types: { "application/rss+xml": `${env.siteUrl}/feed.xml` } },
 };
 
 export default function Page() { return <WireIndex />; }

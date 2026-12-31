@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Play, Search, Sunrise, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -10,7 +10,7 @@ import { CourseArt, GridCard, PosterCard, Rail, lessonsLabel } from "./ui";
 
 type Sort = "new" | "cost" | "humans";
 
-export function AcademyHome() {
+export function AcademyHome({ first }: { first?: ReactNode }) {
   const { user, profile } = useAuth();
   const { courses: all, error, reload } = useAcademy();
   const [q, setQ] = useState("");
@@ -70,7 +70,7 @@ export function AcademyHome() {
       </div>
 
       {error && !all ? <EmptyState tone="error" title="The signal dropped" body={error.message} action="Try again" onAction={reload} /> : null}
-      {!all && !error ? <CatalogSkeleton /> : null}
+      {!all && !error ? first ?? <CatalogSkeleton /> : null}
       {all && courses.length === 0 ? <EmptyState title="No courses yet" body="Courses appear here as soon as they're published." /> : null}
       {all && courses.length > 0 && list.length === 0 ? (
         <div className="mx-auto max-w-[380px] px-6 py-12"><p className="text-[24px] font-extrabold leading-8 text-ab-text">No courses match this filter yet.</p><button onClick={() => { setF("all"); setQ(""); }} className="mt-3 text-[15px] font-bold text-ab-ink hover:underline">Show all courses</button></div>

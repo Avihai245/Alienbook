@@ -5,6 +5,10 @@
 ## Knowledge (written by the Alienbook newsroom with AI from public sources; sources listed at the end of each piece)
 - The Wire: /wire and /wire/{id} — daily news briefs on disclosure, the sky and ancient records.
 - The Record: /atlas, /atlas/archive/{id}, /atlas/timeline/{id} — documented cases, files and hearings since 1947, each labelled documented, testimony or tradition.
+- Common questions: /answers and /answers/{question} — short, sourced answers: are aliens real, what is Area 51, what is in the Pentagon UFO files.
+- UFOs by country: /atlas/tracker and /atlas/country/{country} — every official government program we could source.
+- Open Record: /open-record — the whole record as data: /open-record/record.csv and /open-record/record.json.
+- Feeds: /feed.xml (RSS) and /news-sitemap.xml.
 - Learn: /learn and /channels/{course}/{lesson} — short lessons with questions.
 - How we write: /about/editorial. About: /about.
 - Arrival file: /arrival — enter a birth date to see that day's Moon, the star whose light is as old, and the nearest entry on the Record.
