@@ -91,7 +91,7 @@ export function LifeFeed() {
           {step >= 5 ? <div className="ab-drop absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-2xl bg-[#d3f82b] p-3.5 text-black sm:inset-x-4 sm:bottom-4"><Face who="nordic" /><p className="min-w-0 flex-1 text-[16px] leading-[21px]"><b className="block">Nordic</b>I&apos;m in. What do I bring?</p><Mail className="h-6 w-6" /></div> : null}
         </div>
       </div>
-      <figcaption className="mt-3 text-balance text-center text-[14px] text-white/60">An example, not real members. Portraits made with AI.</figcaption>
+      <figcaption className="mt-3 text-balance text-center text-[14px] text-white/60">An example by the Alienbook Team, not real members.</figcaption>
     </figure>
   );
 }

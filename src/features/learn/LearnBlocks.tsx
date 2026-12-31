@@ -70,7 +70,7 @@ export function ReadMarker({ refKey }: { refKey: string }) {
   return <div ref={el} aria-hidden className="h-px w-full" />;
 }
 
-const KIND_LABEL: Record<string, string> = { wire: "On the Wire", archive: "The Archive", timeline: "The Record", lesson: "Academy" };
+const KIND_LABEL: Record<string, string> = { wire: "In the news", archive: "The Archive", timeline: "The Record", lesson: "Academy" };
 
 export function GoDeeper({ refKey }: { refKey: string }) {
   const [items, setItems] = useState<{ ref: string; kind: string; title: string; summary: string | null }[] | null>(null);

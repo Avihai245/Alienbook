@@ -4,7 +4,7 @@ export type RoomPic = { src: string; bg: string };
 
 const BG = {
   ancient: "#ec8f1e", art: "#7249f3", books: "#1c37ed", food: "#f36734", home: "#f39bae", lineages: "#5826ec", love: "#6e0fdc", making: "#f3ae2e",
-  music: "#f43c7d", nature: "#69cb2b", pets: "#f3833d", practice: "#09aa98", record: "#22abed", sky: "#110d41", sport: "#0ab96d", talk: "#f3bd2d", travel: "#3191f2",
+  music: "#f43c7d", nature: "#69cb2b", pets: "#f3833d", practice: "#09aa98", record: "#22abed", sky: "#110d41", sport: "#0ab96d", talk: "#f3bd2d", tech: "#2a56f1", travel: "#3191f2", work: "#0b9265",
 } as const;
 export type RoomKey = keyof typeof BG;
 
@@ -12,6 +12,8 @@ const EXACT: Record<string, RoomKey> = { lineages: "lineages", "ancient-records"
 // Whole words, most specific subject first.
 const WORDS: [RoomKey, string][] = [
   ["pets", "pets?|dogs?|cats?|pupp(?:y|ies)|kittens?|animals?|horses?"],
+  ["tech", "ai|tech|technology|robots?|robotics|blockchain|crypto|computers?|software|gadgets?"],
+  ["work", "business|businesses|work|career|careers|jobs?|startups?|founders?|entrepreneurs?|money|finance|marketing|freelance(?:rs?)?"],
   ["food", "food|foodies?|cook(?:s|ing|ery)?|kitchens?|recipes?|baking|bak(?:er|ery|ers)|vegan|vegetarian|coffee|tea|dinner|meals?"],
   ["music", "music|musicians?|songs?|singing|singers?|guitars?|piano|jazz|techno|djs?|bands?|vinyl"],
   ["sport", "sports?|fitness|gym|running|runners?|football|soccer|basketball|tennis|cycling|surf(?:ing|ers)?|workouts?"],

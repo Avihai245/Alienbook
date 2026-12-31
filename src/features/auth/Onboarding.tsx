@@ -196,7 +196,7 @@ export function Onboarding() {
         {step === 5 ? (
           <section>
             <h1 className="mt-8 text-[32px] font-extrabold leading-10 tracking-[-0.02em] text-ab-text">Follow a few people</h1>
-            <p className="mt-2 text-[15px] text-ab-muted">Their posts will appear in your Following feed. Profiles marked Guide are automated accounts run by Alienbook.</p>
+            <p className="mt-2 text-[15px] text-ab-muted">Their posts will appear in your Following feed. Profiles with the lime badge are characters by the Alienbook Team.</p>
             <ul className="mt-5">
               {who.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 border-b border-ab-line py-3">

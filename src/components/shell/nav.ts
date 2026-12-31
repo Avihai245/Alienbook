@@ -21,7 +21,7 @@ export type NavItem = {
 export const NAV_GROUP_LABEL: Record<NavGroup, string> = { main: "", practice: "Practice", discover: "Discover", create: "Create", grow: "Yours" };
 
 // Primary navigation: a social network first, as on X. Home, Explore, the inbox, Ali, Communities; then what is ours
-// to learn from and practise with (Learn, the Record, Sound, Games). The newsroom (the Wire) lives in Explore's sections and in the drawer. The rail shows
+// to learn from and practise with (Learn, the Record, Sound, Games). News (the Wire) is also a tab on Home and in Explore. The rail shows
 // the first entries always and the rest by screen height (AppShell); the mobile drawer shows them grouped; /more lists
 // every destination.
 export const NAV_V2: NavItem[] = [
@@ -31,13 +31,13 @@ export const NAV_V2: NavItem[] = [
   { to: "/messages", label: "Messages", icon: Mail, badge: "messages", member: true, group: "main" },
   { to: "/ali", label: "Ali", icon: "ali", group: "main" },
   { to: "/communities", label: "Communities", icon: Users, group: "main" },
+  { to: "/wire", label: "News", icon: Newspaper, group: "main" },
   { to: "/learn", label: "Learn", icon: GraduationCap, also: ["/channels"], group: "discover" },
   { to: "/atlas", label: "The Record", icon: Landmark, group: "discover" },
   { to: "/sound", label: "Sound", say: "Meditate, rest, focus", icon: AudioLines, group: "practice" },
   { to: "/games", label: "Games", say: "Train your mind", icon: Gamepad2, group: "practice" },
   { to: "/membership", label: "Membership", icon: BadgeCheck, group: "grow" },
-  { to: "/wire", label: "The Wire", icon: Newspaper, offRail: true, group: "discover" },
-  { to: "/bookmarks", label: "Saved", icon: Bookmark, member: true, also: ["/history"], group: "grow" },
+    { to: "/bookmarks", label: "Saved", icon: Bookmark, member: true, also: ["/history"], group: "grow" },
   { to: "/channels", label: "Courses", icon: GraduationCap, offRail: true, group: "discover" },
   { to: "/beams", label: "Beams", icon: Clapperboard, offRail: true, group: "discover" },
   { to: "/gatherings", label: "Gatherings", icon: CalendarDays, offRail: true, group: "discover" },

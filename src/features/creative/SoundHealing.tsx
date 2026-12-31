@@ -246,7 +246,7 @@ export function SoundHealing() {
 
       <SoundResearch />
 
-      <p className="px-6 pt-8 text-center text-[13px] text-ab-muted">Composed songs are made with AI and labelled in the player. These sessions support relaxation and mood. They are not a medical treatment. If you are struggling, please also reach out to a professional or someone you trust.</p>
+      <p className="px-6 pt-8 text-center text-[13px] text-ab-muted">Songs marked By Alienbook are our own. <Link href="/about/editorial" className="font-semibold text-ab-text! underline!">How we make them</Link>. These sessions support relaxation and mood. They are not a medical treatment. If you are struggling, please also reach out to a professional or someone you trust.</p>
     </main>
   );
 }

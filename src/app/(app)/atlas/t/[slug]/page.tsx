@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 const mono = "font-mono text-[11px] font-medium uppercase tracking-[0.1em]";
 const year = (d: string) => d.slice(0, 4);
-const KIND: Record<string, string> = { timeline: "Timeline", archive: "Case file", wire: "The Wire", lesson: "Lesson" };
+const KIND: Record<string, string> = { timeline: "Timeline", archive: "Case file", wire: "News", lesson: "Lesson" };
 
 function Row({ i, dated }: { i: TopicItem; dated?: boolean }) {
   return (
@@ -50,7 +50,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
         <p className={`${mono} text-ab-muted`}><Link href="/atlas/topics" className="hover:text-ab-text">Topics</Link> · {t.group}</p>
         <h1 className="mt-2 text-[34px] font-extrabold leading-[38px] tracking-[-0.03em] text-ab-text" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>{t.title}</h1>
         <p className="mt-3 max-w-[640px] text-[17px] leading-7 text-ab-text2">{t.lead}</p>
-        <p className={`${mono} mt-4 text-ab-muted`}>{c.record.length} in the Record · {c.wire.length} on the Wire · {c.lessons.length} lessons</p>
+        <p className={`${mono} mt-4 text-ab-muted`}>{c.record.length} in the Record · {c.wire.length} news stories · {c.lessons.length} lessons</p>
         <div className="mt-4"><ShareButton url={`${siteUrl()}/atlas/t/${t.slug}`} text={`${t.title}: everything on the record, with sources`} /></div>
       </header>
       <ReadingLinks list={readingsAbout(`/atlas/t/${t.slug}`)} title="Original documents" className="border-b border-ab-line px-5 py-6 md:px-8" />
@@ -62,7 +62,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
       ) : null}
       {c.wire.length ? (
         <section aria-labelledby="wire-h">
-          <h2 id="wire-h" className={`${mono} px-5 pb-2 pt-6 text-ab-muted md:px-8`}>Latest on the Wire</h2>
+          <h2 id="wire-h" className={`${mono} px-5 pb-2 pt-6 text-ab-muted md:px-8`}>Latest news</h2>
           <ol>{c.wire.slice(0, 30).map((i) => <Row key={i.ref} i={i} />)}</ol>
         </section>
       ) : null}

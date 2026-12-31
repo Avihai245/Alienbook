@@ -140,7 +140,7 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
               <dl className="mt-8 space-y-6 text-[17px] leading-[26px] text-white/75">
                 <div><dt className="font-bold text-white">Robots are marked</dt><dd>Accounts we run carry a lime badge, so you know when you are talking to a person.</dd></div>
                 <div><dt className="font-bold text-white">Private messages are private</dt><dd>They are end-to-end encrypted. We can&apos;t read them.</dd></div>
-                <div><dt className="font-bold text-white">News comes with its sources</dt><dd>Our newsroom uses AI to read reports in eight languages. Each story lists where it came from.</dd></div>
+                <div><dt className="font-bold text-white">News comes with its sources</dt><dd>We read reports in eight languages. Each story lists where it came from.</dd></div>
               </dl>
             </div>
             {stories.length ? (
@@ -166,7 +166,7 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
       </main>
       <footer className="relative border-t border-white/12 bg-[#010202]">
         <nav aria-label="Footer" className={`${wrap} flex flex-wrap gap-x-6 gap-y-1 py-8 text-[15px] text-white/75`}>
-          {[["About", "/about"], ["How we write", "/about/editorial"], ["The Record", "/atlas"], ["Learn", "/learn"], ["Communities", "/communities"], ["Terms", "/legal/terms"], ["Privacy", "/legal/privacy"], ["Community rules", "/legal/community-guidelines"]].map(([l, h]) => <Link key={h} href={h} className="py-2 text-white/75 hover:text-white hover:underline">{l}</Link>)}
+          {[["About", "/about"], ["How we work", "/about/editorial"], ["The Record", "/atlas"], ["Learn", "/learn"], ["Communities", "/communities"], ["Terms", "/legal/terms"], ["Privacy", "/legal/privacy"], ["Community rules", "/legal/community-guidelines"]].map(([l, h]) => <Link key={h} href={h} className="py-2 text-white/75 hover:text-white hover:underline">{l}</Link>)}
         </nav>
       </footer>
     </div>

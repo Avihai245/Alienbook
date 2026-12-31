@@ -15,7 +15,8 @@ test("the mobile bar is X's five tabs, for members and guests", () => {
 test("the rail leads with the social network: Home, Explore, the inbox, Ali, Communities", () => {
   assert.deepEqual(NAV_V2.slice(0, 6).map((n) => n.to), ["/feed", "/explore", "/notifications", "/messages", "/ali", "/communities"]);
   for (const to of ["/notifications", "/messages", "/bookmarks", "/profile"]) assert.ok(NAV_V2.find((n) => n.to === to)?.member, `${to} is members only`);
-  assert.ok(NAV_V2.find((n) => n.to === "/wire")?.offRail, "the Wire lives in Explore and the drawer");
+  const news = NAV_V2.find((n) => n.to === "/wire")!;
+  assert.ok(news.label === "News" && !news.offRail && !news.member, "News is in the menu for everyone");
 });
 
 test("Learn stays active on course pages and Saved on history", () => {

@@ -1,8 +1,8 @@
 -- The official pages: labelled automated accounts nobody can sign in to, and a desk that rotates and never repeats a story.
 begin;
 create temp table t_results (name text, ok boolean);
-insert into t_results select 'five labelled pages, with no password, member number or welcome credits',
-  (select count(*) = 5 and bool_and(p.is_demo and p.handle = o.handle and p.member_no is null and u.encrypted_password = '')
+insert into t_results select 'seven labelled pages, with no password, member number or welcome credits',
+  (select count(*) = 7 and bool_and(p.is_demo and p.handle = o.handle and p.member_no is null and u.encrypted_password = '')
      from private.official_pages o join public.profiles p on p.id = o.id join auth.users u on u.id = o.id)
   and not exists (select 1 from public.credit_ledger l join private.official_pages o on o.id = l.user_id)
   and not exists (select 1 from auth.identities i join private.official_pages o on o.id = i.user_id);
