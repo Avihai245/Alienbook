@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { wallBox, worn } from "./city";
 import type { CityKey } from "./citymap";
 import { Metro } from "./metro";
+import { newYork, sanFrancisco } from "./landmarks";
 import { canvasTex } from "./signs";
 import { spaceport } from "./spaceport";
 import type { Surface } from "./surface";
@@ -61,7 +62,10 @@ function vegas(s: Surface) {
   });
   if (s.guarded) s.guarded = { x: W - 435, z: 400, hx: 125, hz: 100 };
   road(s, -3490 - 110, 1590, 220, "x"); s.frame(190, 560, -3790, 1660, 1, 0, () => s.farm(190, 560)); road(s, 4500 + 112, 46, 224, "x"); s.frame(-321, 0, 4724, 46, 1, 2, () => s.pier(-321));
-  s.spawn.set(-37, 0, -300); s.face = 0.12; s.spawn.y = s.floor(s.spawn.x, s.spawn.z, 3); s.parked.push({ at: V(-60, 0, -232), yaw: 0.3, look: "coupe" }, { at: V(-52, 0, -120), yaw: 2.9, look: "sedan" });
+  const P2 = (k: string, l: string, top: number) => { const [x, z] = SIGHTS[k]; s.places[k] ??= V(x, 0, z); s.places["sky-" + k] = V(x, 0, z); s.tour.push({ key: "sky-" + k, label: l, top }); };
+  P2("sphere", "The ball of light", 150); P2("wheel", "The big wheel", 165); P2("paris", "Little Paris", 190); P2("pyramid", "The pyramid", 150); P2("needle", "The needle", 330);
+  for (const [k, l] of [["lake", "The dancing water"], ["paris", "Little Paris"], ["pyramid", "The pyramid"], ["sign", "The old sign"]] as const) { const [x, z] = SIGHTS[k], e = M.nearest(x, z, (q) => M.hasFoot(q), 260); if (!e) continue; const o = M.on(e, x, z), q = M.point(e, clamp(o.s, 5, Math.max(5, e.len - 5)), (o.off > 0 ? 1 : -1) * (e.w / 2 + 1.4), { x: 0, y: 0, z: 0, dx: 0, dz: 0 }); s.places[k + "Card"] = V(q.x, q.y, q.z); s.cards.push({ key: k + "Card", label: l }); }
+  s.places.port = V(P.x - 60, 0, P.z - 40); s.spawn.set(-37, 0, -300); s.face = 0.12; s.spawn.y = s.floor(s.spawn.x, s.spawn.z, 3); s.parked.push({ at: V(-60, 0, -232), yaw: 0.3, look: "coupe" }, { at: V(-52, 0, -120), yaw: 2.9, look: "sedan" });
 }
 
 /** The sea, and low land on the far shores. */
@@ -70,13 +74,17 @@ function shores(s: Surface, land: (x: number, z: number) => number, tint: string
   s.terrain((x, z) => { const o = off(s, x, z); if (o === 0) return Math.min(x - M.x0, M.x1 - x, z - M.z0, M.z1 - z) > 90 ? -14 : Math.min(-0.3, M.ground(clamp(x, M.x0 + 1, M.x1 - 1), clamp(z, M.z0 + 1, M.z1 - 1)) - 0.4); return land(x, z); }, (x, z, y, sl, c) => { c.lerp(new THREE.Color(tint), 0.75); if (y < 1) c.lerp(new THREE.Color("#8a7a60"), 0.5); void x; void z; void sl; }); s.sea("sea", -1.6);
 }
 function newyork(s: Surface) {
-  const M = s.map!; s.metro = new Metro(M, s.scene, s.m, s.tier, s.shopSigns()); s.box = [-5600, -5600, 5200, 8400];
+  const M = s.map!; for (const [x, z, q] of [[1, 1058, 40], [870, 703, 26], [-2359, 4988, 34], [52, -115, 11]]) M.clear(x, z, q);
+  for (let u = -140; u <= 140; u += 35) M.clear(-1540 + u * Math.cos(0.506), -520 + u * Math.sin(0.506), 40);
+  s.metro = new Metro(M, s.scene, s.m, s.tier, s.shopSigns()); s.box = [-5600, -5600, 5200, 8400];
   shores(s, (x, z) => { const w = x < 0 ? smooth(1300, 1900, M.x0 - x) : 1; return lerp(-12, 6 + fbm(x * 0.001, z * 0.001, 4) * 60, z > M.z1 && x < 1500 ? smooth(3200, 4200, z - M.z1) : x < 0 ? w : smooth(0, 60, off(s, x, z))); }, "#5d6a48");
-  s.spawn.set(6, 0, 40); s.face = 0; s.pads.push(V(-60, 0, 120)); s.places.diner = V(20, 0, 60);
+  newYork(s); s.spawn.set(12, 0, -36); s.spawn.y = s.floor(12, -36, 3); s.face = 0.5; s.places.diner = s.places.square.clone();
 }
 function california(s: Surface) {
-  const M = s.map!; s.metro = new Metro(M, s.scene, s.m, s.tier, s.shopSigns()); s.box = [-9200, -7800, 6000, 4800];
+  const M = s.map!; for (const [x, z, q] of [[1469, -1128, 26], [1198, -1929, 12], [-2551, -1995, 34], [-2938, 3306, 30]]) M.clear(x, z, q);
+  for (let u = -90; u <= 140; u += 45) M.clear(2935 + u, -150, 50);
+  s.metro = new Metro(M, s.scene, s.m, s.tier, s.shopSigns()); s.box = [-9200, -7800, 6000, 4800];
   shores(s, (x, z) => { const n = z < M.z0 ? smooth(300, 1500, M.z0 - z) * smooth(-2500, -4200, x) : 0, e = smooth(5200, 7000, x), w = z > M.z1 && x > -7500 ? smooth(0, 80, z - M.z1) : 0; const h = 40 + fbm(x * 0.0009 + 4, z * 0.0009, 5) * 420; return lerp(-14, h, Math.max(n, e, w)); }, "#6f6a42");
-  s.spawn.set(0, 0, 0); s.face = 0; s.pads.push(V(40, 0, 40)); s.places.diner = V(20, 0, 60);
+  sanFrancisco(s); const f = s.places.ferry; s.spawn.set(f.x, 0, f.z); s.spawn.y = s.floor(f.x, f.z, f.y + 3); s.face = 2.4; s.places.diner = f.clone();
 }
 export const TOWNS: Record<CityKey, (s: Surface) => void> = { vegas, nyc: newyork, sf: california };

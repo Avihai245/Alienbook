@@ -10,7 +10,7 @@ import { makeLiquid, makeSky, type Liquid } from "./shaders";
 import { Shape, box, clamp, cone, cyl, fbm, freeScene, glow, lerp, noise, points, rng, smooth, sph, type Mats } from "./util";
 
 /** Something solid: a box on the axes, or a cylinder when `round`. */
-export type Solid = { x: number; z: number; hx: number; hz: number; y0: number; y1: number; round?: boolean };
+export type Solid = { x: number; z: number; hx: number; hz: number; y0: number; y1: number; round?: boolean; /** Turned around the upright axis, in radians. */ turn?: number };
 export type Tier = "high" | "low";
 export const EDGE = 1130, CEILING = 820;
 /** The worlds that are a real city, and the map each one is drawn from. */
@@ -19,7 +19,7 @@ export const CITY: Partial<Record<WorldKey, CityKey>> = { earth: "vegas", newyor
 type Frame = { ox: number; oz: number; x: number; y: number; z: number; k: number; c: number; s: number };
 /** The sky over a city by the height of the sun, from noon to midnight. */
 const SKY = [
-  { e: 0.42, zen: "#1d57ac", hor: "#a3c4e0", sun: "#ffeed2", power: 3.5, soft: "#a9c2ea", lift: 0.72 }, { e: 0.2, zen: "#2f5cab", hor: "#dfc9b4", sun: "#ffdcae", power: 3.7, soft: "#b0bade", lift: 0.78 },
+  { e: 0.42, zen: "#1d57ac", hor: "#a3c4e0", sun: "#ffeed2", power: 3.5, soft: "#bccade", lift: 0.8 }, { e: 0.2, zen: "#2f5cab", hor: "#dfc9b4", sun: "#ffdcae", power: 3.7, soft: "#bcc0d6", lift: 0.82 },
   { e: 0.06, zen: "#33498f", hor: "#f3ae7e", sun: "#ffae6a", power: 3.6, soft: "#b2a8cc", lift: 0.9 }, { e: -0.07, zen: "#1b2458", hor: "#b3617a", sun: "#ff8a6a", power: 1, soft: "#8a86ba", lift: 0.95 },
   { e: -0.22, zen: "#0a1030", hor: "#3a2f52", sun: "#93abe6", power: 1, soft: "#8088b8", lift: 1.05 }, { e: -0.5, zen: "#05081a", hor: "#231f3c", sun: "#93abe6", power: 1.1, soft: "#7c86b8", lift: 1.05 },
 ];
@@ -93,9 +93,9 @@ export class Surface {
   }
   private k = (i: number, j: number) => (i + 500) * 1000 + j + 500;
   solid(s: Solid) {
-    const f = this.T; if (f) { const [x, z] = this.at(s.x, s.z), t = f.c === 0; s = { x, z, hx: (t ? s.hz : s.hx) * f.k, hz: (t ? s.hx : s.hz) * f.k, y0: f.y + s.y0 * f.k, y1: f.y + s.y1 * f.k, round: s.round }; }
-    this.solids.push(s);
-    for (let i = Math.floor((s.x - s.hx) / CELL); i <= Math.floor((s.x + s.hx) / CELL); i++) for (let j = Math.floor((s.z - s.hz) / CELL); j <= Math.floor((s.z + s.hz) / CELL); j++) { const k = this.k(i, j), l = this.grid.get(k); if (l) l.push(s); else this.grid.set(k, [s]); }
+    const f = this.T; if (f) { const [x, z] = this.at(s.x, s.z), t = f.c === 0; s = { x, z, hx: (t ? s.hz : s.hx) * f.k, hz: (t ? s.hx : s.hz) * f.k, y0: f.y + s.y0 * f.k, y1: f.y + s.y1 * f.k, round: s.round, turn: s.turn }; }
+    this.solids.push(s); const C = s.turn ? Math.abs(Math.cos(s.turn)) : 1, S = s.turn ? Math.abs(Math.sin(s.turn)) : 0, hx = s.hx * C + s.hz * S, hz = s.hx * S + s.hz * C;
+    for (let i = Math.floor((s.x - hx) / CELL); i <= Math.floor((s.x + hx) / CELL); i++) for (let j = Math.floor((s.z - hz) / CELL); j <= Math.floor((s.z + hz) / CELL); j++) { const k = this.k(i, j), l = this.grid.get(k); if (l) l.push(s); else this.grid.set(k, [s]); }
   }
   private near(x: number, z: number) { return this.grid.get(this.k(Math.floor(x / CELL), Math.floor(z / CELL))); }
   /** The highest thing to stand on at a point, for feet at height y. */
@@ -112,6 +112,7 @@ export class Surface {
       for (const s of this.grid.get(this.k(cx, cz)) ?? []) {
         if (p.y + step >= s.y1 || p.y + tall <= s.y0) continue;
         if (s.round) { const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || 1, q = s.hx + rad - d; if (q > 0) { p.x += (dx / d) * q; p.z += (dz / d) * q; hit = true; } continue; }
+        if (s.turn) { const c = Math.cos(s.turn), n = Math.sin(s.turn), dx = p.x - s.x, dz = p.z - s.z; let u = dx * c - dz * n, v = dx * n + dz * c; const a = clamp(u, -s.hx, s.hx), b = clamp(v, -s.hz, s.hz), d = Math.hypot(u - a, v - b); if (d > rad) continue; hit = true; if (d > 1e-5) { u = a + ((u - a) / d) * rad; v = b + ((v - b) / d) * rad; } else if (s.hx - Math.abs(u) < s.hz - Math.abs(v)) u = Math.sign(u || 1) * (s.hx + rad); else v = Math.sign(v || 1) * (s.hz + rad); p.x = s.x + u * c + v * n; p.z = s.z - u * n + v * c; continue; }
         const nx = clamp(p.x, s.x - s.hx, s.x + s.hx), nz = clamp(p.z, s.z - s.hz, s.z + s.hz), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
         if (d > rad) continue; hit = true;
         if (d > 1e-5) { p.x = nx + (dx / d) * rad; p.z = nz + (dz / d) * rad; continue; }
@@ -414,7 +415,7 @@ export class Surface {
     for (let i = 0; i < 14; i++) { const a = r() * 6.28; this.crowd.push(V(Math.cos(a) * (58 + r() * 14), 6, Math.sin(a) * (58 + r() * 14))); } this.planetInSky(V(-0.6, 0.35, -0.7), 300, "#5a1a14", "#d8743a"); this.dust("#ff8a3a", 700, 0.5, true); this.spawn.set(0, 6, 74); this.face = Math.PI;
   }
 }
-const inside = (s: Solid, x: number, z: number, pad: number) => (s.round ? Math.hypot(x - s.x, z - s.z) < s.hx + pad : Math.abs(x - s.x) < s.hx + pad && Math.abs(z - s.z) < s.hz + pad);
+const inside = (s: Solid, x: number, z: number, pad: number) => (s.round ? Math.hypot(x - s.x, z - s.z) < s.hx + pad : s.turn ? Math.abs((x - s.x) * Math.cos(s.turn) - (z - s.z) * Math.sin(s.turn)) < s.hx + pad && Math.abs((x - s.x) * Math.sin(s.turn) + (z - s.z) * Math.cos(s.turn)) < s.hz + pad : Math.abs(x - s.x) < s.hx + pad && Math.abs(z - s.z) < s.hz + pad);
 function mergeAll(g: THREE.BufferGeometry[]) {
   let n = 0, k = 0; for (const x of g) { n += x.attributes.position.count; k += x.index!.count; }
   const out = new THREE.BufferGeometry(), a = { position: 3, normal: 3, uv: 2, aB: 4 } as const, ix = new Uint32Array(k); let o = 0, q = 0;

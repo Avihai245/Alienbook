@@ -45,6 +45,8 @@ export class CityMap {
     for (let i = 0, o = 0; i < N; i++) {
       let x = a.bc[i * 2], z = a.bc[i * 2 + 1]; this.bx[i] = x / 10; this.bz[i] = z / 10; this.bh[i] = a.bh[i] / 10; this.bo[i] = o; let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
       for (let k = 0; k < a.bn[i]; k++, o++) { x += a.bp[o * 2]; z += a.bp[o * 2 + 1]; const u = (this.bp[o * 2] = x / 10), v = (this.bp[o * 2 + 1] = z / 10); l = Math.min(l, u); r = Math.max(r, u); t = Math.min(t, v); b = Math.max(b, v); }
+      // Every outline goes the same way round, so that walls look outwards.
+      { const f = this.bo[i], n = o - f, q = this.bp; let area = 0; for (let k = 0; k < n; k++) { const A = (f + k) * 2, B = (f + ((k + 1) % n)) * 2; area += (q[A] - x / 10) * (q[B + 1] - z / 10) - (q[B] - x / 10) * (q[A + 1] - z / 10); } if (area > 0) for (let u = f, v = o - 1; u < v; u++, v--) for (const c of [0, 1]) { const t = q[u * 2 + c]; q[u * 2 + c] = q[v * 2 + c]; q[v * 2 + c] = t; } }
       this.bo[i + 1] = o; this.box.set([l, t, r, b], i * 4); this.by[i] = this.ground(this.bx[i], this.bz[i]);
     }
     [this.bs, this.bl] = this.index(N, (i) => [this.box[i * 4], this.box[i * 4 + 1], this.box[i * 4 + 2], this.box[i * 4 + 3]]);
