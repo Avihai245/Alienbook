@@ -32,7 +32,7 @@ export function blob(w: number, l: number) {
   if (!blobTex) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!, g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, "rgba(0,0,0,.62)"); g.addColorStop(0.55, "rgba(0,0,0,.34)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.045; m.renderOrder = 2; return m;
 }
-const STREET: CarLook[] = ["taxi", "sedan", "coupe", "suv", "taxi", "pickup", "limo", "sedan", "bus", "coupe", "taxi", "suv"];
+const STREET: CarLook[] = ["taxi", "one", "sedan", "suv", "mini", "taxi", "coupe", "pickup", "one", "limo", "sedan", "bus", "hyper", "taxi", "suv", "mini"];
 /** How fast the traffic goes on each kind of street. */
 const PACE = [24, 17, 14.5, 13, 11.5, 9, 7, 5];
 const COLORS = ["#c8203a", "#e8e0d0", "#2f6a8a", "#d8a22a", "#3a3f4a", "#7a3a9a", "#2a8a6a", "#d86a2a", "#9aa4b0"];
@@ -43,7 +43,7 @@ export class Life {
     const hi = tier === "high", M = s.map;
     if (M) {
       for (let i = 0; i < (hi ? 46 : 22); i++) { const look = STREET[i % STREET.length], c = this.car(look, look === "taxi" ? "#f2b61a" : look === "limo" ? ["#0c0c10", "#ece8e0", "#e85a9a"][i % 3] : COLORS[Math.floor(this.r() * COLORS.length)], "traffic"); this.again(c, s.spawn, 14, 240); }
-      for (let i = 0; i < (hi ? 22 : 9); i++) { const c = this.car((["sedan", "suv", "coupe", "pickup"] as const)[i % 4], COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.curb = true; if (!this.dock(c, s.spawn, 10)) c.pos.set(0, -500, 0); }
+      for (let i = 0; i < (hi ? 22 : 9); i++) { const c = this.car((["one", "suv", "sedan", "mini", "coupe", "pickup", "hyper"] as const)[i % 7], COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.curb = true; if (!this.dock(c, s.spawn, 10)) c.pos.set(0, -500, 0); }
       const kinds: (BeingKey | null)[] = [null, null, null, null, "grey", null, null, "nordic", null, null, "reptilian"];
       for (let i = 0; i < (hi ? 28 : 13); i++) { const p = this.person(kinds[i % kinds.length] ?? "human", kinds[i % kinds.length] ? {} : stranger(this.r)); this.place(p, s.spawn, 8, 90); }
       this.crowd = new Crowd(s.scene, m, hi ? 240 : 130, blob(1, 1)); for (let i = 0; i < (hi ? 240 : 130); i++) { const k = 0.72 + this.r() * 0.4, w: Walker = { x: 0, y: 0, z: 0, yaw: 0, walked: this.r() * 9, kind: Math.floor(this.r() * 8), tint: new THREE.Color(k * (0.9 + this.r() * 0.2), k, k * (0.88 + this.r() * 0.24)), show: true, pos: V(), aim: V(), side: 0.9 + this.r() * 1.9, pace: 1.1 + this.r() * 0.6 }; this.walkers.push(w); this.send(w, s.spawn, 26, 150); }

@@ -1,0 +1,18 @@
+Sounds and music from Soundza (https://soundza.com)
+Free for commercial use, no attribution needed: https://soundza.com/license
+
+radio/pulsar-1.mp3 - "Club Life" - https://soundza.com/sound/club-life
+radio/pulsar-2.mp3 - "Helice Awesome Dance Adventure: Road 3 Fight" - https://soundza.com/sound/helice-awesome-dance-adventure-road-3-fight
+radio/dune-1.mp3 - "Funk-Rock Action Montage 2" - https://soundza.com/sound/funk-rock-action-montage-2 [AI-generated]
+radio/dune-2.mp3 - "Funk-Rock Action Montage 3" - https://soundza.com/sound/funk-rock-action-montage-3 [AI-generated]
+radio/orbit-1.mp3 - "Enby" - https://soundza.com/sound/instrumental-randb-beats-to-sing-or-rap-on-enby
+radio/orbit-2.mp3 - "Industry" - https://soundza.com/sound/melodies-with-a-beat-industry
+radio/saturn-1.mp3 - "Rhythm Garden" - https://soundza.com/sound/rhythm-garden
+radio/saturn-2.mp3 - "Helice Awesome Dance Adventure: Pop City" - https://soundza.com/sound/helice-awesome-dance-adventure-pop-city
+radio/deep-1.mp3 - "Project Marion: Dreams of Peace 2" - https://soundza.com/sound/project-marion-dreams-of-peace-2
+radio/deep-2.mp3 - "Project Marion: Delayed Chips Anomaly" - https://soundza.com/sound/project-marion-delayed-chips-anomaly
+radio/*-dj.mp3 - station voices made with Soundza speech [AI-generated]
+sound/city.mp3 - "Medium City Traffic Ambience" - https://soundza.com/sound/medium-city-traffic-ambience
+sound/engine.mp3 - "Car Engine Loop 7" - https://soundza.com/sound/car-engine-loop-7
+sound/rocket.mp3 - "Rocket Launch Roar" - https://soundza.com/sound/rocket-launch-roar
+sound/{crash,drone,horn,jump,motor,rain,skid}.mp3 - made with Soundza [AI-generated]

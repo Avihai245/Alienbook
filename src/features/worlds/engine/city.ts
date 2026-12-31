@@ -57,6 +57,7 @@ void facade(){
   glow=in_*glass*(kind>.5&&kind<1.5?.42:.8)*mix(shop>.5?.5:.22,1.15,uNight); wRough=mix(.86,kind>.5&&kind<1.5?.045:.07,glass); wMetal=mix(0.,mir,glass); wTilt=glass*(1.-far)*(h1(id+seed)-.5);
   if(kind>.5&&kind<1.5){ wMetal=mix(.55,mir,glass); wRough=mix(.38,wRough,glass); }
   if(kind>1.5&&kind<2.5){ float rail=step(f.y,.36)*step(.06,f.x)*step(f.x,.94)*(1.-far); float bar=max(step(.335,f.y),step(.62,fract(f.x*26.))); vec3 r=vec3(.07); float a=rail*bar*step(.03,f.y); wallC=mix(wallC,r,a); glow*=1.-a; wRough=mix(wRough,.5,a); wMetal*=1.-a; }
+  { vec2 sz=max(hi-lo,vec2(0.)); float cv=sz.x*sz.y*(1.-shop), aw=smoothstep(.13,.4,max(px.x,px.y))*(1.-shop); wallC=mix(wallC,mix(base,tint,cv),aw*.8); wMetal=mix(wMetal,cv*mir,aw*.7); wRough=mix(wRough,mix(.8,.22,cv),aw*.7); }
   if(shop>.5){ float band=step(3.18,m.y); vec2 su=vec2(vB.w>0.?(m.x+seed*40.)/40.:0.,clamp((m.y-3.14)/1.06*.26+.74,0.,1.)); vec3 sg=texture2D(uSigns,su).rgb; wallC=mix(wallC,mix(vec3(.05),vec3(.16,.14,.13),h1(floor(vec2(m.x/5.,seed*50.)))),band); glow=mix(glow,sg*mix(.7,1.5,uNight),band); wRough=mix(wRough,.5,band); }
   wallC*=mix(.55,1.,smoothstep(0.,2.4,m.y)); }
 ` + s.fragmentShader.replace("#include <map_fragment>", "facade(); diffuseColor.rgb=wallC;").replace("#include <roughnessmap_fragment>", "float roughnessFactor=wRough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=wMetal;")

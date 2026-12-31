@@ -32,7 +32,7 @@ export class Surface {
   /** Below this there is no ground to stand on: water, lava or nothing. */
   liquid: { y: number; kind: Liquid; mesh: THREE.Mesh } | null = null;
   city = false; map: CityMap | null = null; metro: Metro | null = null; /** How far you can go, when it is not a circle: west, north, east, south. */ box: [number, number, number, number] | null = null; pads: THREE.Vector3[] = []; tour: { key: string; label: string; top: number }[] = []; cards: { key: string; label: string }[] = []; night = 0; wet = 0; /** Something very loud, and where it is. */ rumble: { at: THREE.Vector3; power: number } | null = null;
-  cows: THREE.Vector3[] = []; crowd: THREE.Vector3[] = []; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" }[] = []; guarded: { x: number; z: number; hx: number; hz: number } | null = null;
+  cows: THREE.Vector3[] = []; crowd: THREE.Vector3[] = []; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" | "one" | "hyper" }[] = []; guarded: { x: number; z: number; hx: number; hz: number } | null = null;
   private grid = new Map<number, Solid[]>(); N: number; private size = 2500; private tx = 0; private tz = 0; private T: Frame | null = null; private hs!: Float32Array; ticks: ((t: number, dt: number) => void)[] = []; r: () => number; private fogBase: THREE.FogExp2; private soft: THREE.HemisphereLight;
 
   constructor(key: WorldKey, public m: Mats, public tier: Tier, private gl: THREE.WebGLRenderer) {

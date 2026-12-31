@@ -1,6 +1,7 @@
 // Every World: who you can be, where you can go and what happens. Pure data, no three.js, so it can be tested and shown on
 // a page before the game itself is loaded.
 import type { SpeciesKey } from "@/features/species/species";
+import { STATIONS } from "./radio";
 import { HOMES, PERKS, RENT_MAX, SHIPS, clampKarma, type Home, type PerkKey } from "./economy";
 
 export type BeingKey = Extract<SpeciesKey, "human" | "grey" | "reptilian" | "nordic" | "mantis" | "blue_avian">;
@@ -111,11 +112,11 @@ export const PAY = { signal: 75, cow: 60, car: 90, person: 30, escape: 150, clos
 export type Save = {
   being: BeingKey; dust: number; credits: number; karma: number; mission: number; signals: Partial<Record<WorldKey, number[]>>; seen: WorldKey[]; world: WorldKey; beamed: number; jobs: number;
   ships: ShipKind[]; ship: ShipKind | null; perks: PerkKey[]; homes: Partial<Record<WorldKey, Home>>; safe: number;
-  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[];
+  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[]; /** The radio station, or "off". */ radio: string; /** Famous places you have stood in front of, as world/place. */ found: string[];
 };
 export const TIPS = ["take", "fly", "drive", "space", "offer"] as const;
 export type TipKey = (typeof TIPS)[number];
-export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 3, streak: 0, day: "", days: 0, tips: [] });
+export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 3, streak: 0, day: "", days: 0, tips: [], radio: "pulsar", found: [] });
 /** Las Vegas grew to its real size: a home that stood in the old desert stands in the same place in the new one. */
 const moved = (x: number, z: number) => (x >= 285 ? { x: -3500 - (x - 265), z: -30 - z } : { x: -3560 - (285 - x) * 0.5, z: -30 - Math.max(120, Math.abs(z)) });
 /** Reads a save made by any version of the game. Anything that does not fit is dropped, never trusted. */
@@ -132,7 +133,7 @@ export function readSave(raw: string | null): Save {
     const ships = some(SHIPS.map((s) => s.key), v.ships), being = beingOf(v.being).key;
     return {
       being, dust, credits: v.credits === undefined ? dust : int(v.credits, MAX_DUST), karma: num(v.karma) ? clampKarma(v.karma) : 0, mission: (v.v ?? 1) >= 2 ? int(v.mission, MISSIONS.length) : MISSIONS.findIndex((m) => m.key === STORY_1[int(v.mission, STORY_1.length - 1)]), signals, beamed: int(v.beamed, 1e6), jobs: int(v.jobs, 1e6),
-      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 3, streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips),
+      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 3, streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips), radio: v.radio === "off" || STATIONS.some((q) => q.key === v.radio) ? v.radio! : "pulsar", found: Array.isArray(v.found) ? [...new Set(v.found.filter((q): q is string => typeof q === "string" && /^[a-z]{2,12}\/[A-Za-z-]{2,24}$/.test(q)))].slice(0, 200) : [],
     };
   } catch { return freshSave(); }
 }

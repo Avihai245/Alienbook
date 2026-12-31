@@ -69,5 +69,5 @@ export function spaceport(s: Surface) {
   for (let i = 0; i < 40; i++) for (const e of [-1, 1]) li.add(cyl(0.16, 0.16, 0.12, 10), i % 2 ? "#ffffff" : "#d3f82b", [e * 24, 0.1, -140 + i * 6]); for (const x of [-60, -30, 0, 30, 60]) for (const e of [0, 1]) s.pads.push(V(x, 0, -60 + e * 40)); s.pads.length = Math.min(s.pads.length, 12);
   for (const [x, z] of [[-85, -100], [85, -100], [-85, 40], [85, 40], [0, 90]]) { st.add(cyl(0.3, 0.45, 26, 10), "#8f9299", [x, 13, z]).add(box(7, 0.6, 1.6), "#3a3d44", [x, 26, z]); gl.add(box(6.4, 0.2, 1.2), "#fff2da", [x, 25.6, z]); const g = glow("#fff0d0", 16, 0.4); g.position.set(x, 25.5, z); s.scene.add(g); s.ticks.push(() => (g.material.opacity = 0.06 + s.night * 0.5)); }
   const a = st.mesh(m.rough); a.castShadow = a.receiveShadow = true; s.scene.add(a, li.mesh(m.glow), gl.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: "#c0b8ac" }))); s.places.spaceport = V(0, 0, -100);
-  for (let i = 0; i < 7; i++) s.crowd.push(V(-40 + i * 13, 0, -140 + (i % 3) * 9)); for (let i = 0; i < 5; i++) s.parked.push({ at: V(-150 + i * 7, 0, -240), yaw: 0, look: i % 2 ? "coupe" : "sedan" });
+  for (let i = 0; i < 7; i++) s.crowd.push(V(-40 + i * 13, 0, -140 + (i % 3) * 9)); for (let i = 0; i < 5; i++) s.parked.push({ at: V(-150 + i * 7, 0, -240), yaw: 0, look: i % 2 ? "one" : i ? "hyper" : "sedan" });
 }

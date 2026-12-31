@@ -7,7 +7,7 @@ import { Shape, box, cone, cyl, glow, points, sph, type Mats } from "./util";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), PI = Math.PI;
 export type Kit = {
-  scene: THREE.Scene; m: Mats; tier: Tier; r: () => number; places: Record<string, THREE.Vector3>; crowd: THREE.Vector3[]; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" }[];
+  scene: THREE.Scene; m: Mats; tier: Tier; r: () => number; places: Record<string, THREE.Vector3>; crowd: THREE.Vector3[]; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" | "one" | "hyper" }[];
   add: (o: THREE.Object3D) => void; solid: (s: Solid) => void; tick: (f: (t: number) => void) => void; palms: (at: { p: THREE.Vector3; ry: number; s: number }[]) => void;
   /** Builds one sight around a middle of its own; the city decides where it stands and how big it is. */
   at: (name: string, ox: number, oz: number, f: () => void) => void;

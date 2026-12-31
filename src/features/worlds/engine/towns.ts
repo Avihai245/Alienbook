@@ -65,7 +65,7 @@ function vegas(s: Surface) {
   const P2 = (k: string, l: string, top: number) => { const [x, z] = SIGHTS[k]; s.places[k] ??= V(x, 0, z); s.places["sky-" + k] = V(x, 0, z); s.tour.push({ key: "sky-" + k, label: l, top }); };
   P2("sphere", "The ball of light", 150); P2("wheel", "The big wheel", 165); P2("paris", "Little Paris", 190); P2("pyramid", "The pyramid", 150); P2("needle", "The needle", 330);
   for (const [k, l] of [["lake", "The dancing water"], ["paris", "Little Paris"], ["pyramid", "The pyramid"], ["sign", "The old sign"]] as const) { const [x, z] = SIGHTS[k], e = M.nearest(x, z, (q) => M.hasFoot(q), 260); if (!e) continue; const o = M.on(e, x, z), q = M.point(e, clamp(o.s, 5, Math.max(5, e.len - 5)), (o.off > 0 ? 1 : -1) * (e.w / 2 + 1.4), { x: 0, y: 0, z: 0, dx: 0, dz: 0 }); s.places[k + "Card"] = V(q.x, q.y, q.z); s.cards.push({ key: k + "Card", label: l }); }
-  s.places.port = V(P.x - 60, 0, P.z - 40); s.spawn.set(-37, 0, -300); s.face = 0.12; s.spawn.y = s.floor(s.spawn.x, s.spawn.z, 3); s.parked.push({ at: V(-60, 0, -232), yaw: 0.3, look: "coupe" }, { at: V(-52, 0, -120), yaw: 2.9, look: "sedan" });
+  s.places.port = V(P.x - 60, 0, P.z - 40); s.spawn.set(-37, 0, -300); s.face = 0.12; s.spawn.y = s.floor(s.spawn.x, s.spawn.z, 3); s.parked.push({ at: V(-60, 0, -232), yaw: 0.3, look: "one" }, { at: V(-52, 0, -120), yaw: 2.9, look: "hyper" });
 }
 
 /** The sea, and low land on the far shores. */
