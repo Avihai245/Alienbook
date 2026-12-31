@@ -3,6 +3,7 @@
 //     { action: "checkout", tier, interval }  → { url } of Stripe Checkout (or of the plan change, for a member)
 //     { action: "portal" }                    → { url } of the billing portal (card, invoices, change plan, cancel)
 //     { action: "cancel_now" }                → ends the subscription at once; called before an account is deleted
+//     { action: "credits", pack }             → { url } of Stripe Checkout for a pack of Every World credits, paid once
 //   Stripe, with a signature: webhook events. The event is only a hint: the subscription is read again from Stripe and
 //     written with membership_sync(), so late, repeated and reordered events all end in the right state.
 // Deploy with verify_jwt OFF (Stripe has no token); the member's token is checked here instead.
@@ -168,6 +169,35 @@ async function cancelNow(b: Billing): Promise<void> {
   if (sub) await sync(await stripe<Subscription>("DELETE", `subscriptions/${sub.id}`));
 }
 
+// ── credits for the game Every World ─────────────────────────────────────
+type Order = { error?: string; id: string; name: string; credits: number; cents: number; currency: string };
+/** The database makes the order and knows its price; Stripe is told the order, and says later that it is paid. */
+async function credits(uid: string, b: Billing, pack: string, site: string): Promise<string> {
+  const o = await db<Order>("world_order", { _uid: uid, _pack: pack, _livemode: LIVE });
+  if (o.error) throw new Refused(o.error === "unavailable" ? 503 : o.error === "pack" ? 400 : 403, o.error);
+  const what = `${o.credits.toLocaleString("en-US")} credits for Every World`, meta = { world_order: o.id };
+  const s = await stripe<{ url: string }>("POST", "checkout/sessions", {
+    mode: "payment", customer: await customer(uid, b), client_reference_id: uid, metadata: meta, payment_intent_data: { metadata: meta, description: `Alienbook: ${what}` },
+    line_items: [{ quantity: 1, price_data: { currency: o.currency, unit_amount: o.cents, product_data: { name: what, description: "Used inside the game only. No cash value." } } }],
+    invoice_creation: { enabled: true }, billing_address_collection: "auto", success_url: `${site}/every-world?credits=paid`, cancel_url: `${site}/every-world?credits=back`,
+  }, `world-${o.id}`);
+  return s.url;
+}
+type Session = { id: string; mode: string; payment_status: string; payment_intent: string | null; amount_total: number; currency: string; metadata: Record<string, string> | null };
+async function creditsPaid(id: string): Promise<string> {
+  const s = await stripe<Session>("GET", `checkout/sessions/${encodeURIComponent(id)}`), order = s.metadata?.world_order;
+  if (!order || s.mode !== "payment" || s.payment_status !== "paid") return "nothing to do";
+  const state = await db<string>("world_paid", { _order: order, _intent: s.payment_intent, _cents: s.amount_total, _currency: s.currency, _livemode: LIVE });
+  if (state !== "ok" && state !== "again") console.error("membership: a paid order of credits was not given, look at it in Stripe", state, s.id);
+  return state;
+}
+/** Money that went back, by us or through a bank, takes the credits with it. */
+async function creditsBack(charge: string): Promise<string> {
+  const c = await stripe<{ payment_intent: string | null; amount: number; amount_refunded: number; disputed: boolean }>("GET", `charges/${encodeURIComponent(charge)}`);
+  if (!c.payment_intent || !(c.disputed || c.amount_refunded)) return "nothing to do";
+  return await db<string>("world_refunded", { _intent: c.payment_intent, _cents: c.disputed ? c.amount : c.amount_refunded });
+}
+
 // ── Stripe's events ──────────────────────────────────────────────────────
 async function sync(sub: Subscription): Promise<string> {
   const item = sub.items.data[0];
@@ -202,9 +232,12 @@ async function signed(raw: string, header: string): Promise<boolean> {
 async function webhook(req: Request, signature: string): Promise<Response> {
   const raw = await req.text();
   if (!(await signed(raw, signature))) return new Response("bad signature", { status: 400 });
-  const event = JSON.parse(raw) as { type: string; livemode: boolean; data: { object: { id: string; object: string; subscription?: string | null; parent?: { subscription_details?: { subscription?: string } } } } };
+  const event = JSON.parse(raw) as { type: string; livemode: boolean; data: { object: { id: string; object: string; subscription?: string | null; mode?: string; charge?: string | null; parent?: { subscription_details?: { subscription?: string } } } } };
   if (event.livemode !== LIVE) return new Response("other mode", { status: 200 });
   const o = event.data.object;
+  if (o.object === "checkout.session" && o.mode === "payment") return new Response(await creditsPaid(o.id), { status: 200 });
+  if (o.object === "charge") return new Response(await creditsBack(o.id), { status: 200 });
+  if (o.object === "dispute") return new Response(o.charge ? await creditsBack(o.charge) : "nothing to do", { status: 200 });
   const id = o.object === "subscription" ? o.id : o.object === "invoice" ? o.parent?.subscription_details?.subscription ?? o.subscription : o.object === "checkout.session" ? o.subscription : null;
   if (!id) return new Response("nothing to do", { status: 200 });
   // An error answers 500, and Stripe sends the event again later.
@@ -231,6 +264,7 @@ Deno.serve(async (req) => {
     if (body.action === "cancel_now" && !b.billing?.subscription_id) return json({ ok: true });   // never paid: nothing to end
     if (!KEY) return json({ error: "unavailable" }, 503);
     if (body.action === "checkout") return json({ url: await checkout(uid, b, String(body.tier ?? ""), body.interval === "year" ? "year" : "month", site) });
+    if (body.action === "credits") return json({ url: await credits(uid, b, String(body.pack ?? ""), site) });
     if (body.action === "portal") return json({ url: await portal(b, site) });
     if (body.action === "cancel_now") { await cancelNow(b); return json({ ok: true }); }
     return json({ error: "action" }, 400);
