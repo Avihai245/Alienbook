@@ -7,7 +7,7 @@ import type { CarLook } from "../garage";
 import { makeBeing, type Figure } from "./beings";
 import { makeCar, makeShip, type CarMesh, type ShipMesh } from "./craft";
 import { suitTime } from "./style";
-import { damp, freeScene, glowTexture, lerp, type Mats } from "./util";
+import { damp, freeScene, glowTexture, type Mats } from "./util";
 
 export type Show = { item: Item | null; wear: Wear; being: BeingKey; ship: ShipKind };
 /** A light that runs through every colour. */
