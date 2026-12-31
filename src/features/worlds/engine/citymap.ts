@@ -27,6 +27,9 @@ export type Spot = { x: number; y: number; z: number; dx: number; dz: number };
 export const KERB = 0.15, FOOT = 3.2;
 const G = 50, ONE = [[1, 1]] as const, STEP2 = [[0.72, 1], [1, 0.72]] as const, STEP3 = [[0.55, 1], [0.82, 0.8], [1, 0.56]] as const;
 
+/** Buildings whose roof stays empty, because people live there and have a terrace on it. Filled before a city is built. */
+export const terraces = new Map<CityKey, Set<number>>();
+
 export class CityMap {
   key: CityKey; x0: number; z0: number; x1: number; z1: number; edges: Edge[] = []; nx: Float32Array; nz: Float32Array; /** The streets that meet at every crossing. */ at: number[][] = [];
   /** Buildings: middle, height, kind, and where the outline starts. */

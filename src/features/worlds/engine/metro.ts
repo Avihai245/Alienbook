@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { BRANDS, drawBrand } from "../brands";
 import { HASH, blossomLeaves, facades, palmGeometry } from "./city";
-import { CityMap, FOOT, KERB, type Edge, type Spot } from "./citymap";
+import { CityMap, FOOT, KERB, type Edge, type Spot, terraces } from "./citymap";
 import { canvasTex } from "./signs";
 import { Shape, box, clamp, cyl, glowTexture, lerp, rng, smooth, type Mats } from "./util";
 
@@ -131,7 +131,7 @@ vec3 slab(){ float d=length(cameraPosition-vWP), nr=exp(-d*.035); vec2 p=vWP.xz+
         if (t === 0 && rich && st.shop && h > 5.5) { w.wall(q[b], q[b + 1], q[a], q[a + 1], low, base, 0, 6, st.seed, 0.7); w.wall(q[b], q[b + 1], q[a], q[a + 1], base, base + 4.2, 0, 4, st.seed, 1); w.wall(q[b], q[b + 1], q[a], q[a + 1], base + 4.2, top, 4.2, st.k, st.seed, st.tint); } else w.wall(q[b], q[b + 1], q[a], q[a + 1], t ? from : low, top, t ? from - base : Math.max(0, 0), st.k, st.seed, st.tint); }
       if (!(rich && st.house && this.hip(w, pts, top, st.seed, st.tint))) w.roof(q, top, st.k, st.seed, st.tint); from = top;
     });
-    if (rich && !st.house && st.area > 170 && h > 5) { const r = rng(i + 99), k = Math.min(6, 1 + Math.floor(st.area / 420)), sc = tiers[tiers.length - 1][1], top = base + h; for (let a = 0; a < k; a++) { const e = Math.floor(r() * n), f = 0.25 + r() * 0.4, x = lerp(cx, pts[e * 2], f * sc), z = lerp(cz, pts[e * 2 + 1], f * sc); if (!M.over(i, x, z)) continue; const b = 0.9 + r() * 1.6, d = 0.9 + r() * 1.2, y = 0.9 + r() * (h > 40 ? 3 : 1.2), t = [x - b, z - d, x + b, z - d, x + b, z + d, x - b, z + d]; for (let c = 0; c < 4; c++) { const g = c * 2, o = ((c + 1) % 4) * 2; w.wall(t[o], t[o + 1], t[g], t[g + 1], top, top + y, 0, 9, st.seed, 0.6 + r() * 0.5); } w.roof(t, top + y, 9, st.seed, 0.7); } }
+    if (rich && !st.house && st.area > 170 && h > 5 && !terraces.get(M.key)?.has(i)) { const r = rng(i + 99), k = Math.min(6, 1 + Math.floor(st.area / 420)), sc = tiers[tiers.length - 1][1], top = base + h; for (let a = 0; a < k; a++) { const e = Math.floor(r() * n), f = 0.25 + r() * 0.4, x = lerp(cx, pts[e * 2], f * sc), z = lerp(cz, pts[e * 2 + 1], f * sc); if (!M.over(i, x, z)) continue; const b = 0.9 + r() * 1.6, d = 0.9 + r() * 1.2, y = 0.9 + r() * (h > 40 ? 3 : 1.2), t = [x - b, z - d, x + b, z - d, x + b, z + d, x - b, z + d]; for (let c = 0; c < 4; c++) { const g = c * 2, o = ((c + 1) % 4) * 2; w.wall(t[o], t[o + 1], t[g], t[g + 1], top, top + y, 0, 9, st.seed, 0.6 + r() * 0.5); } w.roof(t, top + y, 9, st.seed, 0.7); } }
   }
   /** A roof with four slopes, for a house. */
   private hip(w: Walls, p: number[], y: number, seed: number, tint: number) {

@@ -19,7 +19,7 @@ export const TRACKS: Track[] = [
   { key: "dust", name: "Red dust", line: "Mars, low and fast. Mind the rocks.", world: "mars", kind: "ship", hour: 12, rain: 0, via: [[0, 420, 26], [330, 330, 20], [600, 60, 34], [520, -340, 18], [210, -600, 40], [-220, -560, 18], [-560, -280, 30], [-640, 150, 20], [-330, 420, 44]], loop: true, laps: 2, par: 50 },
 ];
 /** What was picked for a race. */
-export type Ride = { key: string; look: CarLook; color: string };
+export type Ride = { key: string; look: CarLook; color: string; /** Against somebody real: start one place behind them. */ behind?: boolean };
 export const trackOf = (k: string | null | undefined) => TRACKS.find((t) => t.key === k) ?? null;
 /** What you drive in a race. They look different, and they are equally fast. */
 export const RACERS: { look: CarLook; color: string; rival: string }[] = [

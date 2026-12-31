@@ -11,7 +11,7 @@ import { clamp, damp, glow, lerp, points, rng, turn, type Mats } from "./util";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Base = { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; rad: number; tall: number; root: THREE.Object3D; /** In the air, or being carried. */ loose: boolean; held: boolean; spin: THREE.Vector3; gone: boolean };
-export type Car = Base & { kind: "car"; mesh: CarMesh; look: CarLook; role: "traffic" | "parked" | "agent" | "yours"; /** The street it follows, which way, which lane, and the street after it. */ way: Way | null; /** Waits at a kerb until you come by. */ curb?: boolean; go: number; steer: number; fire: number; out: boolean; stuck: number; airborne: boolean };
+export type Car = Base & { kind: "car"; mesh: CarMesh; look: CarLook; color: string; role: "traffic" | "parked" | "agent" | "yours"; /** The street it follows, which way, which lane, and the street after it. */ way: Way | null; /** Waits at a kerb until you come by. */ curb?: boolean; go: number; steer: number; fire: number; out: boolean; stuck: number; airborne: boolean };
 export type Person = Base & { kind: "person"; fig: Figure; agent: boolean; still: boolean; aim: THREE.Vector3; fear: number; down: number; fire: number; pace: number; home?: THREE.Vector3; nap?: number; walk?: Walk };
 type Way = { e: number; back: boolean; pick: number; next: number };
 /** Along which pavement somebody walks. */
@@ -54,7 +54,7 @@ export class Life {
     s.crowd.slice(0, hi ? 24 : s.city ? 5 : 10).forEach((q, i) => { const p = this.person(all[i % 6], {}); p.still = true; p.home = q.clone(); p.pos.copy(q); p.pos.y = s.floor(q.x, q.z, q.y + 1); const o = s.places.lake ?? s.places.circle ?? s.places.throne ?? s.spawn; p.yaw = Math.atan2(o.x - q.x, o.z - q.z); });
   }
   private base(root: THREE.Object3D, rad: number, tall: number): Base { this.s.scene.add(root); return { root, pos: V(), vel: V(), yaw: 0, rad, tall, loose: false, held: false, spin: V(), gone: false }; }
-  private car(look: CarLook, color: string, role: Car["role"]) { const mesh = makeCar(look, color, this.m); mesh.root.add(blob(mesh.wide * 1.75, mesh.len * 1.4)); const c: Car = { ...this.base(mesh.root, 1.9, 1.5), kind: "car", mesh, look, role, way: null, go: 0, steer: 0, fire: 1 + this.r(), out: false, stuck: 0, airborne: false }; this.cars.push(c); return c; }
+  private car(look: CarLook, color: string, role: Car["role"]) { const mesh = makeCar(look, color, this.m); mesh.root.add(blob(mesh.wide * 1.75, mesh.len * 1.4)); const c: Car = { ...this.base(mesh.root, 1.9, 1.5), kind: "car", mesh, look, color, role, way: null, go: 0, steer: 0, fire: 1 + this.r(), out: false, stuck: 0, airborne: false }; this.cars.push(c); return c; }
   private person(k: BeingKey, d: Parameters<typeof makeBeing>[2], agent = false) { const fig = makeBeing(k, this.m, d); fig.root.add(blob(1.1, 1.1)); if (this.tier === "low") fig.shadow(false); const p: Person = { ...this.base(fig.root, 0.42, fig.height), kind: "person", fig, agent, still: false, aim: V(), fear: 0, down: 0, fire: 1 + this.r(), pace: 1.25 + this.r() * 0.6 }; this.people.push(p); return p; }
   private q: Spot & { e?: Edge; s?: number } = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
   /** Puts somebody on a pavement, not too near and not too far. */

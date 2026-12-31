@@ -1,24 +1,27 @@
 "use client";
 // The mind link: jobs, ships, upgrades and your home, over the paused game.
 import { useState } from "react";
-import { BriefcaseBusiness, Check, Coins, Flag, House, Map as MapIcon, Rocket, ScanEye, Sparkles } from "lucide-react";
+import { BriefcaseBusiness, Check, Coins, Flag, House, Map as MapIcon, Users, Rocket, ScanEye, Sparkles } from "lucide-react";
 import type { Save, WorldKey } from "./data";
 import { WORLDS } from "./data";
 import { HOMES, PERKS, SHIPS, karmaName, karmaOk, priceFor, rent, streakPay } from "./economy";
 import { CityMap } from "./CityMap";
 import { EvidenceList } from "./Evidence";
 import { RacePick } from "./RacePick";
+import { HomesList } from "./HomesPanel";
+import { PeopleList } from "./People";
+import type { Owned } from "./online";
 import type { Ride } from "./tracks";
 import type { Game } from "./engine/game";
 
-type Tab = "evidence" | "races" | "map" | "jobs" | "ships" | "upgrades" | "home";
-const TABS: [Tab, string, typeof Rocket][] = [["map", "Map", MapIcon], ["jobs", "Jobs", BriefcaseBusiness], ["evidence", "Evidence", ScanEye], ["races", "Races", Flag], ["ships", "Ships", Rocket], ["upgrades", "Upgrades", Sparkles], ["home", "Home", House]];
+type Tab = "people" | "evidence" | "races" | "map" | "jobs" | "ships" | "upgrades" | "home";
+const TABS: [Tab, string, typeof Rocket][] = [["map", "Map", MapIcon], ["jobs", "Jobs", BriefcaseBusiness], ["people", "People", Users], ["home", "Homes", House], ["evidence", "Evidence", ScanEye], ["races", "Races", Flag], ["ships", "Ships", Rocket], ["upgrades", "Upgrades", Sparkles]];
 const n = (v: number) => v.toLocaleString("en-US");
 const lime = "bg-[#d3f82b] text-[#0b0e0a]", soft = "bg-white/12 text-white hover:bg-white/20", pill = "flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 text-[15px] font-extrabold transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 disabled:opacity-45";
 const need = (k?: number) => (k === undefined ? null : k > 0 ? `Needs ${k} karma or more` : `Needs ${k} karma or less`);
 const Bar = ({ label, v }: { label: string; v: number }) => <span className="flex items-center gap-2 text-[13px] font-bold text-white/75"><span className="w-[52px]">{label}</span><span aria-hidden className="h-1.5 flex-1 rounded-full bg-white/15"><span className="block h-full rounded-full bg-white" style={{ width: `${Math.min(100, v * 100)}%` }} /></span></span>;
 
-export function MindLink({ game, onClose, onRace, first = "jobs" }: { game: Game; onClose: () => void; onRace: (r: Ride) => string | null; first?: Tab }) {
+export function MindLink({ game, onClose, onRace, signedIn, onOwned, first = "jobs" }: { signedIn: boolean; onOwned: (l: Owned[]) => void; game: Game; onClose: () => void; onRace: (r: Ride) => string | null; first?: Tab }) {
   const [tab, setTab] = useState<Tab>(first), [why, setWhy] = useState<string | null>(null), [, again] = useState(0);
   const s: Save = game.save, world = game.world as WorldKey | null, home = world ? s.homes[world] : undefined, k = s.karma;
   const run = (f: () => string | null, close = false) => { const e = f(); setWhy(e); again((x) => x + 1); if (!e && close) onClose(); };
@@ -45,7 +48,10 @@ export function MindLink({ game, onClose, onRace, first = "jobs" }: { game: Game
         </> : null}
         {tab === "ships" ? <><p className="mb-4 max-w-[62ch] text-[16px] leading-6 text-white/85">Call the ship you fly with T, or the signal button on a phone. Parked ships at the port can be taken, but they are gone when you leave the world. What you buy here stays yours.</p><ul className="grid gap-3 sm:grid-cols-2">{SHIPS.map((x) => { const own = game.owns(x.key), now = game.flying === x.key, ok = karmaOk(x.karma, k), cost = priceFor(x.price, k); return <li key={x.key} className={`flex flex-col overflow-hidden rounded-2xl bg-black/35 ${now ? "ring-2 ring-[#d3f82b]" : ""}`}><img src={`/games/worlds/ships/${x.key}.webp`} alt="" loading="lazy" width={640} height={360} className={`aspect-video w-full object-cover ${own || ok ? "" : "opacity-45"}`} /><div className="flex flex-1 flex-col gap-1.5 p-4"><p className="text-[19px] font-extrabold leading-6">{x.name}</p><p className="min-h-[42px] text-[15px] leading-[21px] text-white/80">{x.line}</p><Bar label="Speed" v={x.speed / 1.8} /><Bar label="Turning" v={x.turn / 2} /><Bar label="Armour" v={x.hull / 3} /><div className="mt-2 flex items-center justify-between gap-3">{own ? <span className="flex items-center gap-1.5 text-[15px] font-bold text-[#d3f82b]"><Check aria-hidden className="h-4 w-4" />Yours</span> : ok ? price(cost) : <span className="text-[14px] font-bold text-white/65">{need(x.karma)}</span>}<button disabled={now && own} onClick={() => run(() => (own ? game.useShip(x.key) : game.buyShip(x.key)))} className={`${pill} ${own ? soft : ok && s.credits >= cost ? lime : soft}`}>{now && own ? "Flying it" : own ? "Fly it" : "Buy"}</button></div></div></li>; })}</ul></> : null}
         {tab === "upgrades" ? <ul className="divide-y divide-white/12">{PERKS.map((x) => { const own = s.perks.includes(x.key), ok = karmaOk(x.karma, k), cost = priceFor(x.price, k); return <li key={x.key} className="flex items-center gap-4 py-4 first:pt-0"><div className="min-w-0 flex-1"><p className="text-[18px] font-extrabold">{x.name}</p><p className="mt-0.5 text-[15px] leading-[21px] text-white/80">{x.line}</p>{own ? null : <p className="mt-1.5 text-[14px] font-bold text-white/65">{ok ? price(cost) : need(x.karma)}</p>}</div>{own ? <span className="flex items-center gap-1.5 text-[15px] font-bold text-[#d3f82b]"><Check aria-hidden className="h-4 w-4" />Yours</span> : <button onClick={() => run(() => game.buyPerk(x.key))} className={`${pill} ${ok && s.credits >= cost ? lime : soft}`}>Buy</button>}</li>; })}</ul> : null}
+        {tab === "people" ? <PeopleList game={game} signedIn={signedIn} onClose={onClose} /> : null}
         {tab === "home" ? <>
+          <HomesList game={game} signedIn={signedIn} onOwned={onOwned} onClose={onClose} />
+          <h3 className="mt-8 text-[19px] font-extrabold">Or build your own</h3>
           <p className="max-w-[56ch] text-[16px] leading-6 text-white/85">{world ? home ? `You have a home on ${WORLDS[world].name}. It saves up credits while you play. Go there to collect them.` : `You have no home on ${WORLDS[world].name} yet. Stand on open ground and build one in front of you.` : "Land on a world to build a home there."} You can have one on every world.</p>
           {s.safe > 0 ? <p className="mt-2 text-[16px] font-bold text-[#d3f82b]">{n(s.safe)} credits are waiting at home.</p> : null}
           <ol className="mt-4 divide-y divide-white/12">{HOMES.map((h, i) => { const have = (home?.level ?? 0) > i, next = (home?.level ?? 0) === i, cost = priceFor(h.price, k); return <li key={h.name} className={`flex items-center gap-4 py-4 ${have || next ? "" : "opacity-55"}`}><div className="min-w-0 flex-1"><p className="text-[18px] font-extrabold">{h.name}</p><p className="mt-0.5 text-[15px] leading-[21px] text-white/80">{h.line}</p><p className="mt-1.5 flex gap-4 text-[14px] font-bold text-white/75">{have ? null : price(cost)}<span>{rent(i + 1)} credits a minute</span></p></div>{have ? <span className="flex items-center gap-1.5 text-[15px] font-bold text-[#d3f82b]"><Check aria-hidden className="h-4 w-4" />Built</span> : next && world ? <button onClick={() => run(() => game.growHome(), true)} className={`${pill} ${s.credits >= cost ? lime : soft}`}>Build</button> : null}</li>; })}</ol>

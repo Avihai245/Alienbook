@@ -2,11 +2,12 @@
 // so the feet keep up with any speed and one motion runs into the next.
 import * as THREE from "three";
 import type { BeingKey } from "../data";
+import type { Gesture } from "../online";
 import { loadModel, clamp, damp, lerp, smooth, type Mats } from "./util";
 
 /** Which body to use. Without one, the body of the kind itself. */
 export type Dress = { model?: string };
-export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; psi?: boolean; held?: boolean };
+export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; psi?: boolean; held?: boolean; /** A gesture, and how long it has been going on. */ act?: { k: Gesture; t: number } | null };
 export type Figure = { root: THREE.Group; height: number; ready: Promise<void>; pose: (dt: number, p: Pose) => void; land: (hard: number) => void; shadow: (v: boolean) => void; free: () => void };
 
 const TALL: Record<string, number> = { human: 1.84, grey: 1.5, reptilian: 2.15, nordic: 2, mantis: 2.2, blue_avian: 2.05, agent: 1.88, p1: 1.7, p2: 1.75, p3: 1.72, p4: 1.83, p5: 1.63, p6: 1.78, p7: 1.69, p8: 1.74 };
@@ -81,6 +82,13 @@ export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
     set("hips", fwd * 0.35, tw * lerp(0.1, 0.17, run), w * f * 0.035 * (1 - run * 0.4) + sway * 0.02); set("spine", fwd * 0.4 + br * 0.006, -tw * lerp(0.1, 0.17, run), -w * f * 0.03 - sway * 0.03);
     set("chest", fwd * 0.35 + br * 0.012 - ps * 0.12 - fl * 0.12, -tw * lerp(0.1, 0.2, run) - rc * 0.12, 0); const look = still * (Math.sin(t * 0.37 + side * 2) * 0.22 + Math.sin(t * 0.83) * 0.06) * (1 - rc) * (1 - ps);
     set("neck", -fwd * 0.45 - fl * 0.5 - ps * 0.12, look * 0.5 + tw * 0.03, 0); set("head", -fwd * 0.5 - fl * 0.55 - ps * 0.16 + br * 0.006 * still, look * 0.6 + tw * 0.02 + rc * 0.1, bank * 0.5);
+    if (p.act) {
+      const k = p.act.k, q = p.act.t, e = smooth(0, 0.28, q) * (1 - smooth(2.6, 3.15, q)), mix = (n: string, x: number, y: number, z: number) => { const r = g[n]?.rotation; if (r) r.set(lerp(r.x, x, e), lerp(r.y, y, e), lerp(r.z, z, e)); }, b = Math.sin(q * 9.5), s2 = Math.sin(q * 6.2);
+      if (k === "wave") { mix("armR", -0.25, 0, -2.35); mix("foreR", -0.35, 0, -0.45 + b * 0.5); mix("handR", 0, 0, b * 0.25); mix("head", -0.08, 0, 0.1); }
+      else if (k === "bow") { const d = smooth(0.1, 0.8, q) * (1 - smooth(1.8, 2.6, q)); mix("spine", d * 0.55, 0, 0); mix("chest", d * 0.45, 0, 0); mix("head", d * 0.35, 0, 0); mix("armR", -0.75 * d, 0, 0.25 * d); mix("foreR", -1.7 * d, 0.4, 0); }
+      else if (k === "cheer") { for (const [n, x] of [["L", 1], ["R", -1]] as const) { mix("arm" + n, -2.75 + b * 0.18, 0, x * 0.42); mix("fore" + n, -0.35 - b * 0.3, 0, 0); } mix("head", -0.25, 0, 0); g.hips.position.y += Math.abs(Math.sin(q * 7)) * 0.09 * S * e; }
+      else { for (const [n, x] of [["L", 1], ["R", -1]] as const) { mix("arm" + n, -1.1 + x * s2 * 0.9, 0, x * 0.5); mix("fore" + n, -1.35 + x * b * 0.35, 0, 0); mix("thigh" + n, -0.22 - x * s2 * 0.24, 0, x * 0.12); mix("shin" + n, 0.42 + x * s2 * 0.34, 0, 0); } mix("hips", 0, s2 * 0.3, s2 * 0.12); mix("chest", 0.05, -s2 * 0.36, -s2 * 0.1); mix("head", 0.05 + Math.abs(b) * 0.1, s2 * 0.2, 0); g.hips.position.x += s2 * 0.09 * S * e; g.hips.position.y -= (0.05 + Math.abs(s2) * 0.03) * S * e; }
+    }
     body.rotation.set(fl * 1.2 - dn * 1.48, 0, -bank * (1 - fl * 0.2), "YXZ"); body.position.y = fl * 0.55 + dn * 0.14;
     tail.forEach((q, i) => { q.rotation.set(i === 0 ? 0.05 + run * 0.35 * go : -0.04 - i * 0.02 + fl * 0.05, Math.sin(ph * Math.PI * 2 - i * 0.75) * 0.16 * f + Math.sin(t * 1.1 - i * 0.7) * 0.09, 0); });
   };
