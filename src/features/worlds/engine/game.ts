@@ -27,11 +27,13 @@ import { Homes } from "./homes";
 import { Others } from "./others";
 import { GESTURES, MEET_PAY, due, type Gesture, type Lot, type Owned, type Person, type RaceWord, type Where } from "../online";
 import type { Heard as Word, Link } from "../link";
+import { glowOf, itemOf, type Item, type Wear } from "../shop";
+import { spectrum, Studio } from "./studio";
 import { clamp, damp, glow, lerp, makeMats, noise, rng, smooth, turn, type Mats } from "./util";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export type Mode = "foot" | "car" | "ship" | "space" | "tunnel";
-export type Action = "enter" | "power" | "call" | "light" | "jump" | "shoot" | "camera" | "offer" | "answer" | Gesture;
+export type Action = "enter" | "power" | "call" | "light" | "jump" | "shoot" | "camera" | "offer" | "answer" | "mine" | Gesture;
 export type Held = { x: number; y: number; run: boolean; up: boolean; down: boolean; beam: boolean; fire: boolean };
 export type Hud = {
   mode: Mode; place: string; credits: number; karma: number; dust: number; heat: number; health: number; speed: number; alt: number; prompt: string | null; power: { name: string; ready: number; on: number };
@@ -39,7 +41,7 @@ export type Hud = {
   /** Other people here, who is close enough to greet, and who wants to race you. */ people: number; close: string | null; dare: { name: string; track: string } | null;
 };
 export type Note = { kind: "say" | "gain" | "big" | "warn"; text: string; sub?: string };
-type Opts = { gl: WebGL2RenderingContext; lost: () => void; being: BeingKey; save: Save; tier: "high" | "low"; marks: HTMLElement; map: HTMLCanvasElement; hud: (h: Hud) => void; note: (n: Note) => void; saved: (s: Save, why: "auto" | "mission") => void; busy: (label: string | null) => void; /** A race game: only this race, and no open world. */ race?: Ride | null; raced: (r: RaceResult | null) => void; /** You stopped at a piece of evidence. */ read: (e: Exhibit, first: boolean) => void; /** Opens the line to other people in a world, when you play with an account. */ link?: ((w: WorldKey, b: BeingKey, h: Word) => Link) | null; /** The buildings with homes in a city. */ lots?: ((w: WorldKey) => Promise<Lot[]>) | null; /** You stopped at the door of a building with homes, or came up to its roof. */ door: (l: Lot) => void; /** You greeted somebody. True the first time you two meet. */ meet?: ((tag: string) => Promise<boolean>) | null };
+type Opts = { gl: WebGL2RenderingContext; lost: () => void; being: BeingKey; /** What you wear. */ wear?: Wear; save: Save; tier: "high" | "low"; marks: HTMLElement; map: HTMLCanvasElement; hud: (h: Hud) => void; note: (n: Note) => void; saved: (s: Save, why: "auto" | "mission") => void; busy: (label: string | null) => void; /** A race game: only this race, and no open world. */ race?: Ride | null; raced: (r: RaceResult | null) => void; /** You stopped at a piece of evidence. */ read: (e: Exhibit, first: boolean) => void; /** Opens the line to other people in a world, when you play with an account. */ link?: ((w: WorldKey, b: BeingKey, h: Word) => Link) | null; /** The buildings with homes in a city. */ lots?: ((w: WorldKey) => Promise<Lot[]>) | null; /** You stopped at the door of a building with homes, or came up to its roof. */ door: (l: Lot) => void; /** You greeted somebody. True the first time you two meet. */ meet?: ((tag: string) => Promise<boolean>) | null };
 
 /** Gets the first things you see ready, so nobody appears late. A file that fails is skipped, not waited for. */
 export async function warm(being: BeingKey, world: WorldKey, race: Ride | null = null, lots: ((w: WorldKey) => Promise<Lot[]>) | null = null) { world = trackOf(race?.key)?.world ?? world; const c = CITY[world], map = c ? loadCity(c) : null; map?.catch(() => {}); await Promise.race([Promise.allSettled([loadBody(being), loadCar("one"), ...(race ? [loadCar("hyper"), loadCar("coupe")] : [loadCar("sedan"), loadCar("suv")])]), new Promise((f) => setTimeout(f, 12000))]); await map; await cleared(world, lots); }
@@ -69,7 +71,7 @@ export class Game {
     this.gl = new THREE.WebGLRenderer({ canvas, context: o.gl }); this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.1; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.info.autoReset = true;
     this.ratio = Math.min(window.devicePixelRatio || 1, o.tier === "high" ? 1.75 : 1.35); this.mats = makeMats(); this.keep = new Set(Object.values(this.mats));
     if (o.tier === "high") { this.comp = new EffectComposer(this.gl, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 })); this.rp = new RenderPass(new THREE.Scene(), this.cam); this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.6, 1); this.comp.addPass(this.rp); this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass()); this.lens = new ShaderPass(LENS); this.comp.addPass(this.lens); }
-    this.fig = makeBeing(this.being.key, this.mats); this.ship = makeShip(this.kind, this.shipColor(), this.mats); this.gates = new Gates(this.mats); this.fx = new Effects(o.tier === "high", this.being.color);
+    this.wear = o.wear ?? {}; this.fig = makeBeing(this.being.key, this.mats, { wear: this.wear }); this.ship = makeShip(this.kind, this.shipColor(), this.mats, this.trim()); this.gates = new Gates(this.mats); this.fx = new Effects(o.tier === "high", glowOf(this.wear) ?? this.being.color);
     const bg = new THREE.CylinderGeometry(1.2, 8, 1, 32, 1, true); bg.translate(0, -0.5, 0);
     this.beamMesh = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(this.being.color) } }, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 u; uniform float uT; uniform vec3 uC; void main(){ float r=.5+.5*sin(u.y*34.-uT*14.); float a=(.16+.2*r)*smoothstep(0.,.25,u.y)*(.6+.6*u.y); gl_FragColor=vec4(uC*1.4,a); }" })); this.beamMesh.visible = false;
     const cg = new THREE.CylinderGeometry(3.2, 3.2, 260, 28, 1, true); cg.translate(0, 130, 0);
@@ -148,7 +150,7 @@ export class Game {
   act(a: Action) {
     this.sound.wake(); if (this.paused || this.busy || this.caught > 0 || this.race) return; const say = GESTURES.find((g) => g.key === a); if (say) { this.gesture(say.key); return; } if (a === "answer") { this.accept(); return; }
     if (a === "jump") { if (this.mode === "foot" && this.ground) { this.vel.y = this.being.jump * (this.has("spring") ? 1.33 : 1) * Math.sqrt(this.s!.world.gravity / 20) * 1.05; this.ground = false; this.sound.cue("jump"); } }
-    else if (a === "enter") this.enter(); else if (a === "power") this.power(); else if (a === "call") this.callShip(); else if (a === "shoot") this.shoot(); else if (a === "offer") { const o = this.offering(); if (o >= 0) { const e = this.startJob(o); if (e) this.o.note({ kind: "warn", text: e }); } }
+    else if (a === "enter") this.enter(); else if (a === "power") this.power(); else if (a === "call") this.callShip(); else if (a === "mine") this.callCar(); else if (a === "shoot") this.shoot(); else if (a === "offer") { const o = this.offering(); if (o >= 0) { const e = this.startJob(o); if (e) this.o.note({ kind: "warn", text: e }); } }
     else if (a === "light" && this.mode === "space") { if (this.light) this.light = false; else if (this.space!.limit(this.sp) < 170) this.o.note({ kind: "warn", text: "Too close to a world. Get some distance first." }); else if (this.charge <= 0) { this.charge = 0.001; this.sound.cue("light"); } }
   }
   private shoot() {
@@ -240,7 +242,26 @@ export class Game {
   get flying() { return this.kind; }
   private has(k: PerkKey) { return this.save.perks.includes(k); }
   private get run() { return this.being.run * (this.has("spring") ? 1.25 : 1); }
-  private shipColor() { return this.kind === this.being.ship ? this.being.color : shipOf(this.kind).color; }
+  /** What you have on. The server decides what is yours. */ wear: Wear = {}; private trim() { return { finish: this.wear.finish, glow: glowOf(this.wear) }; }
+  /** Puts on something else, here and for the others. */
+  dressed(w: Wear) {
+    const was = this.wear; if (JSON.stringify(was) === JSON.stringify(w)) return; this.wear = w; const old = this.fig, to = old.root.parent; this.fig = makeBeing(this.being.key, this.mats, { wear: w }); this.fig.root.visible = old.root.visible; this.fig.root.position.copy(old.root.position); this.fig.root.rotation.copy(old.root.rotation); old.root.removeFromParent(); old.free(); to?.add(this.fig.root);
+    if (was.finish !== w.finish || was.glow !== w.glow) { this.reship(); this.fx.trail.color.set(this.shipColor()); }
+  }
+  /** Your own car comes to the street next to you. */
+  private callCar() {
+    const s = this.s, look = itemOf(this.wear.car)?.look; if (!s || this.race || this.mode !== "foot") return; if (!look) { this.o.note({ kind: "warn", text: "You have no car of your own yet. The shop has some." }); return; } if (s.indoors(this.pos)) { this.o.note({ kind: "warn", text: "Go outside first." }); return; }
+    let at = this.pos.clone().add(V(Math.sin(this.cy) * 6, 0, Math.cos(this.cy) * 6)), yaw = this.cy + Math.PI / 2; const e = s.map?.nearest(this.pos.x, this.pos.z, (q) => q.kind < 7, 45); if (e && s.map) { const o = s.map.on(e, this.pos.x, this.pos.z), q = s.map.point(e, o.s, 0, { x: 0, y: 0, z: 0, dx: 0, dz: 0 }); at = V(q.x, q.y, q.z); yaw = Math.atan2(q.dx, q.dz); }
+    at.y = s.floor(at.x, at.z, this.pos.y + 4); if (s.liquid && at.y < s.liquid.y) { this.o.note({ kind: "warn", text: "There is no road here." }); return; } for (const c of this.life!.cars) if (c.own || (c.pos.distanceTo(at) < 5 && c !== this.car)) { c.gone = true; c.root.visible = false; }
+    const c = this.life!.give(look, this.wear.paint ?? "#c8102e", at, yaw, this.trim()); c.own = true; this.psi = 1.2; this.sparks!.at(at.clone().add(V(0, 1, 0)), 12, this.shipColor()); this.sound.cue("arrive"); this.o.note({ kind: "gain", text: `Your ${GARAGE[look].model} is here` });
+  }
+  /** The shop floor. While it is open, the world waits. */
+  private studio: Studio | null = null; private cover = { right: 0, bottom: 0 };
+  shop(item: Item | null, wear: Wear, cover: { right: number; bottom: number }) { this.studio ??= new Studio(this.gl, this.mats); this.cover = cover; this.studio.show({ item, wear, being: this.being.key, ship: this.kind }); }
+  turnShop(dx: number) { this.studio?.drag(dx); }
+  leaveShop() { this.studio?.free(); this.studio = null; if (this.s || this.space) this.frame(0); }
+  private shipColor() { return glowOf(this.wear) ?? this.shipOwn(); }
+  private shipOwn() { return this.kind === this.being.ship ? this.being.color : shipOf(this.kind).color; }
   // ——— credits, karma, ships and home ———
   private deed(k: keyof typeof DEEDS) {
     const n = DEEDS[k]; if (this.race || !n || (n < 0 && k === "hit" && this.t - this.deedT < 1.2)) return; if (k === "hit") this.deedT = this.t; this.addKarma(n);
@@ -254,7 +275,8 @@ export class Game {
   }
   owns(k: ShipKind) { return k === this.being.ship || this.save.ships.includes(k); }
   useShip(k: ShipKind): string | null { if (!this.owns(k)) return "You do not own this ship."; this.save.ship = k === this.being.ship ? null : k; this.swapShip(k); this.o.saved(this.save, "auto"); return null; }
-  private swapShip(k: ShipKind) { if (k === this.kind) return; this.kind = k; const old = this.ship.root, to = old.parent, vis = old.visible; old.removeFromParent(); this.ship = makeShip(k, this.shipColor(), this.mats); this.ship.root.visible = vis; to?.add(this.ship.root); (this.beamMesh.material as THREE.ShaderMaterial).uniforms.uC.value.set(this.shipColor()); this.fx.trail.color.set(this.shipColor()); }
+  private swapShip(k: ShipKind) { if (k === this.kind) return; this.kind = k; this.reship(); }
+  private reship() { const k = this.kind, old = this.ship.root, to = old.parent, vis = old.visible; old.removeFromParent(); this.ship = makeShip(k, this.shipColor(), this.mats, this.trim()); this.ship.root.visible = vis; this.ship.root.position.copy(old.position); this.ship.root.quaternion.copy(old.quaternion); to?.add(this.ship.root); (this.beamMesh.material as THREE.ShaderMaterial).uniforms.uC.value.set(this.shipColor()); this.fx.trail.color.set(this.shipColor()); }
   buyPerk(k: PerkKey): string | null { const x = PERKS.find((q) => q.key === k)!, cost = priceFor(x.price, this.save.karma); if (this.has(k)) return null; if (!karmaOk(x.karma, this.save.karma)) return `You need ${x.karma} karma for this.`; if (!this.pay(cost)) return `You need ${(cost - this.save.credits).toLocaleString("en-US")} more credits.`; this.save.perks.push(k); return null; }
   /** Builds a home in front of you, or makes the one you have bigger. */
   growHome(): string | null {
@@ -371,7 +393,7 @@ export class Game {
   private gain(n: number, text: string) { this.save.dust = Math.min(MAX_DUST, this.save.dust + n); this.save.credits = Math.min(MAX_DUST, this.save.credits + n); if (text) this.o.note({ kind: "gain", text: `${text} +${n}` }); }
 
   // ——— every frame ———
-  start() { this.last = performance.now(); const f = (n: number) => { if (this.dead) return; this.raf = requestAnimationFrame(f); const raw = (n - this.last) / 1000; this.last = n; if (this.paused || this.busy || this.lost || document.visibilityState !== "visible") return; this.pace(raw); this.frame(Math.min(0.05, Math.max(0.001, raw))); }; this.raf = requestAnimationFrame(f); }
+  start() { this.last = performance.now(); const f = (n: number) => { if (this.dead) return; this.raf = requestAnimationFrame(f); const raw = (n - this.last) / 1000; this.last = n; if (this.studio && !this.dead && !this.lost && document.visibilityState === "visible") { this.studio.draw(Math.min(0.05, raw), this.canvas.clientWidth || 2, this.canvas.clientHeight || 2, this.cover); return; } if (this.paused || this.busy || this.lost || document.visibilityState !== "visible") return; this.pace(raw); this.frame(Math.min(0.05, Math.max(0.001, raw))); }; this.raf = requestAnimationFrame(f); }
   private pace(raw: number) { // keep it smooth: draw fewer pixels first, then drop the shadows
     if (raw > 0.5) return; this.fps.push(raw); if (this.fps.length < 90) return; const a = [...this.fps].sort((x, y) => x - y)[45]; this.fps = []; if (this.t < 3) return;
     if (a > 0.027 && this.ratio > 0.62) { this.ratio = Math.max(0.6, this.ratio * 0.82); this.resize(); } else if (a > 0.032 && this.gl.shadowMap.enabled) { this.gl.shadowMap.enabled = false; this.s?.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.needsUpdate = true; }); } else if (a > 0.036 && this.bloom?.enabled) this.bloom.enabled = false;
@@ -384,7 +406,7 @@ export class Game {
   private draw() { const sc = this.tunnel ? this.tunnel.scene : this.space ? this.space.scene : this.s!.scene; if (this.comp) { const v = this.mode === "car" && this.car ? smooth(16, 58, Math.hypot(this.car.vel.x, this.car.vel.z)) * 0.8 : this.mode === "ship" ? smooth(45, 175, this.sv.length()) : this.mode === "space" ? (this.space?.warp ?? 0) * 0.9 : this.fly ? smooth(20, 46, this.vel.length()) * 0.6 : 0; this.rush = lerp(this.rush, v, 0.12); const u = this.lens!.uniforms; u.uRush.value = this.rush; u.uHurt.value = clamp(1 - this.hurtT * 2.2, 0, 1); u.uT.value = this.t % 7; u.uFlash.value = this.flash; u.uAber.value = this.mode === "space" ? (this.space?.warp ?? 0) * 1.3 + this.charge * 0.8 : this.rush * 0.5; u.uHeat.value = this.mode === "ship" ? this.entry : 0; { const q = this.space, z = u.uPull.value as THREE.Vector3; z.z = 0; if (q && !this.tunnel) { const h = this.sp.distanceTo(q.hole), k = smooth(HOLE * 9, HOLE * 2.4, h); if (k > 0) { const w = q.hole.clone().project(this.cam); if (w.z < 1) z.set(w.x * 0.5 + 0.5, w.y * 0.5 + 0.5, k); } } } this.rp!.scene = sc; this.comp.render(); } else this.gl.render(sc, this.cam); }
 
   private update(dt: number) {
-    if (this.busy) return; this.t += dt; this.flash = Math.max(0, this.flash - dt * 1.7); this.idleLook += dt; this.fireT -= dt; if (this.held.fire) this.shoot();
+    if (this.busy) return; this.t += dt; if (this.wear.glow === "glow_spectrum") spectrum(this.t, this.fx.trail.color); this.flash = Math.max(0, this.flash - dt * 1.7); this.idleLook += dt; this.fireT -= dt; if (this.held.fire) this.shoot();
     if (this.tunnel) { const q = this.tunnel; q.t += dt; const u = q.mesh.material.uniforms; u.uT.value = q.t; u.uK.value = smooth(5, 6.8, q.t); u.uAs.value = this.cam.aspect; u.uLook.value.set(-this.held.x * 0.4, this.held.y * 0.3); if (q.t > 6.9) { const g = q.to; this.change(g.name, () => { this.outOfHole(); this.flash = 1.2; this.done("galaxy", g.key); }); } this.sound.tick({ mode: "tunnel", speed: 200, gas: 1, heat: 0, beam: false, light: 1 }); return; }
     if (this.space) { this.flySpace(dt); this.sound.tick({ mode: "space", speed: Math.min(220, this.sv.length()), gas: 1, heat: 0, beam: false, light: Math.max(this.space?.warp ?? 0, this.charge * 0.5), rumble: this.space ? smooth(HOLE * 12, HOLE * 2.5, this.sp.distanceTo(this.space.hole)) : 0 }); return; }
     const s = this.s!; if (this.caught > 0) { this.caught -= dt; if (this.caught <= 0) this.release(); }
@@ -530,7 +552,7 @@ export class Game {
   goThere(to: string | { x: number; z: number } | null) {
     const s = this.s; if (!s) return; if (to === null) { this.way = null; this.guide?.clear(); return; } if (typeof to === "string" && to.startsWith("ev-")) this.way = { at: s.places[to].clone(), label: EXHIBITS.find((e) => "ev-" + e.key === to)?.title ?? "Evidence" }; else if (!s.map) return; else if (typeof to === "string") { const c = s.cards.find((q) => q.key === to); this.way = { at: s.places[to].clone(), label: c?.label ?? "Spaceport" }; } else { if (!s.map.inside(to.x, to.z, 40)) return; const e = s.map.nearest(to.x, to.z, (q) => q.kind < 7, 200); if (!e) return; const o = s.map.on(e, to.x, to.z), q = s.map.point(e, o.s, 0, { x: 0, y: 0, z: 0, dx: 0, dz: 0 }); this.way = { at: V(q.x, q.y, q.z), label: this.guide?.name(q) || "The place you chose" }; } if (s.map) this.guide = new Guide(s.map); this.guide?.update(this.t + 1, this.pos, this.way.at, true);
   }
-  dispose() { this.dead = true; this.apart(); this.unlink(); this.race?.free(); cancelAnimationFrame(this.raf); this.canvas.removeEventListener("webglcontextlost", this.onLost); this.o.saved(this.save, "auto"); this.sound.stop(); this.detach(); this.fx.free(); this.s?.free(this.keep); this.space?.free(this.keep); for (const m of this.marks) m.el.remove(); for (const m of this.keep) m.dispose(); this.comp?.dispose(); this.gl.dispose(); closeGraphics(this.o.gl); }
+  dispose() { this.dead = true; this.studio?.free(); this.apart(); this.unlink(); this.race?.free(); cancelAnimationFrame(this.raf); this.canvas.removeEventListener("webglcontextlost", this.onLost); this.o.saved(this.save, "auto"); this.sound.stop(); this.detach(); this.fx.free(); this.s?.free(this.keep); this.space?.free(this.keep); for (const m of this.marks) m.el.remove(); for (const m of this.keep) m.dispose(); this.comp?.dispose(); this.gl.dispose(); closeGraphics(this.o.gl); }
   /** Lets a check, or a mission replay, start somewhere else. */
   goTo(w: WorldKey) { this.load(w, "start"); } galaxy(k: string) { const g = galaxyOf(k); const env = this.s?.env?.texture ?? this.space?.scene.environment ?? null; this.detach(); if (this.s) { this.s.env = null; this.s.free(this.keep); this.s = null; this.life?.leave(); this.life = null; } this.space?.free(this.keep); this.enterSpace(g, env, V(-60, 70, 420), V(0.1, -0.12, -1).normalize()); }
 }

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { BeingKey, ShipKind } from "../data";
 import { guess, type Gesture, type Person, type Where } from "../online";
 import type { CarLook } from "../garage";
+import { glowOf, itemOf, readWear } from "../shop";
 import { makeBeing, type Figure } from "./beings";
 import { makeCar, makeShip, type CarMesh, type ShipMesh } from "./craft";
 import { canvasTex } from "./signs";
@@ -28,12 +29,12 @@ export class Others {
   }
   did(p: Person, k: Gesture) { const o = this.all.get(p.tag); if (o) o.act = { k, t: 0 }; }
   /** Keeps only the people the server says are here. */
-  only(l: Person[]) { const here = new Set(l.map((p) => p.tag)); for (const [k, o] of this.all) if (!here.has(k)) this.drop(k, o); }
+  only(l: Person[]) { for (const p of l) { const o = this.all.get(p.tag); if (o) o.p = p; } const here = new Set(l.map((p) => p.tag)); for (const [k, o] of this.all) if (!here.has(k)) this.drop(k, o); }
   private bare(o: One) { o.root?.removeFromParent(); o.fig?.free(); o.root = o.fig = o.car = o.ship = null; o.made = ""; }
   private drop(k: string, o: One) { this.bare(o); o.tag.removeFromParent(); o.tag.material.map?.dispose(); o.tag.material.dispose(); this.all.delete(k); }
   private dress(o: One) {
-    const w = o.w, made = `${w.how}/${w.look}/${w.color}`; if (made === o.made) return; this.bare(o); o.made = made;
-    if (w.how === "foot") { o.fig = makeBeing(w.look as BeingKey, this.m); o.root = o.fig.root; } else if (w.how === "car") { o.car = makeCar(w.look as CarLook, w.color, this.m); o.root = o.car.root; } else { o.ship = makeShip(w.look as ShipKind, w.color, this.m); o.root = o.ship.root; } this.s.scene.add(o.root);
+    const w = o.w, own = JSON.stringify(o.p.wear ?? null), made = `${w.how}/${w.look}/${w.color}/${own}`; if (made === o.made) return; this.bare(o); o.made = made; const q = readWear(o.p.wear), trim = w.how === "ship" || itemOf(q.car)?.look === w.look ? { finish: q.finish, glow: glowOf(q) } : {};
+    if (w.how === "foot") { o.fig = makeBeing(w.look as BeingKey, this.m, { wear: q }); o.root = o.fig.root; } else if (w.how === "car") { o.car = makeCar(w.look as CarLook, w.color, this.m, trim); o.root = o.car.root; } else { o.ship = makeShip(w.look as ShipKind, w.color, this.m, trim); o.root = o.ship.root; } this.s.scene.add(o.root);
   }
   /** Moves everybody. `eye` is the camera. */
   tick(dt: number, eye: THREE.Vector3) {

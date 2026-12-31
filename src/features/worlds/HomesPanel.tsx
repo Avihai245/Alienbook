@@ -14,13 +14,13 @@ import type { Game } from "./engine/game";
 const n = (v: number) => v.toLocaleString("en-US"), pill = "flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-[16px] font-extrabold transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 disabled:opacity-50", lime = "bg-[#d3f82b] text-[#0b0e0a]", soft = "bg-white/12 hover:bg-white/20";
 const Money = ({ v }: { v: number }) => <span className="inline-flex items-center gap-1 tabular-nums"><Coins aria-hidden className="h-[1em] w-[1em] text-[#d3f82b]" />{n(v)}</span>;
 
-export function DoorPanel({ game, lot, signedIn, onOwned, onClose }: { game: Game; lot: Lot; signedIn: boolean; onOwned: (l: Owned[]) => void; onClose: () => void }) {
-  const [v, setV] = useState<LotView | null>(null), [why, setWhy] = useState<string | null>(null), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [fresh, setFresh] = useState<number | null>(null), have = game.save.credits;
+export function DoorPanel({ game, lot, signedIn, bought = 0, onBought, onOwned, onClose }: { /** Credits you bought. They pay for homes too, after the ones you earned. */ bought?: number; onBought?: (left: number) => void; game: Game; lot: Lot; signedIn: boolean; onOwned: (l: Owned[]) => void; onClose: () => void }) {
+  const [v, setV] = useState<LotView | null>(null), [why, setWhy] = useState<string | null>(null), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [fresh, setFresh] = useState<number | null>(null), have = game.save.credits + bought;
   const load = useCallback(async () => { try { const q = await lotView(lot.id); if (q) setV(q); else setWhy("This building is not there any more."); } catch (e) { setWhy(toAppError(e).message); } }, [lot.id]);
   useEffect(() => { void load(); }, [load]);
   /** The server decides; the game and the sign follow. */
   const act = async (f: () => Promise<void>) => { setBusy(true); setWhy(null); try { await f(); await load(); } catch (e) { setWhy(toAppError(e).message); } setBusy(false); };
-  const buy = () => act(async () => { await keepWorld(game.save); const r = await buyLot(lot.id); game.credit(-r.paid); game.homeSet({ ...lot, taken: lot.taken + 1, mine: r.floor, top: lot.top ?? "You" }, r.homes); onOwned(r.homes); setFresh(r.floor); });
+  const buy = () => act(async () => { await keepWorld(game.save); const r = await buyLot(lot.id); game.credit(-r.paid); if (r.bought !== undefined) onBought?.(r.bought); game.homeSet({ ...lot, taken: lot.taken + 1, mine: r.floor, top: lot.top ?? "You" }, r.homes); onOwned(r.homes); setFresh(r.floor); });
   const back = () => act(async () => { const r = await giveBack(lot.id); game.credit(r.paid, "You gave it back"); game.homeSet({ ...lot, taken: Math.max(0, (v?.taken ?? 1) - 1), mine: null, top: null }, r.homes); onOwned(r.homes); setSure(false); setFresh(null); });
   const free = v ? v.floors - v.taken : 0, here = game.save.live?.lot === lot.id;
   return <div role="dialog" aria-modal="true" aria-labelledby="lot-name" className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-black/60 p-4" style={{ touchAction: "pan-y" }}><article className="ab-in my-auto w-full max-w-[560px] rounded-3xl bg-[#101018] p-6 ring-1 ring-white/15 sm:p-8">

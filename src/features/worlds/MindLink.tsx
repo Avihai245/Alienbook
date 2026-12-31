@@ -1,7 +1,7 @@
 "use client";
 // The mind link: jobs, ships, upgrades and your home, over the paused game.
 import { useState } from "react";
-import { BriefcaseBusiness, Check, Coins, Flag, House, Map as MapIcon, Users, Rocket, ScanEye, Sparkles } from "lucide-react";
+import { Shirt, BriefcaseBusiness, Check, Coins, Flag, House, Map as MapIcon, Users, Rocket, ScanEye, Sparkles } from "lucide-react";
 import type { Save, WorldKey } from "./data";
 import { WORLDS } from "./data";
 import { HOMES, PERKS, SHIPS, karmaName, karmaOk, priceFor, rent, streakPay } from "./economy";
@@ -21,7 +21,7 @@ const lime = "bg-[#d3f82b] text-[#0b0e0a]", soft = "bg-white/12 text-white hover
 const need = (k?: number) => (k === undefined ? null : k > 0 ? `Needs ${k} karma or more` : `Needs ${k} karma or less`);
 const Bar = ({ label, v }: { label: string; v: number }) => <span className="flex items-center gap-2 text-[13px] font-bold text-white/75"><span className="w-[52px]">{label}</span><span aria-hidden className="h-1.5 flex-1 rounded-full bg-white/15"><span className="block h-full rounded-full bg-white" style={{ width: `${Math.min(100, v * 100)}%` }} /></span></span>;
 
-export function MindLink({ game, onClose, onRace, signedIn, onOwned, first = "jobs" }: { signedIn: boolean; onOwned: (l: Owned[]) => void; game: Game; onClose: () => void; onRace: (r: Ride) => string | null; first?: Tab }) {
+export function MindLink({ game, onClose, onRace, signedIn, onOwned, onShop, first = "jobs" }: { /** Opens the shop, when it is open. */ onShop?: () => void; signedIn: boolean; onOwned: (l: Owned[]) => void; game: Game; onClose: () => void; onRace: (r: Ride) => string | null; first?: Tab }) {
   const [tab, setTab] = useState<Tab>(first), [why, setWhy] = useState<string | null>(null), [, again] = useState(0);
   const s: Save = game.save, world = game.world as WorldKey | null, home = world ? s.homes[world] : undefined, k = s.karma;
   const run = (f: () => string | null, close = false) => { const e = f(); setWhy(e); again((x) => x + 1); if (!e && close) onClose(); };
@@ -33,7 +33,7 @@ export function MindLink({ game, onClose, onRace, signedIn, onOwned, first = "jo
         <p className="flex items-center gap-2 text-[28px] font-extrabold tabular-nums tracking-[-0.02em]"><Coins aria-hidden className="h-6 w-6 text-[#d3f82b]" />{n(s.credits)}<span className="sr-only"> credits</span></p>
         <div className="order-last flex basis-full flex-col gap-1 sm:order-none sm:basis-auto sm:flex-1"><p className="text-[14px] font-bold">{karmaName(k)}<span className="ml-2 text-white/65">karma {k}</span></p>
           <span aria-hidden className="relative block h-2 max-w-[280px] rounded-full bg-gradient-to-r from-[#ff4a5a] via-white/25 to-[#d3f82b]"><span className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_3px_#101018]" style={{ left: `${(k + 100) / 2}%` }} /></span></div>
-        <button autoFocus onClick={onClose} className={`${pill} ${soft}`}>Back to the game</button>
+        <div className="flex gap-2">{onShop ? <button onClick={onShop} className={`${pill} ${lime}`}><Shirt aria-hidden className="h-4 w-4" />Shop</button> : null}<button autoFocus onClick={onClose} className={`${pill} ${soft}`}>Back to the game</button></div>
       </header>
       <div role="tablist" aria-label="Mind link" className="mt-4 flex shrink-0 gap-1 overflow-x-auto px-3 sm:px-5">{TABS.map(([t, label, Icon]) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setWhy(null); }} className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-t-2xl px-3 text-[15px] font-extrabold sm:text-[16px] ${tab === t ? "bg-[#1b1b26] text-[#d3f82b]" : "text-white/75 hover:text-white"}`}><Icon aria-hidden className="hidden h-[18px] w-[18px] sm:block" />{label}</button>)}</div>
       <div key={tab} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#1b1b26] px-5 py-5 sm:px-7" style={{ touchAction: "pan-y" }}>

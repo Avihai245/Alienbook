@@ -4,6 +4,8 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { rpc } from "@/features/extras/shared/api";
 import { supabase } from "@/lib/supabase/client";
+import { openCredits } from "@/features/membership/api";
+import { readWear, type Pack, type Shop, type Wear } from "./shop";
 import type { BeingKey, Save, WorldKey } from "./data";
 import { gestureOf, lotOf, raceWord, unpack, pack, type Gesture, type Life, type Lot, type LotRow, type LotView, type Owned, type Person, type RaceWord, type Room, type Where } from "./online";
 
@@ -11,7 +13,7 @@ export const worldLife = () => rpc<Life>("world_life");
 export const keepWorld = (s: Save) => rpc<{ credits: number }>("world_keep", { _save: s });
 export const lotsOf = async (w: WorldKey): Promise<Lot[]> => (await rpc<LotRow[]>("world_lots", { _world: w })).map(lotOf);
 export const lotView = (id: number) => rpc<LotView | null>("world_lot", { _lot: id });
-export const buyLot = (id: number) => rpc<{ floor: number; paid: number; homes: Owned[] }>("world_buy", { _lot: id });
+export const buyLot = (id: number) => rpc<{ floor: number; paid: number; /** What is left of the credits you bought. Only with the shop. */ bought?: number; homes: Owned[] }>("world_buy", { _lot: id });
 export const giveBack = (id: number) => rpc<{ paid: number; homes: Owned[] }>("world_give_back", { _lot: id });
 export const collectRent = () => rpc<{ paid: number; homes: Owned[] }>("world_collect");
 export const meet = (tag: string) => rpc<boolean>("world_meet", { _tag: tag });
@@ -46,3 +48,11 @@ export class Link {
   race(w: RaceWord) { this.send("race", [w.do, w.to, w.track, w.time]); }
   close() { if (this.over) return; this.over = true; clearInterval(this.timer); const ch = this.ch; this.ch = null; closing = Promise.all([closing, ch ? supabase().removeChannel(ch).catch(() => {}) : null, rpc("world_leave").catch(() => {})]); }
 }
+
+// ——— the shop. The server knows the prices, what is yours, and every credit that was paid for. ———
+export const shopNow = async (): Promise<Shop> => { const d = await rpc<Shop>("world_shop"); return { ...d, wear: readWear(d.wear) }; };
+export const getItem = (key: string) => rpc<{ paid: number; bought: number }>("world_get", { _item: key });
+export const putOn = async (w: Wear): Promise<Wear> => readWear(await rpc<unknown>("world_wear", { _wear: w }));
+export const monthCredits = () => rpc<{ credits: number; bought: number }>("world_month");
+/** Leaves for Stripe's page. */
+export async function payForPack(p: Pack, bought: number) { try { sessionStorage.setItem("ab_world_bought", String(bought)); } catch { /* private mode */ } await openCredits(p.key); }

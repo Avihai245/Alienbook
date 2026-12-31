@@ -3,10 +3,12 @@
 import * as THREE from "three";
 import type { BeingKey } from "../data";
 import type { Gesture } from "../online";
+import type { Wear } from "../shop";
+import { dressUp, measure, suitOf, suitTime, type Worn } from "./style";
 import { loadModel, clamp, damp, lerp, smooth, type Mats } from "./util";
 
 /** Which body to use. Without one, the body of the kind itself. */
-export type Dress = { model?: string };
+export type Dress = { model?: string; wear?: Wear };
 export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; psi?: boolean; held?: boolean; /** A gesture, and how long it has been going on. */ act?: { k: Gesture; t: number } | null };
 export type Figure = { root: THREE.Group; height: number; ready: Promise<void>; pose: (dt: number, p: Pose) => void; land: (hard: number) => void; shadow: (v: boolean) => void; free: () => void };
 
@@ -42,12 +44,12 @@ const RAD = Math.PI / 180;
 
 export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
   const name = d.model ?? k, height = TALL[name] ?? 1.8, S = height / 1.8, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  let B: Record<string, THREE.Bone> | null = null, skel: THREE.Skeleton | null = null, hipY = 1, gone = false, cast = true;
+  let B: Record<string, THREE.Bone> | null = null, skel: THREE.Skeleton | null = null, hipY = 1, gone = false, cast = true, worn: Worn | null = null;
   const tail: THREE.Bone[] = [];
   const attach = (q: Body) => {
     if (gone) return; const bones = q.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.position.copy(b.at); return o; }); q.bones.forEach((b, i) => { if (b.parent >= 0) bones[b.parent].add(bones[i]); });
-    skel = new THREE.Skeleton(bones, q.inverse); const mesh = new THREE.SkinnedMesh(q.geometry, q.material); mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height * 0.55, 0), height * 0.95); mesh.userData.shared = true; mesh.castShadow = cast; mesh.receiveShadow = true;
-    mesh.add(bones[0]); mesh.bind(skel, new THREE.Matrix4()); body.add(mesh); B = Object.fromEntries(bones.map((b) => [b.name, b])); hipY = bones[0].position.y; for (let i = 0; i < 5; i++) if (B["tail" + i]) tail.push(B["tail" + i]); pose(0.016, last);
+    const f = d.wear && (d.wear.suit || d.wear.head || d.wear.back) ? measure(q.geometry, q.bones, name) : null; skel = new THREE.Skeleton(bones, q.inverse); const mesh = new THREE.SkinnedMesh(q.geometry, f ? suitOf(d.wear!.suit, name, q.material) : q.material); mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height * 0.55, 0), height * 0.95); mesh.userData.shared = true; mesh.castShadow = cast; mesh.receiveShadow = true;
+    mesh.add(bones[0]); mesh.bind(skel, new THREE.Matrix4()); body.add(mesh); B = Object.fromEntries(bones.map((b) => [b.name, b])); hipY = bones[0].position.y; for (let i = 0; i < 5; i++) if (B["tail" + i]) tail.push(B["tail" + i]); if (f) { worn = dressUp(d.wear!, f, S, B); for (const o of worn.list) o.traverse((x) => { if ((x as THREE.Mesh).isMesh) x.castShadow = cast && x.castShadow; }); } pose(0.016, last);
   };
   let last: Pose = { speed: 0, air: false };
   let ph = Math.random(), sp = 0, air = 0, fl = 0, dn = 0, rc = 0, ps = 0, hd = 0, t = Math.random() * 60, yaw = NaN, bank = 0, lean = 0, drop = 0, dropV = 0;
@@ -57,7 +59,7 @@ export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
     // Weight: lean into speeding up and into corners, and sink when landing.
     if (Number.isNaN(yaw)) yaw = root.rotation.y; let dy = (root.rotation.y - yaw) % (Math.PI * 2); if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2; yaw = root.rotation.y;
     bank = damp(bank, clamp((dy / Math.max(dt, 0.004)) * sp * 0.012, -0.34, 0.34), 7, dt); lean = damp(lean, clamp(((sp - v0) / Math.max(dt, 0.004)) * 0.012, -0.2, 0.26), 6, dt);
-    dropV += (-drop * 190 - dropV * 19) * dt; drop += dropV * dt; if (!B) return;
+    if (worn) { suitTime(performance.now() / 1000); worn.tick(dt, t, { speed: p.speed, air: p.air, fly: !!p.fly }); } dropV += (-drop * 190 - dropV * 19) * dt; drop += dropV * dt; if (!B) return;
     const g = B, set = (n: string, x: number, y = 0, z = 0) => g[n]?.rotation.set(x, y, z);
     const go = smooth(0.15, 1.1, sp), run = smooth(2.2, 5.2, sp), fast = clamp((sp - 5) / 9, 0, 1), still = (1 - go) * (1 - air) * (1 - fl);
     const stride = S * lerp(0.75 + sp * 0.5, 1.15 + sp * 0.26, run); ph = (ph + (dt * sp) / Math.max(0.5, stride)) % 1; const f = go * (1 - air) * (1 - fl) * (1 - dn) * (1 - hd), amp = lerp(0.62 + 0.38 * Math.min(1, sp / 1.7), 1 + fast * 0.16, run);
@@ -94,5 +96,5 @@ export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
   };
   const got = here.get(name); if (got) attach(got); const ready = got ? Promise.resolve() : loadBody(name).then(attach);
   ready.catch(() => {});
-  return { root, height, ready, pose, land: (hard) => { dropV += clamp(hard, 0, 30) * 0.42; }, free: () => { gone = true; skel?.dispose(); }, shadow: (v) => { cast = v; body.traverse((o) => { o.castShadow = v; }); } };
+  return { root, height, ready, pose, land: (hard) => { dropV += clamp(hard, 0, 30) * 0.42; }, free: () => { gone = true; skel?.dispose(); for (const o of worn?.list ?? []) { o.removeFromParent(); o.traverse((x) => { if (!(x as THREE.Sprite).isSprite) (x as THREE.Mesh).geometry?.dispose(); }); } }, shadow: (v) => { cast = v; body.traverse((o) => { o.castShadow = v; }); } };
 }

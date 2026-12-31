@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { canvasTex } from "./signs";
 import type { ShipKind } from "../data";
+import { finishOf, hullOf, underglow } from "./style";
 import { loadModel, Shape, box, cap, clamp, cone, cyl, glow, lerp, sph, type Mats } from "./util";
 
 import type { CarLook } from "../garage";
@@ -25,10 +26,10 @@ export function loadCar(look: CarLook): Promise<Body | null> {
   }); waiting.set(f, p); p.catch(() => waiting.delete(f)); return p;
 }
 /** Car paint: the red channel of the roughness picture says where the colour goes, and a clear coat lies over it. */
-function paintOf(look: CarLook, color: string, b: Body) {
-  const k = look + color, got = paints.get(k); if (got) return got; const c = new THREE.Color(color);
-  const m = new THREE.MeshPhysicalMaterial({ ...b.maps, roughness: 1, metalness: 1, metalnessMap: b.maps.roughnessMap, emissive: "#ffffff", emissiveIntensity: 1.5, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 });
-  m.onBeforeCompile = (s) => { s.uniforms.uPaint = { value: c }; s.fragmentShader = "uniform vec3 uPaint;\n" + s.fragmentShader.replace("#include <map_fragment>", "vec4 mt=texture2D(map,vMapUv); float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+uPaint*coat;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);"); };
+function paintOf(look: CarLook, color: string, b: Body, finish?: string) {
+  const fin = finishOf(finish), k = look + color + (fin ? finish : ""), got = paints.get(k); if (got) return got; const c = new THREE.Color(fin?.color ?? color);
+  const m = new THREE.MeshPhysicalMaterial({ ...b.maps, roughness: 1, metalness: 1, metalnessMap: b.maps.roughnessMap, emissive: "#ffffff", emissiveIntensity: 1.5, vertexColors: true, clearcoat: fin?.coat ?? 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 });
+  m.onBeforeCompile = (s) => { s.uniforms.uPaint = { value: c }; s.fragmentShader = "uniform vec3 uPaint;\n" + s.fragmentShader.replace("#include <map_fragment>", `${fin?.pre ?? ""} vec4 mt=texture2D(map,vMapUv); float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+${fin?.tint ?? "uPaint"}*coat;`).replace("#include <metalnessmap_fragment>", `float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,${(fin?.metal ?? 0.42).toFixed(2)},coat);`); if (fin?.rough != null) s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,${fin.rough.toFixed(2)},coat);`); }; if (fin) m.customProgramCacheKey = () => `paint${finish}`;
   paints.set(k, m); return m;
 }
 /** Whole cars for the car parks: body and wheels in one shape, painted per car. */
@@ -51,7 +52,9 @@ function wheel(r: number, sporty: boolean, chunky = false, aero = false) {
   if (chunky) for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.283; s.add(box(w * 2.1, 0.05, 0.09), "#17171a", [0, Math.cos(a) * r, Math.sin(a) * r], 1, [a, 0, 0]); }
   const g = s.geometry(); wheelGeo.set(k, g); return g;
 }
-export function makeCar(look: CarLook, color: string, m: Mats): CarMesh {
+/** What the owner of a car or a ship chose for it. */
+export type Trim = { finish?: string; glow?: string | null };
+export function makeCar(look: CarLook, color: string, m: Mats, trim: Trim = {}): CarMesh {
   const b = SIZE[look], root = new THREE.Group(), body = new THREE.Group(), near = new THREE.Mesh(), far = new THREE.Mesh(), wheels: THREE.Object3D[] = []; let ready = !SIZE[look].file; root.add(body); body.add(near, far); far.visible = false; for (const q of [near, far]) { q.userData.shared = true; q.castShadow = q.receiveShadow = true; }
   if (look === "rover") {
     const f = new Shape(); f.add(box(1.7, 0.24, 3.9), "#2a2c31", [0, 0.86, 0]).add(box(1.5, 0.3, 1.1), color, [0, 1.12, 1.45]).add(box(1.6, 0.42, 1.3), color, [0, 1.16, -1.35]).add(box(0.62, 0.16, 0.6), "#1c1d21", [0.4, 1.08, 0.15]).add(box(0.62, 0.16, 0.6), "#1c1d21", [-0.4, 1.08, 0.15]).add(box(0.62, 0.7, 0.14), "#1c1d21", [0.4, 1.45, -0.2], 1, [-0.18, 0, 0]).add(box(0.62, 0.7, 0.14), "#1c1d21", [-0.4, 1.45, -0.2], 1, [-0.18, 0, 0]);
@@ -61,7 +64,8 @@ export function makeCar(look: CarLook, color: string, m: Mats): CarMesh {
     const f = new Shape().add(box(2.55, 3.75, 10.9), color, [0, 2.35, 0]).add(box(2.6, 0.95, 10.2), "#12161c", [0, 1.95, 0]).add(box(2.6, 0.95, 10.2), "#12161c", [0, 3.45, 0]).add(box(2.3, 1.1, 0.1), "#12161c", [0, 1.95, 5.46]).add(box(2.3, 0.95, 0.1), "#12161c", [0, 3.45, 5.46]).add(box(2.58, 0.4, 10.95), "#1c1d22", [0, 0.55, 0]).add(box(2.2, 0.1, 9), "#d8d4cc", [0, 4.26, 0]); for (let i = 0; i < 7; i++) for (const y of [1.95, 3.45]) f.add(box(2.63, 1, 0.12), color, [0, y, -4.2 + i * 1.4]);
     const q = f.mesh(m.paint); q.castShadow = q.receiveShadow = true; const t = canvasTex(1024, 96, (x) => { x.fillStyle = "#0b0e0a"; x.fillRect(0, 0, 1024, 96); x.fillStyle = "#d3f82b"; x.font = "800 62px Figtree, Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("THE STRIP, ALL DAY. ALIENBOOK.IO", 512, 52, 980); }), side = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: "#d8d8d8" });
     body.add(q, new Shape().add(box(1.9, 0.12, 0.05), "#fff4d8", [0, 0.86, 5.5]).add(box(2, 0.12, 0.05), "#ff2036", [0, 0.9, -5.5]).add(box(1.7, 0.28, 0.05), "#ffb040", [0, 2.7, 5.5]).mesh(m.glow)); for (const x of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 0.55), side); p.position.set(x * 1.33, 2.7, 0); p.rotation.y = (x * Math.PI) / 2; body.add(p); }
-  } else { const put = (q: Body) => { ready = true; near.geometry = q.near; far.geometry = q.far; near.material = far.material = paintOf(look, color, q); }; near.visible = false; if (look === "limo") near.scale.z = far.scale.z = 1.54; if (look === "taxi") { const s = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.26), new THREE.MeshBasicMaterial({ map: taxiTex(), toneMapped: false })); s.position.set(0, 1.57, -0.1); body.add(s); } const got = bodies.get(b.file); if (got) { put(got); near.visible = true; } else void loadCar(look).then((q) => { if (q) { put(q); near.visible = !far.visible; } }).catch(() => {}); }
+  } else { const put = (q: Body) => { ready = true; near.geometry = q.near; far.geometry = q.far; near.material = far.material = paintOf(look, color, q, trim.finish); }; near.visible = false; if (look === "limo") near.scale.z = far.scale.z = 1.54; if (look === "taxi") { const s = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.26), new THREE.MeshBasicMaterial({ map: taxiTex(), toneMapped: false })); s.position.set(0, 1.57, -0.1); body.add(s); } const got = bodies.get(b.file); if (got) { put(got); near.visible = true; } else void loadCar(look).then((q) => { if (q) { put(q); near.visible = !far.visible; } }).catch(() => {}); }
+  if (trim.glow) root.add(underglow(trim.glow, b.w, b.len));
   // Light on the road in front.
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 11), new THREE.MeshBasicMaterial({ map: beamTex(), color: "#ffe9c4", transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.09, b.len / 2 + 5.3); root.add(beam);
   const stop = [-1, 1].map((x) => { const g = glow("#ff1a26", 1.7, 0.7); g.position.set(x * b.w * 0.34, look === "rover" ? 1.2 : b.top * 0.6, -b.len / 2 - 0.12); g.visible = false; body.add(g); return g; });
@@ -111,7 +115,8 @@ function hull(scale: number, rough: number, metal: number) {
   hulls.set(k, m); return m;
 }
 export type ShipMesh = { root: THREE.Group; tick: (t: number, thrust: number) => void; /** Metres from the middle to the edge. */ size: number };
-export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
+export function makeShip(kind: ShipKind, color: string, m: Mats, trim: Trim = {}): ShipMesh {
+  color = trim.glow ?? color;
   const root = new THREE.Group(), spin = new THREE.Group(), fire: { g: THREE.Sprite; s: number }[] = [], rings: THREE.Object3D[] = []; root.add(spin); let size = 3.7, core: THREE.Sprite | null = null;
   const glass = new THREE.MeshPhysicalMaterial({ color: "#05080d", roughness: 0.03, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8, emissive: new THREE.Color(color), emissiveIntensity: 0.05 });
   const lathe = (p: [number, number][], n = 96) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), flat: [number, number, number] = [Math.PI / 2, 0, 0];
@@ -145,7 +150,7 @@ export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
     put(h, 0.1, 0.36, 0.8); canopy(new THREE.SphereGeometry(1.95, 48, 24, 0, 6.3, 0, Math.PI / 2), [0, 2.3, 0], [1, 0.62, 1]); for (const [q, y, n] of [[5.27, 0.88, 90], [3.76, 1.48, 60], [7.52, 0.02, 48]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; if ((i * 7) % 11 > 2) l.add(box(0.16, 0.1, 0.05), q > 7 ? color : "#ffe6b8", [Math.cos(a) * q, y, Math.sin(a) * q], 1, [0, Math.PI / 2 - a, 0]); }
     const u = new Shape(); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; u.add(cyl(0.34, 0.34, 0.06, 24), color, [Math.cos(a) * 3.4, -0.98, Math.sin(a) * 3.4]); } shine(u, spin); l.add(cyl(1.3, 1.3, 0.06, 40), "#ffffff", [0, -1.51, 0]); shine(l); size = 7.6;
   }
-  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = (o as THREE.Mesh).material !== m.glow; });
+  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = (o as THREE.Mesh).material !== m.glow; if (o.userData.keepMaterial && finishOf(trim.finish)) (o as THREE.Mesh).material = hullOf(trim.finish!, color); } });
   const under = glow(color, size * 1.9, 0.3); under.position.y = -0.9; root.add(under);
   return { root, size, tick: (t, th) => { spin.rotation.y = t * (1 + th * 3); under.material.opacity = 0.2 + Math.sin(t * 5) * 0.05; if (core) core.material.opacity = 0.3 + th * 0.3 + Math.sin(t * 3) * 0.06; rings.forEach((g, i) => g.rotation.set(t * (0.5 + i * 0.23) + th * i, t * (0.35 - i * 0.2), 0)); for (const q of fire) { q.g.material.opacity = 0.12 + th * 0.85; q.g.scale.setScalar(q.s * (0.7 + th * 0.75 + Math.sin(t * 43 + q.s) * 0.06)); } } };
 }

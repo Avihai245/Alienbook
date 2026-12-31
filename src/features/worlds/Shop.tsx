@@ -1,0 +1,77 @@
+"use client";
+// The shop and the wallet. The game draws the thing you look at, turning, behind this panel. Prices are always shown before
+// anything is paid, nothing hurries you, and there is nothing to win: you see exactly what you get.
+import NextLink from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Check, Coins, Wallet as WalletIcon, X } from "lucide-react";
+import { toAppError } from "@/lib/errors";
+import { getItem, keepWorld, monthCredits, payForPack, putOn, shopNow } from "./link";
+import { ITEMS, KINDS, PAINTS, inMoney, money, packFor, toggle, type Item, type Kind, type Pack, type Shop as Data, type Wear } from "./shop";
+import type { Game } from "./engine/game";
+
+const n = (v: number) => v.toLocaleString("en-US"), pill = "flex h-12 items-center justify-center gap-2 rounded-full px-5 text-[16px] font-extrabold transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 disabled:opacity-50", lime = "bg-[#d3f82b] text-[#0b0e0a]", soft = "bg-white/12 hover:bg-white/20";
+const Credits = ({ v, className = "" }: { v: number; className?: string }) => <span className={`inline-flex items-center gap-1 tabular-nums ${className}`}><Coins aria-hidden className="h-[1em] w-[1em] text-[#d3f82b]" />{n(v)}<span className="sr-only"> credits</span></span>;
+
+export function Shop({ game, data, signedIn, onData, onJobs, onClose, first = "shop" }: { game: Game; data: Data; signedIn: boolean; onData: (d: Data) => void; onJobs: () => void; onClose: () => void; first?: "shop" | "wallet" }) {
+  const [view, setView] = useState(first), [kind, setKind] = useState<Kind>("suit"), [pick, setPick] = useState<Item | null>(null), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [why, setWhy] = useState<string | null>(null), [, again] = useState(0), side = useRef<HTMLElement>(null), touch = useRef<number | null>(null);
+  const wear = data.wear, mine = new Set(data.mine), have = game.save.credits + data.bought, price = pick ? data.items[pick.key] ?? pick.price : 0, own = !!pick && mine.has(pick.key), on = !!pick && wear[pick.kind] === pick.key, short = Math.max(0, price - have), car = kind === "car" || kind === "finish" || kind === "glow";
+  const show = useCallback(() => { const b = side.current?.getBoundingClientRect(), wide = innerWidth >= 860 || innerWidth > innerHeight; if (b) game.shop(pick ?? { ...ITEMS.find((i) => i.kind === kind)!, key: wear[kind] ?? "" }, wear, wide ? { right: b.width / innerWidth, bottom: 0 } : { right: 0, bottom: b.height / innerHeight }); }, [game, pick, wear, kind]);
+  useEffect(() => { show(); window.addEventListener("resize", show); return () => window.removeEventListener("resize", show); }, [show]);
+  useEffect(() => () => game.leaveShop(), [game]);
+  const act = async (f: () => Promise<void>) => { setBusy(true); setWhy(null); try { await f(); } catch (e) { setWhy(e instanceof Error && !("code" in e) ? e.message : toAppError(e).message); } setBusy(false); };
+  const change = async (w: Wear) => { const got = await putOn(w); game.dressed(got); onData({ ...data, wear: got }); };
+  const buy = (i: Item) => act(async () => { await keepWorld(game.save); const r = await getItem(i.key); game.credit(-r.paid); const w = await putOn({ ...wear, [i.kind]: i.key }).catch(() => wear); game.dressed(w); onData({ ...data, bought: r.bought, mine: [...data.mine, i.key], wear: w }); setSure(false); again((x) => x + 1); });
+  const go = (k: Kind) => { setKind(k); setPick(null); setSure(false); setWhy(null); }, pack = short ? packFor(short, data.sales ? data.packs : null) : null;
+  return <div role="dialog" aria-modal="true" aria-label={view === "shop" ? "Shop" : "Wallet"} className="absolute inset-0 z-20" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("aside,button")) touch.current = e.clientX; }} onPointerMove={(e) => { if (touch.current !== null) { game.turnShop((touch.current - e.clientX) * 0.011); touch.current = e.clientX; } }} onPointerUp={() => { touch.current = null; }} onPointerCancel={() => { touch.current = null; }}>
+    <div className="pointer-events-none absolute left-[calc(16px+env(safe-area-inset-left))] top-[calc(14px+env(safe-area-inset-top))] sm:left-8 sm:top-7"><h2 className="text-[clamp(30px,5vw,58px)] font-extrabold leading-none tracking-[-0.045em]">{view === "wallet" ? "Wallet" : pick?.name ?? KINDS.find((k) => k.key === kind)!.name}</h2>{pick && view === "shop" ? <p className="mt-2 hidden max-w-[24ch] landscape:block min-[860px]:block text-[15px] font-semibold leading-5 text-white/85 sm:max-w-[30ch] sm:text-[19px] sm:leading-6">{pick.line}</p> : null}</div>
+    <aside ref={side} className="absolute inset-x-0 bottom-0 flex h-[58%] flex-col rounded-t-3xl bg-[#14141d] pb-[env(safe-area-inset-bottom)] landscape:inset-y-0 landscape:left-auto landscape:right-0 landscape:h-full landscape:w-[min(440px,54vw)] landscape:rounded-none min-[860px]:inset-y-0 min-[860px]:left-auto min-[860px]:right-0 min-[860px]:h-full min-[860px]:w-[440px] min-[860px]:rounded-none" style={{ touchAction: "pan-y" }}>
+      <header className="flex shrink-0 items-center gap-2.5 px-4 pt-4">
+        {view === "wallet" ? <button onClick={() => { setView("shop"); setWhy(null); }} className={`${pill} ${soft} !h-11 !px-4`}><ArrowLeft aria-hidden className="h-5 w-5" />Shop</button> : <button onClick={() => { setView("wallet"); setWhy(null); }} aria-label={`Wallet, ${n(have)} credits`} className={`${pill} ${soft} !h-11 !px-4 text-[18px]`}><WalletIcon aria-hidden className="h-5 w-5" /><Credits v={have} /></button>}
+        <button autoFocus onClick={onClose} aria-label="Back to the game" className={`${pill} ${soft} ml-auto !h-11 !w-11 !px-0`}><X aria-hidden className="h-5 w-5" /></button>
+      </header>
+      {why ? <p role="alert" className="mx-4 mt-3 rounded-xl bg-[#ff4a5a]/20 px-4 py-3 text-[15px] font-bold">{why}</p> : null}
+      {view === "wallet" ? <Wallet earned={game.save.credits} data={data} signedIn={signedIn} busy={busy} onJobs={onJobs} onMonth={() => act(async () => { const r = await monthCredits(); onData({ ...data, bought: r.bought, month: data.month ? { ...data.month, ready: false } : null }); })} onPack={(p) => act(async () => { await keepWorld(game.save).catch(() => {}); await payForPack(p, data.bought); })} /> : <>
+        <div role="tablist" aria-label="Shop" className="mt-3 flex shrink-0 gap-0.5 overflow-x-auto px-3 pb-1">{KINDS.map((k) => <button key={k.key} role="tab" aria-selected={kind === k.key} onClick={() => go(k.key)} className={`h-11 shrink-0 rounded-full px-3 text-[15px] font-extrabold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 ${kind === k.key ? "bg-white text-[#0b0e0a]" : "text-white/80 hover:bg-white/10"}`}>{k.name}</button>)}</div>
+        <ul role="tabpanel" className="mt-2 grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto overscroll-contain px-4 pb-4 sm:gap-2.5">{ITEMS.filter((i) => i.kind === kind && (data.items[i.key] || mine.has(i.key))).map((i) => <li key={i.key}><button aria-pressed={pick?.key === i.key} onClick={() => { setPick(i); setSure(false); setWhy(null); }} className={`block w-full overflow-hidden rounded-2xl bg-[#20202c] text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 ${pick?.key === i.key ? "ring-[3px] ring-[#d3f82b]" : "hover:bg-[#2a2a38]"}`}>
+          <img src={`/games/worlds/shop/${i.key}.webp`} alt="" width={240} height={240} loading="lazy" className="aspect-square w-full object-cover" /><span className="block px-2.5 pb-2.5 pt-2"><b className="line-clamp-2 min-h-[34px] text-[14px] leading-[17px]">{i.name}</b><span className="mt-1 flex items-center gap-1 text-[14px] font-bold text-white/85">{mine.has(i.key) ? <><Check aria-hidden className="h-4 w-4 text-[#d3f82b]" />{wear[i.kind] === i.key ? "On" : "Yours"}</> : <Credits v={data.items[i.key]} />}</span></span></button></li>)}</ul>
+        {pick || (car && wear.car) ? <footer className="shrink-0 border-t border-white/12 px-4 py-3.5">
+          {kind === "car" && (own || (!pick && wear.car)) ? <fieldset className="mb-3"><legend className="sr-only">Colour</legend><div className="flex justify-between gap-1">{PAINTS.map(([c, name]) => <button key={c} aria-label={name} aria-pressed={(wear.paint ?? "#c8102e") === c} disabled={busy} onClick={() => act(() => change({ ...wear, paint: c }))} className={`h-9 w-9 rounded-full ring-offset-2 ring-offset-[#14141d] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 ${(wear.paint ?? "#c8102e") === c ? "ring-[3px] ring-white" : "ring-1 ring-white/25"}`} style={{ background: c }} />)}</div></fieldset> : null}
+          {pick ? !signedIn ? <NextLink replace href="/auth?next=/every-world" className={`${pill} ${lime} w-full`}>Join Alienbook to get this</NextLink>
+            : own ? <button disabled={busy} onClick={() => act(() => change(toggle(wear, pick)))} className={`${pill} w-full ${on ? soft : lime}`}>{on ? (kind === "car" ? "Put it away" : "Take it off") : kind === "car" ? "Drive this one" : kind === "suit" || kind === "head" || kind === "back" ? "Put it on" : "Use it"}</button>
+            : <><p className="mb-2.5 flex items-baseline justify-between gap-3"><Credits v={price} className="text-[24px] font-extrabold" />{data.sales ? <span className="text-[15px] font-semibold text-white/80">worth {inMoney(price, data.packs)}</span> : null}</p>
+              {short ? <><p className="mb-2.5 text-[15px] font-semibold">You need {n(short)} more.</p><div className="grid gap-2"><button onClick={onJobs} className={`${pill} ${lime}`}>Earn it: see the jobs</button>{pack ? <button onClick={() => setView("wallet")} className={`${pill} ${soft}`}>Or get {n(pack.credits)} credits for {money(pack.cents, pack.currency)}</button> : null}</div></>
+                : sure ? <div className="grid grid-cols-2 gap-2"><button disabled={busy} onClick={() => void buy(pick)} className={`${pill} ${lime} !px-3`}>{busy ? "One moment" : `Pay ${n(price)}`}</button><button onClick={() => setSure(false)} className={`${pill} ${soft}`}>Not now</button>{price > game.save.credits ? <p className="col-span-2 text-[14px] leading-5 text-white/80">{n(price - game.save.credits)} of it comes from credits you bought.</p> : null}</div>
+                : <button onClick={() => setSure(true)} className={`${pill} ${lime} w-full`}>Buy it</button>}</> : null}
+          {kind === "car" && wear.car && (!pick || on) ? <button onClick={() => { onClose(); game.act("mine"); }} className={`${pill} ${soft} mt-2 w-full`}>Bring it to me</button> : null}
+        </footer> : null}
+      </>}
+    </aside>
+  </div>;
+}
+
+function Wallet({ earned, data, signedIn, busy, onJobs, onMonth, onPack }: { earned: number; data: Data; signedIn: boolean; busy: boolean; onJobs: () => void; onMonth: () => void; onPack: (p: Pack) => void }) {
+  const [pick, setPick] = useState<Pack | null>(null), [ok, setOk] = useState(false), best = data.packs?.length ? Math.max(...data.packs.map((p) => p.credits / p.cents)) : 0;
+  return <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-4">
+    <dl className="grid grid-cols-2 gap-3"><div className="rounded-2xl bg-white/[0.07] p-4"><dt className="text-[15px] font-bold text-white/80">Earned</dt><dd className="mt-1 text-[26px] font-extrabold"><Credits v={earned} /></dd></div><div className="rounded-2xl bg-white/[0.07] p-4"><dt className="text-[15px] font-bold text-white/80">Bought</dt><dd className="mt-1 text-[26px] font-extrabold"><Credits v={data.bought} /></dd></div></dl>
+    <p className="mt-3 text-[15px] leading-6 text-white/85">Both pay for the shop and for homes, earned ones first. Ships and upgrades can only be earned, so nobody pays to be stronger, and everybody races on the same terms.</p>
+    {data.month ? <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/[0.07] p-4"><p className="min-w-0 flex-1 text-[16px] font-extrabold">Your membership brings <Credits v={data.month.credits} /> every month</p><button disabled={busy || !data.month.ready} onClick={onMonth} className={`${pill} ${lime} shrink-0`}>{data.month.ready ? "Collect" : "Collected"}</button></div> : null}
+    <button onClick={onJobs} className={`${pill} ${soft} mt-4 w-full`}>Earn more: see the jobs</button>
+    {data.sales && data.packs?.length ? <section aria-labelledby="packs" className="mt-6"><h3 id="packs" className="text-[20px] font-extrabold tracking-[-0.02em]">Buy credits</h3>
+      {!signedIn ? <p className="mt-2 text-[16px]"><NextLink replace href="/auth?next=/every-world" className="font-bold text-[#d3f82b] underline">Join Alienbook</NextLink> to buy credits.</p> : <>
+        <ul className="mt-3 grid gap-2">{data.packs.map((p) => <li key={p.key}><button aria-pressed={pick?.key === p.key} onClick={() => setPick(p)} className={`flex w-full items-center gap-3 rounded-2xl bg-white/[0.07] px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 ${pick?.key === p.key ? "ring-[3px] ring-[#d3f82b]" : "hover:bg-white/[0.12]"}`}><span className="min-w-0 flex-1"><Credits v={p.credits} className="text-[20px] font-extrabold" />{p.credits / p.cents === best && data.packs!.length > 1 ? <span className="block text-[14px] font-semibold text-white/80">Most credits for the money</span> : null}</span><b className="text-[18px]">{money(p.cents, p.currency)}</b></button></li>)}</ul>
+        {pick ? <><label className="mt-4 flex cursor-pointer items-start gap-3 text-[15px] leading-6"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#d3f82b]" /><span>I am 18 or older, and I want the credits right away. I have read the <NextLink href="/legal/terms#game-credits" target="_blank" className="font-bold underline">terms for credits</NextLink>.</span></label>
+          <button disabled={busy || !ok} onClick={() => onPack(pick)} className={`${pill} ${lime} mt-3 w-full`}>{busy ? "Opening Stripe" : `Pay ${money(pick.cents, pick.currency)} with Stripe`}</button></> : null}
+        <p className="mt-3 text-[14px] leading-5 text-white/75">Paid once, nothing renews. Credits work only inside this game and cannot be turned back into money. Credits you have not used can be refunded for 14 days: write to support.</p></>}
+    </section> : null}
+  </div>;
+}
+
+/** After paying, Stripe tells our server, and the credits are there a few seconds later. */
+export function useArrival(onData: (d: Data) => void): string | null {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("credits"); if (!q) return; history.replaceState(null, "", location.pathname); if (q !== "paid") return; let off = false, was = 0; try { was = Number(sessionStorage.getItem("ab_world_bought") ?? 0); } catch { /* private mode */ }
+    setText("Thank you. Your credits are on their way."); void (async () => { for (const s of [1, 2, 3, 5, 8, 13, 20]) { await new Promise((f) => setTimeout(f, s * 1000)); if (off) return; const d = await shopNow().catch(() => null); if (d && d.bought > was) { onData(d); setText(`Your credits are here: ${n(d.bought - was)} more in your wallet.`); return; } } if (!off) setText("Your payment went through. The credits are taking longer than usual; they come by themselves."); })();
+    return () => { off = true; };
+  }, [onData]); return text;
+}

@@ -8,7 +8,7 @@ import { trackOf } from "./tracks";
 const BODY: Record<string, BeingKey> = { grey: "grey", arcturian: "grey", yahyel: "grey", essassani: "grey", hybrid: "grey", time_traveler: "grey", interdimensional: "grey", reptilian: "reptilian", draconian: "reptilian", nordic: "nordic", pleiadian: "nordic", anunnaki: "nordic", venusian: "nordic", andromedan: "nordic", tall_white: "nordic", orion: "nordic", lyran: "nordic", felinoid: "nordic", agarthan: "nordic", hathor: "nordic", starseed: "nordic", mantis: "mantis", insectoid: "mantis", blue_avian: "blue_avian", sirian: "blue_avian", aquatic: "blue_avian", atlantean: "blue_avian", lemurian: "blue_avian", human: "human" };
 export const bodyOf = (species: string | null | undefined): BeingKey | null => (species && Object.hasOwn(BODY, species) ? BODY[species] : null);
 
-export type Person = { tag: string; being: string; handle: string; name: string; avatar: string | null; friend: boolean; met: boolean };
+export type Person = { tag: string; being: string; handle: string; name: string; avatar: string | null; friend: boolean; met: boolean; /** What they wear, as the server says. */ wear?: unknown };
 export type Room = { topic: string; tag: string; people: Person[] };
 /** One building with homes in it. */
 export type Lot = { id: number; b: number; x: number; z: number; dx: number; dz: number; r: number; floors: number; price: number; name: string; taken: number; mine: number | null; top: string | null };

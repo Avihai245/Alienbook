@@ -1,5 +1,6 @@
 // Credits, karma, ships, jobs and homes. Pure data and rules, no three.js, so all of it can be tested.
-// Credits exist only inside the game: they are earned by playing and cannot be bought with real money.
+// Credits exist only inside the game. The ones in this file are earned by playing. Bought credits live on the server
+// (private.world_wallets) and never pay for a ship or an upgrade: see shop.ts.
 import type { ShipKind, WorldKey } from "./data";
 
 export type Ship = { key: ShipKind; name: string; line: string; price: number; /** Karma it asks for: a positive number to be good, a negative one to be feared. */ karma?: number; color: string; /** 1 is normal. */ speed: number; turn: number; hull: number; pay: number };
