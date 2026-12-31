@@ -4,7 +4,6 @@ import type { ShipKind } from "../data";
 import { shipOf, type Home } from "../economy";
 import { palmGeometry } from "./city";
 import { makeShip, type ShipMesh } from "./craft";
-import { neon } from "./signs";
 import type { Surface } from "./surface";
 import { Shape, box, cone, cyl, glow, points, rng, sph, type Mats } from "./util";
 
@@ -17,15 +16,15 @@ const paint = (k: ShipKind) => COLORS[k] ?? shipOf(k).color;
 export class Port {
   berths: Berth[] = []; at = V();
   constructor(private s: Surface, m: Mats, tier: "high" | "low", mine: ShipKind) {
-    const r = rng(s.world.seed * 31 + 5), all: ShipKind[] = ["saucer", "delta", "hauler", "arrow", "orb", "manta", "needle"], kinds = all.filter((k) => k !== mine).sort(() => r() - 0.5).slice(0, (tier === "high" ? 4 : 3) + (s.city ? 1 : 0)), spots: THREE.Vector3[] = [];
-    if (s.city) for (let i = 0; i < kinds.length; i++) spots.push(i ? V(322 + (i - 1) * 24, 0, -44) : V(25, 0, 21.5)); // one in the square, the rest at the port
+    const r = rng(s.world.seed * 31 + 5), all: ShipKind[] = ["saucer", "delta", "hauler", "arrow", "orb", "manta", "needle"], kinds = all.filter((k) => k !== mine).sort(() => r() - 0.5).slice(0, (tier === "high" ? 4 : 3) + (s.city ? 2 : 0)), spots: THREE.Vector3[] = [];
+    if (s.city) spots.push(...s.pads.slice(0, kinds.length));
     else { let guard = 900; while (spots.length < kinds.length && guard-- > 0) { const a = r() * 6.283, d = 34 + r() * 80, x = s.spawn.x + Math.cos(a) * d, z = s.spawn.z + Math.sin(a) * d, y = s.height(x, z), p = V(x, y, z), q = p.clone(); if (y < -50 || (s.liquid && y < s.liquid.y + 1) || s.push(q, 9, 8) || spots.some((o) => o.distanceTo(p) < 22) || [0, 1, 2, 3].some((k) => Math.abs(s.height(x + Math.cos(k * 1.57) * 7, z + Math.sin(k * 1.57) * 7) - y) > 3) || Object.values(s.places).some((o) => o.distanceTo(p) < 24)) continue; spots.push(p); } }
     const st = new Shape(), li = new Shape(); spots.forEach((p, i) => {
       let top = -999; for (let k = 0; k < 9; k++) top = Math.max(top, s.height(p.x + (k ? Math.cos(k * 0.785) * 7.5 : 0), p.z + (k ? Math.sin(k * 0.785) * 7.5 : 0))); top += 0.5;
       st.add(cyl(8, 8.6, 6, 48), "#77787a", [p.x, top - 3, p.z]).add(cyl(6.2, 6.2, 0.04, 48), "#3f4144", [p.x, top + 0.02, p.z]); li.add(new THREE.TorusGeometry(6.6, 0.07, 6, 72), "#d3f82b", [p.x, top + 0.06, p.z], 1, [Math.PI / 2, 0, 0]); for (let k = 0; k < 8; k++) li.add(sph(0.13, 8, 6), k % 2 ? "#ffffff" : "#ff8a3a", [p.x + Math.cos(k * 0.785) * 7.6, top + 0.12, p.z + Math.sin(k * 0.785) * 7.6]);
       s.solid({ x: p.x, z: p.z, hx: 8, hz: 8, y0: top - 6, y1: top, round: true }); const mesh = makeShip(kinds[i], paint(kinds[i]), m), pos = V(p.x, top + (kinds[i] === "orb" ? 3.4 : 2), p.z), yaw = r() * 6; mesh.root.position.copy(pos); mesh.root.rotation.y = yaw; s.scene.add(mesh.root); this.berths.push({ kind: kinds[i], pos, mesh, yaw });
     });
-    if (spots.length) { const a = st.mesh(m.rough); a.receiveShadow = a.castShadow = true; s.scene.add(a, li.mesh(m.glow)); this.at.copy(spots[s.city ? 1 : 0] ?? spots[0]); if (s.city) { const n = neon("TAKE A SHIP", "#d3f82b", { h: 4.4 }); n.position.set(358, 11.5, -54.5); s.scene.add(n); const f = new Shape(); for (const o of [-13, 13]) f.add(cyl(0.25, 0.3, 14, 8), "#3a3a42", [358 + o, 7, -55]); f.add(box(27, 0.3, 0.3), "#3a3a42", [358, 13.9, -55]).add(box(27, 0.3, 0.3), "#3a3a42", [358, 9, -55]); s.scene.add(f.mesh(m.rough)); } }
+    if (spots.length) { const a = st.mesh(m.rough); a.receiveShadow = a.castShadow = true; s.scene.add(a, li.mesh(m.glow)); this.at.copy(spots[s.city ? 1 : 0] ?? spots[0]); }
   }
   tick(t: number, eye: THREE.Vector3) { for (const b of this.berths) { const near = b.pos.distanceTo(eye) < 320; b.mesh.root.visible = near; if (near) { b.mesh.tick(t, 0); b.mesh.root.position.y = b.pos.y + Math.sin(t * 1.3 + b.yaw) * 0.09; } } }
   near(p: THREE.Vector3) { return this.berths.find((b) => Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < b.mesh.size + 3 && Math.abs(b.pos.y - p.y) < 7) ?? null; }
@@ -53,7 +52,7 @@ export class Gates {
 
 /** Can a home stand here? Gives the height of its floor, or why not. */
 export function homeGround(s: Surface, x: number, z: number): { y: number } | { why: string } {
-  if (s.city && Math.abs(x) < 285 && Math.abs(z) < 285) return { why: "Not in the city. Find open ground outside it." }; if (Math.hypot(x, z) > 1050) return { why: "Too close to the edge of the map." };
+  if (s.map?.inside(x, z, -30)) return { why: "Not in the city. Find open ground outside it." }; if (s.box ? x < s.box[0] + 60 || x > s.box[2] - 60 || z < s.box[1] + 60 || z > s.box[3] - 60 : Math.hypot(x, z) > 1050) return { why: "Too close to the edge of the map." };
   let lo = 1e9, hi = -1e9; for (let i = 0; i < 17; i++) { const a = i * 0.785, d = i === 0 ? 0 : i < 9 ? 7 : 13, h = s.height(x + Math.cos(a) * d, z + Math.sin(a) * d); lo = Math.min(lo, h); hi = Math.max(hi, h); }
   if (lo < -50 || (s.liquid && lo < s.liquid.y + 1)) return { why: "The ground stops here. Stand further in." }; if (hi - lo > 6) return { why: "Too steep. Find flatter ground." }; if (s.push(V(x, hi, z), 13, 12)) return { why: "Something is in the way. Move a little." }; return { y: hi + 0.35 };
 }

@@ -29,6 +29,10 @@ function paintOf(look: CarLook, color: string, b: Body) {
   m.onBeforeCompile = (s) => { s.uniforms.uPaint = { value: c }; s.fragmentShader = "uniform vec3 uPaint;\n" + s.fragmentShader.replace("#include <map_fragment>", "vec4 mt=texture2D(map,vMapUv); float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+uPaint*coat;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);"); };
   paints.set(k, m); return m;
 }
+/** Whole cars for the car parks: body and wheels in one shape, painted per car. */
+export async function lotCars() {
+  const out: { near: THREE.BufferGeometry; paint: THREE.Material; wheels: THREE.BufferGeometry }[] = []; for (const l of ["sedan", "suv", "pickup"] as const) { const b = await loadCar(l); if (!b) continue; const m = paintOf(l, "#ffffff", b).clone() as THREE.MeshPhysicalMaterial; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "vec4 mt=texture2D(map,vMapUv); float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb=mt.rgb+vColor.rgb*coat;").replace("#include <color_fragment>", "").replace("#include <metalnessmap_fragment>", "float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);"); }; m.emissiveIntensity = 0; const z = SIZE[l], w = new Shape(); for (const x of [-1, 1]) for (const e of [-1, 1]) w.add(cyl(z.r, z.r, 0.24, 14), "#0f0f11", [x * (z.w / 2 - 0.125), z.r, e * z.axle], 1, [0, 0, Math.PI / 2]).add(cyl(z.r * 0.66, z.r * 0.66, 0.26, 10), "#8d9299", [x * (z.w / 2 - 0.125), z.r, e * z.axle], 1, [0, 0, Math.PI / 2]); out.push({ near: b.far, paint: m, wheels: w.geometry() }); } return out;
+}
 let wheelMat: THREE.MeshStandardMaterial | null = null; const wheelGeo = new Map<string, THREE.BufferGeometry>();
 /** Rubber and metal in one draw: dark parts are rough, light parts shine. */
 function rubber() {

@@ -108,7 +108,7 @@ function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier }: StageP
     const stop = (why: Fail["why"], detail: string) => { if (off) return; void logClientEvent("error", `Every World: ${why}`, undefined, detail.slice(0, 200)); setFail({ why, detail }); setBusy(null); setState("fail"); if (document.pointerLockElement) document.exitPointerLock(); };
     const engine = () => import("./engine/game"), wait = (ms: number) => new Promise<void>((f) => setTimeout(f, ms));
     later(() => { void engine().catch(() => wait(900).then(engine)).then(async ({ Game, warm }) => {
-      await warm(keep.current.being);
+      await warm(keep.current.being, keep.current.save.world);
       if (off) return; const k = keep.current;
       const got = await openGraphics(canvas.current!, () => off);
       if (off) { if (got.gl) closeGraphics(got.gl); return; }

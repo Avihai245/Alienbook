@@ -21,6 +21,8 @@ export class Space {
     this.seeds = new Float32Array(m * 3); for (let i = 0; i < m; i++) { const q = r() * 6.283, d = 5 + r() * 42; this.seeds.set([Math.cos(q) * d, Math.sin(q) * d, (r() - 0.5) * 260], i * 3); }
     this.lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(m * 6), 3)), new THREE.LineBasicMaterial({ color: "#cfe4ff", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.lines.frustumCulled = false; s.add(this.lines);
   }
+  /** The way up from a place on a planet, given in degrees north and east. North America faces you when you arrive. */
+  over(key: string, at: [number, number]) { void key; const a = (at[0] * Math.PI) / 180, o = ((at[1] + 100) * 1.5 * Math.PI) / 180; return new THREE.Vector3(Math.sin(o) * Math.cos(a), Math.sin(a), Math.cos(o) * Math.cos(a)); }
   /** The nearest surface, and how far it is. */
   nearest(p: THREE.Vector3) { let best: Body = this.g.bodies[0], d = 1e9; for (const x of this.g.bodies) { const q = Math.hypot(p.x - x.at[0], p.y - x.at[1], p.z - x.at[2]) - x.r; if (q < d) { d = q; best = x; } } return { b: best, d }; }
   tick(t: number, dt: number, eye: THREE.Vector3, ship: THREE.Vector3, dir: THREE.Vector3, vel: THREE.Vector3, warp: number) {
