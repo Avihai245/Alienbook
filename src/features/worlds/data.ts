@@ -23,7 +23,7 @@ export const BEINGS: Being[] = [
 ];
 export const beingOf = (k: string | null | undefined): Being => BEINGS.find((b) => b.key === k) ?? BEINGS[0];
 
-export type WorldKey = "earth" | "newyork" | "california" | "moon" | "mars" | "veya" | "nimbus" | "draxis";
+export type WorldKey = "earth" | "newyork" | "california" | "giza" | "roswell" | "moon" | "mars" | "veya" | "nimbus" | "draxis";
 export type World = {
   key: WorldKey; name: string; say: string; gravity: number; seed: number;
   zenith: string; horizon: string; ground: [string, string, string]; fog: number;
@@ -36,6 +36,8 @@ export const WORLDS: Record<WorldKey, World> = {
   earth: { key: "earth", name: "Las Vegas", say: "The whole city, the desert and Area 51", gravity: 20, seed: 47, zenith: "#2a3f86", horizon: "#f2b48a", ground: ["#94714f", "#b8946a", "#6d503c"], fog: 0.00017, sun: "#ffc48a", sunPower: 4, soft: "#b9b8d8", softPower: 0.95, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   newyork: { key: "newyork", name: "New York", say: "Manhattan, street by street", gravity: 20, seed: 52, zenith: "#2c4a94", horizon: "#e8c0a0", ground: ["#6f7a58", "#87906a", "#6a6458"], fog: 0.0002, sun: "#ffd2a0", sunPower: 3.8, soft: "#b8c0dc", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   california: { key: "california", name: "San Francisco", say: "California: the hills, the bay and the bridge", gravity: 20, seed: 73, zenith: "#2f5fae", horizon: "#f0cba8", ground: ["#8a8250", "#a69a62", "#7a6a50"], fog: 0.00021, sun: "#ffd8a8", sunPower: 3.9, soft: "#bcc6e0", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  giza: { key: "giza", name: "Giza", say: "The pyramids, the Sphinx and what was found in Egypt", gravity: 20, seed: 29, zenith: "#2f66b4", horizon: "#ecd0a4", ground: ["#c2a06c", "#d4b684", "#a08258"], fog: 0.00034, sun: "#ffe0b0", sunPower: 4, soft: "#c4c4d4", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  roswell: { key: "roswell", name: "Roswell, 1947", say: "The ranch, the air field and the front page", gravity: 20, seed: 47, zenith: "#2f5ca8", horizon: "#eec8a0", ground: ["#a08a5c", "#b39c6a", "#8a6f50"], fog: 0.00032, sun: "#ffd8a4", sunPower: 3.9, soft: "#bcc2da", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   moon: { key: "moon", name: "The Moon", say: "One sixth of the weight", gravity: 4.2, seed: 11, zenith: "#000003", horizon: "#04050a", ground: ["#6d6d72", "#97979c", "#47474d"], fog: 0.00012, sun: "#fff4e2", sunPower: 3.6, soft: "#4a5a80", softPower: 0.5, stars: 1, nebula: ["#1a2050", "#30204a"], air: false },
   mars: { key: "mars", name: "Mars", say: "Red dust and a small colony", gravity: 9, seed: 23, zenith: "#2b1218", horizon: "#e08a58", ground: ["#a4492a", "#cf6f42", "#6b2b1d"], fog: 0.0013, sun: "#ffd9b0", sunPower: 2.6, soft: "#c07860", softPower: 1, stars: 0.45, nebula: ["#40203a", "#5a2a20"], air: true },
   veya: { key: "veya", name: "Veya", say: "The forest that glows", gravity: 14, seed: 88, zenith: "#0b0633", horizon: "#127a78", ground: ["#23403a", "#3a6a4c", "#3a3350"], fog: 0.0015, sun: "#bfe4ff", sunPower: 2, soft: "#9fc0b8", softPower: 1.2, stars: 1, nebula: ["#0a8a8a", "#a02ac0"], air: true },
@@ -43,8 +45,8 @@ export const WORLDS: Record<WorldKey, World> = {
   draxis: { key: "draxis", name: "Draxis", say: "Fire, glass and a throne", gravity: 22, seed: 5, zenith: "#120206", horizon: "#b8441e", ground: ["#4a3a3a", "#6a5048", "#2c2426"], fog: 0.0013, sun: "#ffb080", sunPower: 3, soft: "#b88078", softPower: 1.5, stars: 0.5, nebula: ["#6a1010", "#c05a10"], air: true },
 };
 export const WORLD_KEYS = Object.keys(WORLDS) as WorldKey[];
-/** The cities you can visit on Earth, and where each one is on its globe (degrees north and east). */
-export const CITIES: { key: WorldKey; at: [number, number] }[] = [{ key: "earth", at: [36.1, -115.2] }, { key: "newyork", at: [40.8, -74] }, { key: "california", at: [37.8, -122.4] }];
+/** The cities and sites you can visit on Earth, and where each one is on its globe (degrees north and east). */
+export const CITIES: { key: WorldKey; at: [number, number] }[] = [{ key: "earth", at: [36.1, -115.2] }, { key: "newyork", at: [40.8, -74] }, { key: "california", at: [37.8, -122.4] }, { key: "roswell", at: [33.4, -104.5] }, { key: "giza", at: [30, 31.1] }];
 /** The planet a world is on. */
 export const planetOf = (w: WorldKey): WorldKey => (CITIES.some((c) => c.key === w) ? "earth" : w);
 

@@ -1,17 +1,18 @@
 "use client";
 // The mind link: jobs, ships, upgrades and your home, over the paused game.
 import { useState } from "react";
-import { BriefcaseBusiness, Check, Coins, Flag, House, Map as MapIcon, Rocket, Sparkles } from "lucide-react";
+import { BriefcaseBusiness, Check, Coins, Flag, House, Map as MapIcon, Rocket, ScanEye, Sparkles } from "lucide-react";
 import type { Save, WorldKey } from "./data";
 import { WORLDS } from "./data";
 import { HOMES, PERKS, SHIPS, karmaName, karmaOk, priceFor, rent, streakPay } from "./economy";
 import { CityMap } from "./CityMap";
+import { EvidenceList } from "./Evidence";
 import { RacePick } from "./RacePick";
 import type { Ride } from "./tracks";
 import type { Game } from "./engine/game";
 
-type Tab = "races" | "map" | "jobs" | "ships" | "upgrades" | "home";
-const TABS: [Tab, string, typeof Rocket][] = [["map", "Map", MapIcon], ["jobs", "Jobs", BriefcaseBusiness], ["races", "Races", Flag], ["ships", "Ships", Rocket], ["upgrades", "Upgrades", Sparkles], ["home", "Home", House]];
+type Tab = "evidence" | "races" | "map" | "jobs" | "ships" | "upgrades" | "home";
+const TABS: [Tab, string, typeof Rocket][] = [["map", "Map", MapIcon], ["jobs", "Jobs", BriefcaseBusiness], ["evidence", "Evidence", ScanEye], ["races", "Races", Flag], ["ships", "Ships", Rocket], ["upgrades", "Upgrades", Sparkles], ["home", "Home", House]];
 const n = (v: number) => v.toLocaleString("en-US");
 const lime = "bg-[#d3f82b] text-[#0b0e0a]", soft = "bg-white/12 text-white hover:bg-white/20", pill = "flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 text-[15px] font-extrabold transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 disabled:opacity-45";
 const need = (k?: number) => (k === undefined ? null : k > 0 ? `Needs ${k} karma or more` : `Needs ${k} karma or less`);
@@ -21,6 +22,7 @@ export function MindLink({ game, onClose, onRace, first = "jobs" }: { game: Game
   const [tab, setTab] = useState<Tab>(first), [why, setWhy] = useState<string | null>(null), [, again] = useState(0);
   const s: Save = game.save, world = game.world as WorldKey | null, home = world ? s.homes[world] : undefined, k = s.karma;
   const run = (f: () => string | null, close = false) => { const e = f(); setWhy(e); again((x) => x + 1); if (!e && close) onClose(); };
+  const travel = (w: WorldKey) => { const e = game.canTravel(); setWhy(e); if (!e) { onClose(); game.travel(w); } return e; };
   const price = (v: number, ok = true) => <span className={`flex items-center gap-1 text-[16px] font-extrabold tabular-nums ${ok && s.credits >= v ? "text-white" : "text-white/55"}`}><Coins aria-hidden className="h-4 w-4 text-[#d3f82b]" />{n(v)}</span>;
   return (
     <div className="flex max-h-[min(720px,calc(100dvh-32px))] w-full max-w-[860px] flex-col overflow-hidden rounded-3xl bg-[#101018] ring-1 ring-white/15">
@@ -33,7 +35,8 @@ export function MindLink({ game, onClose, onRace, first = "jobs" }: { game: Game
       <div role="tablist" aria-label="Mind link" className="mt-4 flex shrink-0 gap-1 overflow-x-auto px-3 sm:px-5">{TABS.map(([t, label, Icon]) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setWhy(null); }} className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-t-2xl px-3 text-[15px] font-extrabold sm:text-[16px] ${tab === t ? "bg-[#1b1b26] text-[#d3f82b]" : "text-white/75 hover:text-white"}`}><Icon aria-hidden className="hidden h-[18px] w-[18px] sm:block" />{label}</button>)}</div>
       <div key={tab} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#1b1b26] px-5 py-5 sm:px-7" style={{ touchAction: "pan-y" }}>
         {why ? <p role="alert" className="mb-4 rounded-xl bg-[#ff4a5a]/20 px-4 py-3 text-[15px] font-bold">{why}</p> : null}
-        {tab === "map" ? <CityMap game={game} onClose={onClose} onGo={(w) => { const e = game.canTravel(); setWhy(e); if (!e) { onClose(); game.travel(w); } return e; }} /> : null}
+        {tab === "map" ? <CityMap game={game} onClose={onClose} onGo={travel} /> : null}
+        {tab === "evidence" ? <EvidenceList game={game} onClose={onClose} onGo={travel} /> : null}
         {tab === "races" ? <><p className="mb-4 max-w-[62ch] text-[16px] leading-6 text-white/85">Six on the grid. The winner takes 1,500 credits, and everybody who finishes is paid.</p><RacePick kinds={["car", "ship"]} races={s.races} go="Race" onGo={(r) => setWhy(onRace(r))} /></> : null}
         {tab === "jobs" ? <>
           {game.job ? <div className="mb-4 flex items-center gap-4 rounded-2xl bg-[#d3f82b] p-4 text-[#0b0e0a]"><p className="min-w-0 flex-1"><b className="block text-[18px]">{game.job.j.name}</b><span className="text-[15px] font-semibold">You are on this job now.</span></p><button onClick={() => run(() => { game.dropJob(); return null; })} className={`${pill} bg-black/15`}>Drop it</button></div> : null}
