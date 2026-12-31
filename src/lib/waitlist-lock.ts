@@ -6,8 +6,8 @@
 /** Set by <MemberPass /> while someone is signed in. It only says "show the site", it proves nothing and opens no data. */
 export const MEMBER_COOKIE = "ab_in";
 
-/** Pages a visitor can open while the site is locked: the waitlist, signing in, the legal texts they agree to, and the open world game, which brings new people in. */
-const OPEN = ["/waitlist", "/auth", "/onboarding", "/legal", "/every-world"];
+/** Pages a visitor can open while the site is locked: the waitlist, signing in, the legal texts they agree to, the open world game, which brings new people in, and the card other sites embed. */
+const OPEN = ["/waitlist", "/auth", "/onboarding", "/legal", "/every-world", "/embed"];
 export const openWhileLocked = (path: string) => OPEN.some((p) => path === p || path.startsWith(p + "/"));
 
 /** Where a visitor goes instead. An invite or campaign on the address is kept; a member with no cookie yet is sent back to `next`. */

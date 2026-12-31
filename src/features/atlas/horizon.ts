@@ -1,7 +1,7 @@
 // Horizon 2027: what is actually scheduled, what people predict, and how to prepare. Kept strictly in two ledgers.
 
 export const HORIZON_SCHEDULED = [
-  { title: "The FY2027 defence bill", body: "The House version contains the UAP Disclosure Act: a records collection, an independent review board and duties for contractors who hold UAP material. The Senate version does not. Final House–Senate negotiations decide whether it becomes law." },
+  { title: "The FY2027 defence bill", body: "The House version, passed in July 2026, contained the UAP Disclosure Act: a records collection, an independent review board and duties for contractors who hold UAP material. The bill text released on 8 December 2026 left it out." },
   { title: "More PURSUE releases", body: "The Pentagon says it is preparing further batches of declassified files and will keep releasing on a rolling basis at war.gov/ufo." },
   { title: "Congressional briefings on intercepts", body: "Under the FY2026 law, AARO must brief Congress on NORAD and NORTHCOM intercepts of UAP going back to 2004." },
   { title: "AARO's next annual report", body: "The office reports to Congress every year on its caseload and findings." },

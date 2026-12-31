@@ -166,7 +166,7 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
       </main>
       <footer className="relative border-t border-white/12 bg-[#010202]">
         <nav aria-label="Footer" className={`${wrap} flex flex-wrap gap-x-6 gap-y-1 py-8 text-[15px] text-white/75`}>
-          {[["About", "/about"], ["How we write", "/about/editorial"], ["The Record", "/atlas"], ["Learn", "/learn"], ["Communities", "/communities"], ["Terms", "/legal/terms"], ["Privacy", "/legal/privacy"], ["Community rules", "/legal/community-guidelines"]].map(([l, h]) => <Link key={h} href={h} className="py-2 text-white/75 hover:text-white hover:underline">{l}</Link>)}
+          {[["About", "/about"], ["How we write", "/about/editorial"], ["News", "/wire"], ["The Record", "/atlas"], ["Common questions", "/answers"], ["Open Record", "/open-record"], ["Learn", "/learn"], ["Communities", "/communities"], ["Terms", "/legal/terms"], ["Privacy", "/legal/privacy"], ["Community rules", "/legal/community-guidelines"]].map(([l, h]) => <Link key={h} href={h} className="py-2 text-white/75 hover:text-white hover:underline">{l}</Link>)}
         </nav>
       </footer>
     </div>

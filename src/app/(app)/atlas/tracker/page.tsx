@@ -10,7 +10,7 @@ const nations = countries().filter((c) => c.name !== "United Nations").length;
 const active = TRACKER.filter((r) => r.status === "active").length;
 
 export const metadata: Metadata = {
-  title: "Disclosure Tracker: every government UFO program, worldwide",
+  title: "Every Government UFO Program in the World",
   description: `${n} government programs, agencies, inquiries, hearings, laws and releases on UFOs and UAP in ${nations} countries and at the UN, from Project Sign in 1947 to PURSUE, each with its source.`,
   alternates: { canonical: "/atlas/tracker" },
 };

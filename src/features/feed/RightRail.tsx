@@ -94,6 +94,7 @@ export function RightRail({ explore = false }: { explore?: boolean }) {
           <Link href="/legal/community-guidelines" className="hover:underline">Community rules</Link>
           <Link href="/about" className="hover:underline">About</Link>
           <Link href="/about/editorial" className="hover:underline">How we write</Link>
+          <Link href="/answers" className="hover:underline">Common questions</Link>
           <Link href="/karma" className="hover:underline">Karma</Link>
           <Link href="/more" className="hover:underline">More</Link>
           <span className="py-0.5">© {new Date().getFullYear()} Alienbook</span>

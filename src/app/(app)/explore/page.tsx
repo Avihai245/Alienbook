@@ -4,7 +4,7 @@ import { ExploreView } from "@/features/discovery/ExploreView";
 import { CenterSpinner } from "@/components/ui/Spinner";
 
 export const metadata: Metadata = {
-  title: "Explore",
+  title: "Explore People, Posts and Communities",
   description: "Search Alienbook for people, posts, #topics and communities, and see what's happening now.",
   alternates: { canonical: "/explore" },
 };

@@ -270,9 +270,9 @@ export const TRACKER: TrackerRow[] = [
   "name": "UAP Disclosure Act amendment to the FY2027 NDAA (House)",
   "type": "law",
   "start": "2026-07",
-  "end": null,
-  "status": "unknown",
-  "summary": "The House adopted Representative Eric Burlison's amendment for a permanent National Archives UAP collection, a Senate-confirmed review board with subpoena power and duties for contractors; final enactment was not confirmed.",
+  "end": "2026-12",
+  "status": "closed",
+  "summary": "The House adopted Representative Eric Burlison's amendment for a permanent National Archives UAP collection, a Senate-confirmed review board with subpoena power and duties for contractors; the bill text released on 8 December 2026 left it out.",
   "url": "https://burlison.house.gov/media/press-releases/house-adopts-burlison-amendment-establishing-uap-disclosure-framework"
  },
  {

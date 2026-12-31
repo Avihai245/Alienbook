@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CommunityPage } from "@/features/communities/CommunityPage";
 import { excerpt, publicCommunity } from "@/lib/seo";
 import { env } from "@/lib/env";
+import { CommunityFirst } from "@/features/seo/first";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -21,5 +22,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { slug } = await params;
-  return <CommunityPage slug={decodeURIComponent(slug).toLowerCase()} />;
+  const s = decodeURIComponent(slug).toLowerCase();
+  return <CommunityPage slug={s} first={<CommunityFirst slug={s} />} />;
 }

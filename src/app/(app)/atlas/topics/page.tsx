@@ -5,7 +5,7 @@ import { topicCounts } from "@/features/topics/server";
 
 export const revalidate = 3600;
 export const metadata: Metadata = {
-  title: "Topics · The Record",
+  title: "UFO, Space and Ancient History Topics",
   description: "Every subject Alienbook covers, from AARO and the Nimitz encounters to Sumer and the night sky, each with its cases, timeline, news and lessons in one place.",
   alternates: { canonical: "/atlas/topics" },
 };

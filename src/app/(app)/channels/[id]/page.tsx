@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CoursePage } from "@/features/academy/CoursePage";
 import { anonServerClient } from "@/lib/supabase/server";
 import { excerpt } from "@/lib/seo";
+import { CourseFirst } from "@/features/seo/first";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -17,5 +18,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { id } = await params;
-  return <CoursePage id={id.toLowerCase()} />;
+  return <CoursePage id={id.toLowerCase()} first={<CourseFirst id={id.toLowerCase()} />} />;
 }

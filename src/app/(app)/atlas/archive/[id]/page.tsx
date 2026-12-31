@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const e = entryFor("archive", id);
   if (!e) return { title: "The Archive" };
-  return { title: `${e.title} · The Archive`, description: e.lead.slice(0, 160), alternates: { canonical: e.href } };
+  return { title: e.title, description: e.lead.slice(0, 160), alternates: { canonical: e.href } };
 }
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {

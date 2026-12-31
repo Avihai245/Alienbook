@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Play, Search, X } from "lucide-react";
@@ -24,7 +24,7 @@ type TabKey = "play" | "board";
 const RECENT = "ab_recent_games";
 const readRecent = (): string[] => { try { const v = JSON.parse(localStorage.getItem(RECENT) ?? "[]"); return Array.isArray(v) ? v.filter((k) => typeof k === "string" && GAME_BY_KEY.has(k)) : []; } catch { return []; } };
 
-export function GamesScreen() {
+export function GamesScreen({ first }: { first?: ReactNode }) {
   const enabled = useFeatureFlag("features.games", true);
   const { user } = useAuth();
   const sp = useSearchParams();
@@ -57,7 +57,7 @@ export function GamesScreen() {
     if (push) router.push(to, { scroll: false }); else router.replace(to, { scroll: false });   // opening something is a step Back can undo
   }, [sp, router, pathname]);
 
-  if (enabled === null) return <main className="min-h-screen border-ab-line md:border-x"><CenterSpinner /></main>;
+  if (enabled === null) return <>{first ?? <main className="min-h-screen border-ab-line md:border-x"><CenterSpinner /></main>}</>;
   return (
     <main className="min-h-screen border-ab-line md:border-x">
       <ScreenHeader title="Games" sub={`${GAMES.length} quick games for your mind.`}>

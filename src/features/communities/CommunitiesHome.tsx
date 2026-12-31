@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Plus, Search, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -19,7 +19,7 @@ import type { CommunityCard, CommunityTab } from "./types";
 
 const TABS: [CommunityTab, string][] = [["trending", "Trending"], ["new", "New"], ["mine", "Yours"]];
 
-export function CommunitiesHome() {
+export function CommunitiesHome({ first }: { first?: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<CommunityTab>("trending");
@@ -108,9 +108,10 @@ export function CommunitiesHome() {
         )
       ) : null}
 
+      {first && authLoading ? first : null}
       <div className="grid gap-4 p-4 @xl:grid-cols-2">
         {items.map((c) => <CommunityTile key={c.id} c={c} onChange={(patch) => setItems((xs) => xs.map((x) => (x.id === c.id ? { ...x, ...patch } : x)))} />)}
-        {loading && items.length === 0 ? Array.from({ length: 4 }).map((_, i) => <TileSkeleton key={i} />) : null}
+        {loading && items.length === 0 && !(first && authLoading) ? Array.from({ length: 4 }).map((_, i) => <TileSkeleton key={i} />) : null}
       </div>
       {next != null ? <div ref={sentinel} className="flex justify-center py-6">{loading ? <Spinner size={5} /> : null}</div> : null}
       <CreateCommunityModal open={creating} onClose={() => setCreating(false)} />

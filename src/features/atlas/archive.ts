@@ -4,7 +4,7 @@ import type { ArchiveItem } from "./types";
 
 export const ARCHIVE: ArchiveItem[] = [
   { id: "pursue", title: "PURSUE: the Pentagon's UFO files", year: "2026–", kind: "portal", ledger: "documented", where: "Department of War, war.gov/ufo", url: "https://www.war.gov/UFO/",
-    summary: "The largest official release of UAP material ever: eight batches since 8 May 2026 of documents, videos, audio and images from the military, FBI, CIA, NASA and State Department, all labelled 'unresolved'.",
+    summary: "The largest official release of UAP material ever: nine batches since 8 May 2026 of documents, videos, audio and images from the military, FBI, CIA, NASA and State Department, all labelled 'unresolved'.",
     watchFor: "Read the case notes beside each video. 'Unresolved' means not enough data to identify, not 'proven alien'. The interesting ones are cases with multiple sensors." },
   { id: "flir", title: "FLIR1 (the 'Tic Tac')", year: "2004", kind: "video", ledger: "documented", where: "US Navy, NAVAIR FOIA reading room", url: "https://www.navair.navy.mil/foia/documents",
     summary: "Infrared footage from an F/A-18 off San Diego during the USS Nimitz encounters. Pilots described a 12-metre white object with no wings or exhaust that seemed to anticipate their moves.",

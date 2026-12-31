@@ -1,8 +1,10 @@
 "use client";
 // The Disclosure Tracker's list: filter by status and by country; every row links its source.
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { TRACKER, TYPE_LABEL, countries, span, type TrackerRow, type TrackerStatus } from "./tracker";
+import { countryHref, hasCountryPage } from "./country";
 
 const STATUS: Record<TrackerStatus, { label: string; cls: string }> = {
   active: { label: "Active", cls: "border-ab-accent/60 bg-ab-accent/10 text-ab-ink" },
@@ -40,7 +42,7 @@ function Row({ r }: { r: TrackerRow }) {
   return (
     <li className="border-b border-ab-line px-4 py-3.5">
       <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-ab-muted">
-        <span className="font-semibold text-ab-text2">{r.country}</span><span>·</span><span>{TYPE_LABEL[r.type]}</span><span>·</span><span title={r.dateNote}>{span(r)}</span>
+        {hasCountryPage(r.country) ? <Link href={countryHref(r.country)} className="font-semibold text-ab-text2 hover:underline">{r.country}</Link> : <span className="font-semibold text-ab-text2">{r.country}</span>}<span>·</span><span>{TYPE_LABEL[r.type]}</span><span>·</span><span title={r.dateNote}>{span(r)}</span>
         <span className={`ml-1 rounded-full border px-2 py-px text-[11px] font-bold ${s.cls}`}>{s.label}</span>
       </p>
       <h3 className="mt-1 text-[16px] font-bold leading-[21px] text-ab-text">{r.name}</h3>

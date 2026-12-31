@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
       // AI search crawlers may read public transmissions and profiles (same rules as search engines).
       { userAgent: ["GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended"], allow: ["/", "/post/", "/profile/", "/communities/", "/wire/", "/atlas/", "/channels/", "/about"], disallow: privateAreas },
     ],
-    sitemap: `${env.siteUrl}/sitemap.xml`,
+    sitemap: [`${env.siteUrl}/sitemap.xml`, `${env.siteUrl}/news-sitemap.xml`],
     host: env.siteUrl,
   };
 }

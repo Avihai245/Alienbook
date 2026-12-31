@@ -27,7 +27,7 @@ const csp = [
   "media-src 'self' blob: https:" + localMedia,
   `connect-src 'self' ${supabaseOrigin} ${supabaseWs}`.trim(),
   "worker-src 'self' blob:",
-  "frame-src 'none'",
+  "frame-src 'self'",
   "manifest-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -55,7 +55,12 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/**/*": ["./src/assets/og/*.ttf", "./src/assets/og/games/*.jpg"] },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      // No other site may show our pages in a frame, except the small card made for it (/embed: static HTML, no session).
+      { source: "/((?!embed/).*)", headers: securityHeaders },
+      { source: "/embed/:path*", headers: [
+        ...securityHeaders.filter((h) => h.key !== "X-Frame-Options" && h.key !== "Content-Security-Policy"),
+        { key: "Content-Security-Policy", value: "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *" },
+      ] },
       // Private areas must never be cached by shared caches or indexed.
       {
         source: "/(admin|messages|settings|notifications|bookmarks)(.*)",
