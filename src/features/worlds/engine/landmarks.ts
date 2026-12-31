@@ -37,7 +37,7 @@ type Style = "stone" | "steel" | "gate" | "white";
 type Hang = { name?: string; /** The two towers, x and z. */ t: [number, number][]; /** How high the towers are. */ top: number; /** How far behind the towers the cables come down. */ back: number; color: string; style: Style; half?: number; deck?: number; lights?: string };
 /** A bridge that hangs from its towers. */
 function hanging(s: Surface, h: Hang) {
-  const sh = new Shape(), T = h.t.map(([x, z]) => (h.name ? across(s, h.name, x, z) : null) ?? { x, z, y: h.deck ?? 60, half: h.half ?? 12, dx: 0, dz: 0 }), a = T[0], b = T[T.length - 1], L = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, ry = Math.atan2(-dz, dx), H = Math.max(...T.map((t) => t.half)) + 1.2, foot = -12;
+  const sh = new Shape(), T = h.t.map(([x, z]) => (h.name ? across(s, h.name, x, z) : null) ?? { x, z, y: h.deck ?? 60, half: h.half ?? 12, dx: 0, dz: 0 }), a = T[0], b = T[T.length - 1], L = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, ry = Math.atan2(-dz, dx), H = Math.max(...T.map((t) => t.half)) + (h.style === "stone" ? 5.4 : h.style === "gate" ? 4.9 : 3.8), foot = -12;
   const deckAt = (x: number, z: number, or: number) => (h.name ? (across(s, h.name, x, z)?.y ?? or) : or), hang: number[] = [], lamps: THREE.Vector3[] = [], leg = h.style === "stone" ? 5 : h.style === "gate" ? 4.2 : 3.4;
   const rod = (p: THREE.Vector3, q: THREE.Vector3, r: number, c: string) => { const d = q.clone().sub(p), l = d.length(), g = cyl(r, r, l, 7); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); sh.add(g, c, p.clone().add(q).multiplyScalar(0.5).toArray()); };
   for (const t of T) {
@@ -47,8 +47,9 @@ function hanging(s: Surface, h: Hang) {
       else sh.add(box(leg * 1.6, h.top - foot, leg * 1.6), h.color, [x, (h.top + foot) / 2, z], 1, [0, ry, 0]).add(box(leg * 3.4, 26, leg * 3), "#8f8b84", [x, foot + 11, z], 1, [0, ry, 0]);
       const g = glow(h.lights ?? "#ff4a3a", 9, 0.9); g.position.set(x, h.top + 4, z); s.scene.add(g); }
     if (h.style === "stone") { // Pointed arches: a middle leg, and stone above the openings.
-      sh.add(box(leg * 1.5, h.top - t.y, leg * 0.95), h.color, [t.x, (h.top + t.y) / 2, t.z], 1, [0, ry, 0]).add(box(leg * 1.9, h.top - t.y - 34, H * 2), h.color, [t.x, h.top - (h.top - t.y - 34) / 2, t.z], 1, [0, ry, 0]).add(box(leg * 2.5, 2.4, H * 2 + leg * 2.6), "#a29580", [t.x, h.top + 0.6, t.z], 1, [0, ry, 0]);
-      for (const e of [-1, 1]) for (const o of [-1, 1]) sh.add(box(leg * 1.8, 13, 3.2), h.color, [t.x - dz * (e * H * 0.5 + o * H * 0.2), t.y + 31, t.z + dx * (e * H * 0.5 + o * H * 0.2)], 1, [-o * 0.62 * 1, ry, 0]);
+      s.solid({ x: t.x, z: t.z, hx: leg * 0.75, hz: 1.2, y0: t.y - 1, y1: h.top, turn: ry }); sh.add(box(leg * 1.5, h.top - t.y, 2.4), h.color, [t.x, (h.top + t.y) / 2, t.z], 1, [0, ry, 0]).add(box(leg * 1.9, h.top - t.y - 34, H * 2), h.color, [t.x, h.top - (h.top - t.y - 34) / 2, t.z], 1, [0, ry, 0]).add(box(leg * 2.5, 2.4, H * 2 + leg * 2.6), "#a29580", [t.x, h.top + 0.6, t.z], 1, [0, ry, 0]);
+      const w = H - leg - 1.2, p = new THREE.Shape(); p.moveTo(-w / 2 - 0.3, 0); p.quadraticCurveTo(-w / 2, 12, 0, 18); p.quadraticCurveTo(w / 2, 12, w / 2 + 0.3, 0); p.lineTo(w / 2 + 0.3, 20); p.lineTo(-w / 2 - 0.3, 20); p.closePath();
+      for (const e of [-1, 1]) { const g = new THREE.ExtrudeGeometry(p, { depth: leg * 1.8, bevelEnabled: false, curveSegments: 8 }), u = e * (1.2 + w / 2); g.translate(0, 0, -leg * 0.9); g.rotateY(Math.PI / 2); sh.add(g, h.color, [t.x - dz * u, t.y + 15, t.z + dx * u], 1, [0, ry, 0]); }
     } else { const bars = h.style === "gate" ? [t.y - 7, 106, 146, 184, h.top - 4] : [t.y - 5, t.y + (h.top - t.y) * 0.45, h.top - 3]; bars.forEach((y, i) => sh.add(box(leg * (h.style === "gate" ? 1.3 : 0.9), h.style === "gate" ? 9 - i : 3, H * 2), h.color, [t.x, y, t.z], 1, [0, ry, 0]));
       if (h.style !== "gate") for (let i = 0; i < 2; i++) for (const o of [-1, 1]) { const y0 = bars[i], y1 = bars[i + 1]; rod(V(t.x + dz * H * o, y0, t.z - dx * H * o), V(t.x - dz * H * o, y1, t.z + dx * H * o), 0.6, h.color); } }
   }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GALAXIES, MAX_DUST, MISSIONS, WORLDS, WORLD_KEYS, dailyGift, freshSave, nextGalaxy, readSave, type WorldKey } from "@/features/worlds/data";
+import { GALAXIES, MAX_DUST, CITIES, MISSIONS, WORLDS, WORLD_KEYS, dailyGift, freshSave, nextGalaxy, planetOf, readSave, type WorldKey } from "@/features/worlds/data";
 import { DROPS, RENT_MAX, SHIPS, clampKarma, jobPay, karmaName, karmaOk, makeJobs, priceFor, rent, streakPay, type Site } from "@/features/worlds/economy";
 
 test("a broken or foreign save starts a new game", () => {
@@ -47,12 +47,12 @@ test("karma opens some ships and lowers prices", () => {
 
 test("every black hole leads on, and the last leads home; every mission can be reached", () => {
   let g = GALAXIES[0]; for (let i = 0; i < GALAXIES.length; i++) g = nextGalaxy(g.key); assert.equal(g.key, GALAXIES[0].key);
-  const lands = GALAXIES.flatMap((x) => x.bodies.map((b) => b.land)).filter(Boolean); assert.deepEqual([...lands].sort(), [...WORLD_KEYS].sort());
+  const lands = GALAXIES.flatMap((x) => x.bodies.map((b) => b.land)).filter(Boolean); assert.deepEqual([...lands].sort(), [...new Set(WORLD_KEYS.map(planetOf))].sort()); assert.ok(CITIES.every((c) => WORLD_KEYS.includes(c.key)));
   for (const m of MISSIONS) { assert.ok(m.pay > 0); if (m.ask.do === "reach" || m.ask.do === "land") assert.ok(WORLDS[m.ask.world], m.key); }
 });
 
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const site = (world: WorldKey, r: () => number): Site => ({ world, from: { x: 0, y: 0, z: 0 }, city: world === "earth", spot: (n, a, b) => ({ x: n.x + a + r() * (b - a), y: 0, z: n.z }), ground: () => 40, street: () => ({ x: Math.round(r() * 8 - 4) * 100, y: 0, z: r() * 800 - 400 }), places: { pier: { x: -400, y: 0, z: 0 }, gate: { x: 600, y: 0, z: 0 }, ...Object.fromEntries(["chapel", "lucky", "port", "sphere", "pyramid", "needle", "paris", "wheel", "fountains", "sign"].map((k, i) => [k, { x: i * 40 - 200, y: 0, z: 90 }])) } });
+const site = (world: WorldKey, r: () => number): Site => ({ world, from: { x: 0, y: 0, z: 0 }, city: world === "earth", spot: (n, a, b) => ({ x: n.x + a + r() * (b - a), y: 0, z: n.z }), ground: () => 40, street: () => ({ x: Math.round(r() * 8 - 4) * 100, y: 0, z: r() * 800 - 400 }), places: { pier: { x: -400, y: 0, z: 0 }, gate: { x: 600, y: 0, z: 0 }, ...Object.fromEntries(["chapel", "lucky", "port", "sphere", "pyramid", "needle", "paris", "wheel", "fountains", "sign"].map((k, i) => [k, { x: i * 40 - 200, y: 0, z: 90 }])) }, tour: ["wheel", "sphere", "pyramid", "needle", "paris"].map((key) => ({ key, label: key, top: 90 })), cards: ["sign", "paris", "fountains"].map((key) => ({ key, label: key })) });
 
 test("every world has jobs, each with places to go, pay and enough time", () => {
   for (const w of WORLD_KEYS) for (let n = 1; n < 30; n++) {

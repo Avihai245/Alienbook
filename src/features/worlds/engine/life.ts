@@ -39,11 +39,11 @@ const COLORS = ["#c8203a", "#e8e0d0", "#2f6a8a", "#d8a22a", "#3a3f4a", "#7a3a9a"
 
 export class Life {
   cars: Car[] = []; people: Person[] = []; cows: Cow[] = []; helis: Heli[] = []; bolts: Bolt[] = []; seen = 0; walkers: Walker[] = []; private crowd: Crowd | null = null; onDown: (p: Person) => void = () => {}; private r = rng(7); private t = 0; private spawnT = 0;
-  constructor(private s: Surface, private m: Mats, private tier: "high" | "low") {
+  constructor(private s: Surface, private m: Mats, private tier: "high" | "low", /** A race is on: no traffic and nobody parked at the kerb. */ race = false) {
     const hi = tier === "high", M = s.map;
     if (M) {
-      for (let i = 0; i < (hi ? 46 : 22); i++) { const look = STREET[i % STREET.length], c = this.car(look, look === "taxi" ? "#f2b61a" : look === "limo" ? ["#0c0c10", "#ece8e0", "#e85a9a"][i % 3] : COLORS[Math.floor(this.r() * COLORS.length)], "traffic"); this.again(c, s.spawn, 14, 240); }
-      for (let i = 0; i < (hi ? 22 : 9); i++) { const c = this.car((["one", "suv", "sedan", "mini", "coupe", "pickup", "hyper"] as const)[i % 7], COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.curb = true; if (!this.dock(c, s.spawn, 10)) c.pos.set(0, -500, 0); }
+      for (let i = 0; i < (race ? 0 : hi ? 46 : 22); i++) { const look = STREET[i % STREET.length], c = this.car(look, look === "taxi" ? "#f2b61a" : look === "limo" ? ["#0c0c10", "#ece8e0", "#e85a9a"][i % 3] : COLORS[Math.floor(this.r() * COLORS.length)], "traffic"); this.again(c, s.spawn, 14, 240); }
+      for (let i = 0; i < (race ? 0 : hi ? 22 : 9); i++) { const c = this.car((["one", "suv", "sedan", "mini", "coupe", "pickup", "hyper"] as const)[i % 7], COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.curb = true; if (!this.dock(c, s.spawn, 10)) c.pos.set(0, -500, 0); }
       const kinds: (BeingKey | null)[] = [null, null, null, null, "grey", null, null, "nordic", null, null, "reptilian"];
       for (let i = 0; i < (hi ? 28 : 13); i++) { const p = this.person(kinds[i % kinds.length] ?? "human", kinds[i % kinds.length] ? {} : stranger(this.r)); this.place(p, s.spawn, 8, 90); }
       this.crowd = new Crowd(s.scene, m, hi ? 240 : 130, blob(1, 1)); for (let i = 0; i < (hi ? 240 : 130); i++) { const k = 0.72 + this.r() * 0.4, w: Walker = { x: 0, y: 0, z: 0, yaw: 0, walked: this.r() * 9, kind: Math.floor(this.r() * 8), tint: new THREE.Color(k * (0.9 + this.r() * 0.2), k, k * (0.88 + this.r() * 0.24)), show: true, pos: V(), aim: V(), side: 0.9 + this.r() * 1.9, pace: 1.1 + this.r() * 0.6 }; this.walkers.push(w); this.send(w, s.spawn, 26, 150); }
@@ -90,10 +90,12 @@ export class Life {
   /** The street a car takes from a crossing: towards the goal, or mostly straight on. */
   private exit(node: number, from: number, goal?: THREE.Vector3): number {
     const M = this.s.map!, o = M.exits(node, from).filter((i) => M.edges[i].kind < 7 || goal), all = o.length ? o : M.exits(node, from); if (!all.length) return from; if (goal) return all.reduce((a, b) => { const d = (i: number) => { const n = M.other(M.edges[i], node); return Math.hypot(M.nx[n] - goal.x, M.nz[n] - goal.z); }; return d(b) < d(a) ? b : a; });
-    if (all.length === 1) return all[0]; const f = M.edges[from]; let best = all[0], bk = -9; const ax = M.nx[node] - M.nx[M.other(f, node)], az = M.nz[node] - M.nz[M.other(f, node)], al = Math.hypot(ax, az) || 1; for (const i of all) { const n = M.other(M.edges[i], node), bx = M.nx[n] - M.nx[node], bz = M.nz[n] - M.nz[node], k = (ax * bx + az * bz) / al / (Math.hypot(bx, bz) || 1) + (M.edges[i].kind <= f.kind ? 0.3 : -0.4) + this.r() * 1.5; if (k > bk) { bk = k; best = i; } } return best;
+    if (all.length === 1) return all[0]; const f = M.edges[from]; let best = all[0], bk = -99; const ax = M.nx[node] - M.nx[M.other(f, node)], az = M.nz[node] - M.nz[M.other(f, node)], al = Math.hypot(ax, az) || 1; for (const i of all) { const n = M.other(M.edges[i], node), bx = M.nx[n] - M.nx[node], bz = M.nz[n] - M.nz[node], k = (ax * bx + az * bz) / al / (Math.hypot(bx, bz) || 1) + (M.edges[i].kind <= f.kind ? 0.3 : -0.4) + this.r() * 1.5 - (M.shut.has(i) ? 9 : 0); if (k > bk) { bk = k; best = i; } } return best;
   }
   /** Somebody who waits at a place. */
   guest(at: THREE.Vector3, look: { x: number; z: number }) { const p = this.person("human", stranger(this.r)); p.still = true; p.pos.copy(at); p.pos.y = this.s.floor(at.x, at.z, at.y + 1); p.home = p.pos.clone(); p.yaw = Math.atan2(look.x - at.x, look.z - at.z); this.sync(p); return p; }
+  /** A car that is yours, right here. */
+  give(look: CarLook, color: string, at: THREE.Vector3, yaw: number) { const c = this.car(look, color, "yours"); c.pos.copy(at); c.yaw = yaw; c.root.position.copy(at); c.root.rotation.y = yaw; return c; }
   leave() { this.crowd?.stop(); }
   things(): Thing[] { return [...this.cars, ...this.people, ...this.cows].filter((x) => !x.gone); }
   remove(x: Thing) { x.gone = true; this.s.scene.remove(x.root); }

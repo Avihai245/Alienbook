@@ -1,7 +1,7 @@
 // The ground of a world: its shape, what stands on it, what you bump into, and where things are.
 import * as THREE from "three";
 import { SIGNALS_PER_WORLD, WORLDS, type World, type WorldKey } from "../data";
-import { blades, blossomLeaves, blossomTrunk, facades, palmGeometry, wallBox, worn } from "./city";
+import { blades, blossomLeaves, blossomTrunk, facades, palmGeometry, worn } from "./city";
 import { CityMap, cityReady, type CityKey } from "./citymap";
 import { Metro } from "./metro";
 import { canvasTex, neon } from "./signs";

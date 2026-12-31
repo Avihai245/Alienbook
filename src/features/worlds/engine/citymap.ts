@@ -58,7 +58,21 @@ export class CityMap {
       this.edges.push({ i, a: A, b: B, kind: c & 7, link: !!(c & 8), oneway: !!(c & 16), high: !!(c & 32), w: a.ew[i] / 10, name: raw.names[a.el[i]], p, up, s, len: L, cut: [0, 0, 0, 0] }); this.at[A].push(i); if (B !== A) this.at[B].push(i);
     }
     [this.es, this.el] = this.index(this.edges.length, (i) => { const p = this.edges[i].p, m = this.edges[i].w / 2 + FOOT; let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (let k = 0; k < p.length; k += 2) { l = Math.min(l, p[k]); r = Math.max(r, p[k]); t = Math.min(t, p[k + 1]); b = Math.max(b, p[k + 1]); } return [l - m, t - m, r + m, b + m]; });
-    this.corners();
+    this.level(); this.free(); this.corners();
+  }
+  /** Streets that run through a big building, a station or a terminal. No car goes there. */
+  shut = new Set<number>();
+  /** Takes the small buildings off the streets: houses over a tunnel, and the towers of a bridge, which we build ourselves. */
+  private free() {
+    const q = { x: 0, y: 0, z: 0, dx: 0, dz: 0 }; for (const e of this.edges) { if (e.kind > 6 || e.link) continue; const n = new Map<number, number>(); for (let s = 4; s < e.len - 3; s += 6) { this.point(e, s, 0, q); for (const o of [-2, 0, 2]) { const i = this.building(q.x - q.dz * o, q.z + q.dx * o); if (i >= 0 && this.top(i) > q.y + 0.6) n.set(i, (n.get(i) ?? 0) + 1); } }
+      for (const [i, k] of n) { if (k < 2) continue; const o = i * 4, b = this.box; if ((b[o + 2] - b[o]) * (b[o + 3] - b[o + 1]) < 3000 || /Bridge/.test(e.name)) this.gone[i] = 1; else this.shut.add(e.i); } }
+  }
+  /** The two sides of a raised road or a bridge lie at one height, so that nobody drives over a step in the middle. One lies a little higher, so that they do not flicker. */
+  private level() {
+    const twin = (e: Edge, x: number, z: number, y: number) => { let b: { y: number; i: number } | null = null, d = 1e9; this.streetsNear(x, z, (o) => { if (o === e || o.name !== e.name || o.kind > 6 || (o.a === e.a && o.b === e.b)) return; const q = this.on(o, x, z); if (q.d > 1 && q.d < (e.w + o.w) / 2 + 3 && q.d < d && Math.abs(q.y - y) < 2.6 && q.s > 0.5 && q.s < o.len - 0.5) { d = q.d; b = { y: q.y, i: o.i }; } }); return b as { y: number; i: number } | null; };
+    const set = new Set<Edge>(); for (const e of this.edges) { if (!e.name || e.kind > 6 || e.link || e.len < 30 || !e.up.some((u) => u > 0.6)) continue; const p = { x: 0, y: 0, z: 0, dx: 0, dz: 0 }; if ([0.25, 0.5, 0.75].some((f) => { this.point(e, e.len * f, 0, p); return twin(e, p.x, p.z, this.on(e, p.x, p.z).y); })) set.add(e); }
+    for (const e of set) { const P: number[] = [], U: number[] = [], S: number[] = []; for (let k = 0; k + 1 < e.s.length; k++) { const l = e.s[k + 1] - e.s[k], n = Math.max(1, Math.ceil(l / 14)); for (let j = 0; j < n + (k + 2 === e.s.length ? 1 : 0); j++) { const t = j / n, x = e.p[k * 2] + (e.p[k * 2 + 2] - e.p[k * 2]) * t, z = e.p[k * 2 + 1] + (e.p[k * 2 + 3] - e.p[k * 2 + 1]) * t; P.push(x, z); U.push(Math.max(0, this.deck(e, k, t, x, z) - this.lie - this.ground(x, z))); S.push(e.s[k] + l * t); } } e.p = new Float32Array(P); e.up = new Float32Array(U); e.s = new Float32Array(S); }
+    const open = (e: Edge, n: number) => this.at[n].some((i) => this.edges[i] !== e && !set.has(this.edges[i]) && this.edges[i].name === e.name), to = [...set].map((e) => { const A = open(e, e.a), B = open(e, e.b); return e.up.map((u, k) => { const x = e.p[k * 2], z = e.p[k * 2 + 1], y = this.ground(x, z) + u + this.lie, q = twin(e, x, z, y); return q ? Math.max(0, u + ((q.y - y) / 2) * Math.min(1, A ? e.s[k] / 30 : 1, B ? (e.len - e.s[k]) / 30 : 1) + (e.i > q.i ? 0.05 : 0)) : u; }); }); let i = 0; for (const e of set) e.up = to[i++] as Float32Array<ArrayBuffer>;
   }
   /** Lists of things by square, packed into two arrays. */
   private index(n: number, box: (i: number) => [number, number, number, number]): [Uint32Array, Uint32Array] {
@@ -165,13 +179,13 @@ export class CityMap {
     const add = (i: number, c: number, v: number) => { if (c >= cost[i]) return; cost[i] = c; via[i] = v; let k = hq.length, f = c + est(i); hq.push(i); hk.push(f); while (k) { const u = (k - 1) >> 1; if (hk[u] <= f) break; hq[k] = hq[u]; hk[k] = hk[u]; k = u; } hq[k] = i; hk[k] = f; f = 0; };
     const pop = () => { const r = hq[0], i = hq.pop()!, f = hk.pop()!; if (hq.length) { let k = 0; for (;;) { let c = k * 2 + 1; if (c >= hq.length) break; if (c + 1 < hq.length && hk[c + 1] < hk[c]) c++; if (hk[c] >= f) break; hq[k] = hq[c]; hk[k] = hk[c]; k = c; } hq[k] = i; hk[k] = f; } return r; };
     add(A.b, t(A, A.len - a.s), A.i); if (!A.oneway || !car) add(A.a, t(A, a.s), A.i); let end = -1, best = Infinity;
-    while (hq.length) { if (hk[0] >= best) break; const i = pop(); if (shut[i]) continue; shut[i] = 1; if (i === B.a) { const c = cost[i] + t(B, b.s); if (c < best) { best = c; end = i; } } if (i === B.b && (!B.oneway || !car)) { const c = cost[i] + t(B, B.len - b.s); if (c < best) { best = c; end = i; } } for (const k of this.at[i]) { const e = this.edges[k]; if (car && e.oneway && e.a !== i) continue; add(this.other(e, i), cost[i] + t(e, e.len), k); } }
+    while (hq.length) { if (hk[0] >= best) break; const i = pop(); if (shut[i]) continue; shut[i] = 1; if (i === B.a) { const c = cost[i] + t(B, b.s); if (c < best) { best = c; end = i; } } if (i === B.b && (!B.oneway || !car)) { const c = cost[i] + t(B, B.len - b.s); if (c < best) { best = c; end = i; } } for (const k of this.at[i]) { const e = this.edges[k]; if (this.shut.has(k) || (car && e.oneway && e.a !== i)) continue; add(this.other(e, i), cost[i] + t(e, e.len), k); } }
     if (end < 0) return car ? this.route(fx, fz, tx, tz, false) : null; const back: [Edge, number][] = []; let i = end; for (let g = 0; g < 5000; g++) { const e = this.edges[via[i]], from = this.other(e, i); if (e === A && cost[i] <= t(A, Math.max(a.s, A.len - a.s)) + 1e-3 && (g === 0 || true) && (cost[from] === Infinity || cost[from] >= cost[i])) break; back.push([e, from]); i = from; }
     seg(A, a.s, i === A.b ? A.len : 0); for (const [e, from] of back.reverse()) seg(e, e.a === from ? 0 : e.len, e.a === from ? e.len : 0); seg(B, end === B.a ? 0 : B.len, b.s); return out.filter((p, k) => !k || Math.hypot(p.x - out[k - 1].x, p.z - out[k - 1].z) > 0.5);
   }
   /** A place on a street, not too near and not too far. */
   spot(r: () => number, near: { x: number; z: number }, min: number, max: number, ok: (e: Edge) => boolean, out: Spot & { e?: Edge; s?: number }): (Spot & { e?: Edge; s?: number }) | null {
-    for (let i = 0; i < 40; i++) { const a = r() * 6.2832, d = min + Math.sqrt(r()) * (max - min), q = this.sq(near.x + Math.cos(a) * d, near.z + Math.sin(a) * d); if (q < 0) continue; const n = this.es[q + 1] - this.es[q]; if (!n) continue; const e = this.edges[this.el[this.es[q] + Math.floor(r() * n)]]; if (!ok(e)) continue; const s = r() * e.len; this.point(e, s, 0, out); const l = Math.hypot(out.x - near.x, out.z - near.z); if (l < min * 0.9 || l > max * 1.1) continue; out.e = e; out.s = s; return out; } return null;
+    for (let i = 0; i < 40; i++) { const a = r() * 6.2832, d = min + Math.sqrt(r()) * (max - min), q = this.sq(near.x + Math.cos(a) * d, near.z + Math.sin(a) * d); if (q < 0) continue; const n = this.es[q + 1] - this.es[q]; if (!n) continue; const e = this.edges[this.el[this.es[q] + Math.floor(r() * n)]]; if (!ok(e) || this.shut.has(e.i)) continue; const s = r() * e.len; this.point(e, s, 0, out); const l = Math.hypot(out.x - near.x, out.z - near.z); if (l < min * 0.9 || l > max * 1.1) continue; out.e = e; out.s = s; return out; } return null;
   }
 }
 /** Is a point inside an outline? `s` and `n` count points, two numbers each. */

@@ -16,7 +16,8 @@ export function nextTurn(path: P2[], i: number, me: P2, name: (p: P2) => string)
 }
 export class Guide {
   path: P2[] = []; street = ""; turn: Turn | null = null; /** Metres left by road. */ left = 0; private i = 0; private to: P2 | null = null; private next = 0;
-  constructor(private map: CityMap) {}
+  private map: CityMap;
+  constructor(map: CityMap) { this.map = map; }
   name(p: P2) { return this.map.nearest(p.x, p.z, (e) => !!e.name && e.kind < 7, 34)?.name ?? ""; }
   clear() { this.path = []; this.to = null; this.turn = null; this.left = 0; }
   update(t: number, me: P2, to: P2 | null, car: boolean) {
@@ -33,8 +34,9 @@ export type Pin = P2 & { label: string; color: string; big?: boolean };
 export type View = { x: number; z: number; /** Pixels for one metre. */ k: number };
 /** The whole city on one sheet: drawn once, then moved and scaled under your finger. */
 export class Sheet {
-  private c = document.createElement("canvas"); private k: number; private names: { t: string; x: number; z: number; a: number; w: number }[] = [];
-  constructor(private M: CityMap, zone: HTMLCanvasElement | null, dry: boolean, size: number) {
+  private M: CityMap; private c = document.createElement("canvas"); private k: number; private names: { t: string; x: number; z: number; a: number; w: number }[] = [];
+  constructor(M: CityMap, zone: HTMLCanvasElement | null, dry: boolean, size: number) {
+    this.M = M;
     const W = M.x1 - M.x0, H = M.z1 - M.z0, k = (this.k = size / Math.max(W, H)), c = this.c; c.width = Math.round(W * k); c.height = Math.round(H * k); const x = c.getContext("2d")!; x.fillStyle = dry ? "#2c2620" : "#0d2733"; x.fillRect(0, 0, c.width, c.height); if (zone) { x.globalAlpha = 0.4; x.drawImage(zone, 0, 0, c.width, c.height); x.globalAlpha = 1; } x.setTransform(k, 0, 0, k, -M.x0 * k, -M.z0 * k); x.lineCap = x.lineJoin = "round";
     const long = new Map<string, { l: number; e: (typeof M.edges)[number] }>();
     for (const [lo, hi, col, w] of [[5, 7, "rgba(190,196,210,.42)", 5], [3, 5, "rgba(214,218,228,.75)", 11], [0, 3, "#e3cd98", 19]] as const) { x.strokeStyle = col; x.lineWidth = Math.max(w, 0.8 / k); x.beginPath(); for (const e of M.edges) { if (e.kind < lo || e.kind >= hi) continue; for (let i = 0; i < e.p.length; i += 2) if (i) x.lineTo(e.p[i], e.p[i + 1]); else x.moveTo(e.p[0], e.p[1]); if (e.name && e.kind < 6 && !e.link) { const g = `${e.name}|${Math.floor(e.p[0] / 2600)}|${Math.floor(e.p[1] / 2600)}`, q = long.get(g); if (!q || e.len > q.l) long.set(g, { l: e.len, e }); } } x.stroke(); }
