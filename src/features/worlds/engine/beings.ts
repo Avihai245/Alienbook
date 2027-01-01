@@ -6,7 +6,7 @@ import { loadModel, clamp, damp, lerp, smooth, type Mats } from "./util";
 
 /** Which body to use. Without one, the body of the kind itself. */
 export type Dress = { model?: string };
-export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; psi?: boolean; held?: boolean };
+export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; /** At the wheel of a car. */ sit?: boolean; /** How far the wheel is turned. */ steer?: number; psi?: boolean; held?: boolean };
 export type Figure = { root: THREE.Group; height: number; ready: Promise<void>; pose: (dt: number, p: Pose) => void; land: (hard: number) => void; shadow: (v: boolean) => void; free: () => void };
 
 const TALL: Record<string, number> = { human: 1.84, grey: 1.5, reptilian: 2.15, nordic: 2, mantis: 2.2, blue_avian: 2.05, agent: 1.88, p1: 1.7, p2: 1.75, p3: 1.72, p4: 1.83, p5: 1.63, p6: 1.78, p7: 1.69, p8: 1.74 };
@@ -23,7 +23,7 @@ export function loadBody(name: string): Promise<Body> {
     p = loadModel(name).then((g) => {
       let mesh: THREE.SkinnedMesh | null = null; g.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh; });
       const m = mesh as THREE.SkinnedMesh | null; if (!m) throw new Error(`No body in ${name}`);
-      const material = m.material as THREE.MeshStandardMaterial; material.emissiveIntensity = 1.6; material.envMapIntensity = 0.9; for (const t of [material.map, material.normalMap]) if (t) t.anisotropy = 4;
+      const material = m.material as THREE.MeshStandardMaterial; material.emissiveIntensity = 1.6; material.envMapIntensity = 0.9; flesh(material); for (const t of [material.map, material.normalMap]) if (t) t.anisotropy = 4;
       const list = m.skeleton.bones, body = { geometry: m.geometry, material, bones: list.map((b) => ({ name: b.name, at: b.position.clone(), parent: list.indexOf(b.parent as THREE.Bone) })), inverse: m.skeleton.boneInverses };
       here.set(name, body); return body;
     });
@@ -39,6 +39,13 @@ const RUN = { hip: [38, 28, 8, -12, -24, -16, 10, 40, 58, 52], knee: [18, 38, 36
 const at = (c: Curve, x: number) => { const n = c.length, f = ((x % 1) + 1) % 1 * n, i = Math.floor(f), t = f - i, a = c[(i + n - 1) % n], b = c[i], d = c[(i + 1) % n], e = c[(i + 2) % n]; return b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); };
 const RAD = Math.PI / 180;
 
+/** Light goes a little way into skin and comes out red, so the edge of a shadow on a face is soft and warm. The pictures mark skin with an empty red channel. */
+function flesh(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n float skin=1.-smoothstep(.2,.6,texture2D(roughnessMap,vRoughnessMapUv).r);")
+      .replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n #if NUM_DIR_LIGHTS>0\n if(skin>.5){ float nl=dot(geometryNormal,directionalLights[0].direction); reflectedLight.directDiffuse+=directionalLights[0].color*BRDF_Lambert(material.diffuseColor)*vec3(.2,.07,.045)*smoothstep(-.5,.12,nl)*smoothstep(.75,.0,nl); }\n #endif`);
+  }; m.customProgramCacheKey = () => "flesh";
+}
 export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
   const name = d.model ?? k, height = TALL[name] ?? 1.8, S = height / 1.8, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   let B: Record<string, THREE.Bone> | null = null, skel: THREE.Skeleton | null = null, hipY = 1, gone = false, cast = true;
@@ -81,6 +88,10 @@ export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
     set("hips", fwd * 0.35, tw * lerp(0.1, 0.17, run), w * f * 0.035 * (1 - run * 0.4) + sway * 0.02); set("spine", fwd * 0.4 + br * 0.006, -tw * lerp(0.1, 0.17, run), -w * f * 0.03 - sway * 0.03);
     set("chest", fwd * 0.35 + br * 0.012 - ps * 0.12 - fl * 0.12, -tw * lerp(0.1, 0.2, run) - rc * 0.12, 0); const look = still * (Math.sin(t * 0.37 + side * 2) * 0.22 + Math.sin(t * 0.83) * 0.06) * (1 - rc) * (1 - ps);
     set("neck", -fwd * 0.45 - fl * 0.5 - ps * 0.12, look * 0.5 + tw * 0.03, 0); set("head", -fwd * 0.5 - fl * 0.55 - ps * 0.16 + br * 0.006 * still, look * 0.6 + tw * 0.02 + rc * 0.1, bank * 0.5);
+    if (p.sit) { // a fixed seat, and hands that follow the wheel
+      const w = clamp(p.steer ?? 0, -1, 1); g.hips.position.set(0, hipY, 0); set("hips", -0.22); set("spine", 0.04 + br * 0.006); set("chest", 0.08); set("neck", 0.05, w * 0.18); set("head", 0.06, w * 0.22);
+      for (const [n, x] of [["L", 1], ["R", -1]] as const) { set("thigh" + n, -1.3, 0, x * 0.1); set("shin" + n, 1.12); set("foot" + n, 0.1); set("toe" + n, 0); set("clav" + n, 0); set("arm" + n, -0.62 - x * w * 0.16, 0, x * 0.16); set("fore" + n, -0.92 + x * w * 0.22, x * -0.3); set("hand" + n, 0.1); set("curl" + n, 0, 0, -x * 1.1); } body.rotation.set(0, 0, 0); body.position.y = 0; return;
+    }
     body.rotation.set(fl * 1.2 - dn * 1.48, 0, -bank * (1 - fl * 0.2), "YXZ"); body.position.y = fl * 0.55 + dn * 0.14;
     tail.forEach((q, i) => { q.rotation.set(i === 0 ? 0.05 + run * 0.35 * go : -0.04 - i * 0.02 + fl * 0.05, Math.sin(ph * Math.PI * 2 - i * 0.75) * 0.16 * f + Math.sin(t * 1.1 - i * 0.7) * 0.09, 0); });
   };

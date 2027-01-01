@@ -7,8 +7,10 @@ The base body, skin, clothes and hair are MakeHuman's, released under CC0 1.0. T
 """
 import sys, warnings
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 import mh
+import heads
+from heads import A, STEP, add, cells, chain, cut, egg, noise3, onto, rod, smooth_normals, X
 from shapes import ball, rot, tube
 from mh import BONES, INDEX, Body, Rig, between, bumps, glb, macro, pack, raster, webp
 
@@ -18,42 +20,6 @@ N = 2048
 BOX = {"head": (0, 0, 620, 1180), "cloth": (628, 0, 1196, 1196), "eyes": (1832, 0, 212, 212), "brow": (1832, 220, 212, 212), "lash": (1832, 440, 212, 212), "gem": (1832, 660, 212, 530), "hair": (0, 1206, 838, 838), "shoe": (846, 1206, 418, 418), "skin": (846, 1630, 418, 414), "hand": (1272, 1206, 772, 392), "extra": (1272, 1606, 772, 438)}
 CROP = {"head": (0.632, 0.165, 0.368, 0.70), "hand": (0.355, 0.78, 0.415, 0.215), "cloth": (0, 0, 1, 1), "skin": (0, 0, 1, 1)}
 H = lambda c: np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)]) / 255.0
-
-
-def noise3(p, seed=0):
-    """Smooth noise in space, so patterns run across the seams of the texture."""
-    i = np.floor(p).astype(np.int64)
-    f = p - i
-    u = f * f * (3 - 2 * f)
-    def h(o):
-        q = i + o
-        n = (q[..., 0] * 374761393 + q[..., 1] * 668265263 + q[..., 2] * 1440662683 + seed * 974711) & 0xFFFFFFFF
-        n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
-        return ((n ^ (n >> 16)) & 0xFFFF) / 65535.0
-    r = 0
-    for a in (0, 1):
-        for b in (0, 1):
-            for c in (0, 1):
-                r = r + h(np.array([a, b, c])) * (u[..., 0] if a else 1 - u[..., 0]) * (u[..., 1] if b else 1 - u[..., 1]) * (u[..., 2] if c else 1 - u[..., 2])
-    return r
-
-
-def cells(p, seed=0):
-    """Distance to the nearest and second nearest scale, and which scale it is."""
-    i = np.floor(p).astype(np.int64)
-    d1, d2, who = np.full(p.shape[:-1], 9.0), np.full(p.shape[:-1], 9.0), np.zeros(p.shape[:-1])
-    for a in (-1, 0, 1):
-        for b in (-1, 0, 1):
-            for c in (-1, 0, 1):
-                q = i + np.array([a, b, c])
-                n = (q[..., 0] * 73856093 ^ q[..., 1] * 19349663 ^ q[..., 2] * 83492791 ^ seed * 7919) & 0xFFFFFFFF
-                r = [(((n * k) & 0xFFFFFFFF) >> 8 & 0xFFFF) / 65535.0 for k in (2654435761, 1597334677, 3812015801)]
-                d = np.linalg.norm(q + np.stack(r, -1) * 0.8 + 0.1 - p, axis=-1)
-                near = d < d1
-                d2 = np.where(near, d1, np.minimum(d2, d))
-                who = np.where(near, r[0], who)
-                d1 = np.where(near, d, d1)
-    return d1, d2, who
 
 
 class Sheet:
@@ -102,7 +68,7 @@ class Sheet:
             k = Image.fromarray((np.dstack([c, solid[s]]) * 255).astype("u1")).filter(ImageFilter.GaussianBlur(14))
             k = np.asarray(k) / 255.0
             m[s][..., :3] = np.where(solid[s][..., None], m[s][..., :3], k[..., :3] / np.maximum(k[..., 3:], 0.02))
-        r = {"map": im(m, size, 84), "normal": im(self.nor * 0.5 + 0.5, size // 2, 86), "orm": im(self.orm, size // 4, 70)}
+        r = {"map": im(m, size, 84), "normal": im(self.nor * 0.5 + 0.5, size * 3 // 4 if size > 1024 else size // 2, 86), "orm": im(self.orm, size // 4, 70)}
         if light:
             r["light"] = im(self.light, size // 4, 82)
         return r
@@ -127,14 +93,6 @@ def to_box(uv, where, crop=(0, 0, 1, 1)):
 def tris(q):
     t = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
     return t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
-
-
-def smooth_normals(v, f):
-    n = np.zeros_like(v)
-    c = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-    for k in range(3):
-        np.add.at(n, f[:, k], c)
-    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
 
 class Being:
@@ -191,6 +149,7 @@ class Being:
         return dict(zip(names, uvs)), ok, where
 
     def mesh_split(self, v, w, fv, uvs, fu, where):
+        self.front = (v, w, fv[where == 0], uvs[0], fu[where == 0])
         base = np.concatenate(uvs)
         n = len(uvs[0])
         self.mesh(v, w, fv, base, fu + where[:, None] * n)
@@ -297,7 +256,7 @@ def shirt(color, gain=1.0):
 
 
 # ——— people ———
-def person(name, sex, race, skin, outfit, shoes, hair, height, muscle=0.5, weight=0.5, age="young", size=1024, clothes=None, haircolor=None, eyes="brown", extra=None, outfit_tex=None, brow="eyebrow001", shoe_tint=None, wipe=(), grow=0):
+def person(name, sex, race, skin, outfit, shoes, hair, height, muscle=0.5, weight=0.5, age="young", size=1024, clothes=None, haircolor=None, eyes="brown", extra=None, outfit_tex=None, brow="eyebrow001", shoe_tint=None, wipe=(), grow=0, beard=0.5):
     b = Being({**macro(sex, race, "old" if age == "old" else "young", muscle, weight, height=min(1, max(0, 0.5 + (height - (1.76 if sex == "male" else 1.64)) * 1.6))), **(extra or {})}, height)
     hidden = [b.wear("outfit_" + outfit, "cloth", outfit_tex, clothes, wipe=wipe, grow=grow)]
     if shoes:
@@ -305,18 +264,153 @@ def person(name, sex, race, skin, outfit, shoes, hair, height, muscle=0.5, weigh
     b.skin(f"skin_{age}_{skin}_{sex}" + ("" if tex(f"skin_{age}_{skin}_{sex}_bare") is None else "_bare"), np.concatenate(hidden), light=None if size > 1024 else "male1591" if sex == "male" else "female1605")
     face(b, sex, eyes, brow, haircolor)
     if hair:
-        b.wear("hair_" + hair, "hair", tint=dye(haircolor, 0.1) if haircolor else None, alpha=1.25, rough=0.5)
+        b.wear("hair_" + hair, "hair", tint=dye(haircolor, 0.1) if haircolor else None, alpha=1.25, rough=0.62)
+    alive(b, sex, hair, haircolor or "#15100d", brow, beard, 340 if size > 1536 else 130)
     b.finish(name, size)
     return b
 
 
 def face(b, sex, eyes, brow, haircolor):
     p = b.b.fit("eyes_high-poly")
-    b.s.put("eyes", tex("eyes_" + eyes), rough=0.08, alpha=1)
+    def calm(a):                    # the white of an eye is never white, and its colour is never pure
+        g = grey(a); sat = a.max(-1, keepdims=True) - a.min(-1, keepdims=True)
+        white = STEP(0.55, 0.8, g) * (1 - STEP(0.1, 0.25, sat))
+        return (a * 0.62 + g * 0.38) * (1 - white) * 0.92 + H("#b9aaa2") * g * white
+    b.s.put("eyes", tex("eyes_" + eyes), rough=0.07, alpha=1, tint=calm)
     b.mesh(p["v"], p["w"], p["fv"], to_box(p["uv"], "eyes"), p["fu"])
-    b.wear("eyebrows_" + brow, "brow", tint=dye(haircolor, 0.1, 0.7) if haircolor else None, alpha=1.5)
     if sex == "female":
-        b.wear("eyelashes_eyelashes01", "lash", alpha=1.5)
+        b.wear("eyelashes_eyelashes01", "lash", alpha=1.3); b.parts[-1]["thin"] = True
+
+
+def strokes(seed, W=1100, Q=260, n=620):
+    """An eyebrow drawn hair by hair. Left is the side near the nose."""
+    r = np.random.default_rng(seed); im = Image.new("L", (W * 2, Q * 2), 0); d = ImageDraw.Draw(im)
+    for _ in range(n):
+        s = r.random(); t = r.normal(0, 0.36); wide = 0.55 + 0.45 * np.sin(np.pi * min(1, 0.25 + s * 0.8)); thin = 1 - STEP(0.7, 1.05, s) * 0.75
+        x, y = s * W * 1.9 + 40, Q + t * Q * 0.62 * wide * thin
+        a = np.interp(s, [0, 0.25, 0.6, 1], [1.25, 0.75, 0.25, -0.15]) + r.normal(0, 0.14) - t * 0.5
+        L = r.uniform(70, 150) * (1 - 0.35 * s); pts = []
+        for k in np.linspace(0, 1, 7):
+            pts.append((x + np.cos(a - k * 0.5) * L * k, y - np.sin(a - k * 0.5) * L * k))
+        for i in range(6):
+            d.line([pts[i], pts[i + 1]], fill=int(r.uniform(150, 255)), width=max(1, int(round(7 * (1 - i / 7)))))
+    return np.asarray(im.resize((W, Q), Image.LANCZOS)) / 255.0
+
+
+def pick(im, u, v):
+    Q, W = im.shape
+    x, y = np.clip(u, 0, 1) * (W - 1), np.clip(v, 0, 1) * (Q - 1)
+    i, j = np.minimum(x.astype(int), W - 2), np.minimum(y.astype(int), Q - 2); fx, fy = x - i, y - j
+    return (im[j, i] * (1 - fx) + im[j, i + 1] * fx) * (1 - fy) + (im[j + 1, i] * (1 - fx) + im[j + 1, i + 1] * fx) * fy
+
+
+def alive(b, sex, hair, haircolor, brow, beard, loose):
+    """What makes a face a face: shade in the folds, blood under the skin, pores, brows and stubble hair by hair, and a soft hairline."""
+    import bpy  # noqa: F401  (brings mathutils)
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    V, W, fv, UV, fu = b.front
+    T, U = tris(fv), tris_like(fv, fu)
+    used = np.unique(T); nor = smooth_normals(V, T)
+    off, vs, fs = 0, [], []
+    for p in b.parts:
+        if p.get("thin"):
+            continue
+        vs.append(p["v"]); fs.append(p["i"].reshape(-1, 3) + off); off += len(p["v"])
+    tree = BVHTree.FromPolygons(np.concatenate(vs).tolist(), np.concatenate(fs).tolist())
+    r = np.random.default_rng(5); dirs = r.normal(size=(56, 3)); dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    def open_(P, n, reach):
+        q = np.where((dirs @ n)[:, None] < 0, -dirs, dirs); o = Vector(P + n * 0.012); k = 0
+        w = q @ n
+        for a, c in zip(q, w):
+            hit = tree.ray_cast(o, Vector(a), reach)
+            k += c * (1 if hit[0] is None else 0.5 * hit[3] / reach)
+        return k / w.sum()
+    ao = np.ones(len(V))
+    for i in used:
+        ao[i] = open_(V[i], nor[i], 1.1)
+    ao = np.clip(ao / np.percentile(ao[used], 80), 0, 1)
+    scalp = np.full(len(V), 9.0); strands = None
+    if hair:
+        h = b.b.fit("hair_" + hair); ht = tris(h["fv"]); hn = smooth_normals(h["v"], ht)
+        near = BVHTree.FromPolygons(h["v"].tolist(), ht.tolist())
+        for i in used:
+            scalp[i] = near.find_nearest(Vector(V[i]))[3]
+        strands = (h, ht, hn)
+    x, y, w, q = BOX["head"]
+    val, hit = mh.raster((UV * N - [x, y]) / [w, q], U, np.concatenate([V, ao[:, None], scalp[:, None], nor], 1)[T], (w, q))
+    k = val[hit]; P, shade, dist, n = k[:, :3], k[:, 3], k[:, 4], k[:, 5:]
+    J = b.b.meta["joints"]; eye = b.b.v[J["eye.L____head"]].mean(0); E = eye[1]
+    Y, X_, Z = P[:, 1] - E, np.abs(P[:, 0]), P[:, 2] - eye[2]
+    area = b.s.area("head"); m = b.s.map[area]; c = m[hit][:, :3]; c0 = c.copy()
+    lum = (c @ [0.3, 0.59, 0.11]); typical = np.median(lum); dark = typical < 0.4
+    front = STEP(-0.3, 0.3, Z)
+    # blood near the surface: cheeks, nose, ears, chin; thinner and yellower on the forehead
+    red = np.exp(-(((X_ - 0.42) / 0.24) ** 2 + ((Y + 0.42) / 0.26) ** 2)) * front + 0.9 * np.exp(-((X_ / 0.17) ** 2 + ((Y + 0.4) / 0.2) ** 2)) * front + 0.8 * STEP(0.72, 0.84, X_) * np.exp(-((Y + 0.15) / 0.4) ** 2) + 0.4 * np.exp(-((X_ / 0.25) ** 2 + ((Y + 1.05) / 0.16) ** 2)) * front
+    blot = noise3(P * 5.5, 41) * 0.6 + noise3(P * 13, 42) * 0.4
+    red = red * (0.55 + 0.9 * blot)
+    c = c * (1 + red[:, None] * (A(0.03, -0.085, -0.09) if not dark else A(0.03, -0.02, -0.03)))
+    c = c * (1 + 0.05 * STEP(0.3, 0.7, Y)[:, None] * A(0.3, 0.2, -1.2)) * (0.9 + 0.2 * blot)[:, None]
+    under = np.exp(-(((X_ - 0.32) / 0.2) ** 2 + ((Y + 0.17) / 0.07) ** 2)) * front          # tired eyes, a little
+    c = c * (1 - under[:, None] * A(0.1, 0.15, 0.1))
+    d1, d2, who = cells(P * 21, 44); mole = (who > 0.82) * np.exp(-(d1 / (0.13 + 0.12 * (who - 0.82) / 0.18)) ** 2)
+    c = c * (1 - (0.3 if not dark else 0.18) * mole[:, None] * A(0.6, 1, 1.15))
+    d1, d2, who = cells(P * 62, 45); pore = np.exp(-(d1 / 0.28) ** 2) * (0.4 + 0.6 * np.exp(-((X_ / 0.5) ** 2)) * front)
+    c = c * (1 - 0.1 * pore)[:, None]
+    rough = np.full(len(P), 0.56) + 0.1 * (blot - 0.5) - 0.13 * np.exp(-((X_ / 0.16) ** 2)) * front * (Y > -0.55) + 0.06 * red
+    lip = np.clip((c0[:, 0] - c0[:, 1]) / np.maximum(c0.sum(1), 0.05) * 9 - (1.35 if not dark else 1.75), 0, 1) * np.exp(-((Y + 0.72) / 0.13) ** 2) * (X_ < 0.3) * front
+    rough -= 0.16 * lip
+    line = np.exp(-(np.abs(noise3(P * A(1.3, 9, 1.3), 46) - 0.5) / 0.035) ** 2) * STEP(0.38, 0.55, Y) * front * 0.5
+    fine = -pore * 0.35 - line * 0.5 + noise3(P * 34, 47) * 0.3 + noise3(P * 70, 48) * 0.3 - lip * np.abs(np.sin(P[:, 0] * 120 + noise3(P * 20) * 3)) * 0.35
+    H0 = H(haircolor)
+    if sex == "male" and beard > 0:
+        jaw = STEP(-0.52, -0.66, Y + 0.25 * STEP(0.45, 0.8, X_)) * STEP(-1.75, -1.3, Y) * STEP(-0.62, -0.25, Z) * (1 - np.exp(-(((X_) / 0.27) ** 2 + ((Y + 0.72) / 0.085) ** 2) ** 2))
+        d1, d2, who = cells(P * A(84, 60, 84), 49); dot = np.exp(-(d1 / 0.34) ** 2) * (who > 0.2)
+        k = jaw * beard * (0.6 + 0.6 * noise3(P * 4, 50))
+        c = c * (1 - 0.3 * k)[:, None] + H("#3b4148") * (0.07 * k * (0 if dark else 1))[:, None]
+        c = c + (H0 * 0.7 - c) * (0.6 * k * dot)[:, None]; fine += 0.5 * k * dot; rough += 0.1 * k
+    # brows
+    e = b.b.fit("eyebrows_" + brow)["v"]; e = e[e[:, 0] > 0]; lo, hi = e[:, 0].min(), e[:, 0].max(); mid = np.polyfit(e[:, 0], e[:, 1], 3)
+    half = np.percentile(np.abs(e[:, 1] - np.polyval(mid, e[:, 0])), 95) * (1.25 if sex == "male" else 0.95)
+    s, t = (X_ - lo) / (hi - lo), (P[:, 1] - np.polyval(mid, np.clip(X_, lo, hi))) / (half * 2)
+    on = (s > -0.03) & (s < 1.05) & (np.abs(t) < 0.9) & (Z > -0.6)
+    hairs = np.where(on, np.where(P[:, 0] > 0, pick(strokes(7), (s + 0.02) / 1.05, 0.5 - t * 0.75), pick(strokes(8), (s + 0.02) / 1.05, 0.5 - t * 0.75)), 0)
+    hairs = hairs * np.where(on, STEP(0.9, 0.62, np.abs(t)), 0)
+    c = c + (H0 * 0.55 * (0.8 + 0.5 * blot)[:, None] - c) * ((0.9 if sex == "male" else 0.7) * hairs)[:, None]; fine += hairs * 0.8; rough = rough + (0.7 - rough) * hairs
+    # the scalp under the hair, and a hairline that thins out
+    if hair:
+        edge = STEP(0.15, 0.0, dist + 0.16 * (noise3(P * A(30, 5, 30), 51) - 0.5)) * STEP(-0.5, 0.2, Y + 0.6 * STEP(0.2, -0.4, Z))
+        c = c + (H0 * 0.5 - c) * (0.82 * edge)[:, None]; rough = rough + (0.8 - rough) * edge
+    deep = np.clip(shade, 0, 1) ** 1.25
+    c = c * (A(0.34, 0.2, 0.17) + (1 - A(0.34, 0.2, 0.17)) * deep[:, None])
+    c = c0 * 0.97 + (c - c0 * 0.97) * STEP(-1.5, -1.12, Y + 0.25 * STEP(0.1, -0.5, Z))[:, None]      # the neck below is plain skin
+    o = np.zeros((q, w, 3)); o[hit] = np.clip(c, 0, 1); b.s.map[area][..., :3] = heads.fill(o, hit, 8)
+    o = np.zeros((q, w, 1)); o[hit] = fine[:, None]; f = heads.fill(o, hit, 8)[..., 0]
+    b.s.nor[area] = bumps(f, 0.75)
+    o = np.zeros((q, w, 1)); o[hit] = rough[:, None]
+    b.s.orm[area] = np.dstack([np.zeros((q, w)), np.clip(heads.fill(o, hit, 8)[..., 0], 0.2, 1), np.zeros((q, w))])   # red off: this is skin
+    a = b.s.area("hand"); b.s.orm[a][..., 0] = 0
+    # the lids throw a shade on the eyes
+    x, y, w, q = BOX["eyes"]
+    if hair:
+        a = b.s.area("hair"); g = grey(b.s.map[a][..., :3])[..., 0]; blur = np.asarray(Image.fromarray((g * 255).clip(0, 255).astype("u1")).filter(ImageFilter.GaussianBlur(5))) / 255.0
+        d = np.clip((g - blur) / (blur + 0.04), -0.8, 0.9)
+        b.s.map[a][..., :3] = np.clip(b.s.map[a][..., :3] * (1 + 0.55 * d)[..., None], 0, 1); b.s.nor[a] = bumps(d * 1.6, 1.3)
+        b.s.orm[a][..., 1] = np.clip(0.6 - 0.25 * d, 0.35, 0.9)
+        h, ht, hn = strands; r = np.random.default_rng(9); solid = b.s.map[a][..., 3] > 0.5; tint = np.median(b.s.map[a][solid][:, :3], 0); swatch(b.s, 5, "#%02x%02x%02x" % tuple((tint * 255).astype(int)), 0.6)
+        tri = ht[r.integers(0, len(ht), loose)]; bc = r.dirichlet([1, 1, 1], loose); at = (h["v"][tri] * bc[..., None]).sum(1); no = (hn[tri] * bc[..., None]).sum(1); ww = (h["w"][tri] * bc[..., None]).sum(1)
+        no /= np.maximum(np.linalg.norm(no, axis=1, keepdims=True), 1e-9); no *= np.sign((no * (at - b.b.j["head"] - [0, 0.9, 0])).sum(1, keepdims=True))
+        crown = np.array([0, at[:, 1].max() - 0.15, at[:, 2].mean() - 0.35])
+        v, fa = [], []
+        for i in range(loose):
+            d = at[i] - crown + [0, -0.5, 0]; d -= no[i] * (d @ no[i]); d /= np.linalg.norm(d) + 1e-9; d += r.normal(0, 0.16, 3)
+            side = np.cross(d, no[i]); side /= np.linalg.norm(side) + 1e-9; L = r.uniform(0.2, 0.5); th = r.uniform(0.004, 0.009); lift = r.uniform(0.008, 0.035); bend = r.uniform(-0.05, 0.3); j = len(v)
+            for z in (0, 0.33, 0.66, 1):
+                c_ = at[i] + d * L * z + side * bend * 0.3 * z * z
+                hit_ = near.find_nearest(Vector(c_)); c_ = np.array(hit_[0]) * 0.8 + c_ * 0.2 + no[i] * lift * (0.3 + z)
+                v += [c_ - side * th * (1 - 0.8 * z), c_ + side * th * (1 - 0.8 * z)]
+            fa += [[j + 2 * z + a_, j + 2 * z + b_, j + 2 * z + c_] for z in range(3) for a_, b_, c_ in ((0, 1, 2), (1, 3, 2))]
+        b.solid(np.array(v), np.array(fa), "head", "gem", np.repeat(gem(5), len(v), 0), np.repeat(ww, 8, 0))
 
 
 ALL = {}
@@ -327,7 +421,7 @@ def make(f):
 
 @make
 def human():
-    person("human", "male", "caucasian", "caucasian", "male_casualsuit05", "shoes02", "short02", 1.84, 0.74, 0.5, size=2048, haircolor="#3a2415", eyes="green", extra={"chin/chin-width-incr": 0.35, "head/head-square": 0.4, "chin/chin-prominent-incr": 0.3})
+    person("human", "male", "caucasian", "caucasian", "male_casualsuit05", "shoes02", "short02", 1.84, 0.74, 0.5, size=2048, haircolor="#3a2415", eyes="green", extra={"chin/chin-width-incr": 0.25, "head/head-square": 0.3, "chin/chin-prominent-incr": 0.35, "cheek/l-cheek-inner-decr": 0.5, "cheek/r-cheek-inner-decr": 0.5, "eyebrows/eyebrows-trans-down": 0.3, "chin/chin-cleft-incr": 0.5, "mouth/mouth-angles-up": 0.25}, beard=0.9)
 
 
 # The people of Las Vegas. Everyone is made up.
@@ -453,7 +547,6 @@ def gem(i):
     return np.array([[0.5, (i + 0.5) / 8]])
 
 
-STEP = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
 
 
 def armour(P, G, j, style):
@@ -498,7 +591,7 @@ def armour(P, G, j, style):
     return h, who, lit
 
 
-def alien(name, body, height, look, shape=None, skin=("#8a9aa0", None), keep=0.8, before=None, build=None, bones=(), boots=True, size=2048, weave=9.0, photo="skin_young_caucasian_male_bare", headblend=1.0, flat=None, plain=False):
+def alien(name, body, height, look, shape=None, skin=("#8a9aa0", None), keep=0.8, before=None, build=None, bones=(), boots=True, size=2048, weave=9.0, photo="skin_young_caucasian_male_bare", headblend=1.0, flat=None, plain=False, head=None):
     b = Being(body, height)
     b.bones += list(bones)
     B = b.b
@@ -525,7 +618,7 @@ def alien(name, body, height, look, shape=None, skin=("#8a9aa0", None), keep=0.8
     hidden = np.zeros(0, int)
     if boots:
         hidden = b.wear("shoes_shoes01", "shoe", tint=lambda a: grey(a) * H(look["dark"]) * 2.6, rough=0.45, grow=0.02)
-    uvs, ok, where = b.skin(photo, hidden, rough=look.get("skinrough", 0.5), suit=True, detail=0.3)
+    uvs, ok, where = b.skin(photo, hidden, rough=look.get("skinrough", 0.5), suit=True, detail=0.3, keep=(lambda c: c[:, 1] < head["neck"] - 0.06) if head else None)
     rest = np.concatenate([keepv, G], 1)
     col, pattern = H(skin[0]), skin[1]
     # the body as a suit, or as bare skin with its own pattern
@@ -570,9 +663,58 @@ def alien(name, body, height, look, shape=None, skin=("#8a9aa0", None), keep=0.8
             else:
                 b.s.map[a][..., :3] = np.clip(c, 0, 1)
                 b.s.map[a][..., 3] = 1
+    if head:
+        on_neck(b, B, head, look)
     if build:
         build(b, B)
     b.finish(name, size)
+
+
+def on_neck(b, B, head, look):
+    """A sculpted head, and the collar of the suit it comes out of."""
+    y0, y1 = B.j["neck"][1], B.j["head"][1]
+    def weigh(v):
+        w = np.zeros((len(v), len(b.bones)))
+        k = STEP(y0 + 0.2, y1 - 0.15, v[:, 1] + 0.8 * np.maximum(0, v[:, 2] - 0.6))
+        w[:, INDEX["head"]], w[:, INDEX["neck"]] = k, 1 - k
+        return w
+    n = B.fv.max() + 1
+    ring = B.v[:n][(np.abs(B.v[:n, 1] - head["neck"]) < 0.13) & (B.w[:n, INDEX["neck"]] + B.w[:n, INDEX["head"]] + B.w[:n, INDEX["chest"]] > 0.6)]
+    ring = ring[np.abs(ring[:, 0]) < 1.1]
+    c, r = (ring.min(0) + ring.max(0)) / 2, (ring.max(0) - ring.min(0)) / 2
+    print("neck", c.round(2), r.round(2))
+    heads.sculpt(b, "head", BOX["hair"], head["form"], head["tone"], head["lo"], head["hi"], weigh, want=head.get("want", 9000), res=head.get("res", 0.03))
+    swatch(b.s, 6, look["plate"], 0.3, 0.8); swatch(b.s, 7, look["glow"], 0.4, 0, 1.0)
+    w = lambda v: np.where(np.arange(len(b.bones)) == INDEX["neck"], 0.6, np.where(np.arange(len(b.bones)) == INDEX["chest"], 0.4, 0.0))[None].repeat(len(v), 0)
+    for dy, grow, thick, sw in ((-0.05, 0.05, (0.07, 0.15), 6), (0.1, 0.05, (0.022, 0.022), 7)):
+        t = np.linspace(0, 2 * np.pi, 41)
+        v, f = tube(np.stack([c[0] + np.sin(t) * (r[0] + grow), head["neck"] + dy + head.get("tilt", 0.12) * -np.cos(t), c[2] + np.cos(t) * (r[2] + grow)], 1), np.repeat([thick], 41, 0), 8)
+        b.solid(v, f, "neck", "gem", np.repeat(gem(sw), len(v), 0), w(v))
+
+
+def iris(b, i, rim, mid, pupil, slit=1.0, white=None):
+    """One of two painted eyes: threads of colour round a pupil, and a dark edge."""
+    x, y, w, h = BOX["eyes"]; h //= 2
+    Y, X_ = np.mgrid[0:h, 0:w]; u, v = (X_ + 0.5) / w * 2 - 1, (Y + 0.5) / h * 2 - 1
+    r, a = np.hypot(u, v), np.arctan2(v, u)
+    th = noise3(np.stack([np.cos(a) * 9, np.sin(a) * 9, r * 1.5], -1)) * 0.6 + noise3(np.stack([np.cos(a) * 22, np.sin(a) * 22, r * 2], -1), 4) * 0.4
+    c = H(mid) * (0.45 + 1.0 * th)[..., None] * (1 - STEP(0.45, 0.8, r))[..., None] + H(rim) * (0.5 + 0.8 * th)[..., None] * STEP(0.45, 0.8, r)[..., None]
+    c = c * (1 - 0.85 * STEP(0.78, 0.9, r))[..., None]
+    c = c * STEP(pupil * 0.9, pupil * 1.15, np.hypot(u / slit, v))[..., None]
+    s = np.s_[y + i * h:y + (i + 1) * h, x:x + w]
+    b.s.map[s] = np.dstack([np.clip(c, 0, 1), np.ones((h, w))]); b.s.orm[s] = [1, 0.06, 0]
+
+
+def look_out(b, c, r, R, i, name="head"):
+    """A wet eyeball with a painted iris on the side that looks out."""
+    v, f, _ = ball(c, np.array(r), R, 26, 18)
+    q = (v - c) @ R / r
+    u = np.stack([q[:, 0] * 0.5 + 0.5, (-q[:, 1] * 0.5 + 0.5 + i) / 2], 1)
+    back = q[:, 2] < 0
+    u[back] = [0.5, (0.97 + i) / 2]
+    x, y, w, h = BOX["eyes"]
+    W = np.zeros((len(v), len(b.bones))); W[:, INDEX[name]] = 1
+    b.mesh(v, W, f, (u.clip(0.004, 0.996) * [w, h] + [x, y]) / N, f)
 
 
 def spots(dark, light, scale=1.0, amount=0.5):
@@ -589,22 +731,64 @@ def spots(dark, light, scale=1.0, amount=0.5):
 
 @make
 def grey_():
-    shape = lambda p: melt(ell(p, np.array([0, 8.78, 0.42]), np.array([1.12, 1.02, 1.32])), ell(p, np.array([0, 7.75, 0.95]), np.array([0.52, 0.86, 0.62])), 0.55)
+    eye, size, R = A(0.47, 8.2, 1.08), A(0.34, 0.55, 0.26), rot(-0.16, 0.6, -0.62)
+    def form(p):
+        q = X(p)
+        d = egg(q, A(0, 8.86, 0.3), A(1.1, 0.98, 1.3))
+        d = add(d, egg(q, A(0, 7.98, 0.76), A(0.66, 0.86, 0.66)), 0.42)
+        d = add(d, egg(q, A(0, 7.3, 1.08), A(0.2, 0.16, 0.22)), 0.26)                       # chin
+        d = add(d, egg(q, A(0.5, 7.86, 1.0), A(0.2, 0.16, 0.28)), 0.2)                      # cheek bones
+        d = add(d, rod(q, A(0.1, 8.5, 1.45), A(0.86, 8.86, 0.95), 0.07, 0.05), 0.24)        # brow
+        d = add(d, egg(q, eye, size + 0.06, R), 0.17)                                      # lids
+        d = cut(d, egg(q, eye + R @ A(0, 0, 0.1), size + A(-0.015, -0.015, 0.06), R), 0.05)
+        d = add(d, chain(q, [(0, 8.3, 1.3, 0.05), (0, 8.0, 1.4, 0.055), (0, 7.84, 1.44, 0.07)]), 0.16)
+        d = cut(d, egg(q, A(0.06, 7.78, 1.5), A(0.02, 0.045, 0.07), rot(0, 0, 0.35)), 0.03)
+        w = 7.53 - 0.18 * q[..., 0] ** 2
+        d = add(d, egg(q - np.stack([0 * w, w - 0.035, 0 * w], -1), A(0, 0, 1.31), A(0.23, 0.05, 0.09)), 0.07)
+        d = add(d, egg(q - np.stack([0 * w, w + 0.035, 0 * w], -1), A(0, 0, 1.315), A(0.22, 0.04, 0.085)), 0.07)
+        d = cut(d, egg(q - np.stack([0 * w, w, 0 * w], -1), A(0, 0, 1.4), A(0.25, 0.013, 0.12)), 0.018)
+        d = cut(d, rod(q, A(0.3, 7.72, 1.35), A(0.33, 7.4, 1.2), 0.03, 0.02), 0.14)         # folds beside the mouth
+        d = cut(d, egg(q, A(0.72, 7.98, 0.12), A(0.12, 0.05, 0.03)), 0.06)                  # where an ear would be
+        n = rod(q, A(0, 7.7, 0.42), A(0, 6.35, 0.25), 0.33, 0.4)
+        n = add(n, rod(q, A(0.42, 7.55, 0.25), A(0.1, 6.5, 0.62), 0.05, 0.07), 0.14)
+        n = add(n, rod(q, A(0, 7.3, 0.72), A(0, 6.5, 0.62), 0.07, 0.09), 0.1)
+        return add(d, n, 0.2)
+    def tone(P, g, shade):
+        n = noise3(P * 1.6) * 0.5 + noise3(P * 4.2, 2) * 0.3 + noise3(P * 11, 3) * 0.2
+        c = H("#8c9a9e") * (0.72 + 0.5 * n)[:, None]
+        c = c + (H("#a98d8c") - c) * (0.34 * np.exp(-((P[:, 1] - 7.75) / 0.5) ** 2) * STEP(0.9, 1.5, P[:, 2]))[:, None]
+        q = X(P); ring = egg(q, eye, size + 0.05, R)
+        c = c * (1 - 0.62 * np.exp(-np.maximum(ring, 0) / 0.11))[:, None]
+        vein = np.abs(noise3(P * A(2.4, 2.0, 2.4) + noise3(P * 5, 8)[:, None] * 0.5, 12) - 0.5)
+        v = np.exp(-(vein / 0.012) ** 2) * STEP(8.5, 9.0, P[:, 1])
+        c = c * (1 - 0.13 * v)[:, None] + H("#5b7486") * (0.07 * v)[:, None]
+        spot = STEP(0.66, 0.9, noise3(P * 7.5, 21) + 0.1 * noise3(P * 24, 22)) * STEP(8.4, 9.0, P[:, 1])
+        c = c * (1 - 0.2 * spot)[:, None]
+        d1, d2, who = cells(P * 30, 5)
+        pore = STEP(0.0, 0.35, d2 - d1)
+        line = np.abs(noise3(P * A(1.6, 11, 1.6), 14) - 0.5)
+        crease = np.exp(-(line / 0.03) ** 2) * STEP(0.3, 0.7, noise3(P * 3.1, 19)) * (STEP(8.55, 8.8, P[:, 1]) * STEP(0.8, 1.2, P[:, 2]) * 0.8 + 0.5 * STEP(7.3, 7.0, P[:, 1]))
+        crease = crease + np.exp(-(np.abs(noise3(P * 6, 17) - 0.5) / 0.03) ** 2) * np.exp(-np.maximum(ring, 0) / 0.12) * 0.8
+        c = c * (1 - 0.13 * crease)[:, None] * (0.93 + 0.1 * pore)[:, None]
+        return c, pore * 0.0035 - crease * 0.011 + v * 0.008 + noise3(P * 9, 6) * 0.01, 0.43 + 0.2 * (1 - pore) + 0.12 * n - 0.1 * np.exp(-np.maximum(ring, 0) / 0.05)
     def build(b, B):
-        swatch(b.s, 0, "#020204", 0.05)
+        swatch(b.s, 0, "#030305", 0.045)
         for s in (-1, 1):
-            v, f, _ = ball(np.array([s * 0.4, 8.2, 1.26]), np.array([0.34, 0.56, 0.24]), rot(-0.3, s * 0.55, s * 0.55), 28, 20)
+            v, f, _ = ball(eye * [s, 1, 1], size + 0.025, rot(-0.16, s * 0.6, s * -0.62), 34, 24)
             b.solid(v, f, "head", "gem", np.repeat(gem(0), len(v), 0))
     alien("grey", {**macro(muscle=0.22, weight=0.12, height=0.3), "neck/neck-scale-horiz-decr": 1.0, "neck/neck-scale-depth-decr": 1.0, "neck/neck-scale-vert-incr": 0.8}, 1.5,
-          {"suit": "#23292f", "plate": "#5b6873", "trim": "#39434c", "dark": "#14181c", "glow": "#7fd0ff", "lit": (1,), "skinrough": 0.42}, shape, ("#98a5a8", spots("#6f7f88", "#c3cccb", 1.2, 0.45)), keep=0.35, before=lambda B: narrow(B, 0.2, 0.25), build=build, flat=lambda v: v[:, 1] > 7.86)
+          {"suit": "#23292f", "plate": "#5b6873", "trim": "#39434c", "dark": "#14181c", "glow": "#7fd0ff", "lit": (1,), "skinrough": 0.42}, None, ("#8c9a9e", spots("#6f7f88", "#c3cccb", 1.2, 0.45)), before=lambda B: narrow(B, 0.2, 0.25), build=build,
+          head={"form": form, "tone": tone, "neck": 6.75, "lo": A(0, 6.5, -1.2), "hi": A(1.3, 10.0, 1.9), "res": 0.024, "want": 11000})
 
 
 @make
 def nordic():
-    b_extra = {"chin/chin-prominent-incr": 0.3, "head/head-oval": 0.6, "cheek/l-cheek-bones-incr": 0.6, "cheek/r-cheek-bones-incr": 0.6}
+    b_extra = {"chin/chin-prominent-incr": 0.3, "head/head-oval": 0.6, "cheek/l-cheek-bones-incr": 0.6, "cheek/r-cheek-bones-incr": 0.6, "head/head-scale-vert-incr": 0.25, "eyes/l-eye-corner2-up": 0.5, "eyes/r-eye-corner2-up": 0.5, "nose/nose-base-up": 0.2, "mouth/mouth-scale-horiz-decr": 0.3, "chin/chin-height-incr": 0.3}
     def build(b, B):
         face(b, "male", "ice", "eyebrow001", "#d9c08a")
-        b.wear("hair_long01", "hair", tint=lambda a: (grey(a).clip(0.02, 1) / 0.3) ** 0.45 * H("#c9a868") * 0.95, alpha=1.25, rough=0.42)
+        b.wear("hair_long01", "hair", tint=lambda a: (grey(a).clip(0.02, 1) / 0.3) ** 0.45 * H("#c9a868") * 0.95, alpha=1.25, rough=0.5)
+        b.s.put("head", tex("skin_young_caucasian_male_bare"), CROP["head"], 0.5)
+        alive(b, "male", "long01", "#a98a50", "eyebrow001", 0.15, 260)
     alien("nordic", {**macro(muscle=0.72, weight=0.42, height=0.75), **b_extra}, 2.0, {"suit": "#8d95a3", "plate": "#c9ced6", "trim": "#9a7630", "dark": "#343a46", "glow": "#ffd889", "lit": (1, 2), "rough": 0.28, "metal": 0.35, "skinrough": 0.5}, None, ("#d9a583", None), build=build)
 
 
@@ -622,26 +806,68 @@ def scales(P, c):
 
 @make
 def reptilian():
-    def shape(p):
-        q = np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)
-        d = ell(q, np.array([0, 8.42, 0.38]), np.array([0.86, 0.88, 1.12]))
-        d = melt(d, ell(q, np.array([0, 7.86, 1.5]), np.array([0.6, 0.44, 0.98])), 0.4)
-        d = melt(d, ell(q, np.array([0, 7.55, 1.2]), np.array([0.58, 0.36, 0.95])), 0.25)
-        d = melt(d, ell(q, np.array([0.46, 8.52, 1.12]), np.array([0.3, 0.2, 0.46])), 0.2)
-        return melt(d, ell(q, np.array([0.62, 7.7, 0.62]), np.array([0.34, 0.5, 0.5])), 0.3)
+    eye, R = A(0.53, 8.34, 1.02), rot(0, 0.95, 0)
+    lip = lambda q: 7.79 - 0.06 * np.cos((q[..., 2] - 0.9) * 3.2) + 0.16 * STEP(1.2, 0.55, q[..., 2])
+    def form(p):
+        q = X(p)
+        d = egg(q, A(0, 8.5, 0.2), A(0.8, 0.72, 1.05))
+        d = add(d, egg(q, A(0, 8.02, 1.4), A(0.5, 0.34, 0.98)), 0.28)                       # snout
+        d = add(d, egg(q, A(0.16, 8.03, 2.16), A(0.24, 0.2, 0.28)), 0.16)
+        d = add(d, rod(q, A(0, 8.5, 1.2), A(0, 8.26, 2.15), 0.1, 0.07), 0.16)               # ridge
+        d = add(d, egg(q, A(0, 7.6, 1.25), A(0.46, 0.2, 1.02)), 0.12)                       # lower jaw
+        d = add(d, egg(q, A(0.58, 7.88, 0.5), A(0.32, 0.46, 0.5)), 0.22)                    # jaw muscle
+        d = add(d, rod(q, A(0.2, 8.5, 1.5), A(0.66, 8.66, 0.72), 0.09, 0.15), 0.13)         # brow
+        d = add(d, rod(q, A(0.34, 8.1, 1.5), A(0.72, 8.12, 0.7), 0.05, 0.1), 0.14)
+        d = add(d, egg(q, eye, A(0.25, 0.22, 0.2), R), 0.07)
+        d = cut(d, egg(q, eye + R @ A(0, 0, 0.12), A(0.17, 0.125, 0.2), R), 0.04)
+        d = cut(d, egg(q, A(0.19, 8.12, 2.36), A(0.045, 0.05, 0.1), rot(0.3, 0.5, 0.5)), 0.05)
+        m = np.maximum(np.abs(q[..., 1] - lip(q)) - 0.012, np.maximum(0.5 - q[..., 2], -d - 0.16))
+        ridge = np.exp(-((np.abs(q[..., 1] - lip(q)) - 0.06) / 0.035) ** 2) * STEP(0.5, 0.9, q[..., 2])
+        d = cut(d - 0.022 * ridge, m, 0.03)
+        d = cut(d, egg(q, A(0.84, 8.2, 0.2), A(0.08, 0.13, 0.1)), 0.07)
+        n = rod(q, A(0, 7.9, 0.1), A(0, 6.6, 0.3), 0.7, 0.92)
+        n = add(n, rod(q, A(0.62, 7.6, 0.2), A(0.3, 6.6, 0.75), 0.1, 0.14), 0.25)
+        n = add(n, egg(q, A(0, 7.2, 0.95), A(0.24, 0.5, 0.2)), 0.25)
+        return add(d, n, 0.3)
+    def tone(P, g, shade):
+        q = X(P); e = egg(q, eye, A(0.2, 0.17, 0.2), R); mouth = np.abs(P[:, 1] - lip(q)) + 9 * (P[:, 2] < 0.6)
+        small = np.maximum(np.exp(-np.maximum(e, 0) / 0.16), np.maximum(STEP(7.5, 7.0, P[:, 1]) * STEP(0.5, 0.8, P[:, 2]) * 0.4, 0))
+        fine = small > 0.42
+        b1, b2, w1 = cells(P * 7.5, 2); c1, c2, w2 = cells(P * 17, 3)
+        edge = np.where(fine, STEP(0.02, 0.3, c2 - c1), STEP(0.02, 0.2, b2 - b1)); who = np.where(fine, w2, w1)
+        dome = np.where(fine, 0.012, 0.03) * edge * (1 - 0.5 * np.where(fine, c1, b1))
+        plates = np.exp(-((mouth - 0.06) / 0.03) ** 2)
+        seg = STEP(0.0, 0.12, np.abs(((P[:, 2] + 0.35 * q[:, 0]) * 7.5) % 1 - 0.5))
+        edge = edge * (1 - plates) + seg * plates; dome = dome * (1 - plates) + 0.025 * seg * plates
+        under = STEP(0.15, -0.5, g[:, 1]) * STEP(0.3, 0.9, P[:, 2])
+        band = STEP(0.5, 0.64, noise3(P * A(1.3, 1.6, 3.4), 7)); n = noise3(P * 2.2, 9)
+        c = H("#566f36") * (0.5 + 0.55 * who + 0.35 * n)[:, None]
+        c = c * (1 - 0.5 * band * (1 - under))[:, None]
+        c = c + (H("#b7a676") * (0.7 + 0.35 * who)[:, None] - c) * (0.85 * np.maximum(under, 0.55 * plates))[:, None]
+        c = c + (H("#8a4a22") - c) * (0.5 * np.exp(-np.maximum(e, 0) / 0.09))[:, None]
+        c = c * (0.3 + 0.7 * edge)[:, None]
+        grit = noise3(P * 42, 11)
+        return c * (0.9 + 0.2 * grit)[:, None], dome + grit * 0.0025, 0.3 + 0.35 * (1 - edge) + 0.15 * grit
     tail = [("tail%d" % i, "hips" if i == 0 else "tail%d" % (i - 1)) for i in range(5)]
     def build(b, B):
-        swatch(b.s, 0, "#e8a81c", 0.08, 0, 0.35); swatch(b.s, 1, "#050403", 0.1); swatch(b.s, 2, "#6b5a2c", 0.4); swatch(b.s, 3, "#e9dfc4", 0.3)
+        swatch(b.s, 2, "#4a3f26", 0.42); swatch(b.s, 3, "#d9cfae", 0.28)
+        iris(b, 0, "#7a2c08", "#f2a51e", 0.62, 0.2); iris(b, 1, "#7a2c08", "#f2a51e", 0.62, 0.2)
         for s in (-1, 1):
-            c = np.array([s * 0.52, 8.3, 1.3]); R = rot(0, s * 0.85, 0)
-            v, f, _ = ball(c, np.array([0.17, 0.155, 0.13]), R); b.solid(v, f, "head", "gem", np.repeat(gem(0), len(v), 0))
-            v, f, _ = ball(c + R @ np.array([0, 0, 0.075]), np.array([0.035, 0.12, 0.07]), R); b.solid(v, f, "head", "gem", np.repeat(gem(1), len(v), 0))
-            for i in range(3):
-                a = np.array([s * (0.62 + i * 0.05), 8.62 - i * 0.24, 0.35 - i * 0.12]); v, f = tube([a, a + [s * 0.16, 0.12, -0.22], a + [s * 0.24, 0.2, -0.5]], [0.13, 0.08, 0.01], 8); b.solid(v, f, "head", "gem", np.repeat(gem(2), len(v), 0))
-        for i in range(7):
-            t = i / 6
-            a = np.array([0, 9.2 - 1.9 * t ** 1.6, 0.75 - 1.75 * np.sin(t * 1.9)]); k = 0.34 - 0.12 * abs(t - 0.35)
-            v, f = tube([a, a + [0, k * 0.7, -k * 0.5], a + [0, k * 1.2, -k * 1.4]], [[0.06, 0.17], [0.045, 0.1], [0.008, 0.01]], 8); b.solid(v, f, "head", "gem", np.repeat(gem(2), len(v), 0))
+            m = A(s, 1, 1); look_out(b, eye * m, (0.19, 0.19, 0.19), rot(0, s * 0.95, 0), 0)
+            for i in range(4):                      # spikes along the back of the jaw and the brow
+                a = onto(form, [0, 8.1, 0.1], [s * 1.0, 0.55 - i * 0.3, -0.35 - 0.12 * i]); o = np.array([s * 0.75, 0.25 - i * 0.1, -0.75]); k = 0.42 - 0.05 * i
+                v, f = tube([a - o * 0.1, a + o * k * 0.5, a + o * k + [0, 0.05, 0]], [0.1, 0.06, 0.006], 10); b.solid(v, f, "head", "gem", np.repeat(gem(2), len(v), 0))
+            a = onto(form, [0, 8.5, 0.1], [s * 0.55, 1.0, -0.15])      # horns
+            t = np.linspace(0, 1, 12)[:, None]; way = a + t * A(s * 0.35, 0.55, -0.75) * 1.25 + t * t * A(-s * 0.1, 0.1, -0.35)
+            ringed = 0.17 * (1 - t[:, 0]) ** 0.8 * (1 + 0.05 * np.sin(t[:, 0] * 40)) + 0.008
+            v, f = tube(way - A(s * 0.03, 0.08, -0.05), ringed, 14); b.solid(v, f, "head", "gem", np.repeat(gem(2), len(v), 0))
+            for i, z_ in enumerate((2.18, 2.0, 1.82, 1.62, 1.42, 1.24)):    # teeth
+                y_ = lip(A(0, 0, z_)) + 0.02; a = onto(form, [0, y_ + 0.05, z_ - 0.1 * (i == 0)], [s, 0, 0.15 * (i < 2)]) + A(-s * 0.035, 0, 0); k = (0.17, 0.1, 0.13, 0.08, 0.1, 0.07)[i]
+                v, f = tube([a, a + [s * 0.012, -k * 0.6, 0.01], a + [0, -k, 0]], [0.03, 0.022, 0.003], 7); b.solid(v, f, "head", "gem", np.repeat(gem(3), len(v), 0))
+        for i in range(9):
+            ang = 0.15 + i * 0.27; a = onto(form, [0, 8.3 if i < 7 else 7.6, 0.1], [0, np.cos(ang), -np.sin(ang)]); k = 0.24 + 0.2 * np.sin(min(i, 6) / 6 * np.pi)
+            o = A(0, np.cos(ang + 0.5), -np.sin(ang + 0.5))
+            v, f = tube([a - o * 0.08, a + o * k * 0.55, a + o * k + [0, 0, -0.06]], [[0.045, 0.14], [0.03, 0.08], [0.005, 0.008]], 8); b.solid(v, f, "head" if i < 7 else "neck", "gem", np.repeat(gem(2), len(v), 0))
         # the tail follows five bones of its own
         at = B.j["hips"] + [0, 0.35, -0.75]
         P = [at + np.array([0, -t * 3.1 + 0.9 * t * t * 1.9, -t * 6.4]) for t in np.linspace(0, 1, 26)]
@@ -668,7 +894,8 @@ def reptilian():
         b.s.map[a] = np.dstack([np.clip(c, 0, 1), np.ones((hh, ww))]); b.s.nor[a] = bumps(h, 1.6); b.s.orm[a] = np.dstack([np.ones((hh, ww)), r, np.zeros((hh, ww))])
         b.solid(v, f, "hips", "extra", uv, w)
         b.tail += [("tail%d" % i, P[int(i * 5)]) for i in range(5)]
-    alien("reptilian", {**macro(muscle=1.0, weight=0.62, height=0.9), "neck/neck-scale-horiz-incr": 1.0, "neck/neck-scale-depth-incr": 0.7}, 2.15, {"suit": "#1d211b", "plate": "#3a3d33", "trim": "#75591f", "dark": "#15160f", "glow": "#ff9a2a", "lit": (1,), "skinrough": 0.4}, shape, ("#5f7f3c", scales), keep=0.7, build=build, bones=tail)
+    alien("reptilian", {**macro(muscle=1.0, weight=0.62, height=0.9), "neck/neck-scale-horiz-incr": 1.0, "neck/neck-scale-depth-incr": 0.7}, 2.15, {"suit": "#1d211b", "plate": "#3a3d33", "trim": "#75591f", "dark": "#15160f", "glow": "#ff9a2a", "lit": (1,), "skinrough": 0.4}, None, ("#5f7f3c", scales), build=build, bones=tail,
+          head={"form": form, "tone": tone, "neck": 7.0, "lo": A(0, 6.75, -1.2), "hi": A(1.25, 9.5, 2.7), "res": 0.026, "want": 12000})
 
 
 def chitin(P, c):
@@ -683,11 +910,32 @@ def chitin(P, c):
 
 @make
 def mantis():
-    def shape(p):
-        q = np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)
-        d = ell(q, np.array([0, 8.55, 0.65]), np.array([0.92, 0.5, 0.62]))
-        d = melt(d, ell(q, np.array([0.55, 8.72, 0.72]), np.array([0.42, 0.42, 0.44])), 0.3)
-        return melt(d, ell(q, np.array([0, 7.75, 0.98]), np.array([0.34, 0.85, 0.36])), 0.42)
+    def form(p):
+        q = X(p)
+        d = egg(q, A(0, 8.62, 0.66), A(0.78, 0.36, 0.44))
+        d = add(d, egg(q, A(0, 8.2, 0.9), A(0.42, 0.56, 0.36)), 0.3)
+        d = add(d, egg(q, A(0.8, 8.7, 0.74), A(0.4, 0.5, 0.36), rot(-0.15, 0, -0.42)), 0.12)    # the bowls the eyes sit in
+        d = add(d, egg(q, A(0, 8.4, 1.16), A(0.24, 0.22, 0.1)), 0.05)                          # shield
+        d = add(d, egg(q, A(0, 7.86, 1.1), A(0.28, 0.22, 0.2)), 0.05)
+        d = add(d, egg(q, A(0, 7.52, 1.12), A(0.2, 0.2, 0.15)), 0.035)
+        d = add(d, rod(q, A(0.27, 7.86, 0.92), A(0.25, 7.36, 1.06), 0.14, 0.09), 0.04)         # jaws
+        d = add(d, rod(q, A(0.25, 7.36, 1.06), A(0.05, 7.12, 1.2), 0.09, 0.02), 0.04)
+        d = add(d, egg(q, A(0.24, 8.66, 1.06), A(0.09, 0.09, 0.08)), 0.06)                     # roots of the feelers
+        d = add(d, rod(q, A(0.3, 9.0, 0.7), A(0.42, 9.12, 0.5), 0.1, 0.05), 0.1)
+        n = rod(q, A(0, 7.9, 0.5), A(0, 6.5, 0.3), 0.24, 0.3) - 0.025 * np.abs(np.sin(q[..., 1] * 13))
+        return add(d, n, 0.14)
+    def tone(P, g, shade):
+        q = X(P); n = noise3(P * 1.9) * 0.6 + noise3(P * 6, 2) * 0.4
+        c = H("#86a035") * (0.62 + 0.6 * n)[:, None]
+        c = c + (H("#c9c56a") - c) * (0.55 * STEP(8.1, 7.3, P[:, 1]))[:, None]
+        c = c + (H("#5a3b1c") - c) * (0.55 * STEP(7.35, 7.1, P[:, 1]) + 0.3 * STEP(0.55, 0.75, noise3(P * A(3, 2, 3), 5)))[:, None]
+        v = np.exp(-(np.abs(noise3(P * 5, 12) - 0.5) / 0.02) ** 2)
+        c = c * (1 - 0.3 * v)[:, None]
+        d1, d2, who = cells(P * 26, 5); bump = np.exp(-(d1 / 0.3) ** 2) * (who > 0.45)
+        hair = STEP(0.6, 0.75, noise3(P * A(30, 8, 30), 6)) * STEP(7.9, 7.3, P[:, 1])
+        mid = np.exp(-(P[:, 0] / 0.02) ** 2) * STEP(8.3, 8.6, P[:, 1])
+        c = c * (1 - 0.45 * mid)[:, None] * (1 + 0.25 * bump)[:, None]
+        return c, bump * 0.008 - v * 0.006 - mid * 0.02 + hair * 0.006, 0.2 + 0.2 * n + 0.2 * hair
     def build(b, B):
         swatch(b.s, 0, "#2a3a0a", 0.06); swatch(b.s, 1, "#b9c84a", 0.3); swatch(b.s, 2, "#7d9130", 0.32); swatch(b.s, 3, "#e8ff7a", 0.3, 0, 1.0); swatch(b.s, 4, "#3f4a16", 0.3)
         # eyes with thousands of tiny lenses
@@ -698,12 +946,12 @@ def mantis():
         t = (Y / hh)[..., None]
         b.s.map[a] = np.dstack([H("#6f7f1c") * (0.35 + 0.5 * np.sin(t * 3.1)) + (hexa[..., None] > 1.2) * 0.05, np.ones((hh, ww))]); b.s.nor[a] = bumps(hexa * 0.25, 1.0); b.s.orm[a] = np.dstack([np.ones((hh, ww)), np.full((hh, ww), 0.1), np.full((hh, ww), 0.15)])
         for s in (-1, 1):
-            v, f, u = ball(np.array([s * 0.86, 8.72, 0.86]), np.array([0.46, 0.6, 0.5]), rot(-0.15, 0, -s * 0.42), 30, 22)
+            v, f, u = ball(np.array([s * 0.86, 8.72, 0.86]), np.array([0.44, 0.58, 0.47]), rot(-0.15, 0, -s * 0.42), 32, 24)
             b.solid(v, f, "head", "extra", u)
             v, f, _ = ball(np.array([s * 1.02, 8.76, 1.24]), np.array([0.07, 0.09, 0.06])); b.solid(v, f, "head", "gem", np.repeat(gem(0), len(v), 0))
-            P = [np.array([s * (0.24 + 0.95 * t ** 1.3), 9.0 + 2.3 * t - 0.75 * t * t, 0.95 + 0.75 * np.sin(t * 2.6) - 1.3 * t * t]) for t in np.linspace(0, 1, 18)]
+            P = [np.array([s * (0.24 + 0.95 * t ** 1.3), 8.66 + 2.6 * t - 0.75 * t * t, 1.1 + 0.6 * np.sin(t * 2.6) - 1.3 * t * t]) for t in np.linspace(0, 1, 18)]
             v, f = tube(P, [0.055 * (1 - t) + 0.012 for t in np.linspace(0, 1, 18)], 7); b.solid(v, f, "head", "gem", np.repeat(gem(1), len(v), 0))
-            v, f = tube([[s * 0.2, 7.2, 1.22], [s * 0.3, 6.98, 1.36], [s * 0.1, 6.72, 1.4]], [0.09, 0.07, 0.012], 8); b.solid(v, f, "head", "gem", np.repeat(gem(4), len(v), 0))
+            v, f = tube([[s * 0.16, 7.5, 1.12], [s * 0.24, 7.2, 1.3], [s * 0.2, 7.0, 1.28], [s * 0.15, 6.88, 1.34]], [0.035, 0.045, 0.03, 0.022], 8); b.solid(v, f, "head", "gem", np.repeat(gem(4), len(v), 0))
             for i, (dx, dz) in enumerate(((0, 0), (0.12, 0.05))):
                 v, f, _ = ball(np.array([s * (0.1 + dx * 0.6), 8.92 + dz, 1.12 - dz]), np.array([0.05, 0.05, 0.05]), None, 10, 8); b.solid(v, f, "head", "gem", np.repeat(gem(3), len(v), 0))
             A, D = B.j["fore" + ("L" if s > 0 else "R")], B.j["hand" + ("L" if s > 0 else "R")]
@@ -712,7 +960,8 @@ def mantis():
             for i in range(6):
                 a0 = A + (D - A) * (0.2 + i * 0.13) + side * 0.3
                 v, f = tube([a0 - side * 0.12, a0 + side * 0.16, a0 + side * 0.42 + d * 0.22], [0.09, 0.06, 0.01], 7); b.solid(v, f, "fore" + ("L" if s > 0 else "R"), "gem", np.repeat(gem(1), len(v), 0))
-    alien("mantis", {**macro(muscle=0.45, weight=0.05, height=1.0), "neck/neck-scale-horiz-decr": 1.0, "neck/neck-scale-depth-decr": 1.0, "neck/neck-scale-vert-incr": 1.0}, 2.2, {"suit": "#2a3114", "plate": "#4e5c26", "trim": "#7c8a34", "dark": "#2c3312", "glow": "#d3f82b", "lit": (2,), "metal": 0.25, "rough": 0.26, "skinrough": 0.3}, shape, ("#7f9a34", chitin), keep=0.25, before=lambda B: narrow(B, 0.42, 0.42), build=build, flat=lambda v: v[:, 1] > 0, plain=True)
+    alien("mantis", {**macro(muscle=0.45, weight=0.05, height=1.0), "neck/neck-scale-horiz-decr": 1.0, "neck/neck-scale-depth-decr": 1.0, "neck/neck-scale-vert-incr": 1.0}, 2.2, {"suit": "#2a3114", "plate": "#4e5c26", "trim": "#7c8a34", "dark": "#2c3312", "glow": "#d3f82b", "lit": (2,), "metal": 0.25, "rough": 0.26, "skinrough": 0.3}, None, ("#7f9a34", chitin), before=lambda B: narrow(B, 0.42, 0.42), build=build,
+          head={"form": form, "tone": tone, "neck": 6.8, "lo": A(0, 6.55, -0.2), "hi": A(1.4, 9.5, 1.5), "res": 0.022, "want": 10000})
 
 
 def feathers(P, c):
@@ -737,11 +986,53 @@ def feathers(P, c):
 
 @make
 def blue_avian():
-    def shape(p):
-        q = np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)
-        d = ell(q, np.array([0, 8.5, 0.5]), np.array([0.82, 0.86, 1.05]))
-        d = melt(d, ell(q, np.array([0, 8.18, 1.25]), np.array([0.46, 0.44, 0.52])), 0.4)
-        return melt(d, ell(q, np.array([0, 7.45, 0.45]), np.array([0.62, 0.7, 0.62])), 0.4)
+    eye, R = A(0.46, 8.48, 0.98), rot(0, 1.0, 0)
+    gape = lambda q: 8.06 - 0.1 * STEP(1.3, 2.1, q[..., 2]) + 0.02 * np.sin(q[..., 2] * 5)
+    def beak(q):
+        u = chain(q * [1.15, 1, 1], [(0, 8.3, 1.2, 0.3), (0, 8.3, 1.55, 0.26), (0, 8.2, 1.88, 0.19), (0, 8.02, 2.12, 0.115), (0, 7.78, 2.2, 0.03)], k=0.12)
+        u = cut(u, q[..., 1] - gape(q) - 0.01 + 9.0 * STEP(1.96, 2.04, q[..., 2]), 0.02)
+        l = chain(q * [1.1, 1, 1], [(0, 8.02, 1.1, 0.22), (0, 7.97, 1.5, 0.16), (0, 7.93, 1.95, 0.04)], k=0.08)
+        return np.minimum(u, cut(l, gape(q) - 0.014 - q[..., 1], 0.015))
+    def form(p, whole=True):
+        q = X(p)
+        d = egg(q, A(0, 8.62, 0.35), A(0.7, 0.68, 0.9))
+        d = add(d, egg(q, A(0, 8.3, 0.9), A(0.47, 0.44, 0.5)), 0.24)
+        d = add(d, egg(q, A(0.3, 8.0, 0.75), A(0.3, 0.26, 0.4)), 0.2)
+        d = add(d, rod(q, A(0.2, 8.66, 1.3), A(0.62, 8.8, 0.66), 0.06, 0.1), 0.1)             # the stern brow
+        d = add(d, egg(q, eye, A(0.24, 0.22, 0.15), R), 0.06)
+        d = cut(d, egg(q, eye + R @ A(0, 0, 0.13), A(0.17, 0.155, 0.16), R), 0.03)
+        n = rod(q, A(0, 8.2, 0.2), A(0, 6.6, 0.3), 0.58, 0.66)
+        d = add(d, n, 0.35)
+        if not whole:
+            return d
+        k = cut(add(d, beak(q), 0.05), egg(q, A(0.17, 8.36, 1.45), A(0.06, 0.028, 0.05), rot(0, 0, 0.3)), 0.025)
+        return k
+    def tone(P, g, shade):
+        q = X(P); k = STEP(0.045, 0.0, beak(q)) * STEP(1.0, 1.12, P[:, 2]); e = egg(q, eye, A(0.19, 0.175, 0.15), R)
+        skin = np.maximum(np.exp(-np.maximum(e, 0) / 0.045), 0)
+        # small feathers lie back from the beak and grow towards the neck
+        far = np.linalg.norm((P - A(0, 8.3, 1.25)) * A(1, 1, 1), axis=1)
+        rows = 21 * np.log1p(far * 1.1) + 1.5 * noise3(P * 3.5, 15) + 0.35 * noise3(P * 16, 16); i = np.floor(rows); v = rows - i
+        a = np.arctan2(P[:, 0], P[:, 1] - 8.25 + 0.0001) + 0.05 * noise3(P * 7, 17)
+        m = np.round(9 + 46 * np.sin(np.clip(i / 21 * 0.9, 0, 1.45)))
+        u = (a / (2 * np.pi) * m * 2 + 0.5 * (i % 2)) % 1 - 0.5
+        tip = STEP(0.0, 0.28, (1 - v) - 2.0 * u * u + 0.1); shaft = np.exp(-(u / 0.05) ** 2); barb = np.sin(np.abs(u) * 46 + v * 15)
+        n = noise3(P * 2.1, 3); own = noise3(np.stack([i, np.floor(a * m / np.pi + 0.5 * (i % 2)), 0 * i], 1) * 1.7, 5)
+        c = H("#2a62c8") * (0.45 + 0.5 * n + 0.22 * own)[:, None]
+        pale = np.maximum(STEP(8.15, 7.8, P[:, 1]) * STEP(0.35, 0.8, P[:, 2]), 0)
+        c = c + (H("#dfe8ee") - c) * (0.8 * pale)[:, None]
+        dark = np.exp(-((np.abs(P[:, 1] - 8.46 + 0.3 * (0.9 - P[:, 2])) / 0.11) ** 2)) * STEP(1.05, 0.8, P[:, 2]) * STEP(-0.5, 0.1, P[:, 2])
+        c = c + (H("#0c1838") - c) * (0.85 * dark)[:, None]
+        c = c + H("#35c8d8") * (0.35 * STEP(0.6, 0.85, own) * STEP(8.7, 9.0, P[:, 1]))[:, None]
+        c = c * (0.58 + 0.42 * tip)[:, None] * (1 + 0.1 * barb + 0.14 * shaft)[:, None]
+        fine = tip * 0.009 * (0.5 + 0.5 * v) + shaft * 0.004 + barb * 0.0016
+        horn = H("#e09a1e") * (0.75 + 0.45 * noise3(P * A(8, 8, 2.2), 8))[:, None]
+        horn = horn + (H("#1b1712") - horn) * (0.92 * STEP(1.72, 2.1, P[:, 2] + 0.35 * (8.1 - P[:, 1])))[:, None]
+        horn = horn + (H("#f0c23c") - horn) * (0.7 * STEP(1.5, 1.38, P[:, 2]))[:, None]
+        c = c + (horn - c) * k[:, None]
+        c = c + (H("#d8b23a") - c) * (STEP(0.45, 0.8, skin))[:, None]
+        grow = np.abs(np.sin(P[:, 2] * 32 + noise3(P * 6) * 3)) * 0.0016 + noise3(P * 30, 4) * 0.003
+        return c, fine * (1 - k) * (1 - STEP(0.4, 0.8, skin)) + grow * k + noise3(P * 24, 7) * 0.006 * skin, (0.56 + 0.12 * n) * (1 - k) + 0.24 * k
     def leaf(a, d, up, L, W, curl):
         """One long feather, as a thin bent leaf."""
         d, up = np.asarray(d, float) / np.linalg.norm(d), np.asarray(up, float)
@@ -760,7 +1051,6 @@ def blue_avian():
                 f += [[q, q + 1, q + 3], [q + 1, q + 4, q + 3]]
         return np.array(v), np.array(f), np.array(u)
     def build(b, B):
-        swatch(b.s, 0, "#0a0a10", 0.05); swatch(b.s, 1, "#e3a22a", 0.28); swatch(b.s, 2, "#ffc53a", 0.12, 0, 0.25); swatch(b.s, 3, "#8f5f14", 0.3)
         x, y, ww, hh = BOX["extra"]
         Y, X = np.mgrid[0:hh, 0:ww]
         T, S = X / ww, np.abs(Y / hh * 2 - 1)
@@ -769,14 +1059,9 @@ def blue_avian():
         shaft = np.exp(-(S / 0.045) ** 2)
         a = b.s.area("extra")
         b.s.map[a] = np.dstack([np.clip(c * (0.72 + 0.28 * barb)[..., None] + shaft[..., None] * 0.4, 0, 1), np.ones((hh, ww))]); b.s.nor[a] = bumps(barb * 0.25 + shaft, 1.2); b.s.orm[a] = np.dstack([np.ones((hh, ww)), np.full((hh, ww), 0.42), np.zeros((hh, ww))])
-        # beak: the upper half hooks over the lower one
-        up = [[0, 8.24, 1.45], [0, 8.27, 1.85], [0, 8.16, 2.2], [0, 7.9, 2.42], [0, 7.7, 2.42]]
-        v, f = tube(up, [[0.36, 0.27], [0.27, 0.21], [0.17, 0.15], [0.08, 0.09], [0.01, 0.01]], 16); b.solid(v, f, "head", "gem", np.repeat(gem(1), len(v), 0))
-        v, f = tube([[0, 7.98, 1.4], [0, 7.93, 1.8], [0, 7.9, 2.12]], [[0.3, 0.13], [0.19, 0.09], [0.02, 0.02]], 14); b.solid(v, f, "head", "gem", np.repeat(gem(3), len(v), 0))
+        iris(b, 0, "#8a3a06", "#ffb41e", 0.46); iris(b, 1, "#8a3a06", "#ffb41e", 0.46)
         for s in (-1, 1):
-            R = rot(0, s * 0.95, 0); c = np.array([s * 0.56, 8.45, 1.12])
-            v, f, _ = ball(c, np.array([0.19, 0.19, 0.12]), R); b.solid(v, f, "head", "gem", np.repeat(gem(2), len(v), 0))
-            v, f, _ = ball(c + R @ np.array([0, 0, 0.07]), np.array([0.11, 0.11, 0.075]), R); b.solid(v, f, "head", "gem", np.repeat(gem(0), len(v), 0))
+            look_out(b, eye * A(s, 1, 1), (0.185, 0.185, 0.16), rot(0, s * 1.0, 0), 0)
         for i in range(9):
             k = (i - 4) / 4
             v, f, u = leaf([k * 0.42, 9.18 - abs(k) * 0.12, 0.35], [k * 0.75, 1.25 - abs(k) * 0.35, -0.75], [0, 0.4, 1], 1.55 - abs(k) * 0.45, 0.17, -0.5); b.solid(v, f, "head", "extra", u)
@@ -784,12 +1069,13 @@ def blue_avian():
             t = (i + 0.5) / 14 * np.pi - np.pi / 2
             v, f, u = leaf([np.sin(t) * 0.55, 7.35, 0.25 - np.cos(t) * 0.55], [np.sin(t) * 0.75, -1.0, -np.cos(t) * 0.7], [np.sin(t), 0.6, -np.cos(t)], 1.35, 0.24, 0.1); b.solid(v, f, "neck", "extra", u)
         for s, n in ((1, "L"), (-1, "R")):
-            A, D = B.j["fore" + n], B.j["hand" + n]; d = (D - A) / np.linalg.norm(D - A)
+            F, D = B.j["fore" + n], B.j["hand" + n]; d = (D - F) / np.linalg.norm(D - F)
             out = np.cross(d, [0, 0, 1.0]) * s; out = -np.cross(d, [s * 1.0, 0, 0]); out /= np.linalg.norm(out)
             for i in range(8):
-                a0 = A + (D - A) * (0.02 + i * 0.12) - out * -0.22
+                a0 = F + (D - F) * (0.02 + i * 0.12) - out * -0.22
                 v, f, u = leaf(a0, out * 0.9 - d * (0.55 + 0.05 * i), [s, 0.2, 0], 1.5 - i * 0.09, 0.2, 0.15); b.solid(v, f, "fore" + n, "extra", u)
-    alien("blue_avian", {**macro(muscle=0.5, weight=0.2, height=0.85), "neck/neck-scale-vert-incr": 0.6}, 2.05, {"suit": "#14233f", "plate": "#27406f", "trim": "#9c772e", "dark": "#101a2c", "glow": "#7fe0ff", "lit": (1, 2), "rough": 0.3, "metal": 0.6}, shape, ("#2f6fd0", feathers), keep=0.2, build=build, flat=lambda v: v[:, 1] > 0, plain=True)
+    alien("blue_avian", {**macro(muscle=0.5, weight=0.2, height=0.85), "neck/neck-scale-vert-incr": 0.6}, 2.05, {"suit": "#14233f", "plate": "#27406f", "trim": "#9c772e", "dark": "#101a2c", "glow": "#7fe0ff", "lit": (1, 2), "rough": 0.3, "metal": 0.6}, None, ("#2f6fd0", feathers), build=build,
+          head={"form": form, "tone": tone, "neck": 6.85, "lo": A(0, 6.6, -0.8), "hi": A(1.1, 9.6, 2.4), "res": 0.024, "want": 11000})
 
 
 if __name__ == "__main__":

@@ -152,7 +152,7 @@ export class Surface {
     this.fogBase.density = this.world.fog * this.thick * (1 - up * 0.75);
     this.sun.position.copy(focus).addScaledVector(this.lamp, 300); this.sun.target.position.copy(focus);
     if (this.liquid) { const m = this.liquid.mesh; (m.material as THREE.ShaderMaterial).uniforms.uT.value = t; (m.material as THREE.ShaderMaterial).uniforms.uFog.value = this.fogBase.density; (m.material as THREE.ShaderMaterial).uniforms.uFogC.value = this.fogBase.color; m.position.x = Math.round(eye.x / 50) * 50; m.position.z = Math.round(eye.z / 50) * 50; }
-    this.metro?.tick(t, focus); if (this.city) { const w = this.wet > 0.25; if (w && !this.rain) this.scene.add((this.rain = makeRain(this.tier === "high" ? 2600 : 1100))); if (this.rain) { this.rain.visible = w; const q = (this.rain.material as THREE.ShaderMaterial).uniforms; q.t.value = t; q.eye.value.copy(eye); q.a.value = smooth(0.25, 0.8, this.wet) * (0.16 + 0.2 * (1 - this.night)); } }
+    this.metro?.tick(t, focus); this.metro?.closeUp(focus, dt); if (this.city) { const w = this.wet > 0.25; if (w && !this.rain) this.scene.add((this.rain = makeRain(this.tier === "high" ? 2600 : 1100))); if (this.rain) { this.rain.visible = w; const q = (this.rain.material as THREE.ShaderMaterial).uniforms; q.t.value = t; q.eye.value.copy(eye); q.a.value = smooth(0.25, 0.8, this.wet) * (0.16 + 0.2 * (1 - this.night)); } }
     for (const f of this.ticks) f(t, dt);
   }
   free(keep: Set<THREE.Material>) { this.pm?.dispose(); this.env?.dispose(); freeScene(this.scene, keep); }

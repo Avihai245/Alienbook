@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { BRANDS, drawBrand } from "../brands";
 import { HASH, blossomLeaves, facades, palmGeometry } from "./city";
 import { CityMap, FOOT, KERB, type Edge, type Spot } from "./citymap";
+import { PARKED, makeCar, type CarMesh } from "./craft";
 import { canvasTex } from "./signs";
 import { Shape, box, clamp, cyl, glowTexture, lerp, rng, smooth, type Mats } from "./util";
 
@@ -236,11 +237,22 @@ vec3 slab(){ float d=length(cameraPosition-vWP), nr=exp(-d*.035); vec2 p=vWP.xz+
     for (const [k, p] of Object.entries(this.pools)) if (k !== "bulb" && !k.startsWith("lot")) { p.count = count[k] ?? 0; p.instanceMatrix.needsUpdate = true; } this.lampPts.geometry.dispose(); this.lampPts.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(glow, 3)); this.lightT = -1; this.cars.length = 0; this.stalls(at);
   }
   /** Cars that stand in the car parks. Their shapes arrive with the first cars. */
+  private parked: { p: THREE.Vector3; yaw: number; k: number; i: number; paint: string; full: CarMesh | null }[] = []; private closeT = 0;
+  private swap(c: (typeof this.parked)[number], full: boolean) {
+    const m = this.pools[`lot${c.k}`], o = new THREE.Object3D(); o.position.copy(c.p); o.rotation.y = c.yaw; if (full) o.scale.setScalar(0); o.updateMatrix(); m.setMatrixAt(c.i, o.matrix); m.instanceMatrix.needsUpdate = true;
+    if (full) { const q = (c.full = makeCar(PARKED[c.k], c.paint, this.m)); q.driven(false); q.root.position.copy(c.p); q.root.rotation.y = c.yaw; this.group.add(q.root); } else { c.full?.root.removeFromParent(); c.full = null; }
+  }
+  private putBack() { for (const c of this.parked) if (c.full) this.swap(c, false); }
+  /** The parked cars you walk past are whole cars, and the rest of the lot is drawn simply. */
+  closeUp(at: THREE.Vector3, dt: number) {
+    if ((this.closeT -= dt) > 0) return; this.closeT = 0.25; const far = this.high ? 30 : 13, most = this.high ? 10 : 4, l = this.parked.map((c) => ({ c, d: Math.hypot(c.p.x - at.x, c.p.z - at.z) })).filter((q) => q.d < far + 6).sort((a, b) => a.d - b.d), on = new Set(l.filter((q, i) => i < most && q.d < (q.c.full ? far + 5 : far)).map((q) => q.c));
+    for (const c of this.parked) if (c.full && !on.has(c)) this.swap(c, false); let made = 0; for (const { c, d } of l) if (on.has(c)) { if (!c.full && made++ < 2) this.swap(c, true); c.full?.far(this.high ? d : d + 17); }
+  }
   park(looks: { near: THREE.BufferGeometry; paint: THREE.Material; wheels: THREE.BufferGeometry }[]) { looks.forEach((q, i) => { const k = `lot${i}`; if (this.pools[k]) return; const m = new THREE.InstancedMesh(q.near, q.paint, this.high ? 190 : 60); m.count = 0; m.frustumCulled = false; m.castShadow = this.high; m.receiveShadow = true; m.userData.shared = true; m.setColorAt(0, new THREE.Color("#fff")); this.group.add(m); this.pools[k] = m; const w = new THREE.InstancedMesh(q.wheels, this.m.rough, m.instanceMatrix.count); w.instanceMatrix = m.instanceMatrix; w.count = 0; w.frustumCulled = false; this.group.add(w); this.pools[`lotw${i}`] = w; }); this.propAt.set(1e9, 0, 0); }
   private stalls(at: THREE.Vector3) {
-    const n = [0, 1, 2].filter((i) => this.pools[`lot${i}`]); if (!n.length) return; const M = this.map, R = this.high ? 260 : 130, o = new THREE.Object3D(), c = new THREE.Color(), used = [0, 0, 0], L = this.lots, C = ["#d8d8d6", "#1b1c20", "#8a8f96", "#5a5f66", "#e6e2d8", "#7a1e22", "#22406a", "#3a4a3c"], q: { x: number; z: number; s: number; d: number }[] = [];
+    const n = PARKED.map((_, i) => i).filter((i) => this.pools[`lot${i}`]); if (!n.length) return; this.putBack(); this.parked.length = 0; const M = this.map, R = this.high ? 260 : 130, o = new THREE.Object3D(), c = new THREE.Color(), used = PARKED.map(() => 0), L = this.lots, C = ["#d8d8d6", "#1b1c20", "#8a8f96", "#5a5f66", "#e6e2d8", "#7a1e22", "#22406a", "#3a4a3c"], q: { x: number; z: number; s: number; d: number }[] = [];
     for (let j = Math.floor((at.z - R) / 17); j <= (at.z + R) / 17; j++) for (const [dz, s] of [[2.7, 1], [14.3, -1]]) { const z = j * 17 + dz; for (let i = Math.floor((at.x - R) / 2.8); i <= (at.x + R) / 2.8; i++) { const x = (i + 0.5) * 2.8, mx = ((x % 56) + 56) % 56; if (mx < 3 || mx > 53) continue; const u = Math.floor((x - M.x0) / 8), v = Math.floor((z - M.z0) / 8); if (u < 0 || v < 0 || u >= L.w || v >= L.h || !L.on[v * L.w + u]) continue; if (h1(Math.floor(x / 56) + 0.5, Math.floor(z / 51) + 0.5) < 0.42 || h1(i * 1.37, j * 2.11 + dz) > 0.52) continue; q.push({ x, z, s, d: Math.hypot(x - at.x, z - at.z) }); } }
-    q.sort((a, b) => a.d - b.d); for (const p of q) { const k = n[Math.floor(h1(p.x, p.z) * 997) % n.length], m = this.pools[`lot${k}`]; if (used[k] >= m.instanceMatrix.count) continue; if (M.wet(p.x, p.z) || M.building(p.x, p.z) >= 0 || M.building(p.x, p.z + 2.4) >= 0 || M.building(p.x, p.z - 2.4) >= 0 || M.street(p.x, p.z - 2, 99) > -1e8 || M.street(p.x, p.z + 2, 99) > -1e8) continue; o.position.set(p.x, M.ground(p.x, p.z), p.z); o.rotation.y = p.s > 0 === h1(p.z, p.x) > 0.3 ? 0 : Math.PI; o.updateMatrix(); m.setMatrixAt(used[k], o.matrix); m.setColorAt(used[k], c.set(C[Math.floor(h1(p.x * 3.1, p.z) * 8)])); this.cars.push(p.x, p.z); used[k]++; }
+    q.sort((a, b) => a.d - b.d); for (const p of q) { const k = n[Math.floor(h1(p.x, p.z) * 997) % n.length], m = this.pools[`lot${k}`]; if (used[k] >= m.instanceMatrix.count) continue; if (M.wet(p.x, p.z) || M.building(p.x, p.z) >= 0 || M.building(p.x, p.z + 2.4) >= 0 || M.building(p.x, p.z - 2.4) >= 0 || M.street(p.x, p.z - 2, 99) > -1e8 || M.street(p.x, p.z + 2, 99) > -1e8) continue; o.position.set(p.x, M.ground(p.x, p.z), p.z); o.rotation.y = p.s > 0 === h1(p.z, p.x) > 0.3 ? 0 : Math.PI; o.updateMatrix(); m.setMatrixAt(used[k], o.matrix); const paint = C[Math.floor(h1(p.x * 3.1, p.z) * 8)]; m.setColorAt(used[k], c.set(paint)); this.parked.push({ p: o.position.clone(), yaw: o.rotation.y, k, i: used[k], paint, full: null }); this.cars.push(p.x, p.z); used[k]++; }
     for (const k of n) { const m = this.pools[`lot${k}`]; m.count = this.pools[`lotw${k}`].count = used[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   /** Where they stand: x, z for each. */

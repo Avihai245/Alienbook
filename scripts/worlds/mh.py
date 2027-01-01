@@ -182,7 +182,7 @@ def bumps(h, k):
 
 def webp(im, q=82):
     b = io.BytesIO()
-    im.save(b, "WEBP", quality=q, method=6)
+    im.save(b, "WEBP", quality=q, method=6, exact=True)
     return b.getvalue()
 
 
