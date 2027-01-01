@@ -199,7 +199,7 @@ export class Game {
   private aimTrip() {
     const t = this.save.trip, s = this.s; this.way = null; if (s?.map) this.guide = new Guide(s.map); if (!t || !s || this.ride || t.w !== s.world.key) return; if (t.at === undefined && t.x === undefined) { this.save.trip = null; return; }
     const at = t.at ? s.places[t.at] : V(t.x, s.floor(t.x!, t.z!, s.height(t.x!, t.z!) + 1), t.z); if (!at) { this.save.trip = null; return; }
-    const door = t.at && s.doors.length && s.indoors(at) && !s.indoors(this.pos) ? [...s.doors].filter((d) => s.indoors(d.to)).sort((a, b) => a.to.distanceTo(at) - b.to.distanceTo(at))[0] : null; this.way = { at: (door?.at ?? at).clone(), label: t.label, door: !!door }; this.guide?.update(this.t + 1, this.pos, this.way.at, true);
+    const door = t.at && s.doors.length && s.inside(at) && !s.inside(this.pos) ? [...s.doors].filter((d) => s.inside(d.to)).sort((a, b) => a.to.distanceTo(at) - b.to.distanceTo(at))[0] : null; this.way = { at: (door?.at ?? at).clone(), label: t.label, door: !!door }; this.guide?.update(this.t + 1, this.pos, this.way.at, true);
   }
   /** Where you are, as the way from here needs it. */
   get here_(): Here { return { mode: this.mode, world: this.s?.world.key ?? null, galaxy: this.gal.key, cleared: this.cleared, ship: this.shipAt === "here" }; }
@@ -406,9 +406,9 @@ export class Game {
   private callShip() {
     if (!this.s || this.mode === "ship") return; if (this.s.indoors(this.pos)) { this.o.note({ kind: "warn", text: "It cannot hear you through the stone. Go outside first." }); return; } if (this.mode === "car") { this.o.note({ kind: "warn", text: "Get out of the car first." }); return; } if (this.shipAt === "coming") return;
     this.psi = 2.1; this.sound.cue("call"); this.sparks!.at(this.pos.clone().add(V(0, this.fig.height + 0.3, 0)), 5, this.being.color); this.o.note({ kind: "say", text: "Your ship heard you." });
-    if (this.shipAt === "away") this.sp.set(this.pos.x - Math.sin(this.cy) * 160, Math.min(CEILING - 80, this.pos.y + 330), this.pos.z - Math.cos(this.cy) * 160); this.shipAt = "coming"; this.ship.root.visible = true; this.sv.set(0, 0, 0);
+    if (this.shipAt === "away" && this.s.deep?.(this.pos)) this.sp.set(this.s.places.hole.x, CEILING - 300, this.s.places.hole.z); else if (this.shipAt === "away") this.sp.set(this.pos.x - Math.sin(this.cy) * 160, Math.min(CEILING - 80, this.pos.y + 330), this.pos.z - Math.cos(this.cy) * 160); this.shipAt = "coming"; this.ship.root.visible = true; this.sv.set(0, 0, 0);
     // A free place to hover, close by and in view.
-    let best = V(this.pos.x, this.pos.y + 34, this.pos.z), bs = 1e9; for (let i = 0; i < 24; i++) { const a = this.cy + ((i % 12) - 6) * 0.52, d = i < 12 ? 9 : 16, x = this.pos.x + Math.sin(a) * d, z = this.pos.z + Math.cos(a) * d, f = this.s.floor(x, z, 999), p = V(x, f + (this.kind === "orb" ? 4 : 3.4), z), q = p.clone(); if (f < -50 || (this.s.liquid && f < this.s.liquid.y) || this.s.push(q, 3.6, 4) || Math.abs(f - this.pos.y) > 7) continue; const k = Math.abs(a - this.cy) + d * 0.05 + Math.abs(f - this.pos.y); if (k < bs) { bs = k; best = p; } } this.shipTo.copy(best);
+    let best = V(this.pos.x, this.pos.y + 34, this.pos.z), bs = 1e9; for (let i = 0; i < 24; i++) { const a = this.cy + ((i % 12) - 6) * 0.52, d = i < 12 ? 9 : 16, x = this.pos.x + Math.sin(a) * d, z = this.pos.z + Math.cos(a) * d, f = this.s.floor(x, z, this.s.deep?.(this.pos) ? this.pos.y + 20 : 999), p = V(x, f + (this.kind === "orb" ? 4 : 3.4), z), q = p.clone(); if (f < -50 || (this.s.liquid && f < this.s.liquid.y) || this.s.push(q, 3.6, 4) || Math.abs(f - this.pos.y) > 7) continue; const k = Math.abs(a - this.cy) + d * 0.05 + Math.abs(f - this.pos.y); if (k < bs) { bs = k; best = p; } } this.shipTo.copy(best);
   }
   private power() {
     const b = this.being; if (this.mode !== "foot" || !this.s) { this.o.note({ kind: "warn", text: `${b.powerName} works on foot.` }); return; }

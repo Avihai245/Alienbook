@@ -27,7 +27,7 @@ test("a trip, a collection and a wish survive a save, and what does not fit is d
   assert.deepEqual(joinSaves({ ...freshSave(), kept: ["earth-dice"] }, { ...freshSave(), kept: ["mars-face"] }, true).kept.slice().sort(), ["earth-dice", "mars-face"]);
 });
 test("three pieces for every world, each with a picture, and a set that pays back", () => {
-  assert.equal(PIECES.length, 30); assert.equal(new Set(PIECES.map((p) => p.key)).size, 30);
+  assert.equal(PIECES.length, WORLD_KEYS.length * 3); assert.equal(new Set(PIECES.map((p) => p.key)).size, PIECES.length);
   for (const w of WORLD_KEYS) { assert.equal(piecesOf(w).length, 3); assert.ok(piecesOf(w).reduce((n, p) => n + p.price, 0) > SET_PAY); } for (const p of PIECES) assert.ok(existsSync(`public/games/worlds/pieces/${p.key}.webp`), p.key);
   assert.deepEqual(fullSets(piecesOf("moon").map((p) => p.key)), ["moon"]); assert.deepEqual(fullSets(["moon-rock"]), []);
 });

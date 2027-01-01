@@ -7,6 +7,7 @@ import { Metro } from "./metro";
 import { canvasTex, neon } from "./signs";
 import { faceOnMars, giza, inRoom, roswell, stands, stepAt } from "./sites";
 import { TOWNS } from "./towns";
+import { antarctica } from "./ice";
 import { makeLiquid, makeSky, type Liquid } from "./shaders";
 import { Shape, box, clamp, cone, cyl, fbm, freeScene, glow, lerp, noise, points, rng, smooth, sph, type Mats } from "./util";
 
@@ -25,7 +26,7 @@ const SKY = [
   { e: -0.22, zen: "#0a1230", hor: "#322f4c", sun: "#a2b4e0", power: 1, soft: "#848cb0", lift: 1.05 }, { e: -0.5, zen: "#050a1a", hor: "#1e2038", sun: "#a2b4e0", power: 1.1, soft: "#7e88b0", lift: 1.05 },
 ];
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const CELL = 40;
+const CELL = 40, DEEP = new THREE.Color("#3aa8c0"), DARK = new THREE.Color("#06303c");
 
 export class Surface {
   scene = new THREE.Scene(); world: World; solids: Solid[] = []; places: Record<string, THREE.Vector3> = {}; signals: THREE.Vector3[] = [];
@@ -33,13 +34,13 @@ export class Surface {
   /** Below this there is no ground to stand on: water, lava or nothing. */
   liquid: { y: number; kind: Liquid; mesh: THREE.Mesh } | null = null;
   /** Which way the evidence faces, and the doors you go through. */ turns: Record<string, number> = {}; doors: { at: THREE.Vector3; to: THREE.Vector3; yaw: number; label: string }[] = [];
-  /** Has a day and a night: every place on Earth. */ earthly = false; city = false; map: CityMap | null = null; metro: Metro | null = null; /** How far you can go, when it is not a circle: west, north, east, south. */ box: [number, number, number, number] | null = null; pads: THREE.Vector3[] = []; tour: { key: string; label: string; top: number }[] = []; cards: { key: string; label: string }[] = []; night = 0; wet = 0; /** Something very loud, and where it is. */ rumble: { at: THREE.Vector3; power: number } | null = null;
+  /** Has a day and a night: every place on Earth. */ earthly = false; /** How deep under the ice a point is, 0 to 1, and how deep you are now. */ deep: ((p: THREE.Vector3) => number) | null = null; under = 0; private fill!: THREE.DirectionalLight; city = false; map: CityMap | null = null; metro: Metro | null = null; /** How far you can go, when it is not a circle: west, north, east, south. */ box: [number, number, number, number] | null = null; pads: THREE.Vector3[] = []; tour: { key: string; label: string; top: number }[] = []; cards: { key: string; label: string }[] = []; night = 0; wet = 0; /** Something very loud, and where it is. */ rumble: { at: THREE.Vector3; power: number } | null = null;
   cows: THREE.Vector3[] = []; crowd: THREE.Vector3[] = []; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" | "one" | "hyper" }[] = []; guarded: { x: number; z: number; hx: number; hz: number } | null = null;
   private grid = new Map<number, Solid[]>(); N: number; private size = 2500; private tx = 0; private tz = 0; private T: Frame | null = null; private hs!: Float32Array; ticks: ((t: number, dt: number) => void)[] = []; r: () => number; private fogBase: THREE.FogExp2; private soft: THREE.HemisphereLight;
 
   constructor(key: WorldKey, public m: Mats, public tier: Tier, private gl: THREE.WebGLRenderer) {
     const w = (this.world = WORLDS[key]); this.r = rng(w.seed * 977 + 3); this.N = tier === "high" ? 250 : 150;
-    const dir: Record<WorldKey, [number, number, number]> = { earth: [-1, 0.42, 0.6], newyork: [-0.8, 0.5, 0.5], california: [-0.9, 0.5, 0.3], giza: [-0.8, 0.5, 0.4], roswell: [-0.8, 0.4, 0.5], moon: [0.7, 0.5, 0.4], mars: [-0.6, 0.24, -0.7], veya: [0.4, 0.5, -0.6], nimbus: [-0.8, 0.3, 0.5], draxis: [0.5, 0.16, -0.8] };
+    const dir: Record<WorldKey, [number, number, number]> = { earth: [-1, 0.42, 0.6], newyork: [-0.8, 0.5, 0.5], california: [-0.9, 0.5, 0.3], giza: [-0.8, 0.5, 0.4], roswell: [-0.8, 0.4, 0.5], antarctica: [-0.8, 0.3, 0.5], moon: [0.7, 0.5, 0.4], mars: [-0.6, 0.24, -0.7], veya: [0.4, 0.5, -0.6], nimbus: [-0.8, 0.3, 0.5], draxis: [0.5, 0.16, -0.8] };
     this.sunDir = V(...dir[key]).normalize();
     this.sky = makeSky(w, this.sunDir); this.scene.add(this.sky);
     this.scene.fog = this.fogBase = new THREE.FogExp2(new THREE.Color(w.horizon).lerp(new THREE.Color(w.zenith), CITY[key] ? 0.22 : 0.3), w.fog);
@@ -47,7 +48,7 @@ export class Surface {
     this.sun = new THREE.DirectionalLight(w.sun, w.sunPower); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(tier === "high" ? 4096 : 1536);
     const c = this.sun.shadow.camera, s = tier === "high" ? 95 : 60; c.left = -s; c.right = s; c.top = s; c.bottom = -s; c.near = 1; c.far = 620; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.35;
     this.scene.add(this.sun, this.sun.target);
-    const fill = new THREE.DirectionalLight(new THREE.Color(w.soft).lerp(new THREE.Color(w.nebula[1]), 0.35), key === "moon" ? 0.15 : CITY[key] ? 0.45 : 1.15); fill.position.copy(this.sunDir).multiplyScalar(-100).setY(70); this.scene.add(fill);
+    const fill = new THREE.DirectionalLight(new THREE.Color(w.soft).lerp(new THREE.Color(w.nebula[1]), 0.35), key === "moon" ? 0.15 : CITY[key] ? 0.45 : 1.15); fill.position.copy(this.sunDir).multiplyScalar(-100).setY(70); this.scene.add(fill); this.fill = fill;
     this.env = this.reflect();
     this.lamp.copy(this.sunDir);
     this.scene.environment = this.env.texture; this.scene.environmentIntensity = key === "moon" ? 0.25 : 0.75;
@@ -142,11 +143,11 @@ export class Surface {
     mix(q.zen, A.zen, B.zen); mix(q.hor, A.hor, B.hor); mix(q.sun, A.sun, B.sun); mix(q.soft, A.soft, B.soft); const grey = rain * 0.85, day = smooth(-0.15, 0.3, e), g = 0.1 + day * 0.5; q.zen.lerp(q.b.setRGB(g * 0.42, g * 0.46, g * 0.52), grey); q.hor.lerp(q.b.setRGB(g * 0.8, g * 0.84, g * 0.9), grey);
     this.night = smooth(0.13, -0.07, e); this.wet = rain; if (this.metro) { this.metro.night.value = Math.max(this.night, rain * 0.45); this.metro.wet.value = smooth(0.1, 0.5, rain); }
     const down = e < -0.07; this.sunDir.set(Math.cos(a), e, 0.55).normalize(); u.uMoon.value.set(-Math.cos(a), -e, 0.55).normalize(); u.uZen.value.copy(q.zen); u.uHor.value.copy(q.hor); u.uSunC.value.copy(q.sun).multiplyScalar(down ? 0 : 1); u.uStars.value = smooth(0.02, -0.25, e); u.uGrey.value = grey; u.uGlow.value = this.night * 0.9;
-    this.lamp.copy(down ? u.uMoon.value : this.sunDir); this.lamp.y = Math.max(this.lamp.y, 0.13); this.lamp.normalize(); this.sun.color.copy(q.sun); this.sun.intensity = lerp(A.power, B.power, t) * (down ? smooth(-0.07, -0.2, e) : smooth(-0.07, 0.04, e) * 0.98 + 0.02) * (1 - grey * 0.85); this.soft.color.copy(q.soft); this.soft.groundColor.set(this.world.ground[0]).lerp(q.hor, 0.4); this.soft.intensity = lerp(A.lift, B.lift, t) * (1 - grey * 0.25); this.fogBase.color.copy(q.hor).lerp(q.zen, 0.22); this.thick = 1 + rain * 3.2;
+    this.lamp.copy(down ? u.uMoon.value : this.sunDir); this.lamp.y = Math.max(this.deep ? this.lamp.y * 0.42 : this.lamp.y, 0.13); this.lamp.normalize(); this.sun.color.copy(q.sun); this.sun.intensity = lerp(A.power, B.power, t) * (down ? smooth(-0.07, -0.2, e) : smooth(-0.07, 0.04, e) * 0.98 + 0.02) * (1 - grey * 0.85); this.soft.color.copy(q.soft); this.soft.groundColor.set(this.world.ground[0]).lerp(q.hor, 0.4); this.soft.intensity = lerp(A.lift, B.lift, t) * (1 - grey * 0.25); this.fogBase.color.copy(q.hor).lerp(q.zen, 0.22); this.thick = 1 + rain * 3.2;
     if (this.liquid) { const l = (this.liquid.mesh.material as THREE.ShaderMaterial).uniforms; l.uHor.value.copy(q.hor); l.uZen.value.copy(q.zen); l.uSunC.value.copy(u.uSunC.value).multiplyScalar(1 - grey); }
-    if (Math.abs(e - this.last.e) > 0.035 || Math.abs(rain - this.last.g) > 0.12) { this.last = { e, g: rain }; const old = this.env; this.env = this.reflect(); this.scene.environment = this.env.texture; old?.dispose(); this.scene.environmentIntensity = 0.55 + 0.3 * day; }
+    if (Math.abs(e - this.last.e) > 0.035 || Math.abs(rain - this.last.g) > 0.12) { this.last = { e, g: rain }; const old = this.env; this.env = this.reflect(); this.scene.environment = this.env.texture; old?.dispose(); } this.scene.environmentIntensity = 0.55 + 0.3 * day;
   }
-  private rain: THREE.LineSegments | null = null; private lamp = V(0, 1, 0); private thick = 1;
+  private fill0 = -1; private rain: THREE.LineSegments | null = null; private lamp = V(0, 1, 0); private thick = 1;
   /** What shiny things reflect: this world's own sky. */
   private pm: THREE.PMREMGenerator | null = null;
   private reflect() { const pm = (this.pm ??= new THREE.PMREMGenerator(this.gl)), es = new THREE.Scene(), q = this.sky.clone(); es.add(q); return pm.fromScene(es, 0.02, 0.1, 10); }
@@ -156,6 +157,7 @@ export class Surface {
     this.sun.position.copy(focus).addScaledVector(this.lamp, 300); this.sun.target.position.copy(focus);
     if (this.liquid) { const m = this.liquid.mesh; (m.material as THREE.ShaderMaterial).uniforms.uT.value = t; (m.material as THREE.ShaderMaterial).uniforms.uFog.value = this.fogBase.density; (m.material as THREE.ShaderMaterial).uniforms.uFogC.value = this.fogBase.color; m.position.x = Math.round(eye.x / 50) * 50; m.position.z = Math.round(eye.z / 50) * 50; }
     this.metro?.tick(t, focus); this.metro?.closeUp(focus, dt); if (this.city) { const w = this.wet > 0.25; if (w && !this.rain) this.scene.add((this.rain = makeRain(this.tier === "high" ? 2600 : 1100))); if (this.rain) { this.rain.visible = w; const q = (this.rain.material as THREE.ShaderMaterial).uniforms; q.t.value = t; q.eye.value.copy(eye); q.a.value = smooth(0.25, 0.8, this.wet) * (0.16 + 0.2 * (1 - this.night)); } }
+    if (this.deep) { const k = (this.under = this.deep(focus)); if (this.fill0 < 0) this.fill0 = this.fill.intensity; this.fill.intensity = this.fill0 * (1 - k * 0.9); if (k) { this.soft.intensity *= 1 - k * 0.72; this.soft.color.lerp(DEEP, k * 0.8); this.sun.intensity *= 1 - k * 0.9; this.scene.environmentIntensity *= 1 - k * 0.8; this.fogBase.color.lerp(DARK, k); this.fogBase.density = lerp(this.fogBase.density, 0.0042, k); if (this.liquid) { const l = (this.liquid.mesh.material as THREE.ShaderMaterial).uniforms; l.uHor.value.lerp(DEEP, k * 0.9); l.uZen.value.lerp(DARK, k * 0.9); l.uSunC.value.multiplyScalar(1 - k); l.uFog.value = this.fogBase.density; } } }
     for (const f of this.ticks) f(t, dt);
   }
   free(keep: Set<THREE.Material>) { this.pm?.dispose(); this.env?.dispose(); freeScene(this.scene, keep); }
@@ -334,7 +336,10 @@ export class Surface {
   /** The places on Earth our articles are about. */
   private giza() { giza(this); }
   private roswell() { roswell(this); }
+  private antarctica() { antarctica(this); }
   /** The room inside a pyramid you are in. */
+  /** Somewhere you need a door for: a room in a pyramid, or under the ice. */
+  inside(p: THREE.Vector3) { return this.indoors(p) || (this.deep?.(p) ?? 0) > 0.5; }
   indoors(p: THREE.Vector3) { return this.solids.some((s) => inRoom(s, p.x, p.y + 0.2, p.z)); }
   // ——— The Moon ———
   private moon() {
