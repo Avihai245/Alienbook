@@ -1,6 +1,8 @@
 // Every World: who you can be, where you can go and what happens. Pure data, no three.js, so it can be tested and shown on
 // a page before the game itself is loaded.
 import type { SpeciesKey } from "@/features/species/species";
+import { STATIONS } from "./radio";
+import { trackOf } from "./tracks";
 import { HOMES, PERKS, RENT_MAX, SHIPS, clampKarma, type Home, type PerkKey } from "./economy";
 
 export type BeingKey = Extract<SpeciesKey, "human" | "grey" | "reptilian" | "nordic" | "mantis" | "blue_avian">;
@@ -21,7 +23,7 @@ export const BEINGS: Being[] = [
 ];
 export const beingOf = (k: string | null | undefined): Being => BEINGS.find((b) => b.key === k) ?? BEINGS[0];
 
-export type WorldKey = "earth" | "moon" | "mars" | "veya" | "nimbus" | "draxis";
+export type WorldKey = "earth" | "newyork" | "california" | "moon" | "mars" | "veya" | "nimbus" | "draxis";
 export type World = {
   key: WorldKey; name: string; say: string; gravity: number; seed: number;
   zenith: string; horizon: string; ground: [string, string, string]; fog: number;
@@ -31,7 +33,9 @@ export type World = {
   stars: number; nebula: [string, string]; air: boolean;
 };
 export const WORLDS: Record<WorldKey, World> = {
-  earth: { key: "earth", name: "Earth", say: "Las Vegas, the desert and Area 51", gravity: 20, seed: 47, zenith: "#2a3f86", horizon: "#f2b48a", ground: ["#94714f", "#b8946a", "#6d503c"], fog: 0.0009, sun: "#ffc48a", sunPower: 4, soft: "#b9b8d8", softPower: 0.95, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  earth: { key: "earth", name: "Las Vegas", say: "The whole city, the desert and Area 51", gravity: 20, seed: 47, zenith: "#2a3f86", horizon: "#f2b48a", ground: ["#94714f", "#b8946a", "#6d503c"], fog: 0.00017, sun: "#ffc48a", sunPower: 4, soft: "#b9b8d8", softPower: 0.95, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  newyork: { key: "newyork", name: "New York", say: "Manhattan, street by street", gravity: 20, seed: 52, zenith: "#2c4a94", horizon: "#e8c0a0", ground: ["#6f7a58", "#87906a", "#6a6458"], fog: 0.0002, sun: "#ffd2a0", sunPower: 3.8, soft: "#b8c0dc", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  california: { key: "california", name: "San Francisco", say: "California: the hills, the bay and the bridge", gravity: 20, seed: 73, zenith: "#2f5fae", horizon: "#f0cba8", ground: ["#8a8250", "#a69a62", "#7a6a50"], fog: 0.00021, sun: "#ffd8a8", sunPower: 3.9, soft: "#bcc6e0", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   moon: { key: "moon", name: "The Moon", say: "One sixth of the weight", gravity: 4.2, seed: 11, zenith: "#000003", horizon: "#04050a", ground: ["#6d6d72", "#97979c", "#47474d"], fog: 0.00012, sun: "#fff4e2", sunPower: 3.6, soft: "#4a5a80", softPower: 0.5, stars: 1, nebula: ["#1a2050", "#30204a"], air: false },
   mars: { key: "mars", name: "Mars", say: "Red dust and a small colony", gravity: 9, seed: 23, zenith: "#2b1218", horizon: "#e08a58", ground: ["#a4492a", "#cf6f42", "#6b2b1d"], fog: 0.0013, sun: "#ffd9b0", sunPower: 2.6, soft: "#c07860", softPower: 1, stars: 0.45, nebula: ["#40203a", "#5a2a20"], air: true },
   veya: { key: "veya", name: "Veya", say: "The forest that glows", gravity: 14, seed: 88, zenith: "#0b0633", horizon: "#127a78", ground: ["#23403a", "#3a6a4c", "#3a3350"], fog: 0.0015, sun: "#bfe4ff", sunPower: 2, soft: "#9fc0b8", softPower: 1.2, stars: 1, nebula: ["#0a8a8a", "#a02ac0"], air: true },
@@ -39,6 +43,10 @@ export const WORLDS: Record<WorldKey, World> = {
   draxis: { key: "draxis", name: "Draxis", say: "Fire, glass and a throne", gravity: 22, seed: 5, zenith: "#120206", horizon: "#b8441e", ground: ["#4a3a3a", "#6a5048", "#2c2426"], fog: 0.0013, sun: "#ffb080", sunPower: 3, soft: "#b88078", softPower: 1.5, stars: 0.5, nebula: ["#6a1010", "#c05a10"], air: true },
 };
 export const WORLD_KEYS = Object.keys(WORLDS) as WorldKey[];
+/** The cities you can visit on Earth, and where each one is on its globe (degrees north and east). */
+export const CITIES: { key: WorldKey; at: [number, number] }[] = [{ key: "earth", at: [36.1, -115.2] }, { key: "newyork", at: [40.8, -74] }, { key: "california", at: [37.8, -122.4] }];
+/** The planet a world is on. */
+export const planetOf = (w: WorldKey): WorldKey => (CITIES.some((c) => c.key === w) ? "earth" : w);
 
 export type GalaxyKey = "milkyway" | "andromeda" | "pinwheel";
 export type Body = { key: string; name: string; r: number; at: [number, number, number]; look: "earth" | "rock" | "red" | "gas" | "ringed" | "forest" | "cloud" | "lava"; colors: [string, string, string]; land?: WorldKey };
@@ -63,7 +71,7 @@ export const GALAXIES: Galaxy[] = [
 ];
 export const galaxyOf = (k: string | null | undefined): Galaxy => GALAXIES.find((g) => g.key === k) ?? GALAXIES[0];
 export const nextGalaxy = (k: GalaxyKey): Galaxy => GALAXIES[(GALAXIES.findIndex((g) => g.key === k) + 1) % GALAXIES.length];
-export const galaxyWith = (w: WorldKey): Galaxy => GALAXIES.find((g) => g.bodies.some((b) => b.land === w)) ?? GALAXIES[0];
+export const galaxyWith = (w: WorldKey): Galaxy => GALAXIES.find((g) => g.bodies.some((b) => b.land === planetOf(w))) ?? GALAXIES[0];
 
 /** What a mission asks for. `reach` is a place on a world; the others are things that happen in the game. */
 export type Ask =
@@ -75,14 +83,14 @@ export type Mission = { key: string; name: string; goal: string; say: string; as
 export const MISSIONS: Mission[] = [
   { key: "town", name: "New in town", goal: "Walk to the light at the Eclipse Diner", say: "You made it down. Good. Walk to the light, and act normal. Whatever that is here.", ask: { do: "reach", world: "earth", at: "diner", r: 7 }, pay: 150 },
   { key: "wheels", name: "Borrow some wheels", goal: "Get into any car", say: "They move around in metal boxes. Take one. We will give it back.", ask: { do: "drive" }, pay: 150 },
-  { key: "pier", name: "Make it to the pier", goal: "Reach the pier before the time runs out", say: "Now see how fast it goes. West, down the main street, to the water.", ask: { do: "reach", world: "earth", at: "pier", r: 12 }, pay: 300, within: 75 },
+  { key: "pier", name: "Make it to the pier", goal: "Reach the lake pier before the time runs out", say: "Now see how fast it goes. East on Flamingo Road, all the way out of town, to the water.", ask: { do: "reach", world: "earth", at: "pier", r: 12 }, pay: 300, within: 260 },
   { key: "noticed", name: "They noticed", goal: "Lose the agents: get far away, or out of sight", say: "Black cars behind you. Do not stop. They forget what they cannot see.", ask: { do: "escape" }, pay: 300, heat: 2 },
   { key: "call", name: "Call it with your mind", goal: "Call your ship, then get in", say: "Close your eyes. Think of your ship. It has been listening the whole time.", ask: { do: "board" }, pay: 300 },
   { key: "needle", name: "Park on the Spindle", goal: "Land on top of the Spindle tower and step out", say: "See the tall one with the round head? They charge people to go up there. Park on it.", ask: { do: "reach", world: "earth", at: "needle", r: 13 }, pay: 500 },
   { key: "field", name: "Field study", goal: "Beam up 5 cows at the farm", say: "Nobody back home believes in cows. Bring five.", ask: { do: "beam", n: 5 }, pay: 600 },
   { key: "work", name: "An honest living", goal: "Finish any job", say: "Ships cost money here. Somebody always needs something. Take a job and see it through.", ask: { do: "job" }, pay: 500 },
-  { key: "take", name: "They leave them out", goal: "Walk up to a parked ship and take it", say: "In the square, and at the port east of town, they park ships in the open. Walk up to one you like and get in.", ask: { do: "take" }, pay: 500 },
-  { key: "hangar", name: "The locked hangar", goal: "Get the star map out of Area 51", say: "They took something of ours in 1947. It is in the open hangar, in the desert. Go and get it.", ask: { do: "reach", world: "earth", at: "hangar", r: 7 }, pay: 600 },
+  { key: "take", name: "They leave them out", goal: "Walk up to a parked ship and take it", say: "Next to the diner, and at the spaceport by the Strip, they park ships in the open. Walk up to one you like and get in.", ask: { do: "take" }, pay: 500 },
+  { key: "hangar", name: "The locked hangar", goal: "Get the star map out of Area 51", say: "They took something of ours in 1947. It is in the open hangar, in the desert west of town. Go and get it.", ask: { do: "reach", world: "earth", at: "hangar", r: 7 }, pay: 600 },
   { key: "leave", name: "Leave Earth", goal: "Fly straight up until the sky turns black", say: "You have the map. Up. Keep going when the air stops.", ask: { do: "space" }, pay: 400, heat: 3 },
   { key: "step", name: "One small step", goal: "Land on the Moon and find the monolith", say: "It has been standing there longer than they have been walking. Touch it.", ask: { do: "reach", world: "moon", at: "monolith", r: 9 }, pay: 600 },
   { key: "light", name: "Faster than light", goal: "Go to light speed in open space", say: "Point at nothing, and let go.", ask: { do: "light" }, pay: 300 },
@@ -105,11 +113,13 @@ export const PAY = { signal: 75, cow: 60, car: 90, person: 30, escape: 150, clos
 export type Save = {
   being: BeingKey; dust: number; credits: number; karma: number; mission: number; signals: Partial<Record<WorldKey, number[]>>; seen: WorldKey[]; world: WorldKey; beamed: number; jobs: number;
   ships: ShipKind[]; ship: ShipKind | null; perks: PerkKey[]; homes: Partial<Record<WorldKey, Home>>; safe: number;
-  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[];
+  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[]; /** The radio station, or "off". */ radio: string; /** Famous places you have stood in front of, as world/place. */ found: string[]; /** Your best time on each race track, in seconds. */ races: Record<string, number>;
 };
 export const TIPS = ["take", "fly", "drive", "space", "offer"] as const;
 export type TipKey = (typeof TIPS)[number];
-export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 2, streak: 0, day: "", days: 0, tips: [] });
+export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 3, streak: 0, day: "", days: 0, tips: [], radio: "pulsar", found: [], races: {} });
+/** Las Vegas grew to its real size: a home that stood in the old desert stands in the same place in the new one. */
+const moved = (x: number, z: number) => (x >= 285 ? { x: -3500 - (x - 265), z: -30 - z } : { x: -3560 - (285 - x) * 0.5, z: -30 - Math.max(120, Math.abs(z)) });
 /** Reads a save made by any version of the game. Anything that does not fit is dropped, never trusted. */
 export function readSave(raw: string | null): Save {
   try {
@@ -119,12 +129,12 @@ export function readSave(raw: string | null): Save {
     const signals: Save["signals"] = {}, homes: Save["homes"] = {}, dust = int(v.dust, MAX_DUST), some = <T,>(all: T[], got: unknown) => (Array.isArray(got) ? all.filter((x) => got.includes(x)) : []);
     for (const w of WORLD_KEYS) {
       const s = v.signals?.[w]; if (Array.isArray(s)) signals[w] = [...new Set(s.filter((i) => Number.isInteger(i) && i >= 0 && i < SIGNALS_PER_WORLD))];
-      const h = v.homes?.[w]; if (h && num(h.x) && num(h.z) && Math.hypot(h.x, h.z) < 1200 && num(h.level) && h.level >= 1) homes[w] = { x: h.x, z: h.z, level: Math.min(HOMES.length, Math.floor(h.level)) };
+      const h = v.homes?.[w]; if (h && num(h.x) && num(h.z) && Math.hypot(h.x, h.z) < 11000 && num(h.level) && h.level >= 1) homes[w] = { ...(w === "earth" && (v.v ?? 1) < 3 ? moved(h.x, h.z) : { x: h.x, z: h.z }), level: Math.min(HOMES.length, Math.floor(h.level)) };
     }
     const ships = some(SHIPS.map((s) => s.key), v.ships), being = beingOf(v.being).key;
     return {
-      being, dust, credits: v.credits === undefined ? dust : int(v.credits, MAX_DUST), karma: num(v.karma) ? clampKarma(v.karma) : 0, mission: v.v === 2 ? int(v.mission, MISSIONS.length) : MISSIONS.findIndex((m) => m.key === STORY_1[int(v.mission, STORY_1.length - 1)]), signals, beamed: int(v.beamed, 1e6), jobs: int(v.jobs, 1e6),
-      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 2, streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips),
+      being, dust, credits: v.credits === undefined ? dust : int(v.credits, MAX_DUST), karma: num(v.karma) ? clampKarma(v.karma) : 0, mission: (v.v ?? 1) >= 2 ? int(v.mission, MISSIONS.length) : MISSIONS.findIndex((m) => m.key === STORY_1[int(v.mission, STORY_1.length - 1)]), signals, beamed: int(v.beamed, 1e6), jobs: int(v.jobs, 1e6),
+      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 3, streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips), radio: v.radio === "off" || STATIONS.some((q) => q.key === v.radio) ? v.radio! : "pulsar", found: Array.isArray(v.found) ? [...new Set(v.found.filter((q): q is string => typeof q === "string" && /^[a-z]{2,12}\/[A-Za-z-]{2,24}$/.test(q)))].slice(0, 200) : [], races: Object.fromEntries(Object.entries((v.races ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => !!trackOf(e[0]) && typeof e[1] === "number" && e[1] > 5 && e[1] < 3600)),
     };
   } catch { return freshSave(); }
 }

@@ -34,6 +34,8 @@ const PAGES: [href: string, title: string, text: string][] = [
   ["/species", "Lineages", "All the lineages and species: Pleiadian, Sirian, Arcturian and more. Portraits."],
   ["/sound", "Sound", "Meditation, healing music, sleep, focus and frequencies. Relax and calm down."],
   ["/every-world", "Every World", "A free open world game in the browser. Land in Las Vegas, take a car or a ship, do jobs for credits, find Area 51 and fly to other galaxies."],
+  ["/street-race", "Street Race", "A free 3D car race in the browser on the real streets of Las Vegas, New York and San Francisco."],
+  ["/star-race", "Star Race", "A free 3D spaceship race in the browser, over three cities and across Mars."],
   ["/games", "Games", "Brain training, third eye training and arcade games. Leaderboards."],
   ["/communities", "Communities", "Find, join or create a community."],
   ["/gatherings", "Gatherings", "Events, online and in person. RSVP."],

@@ -5,17 +5,21 @@ import type { BeingKey } from "../data";
 import { AGENT, makeBeing, stranger, type Figure } from "./beings";
 import { makeCar, makeCow, makeHeli, type CarLook, type CarMesh, type HeliMesh } from "./craft";
 import { Crowd } from "./crowd";
-import { EDGE, LINES, PITCH, Surface, WALK } from "./surface";
-import { clamp, damp, glow, points, rng, turn, type Mats } from "./util";
+import type { Edge, Spot } from "./citymap";
+import { EDGE, Surface } from "./surface";
+import { clamp, damp, glow, lerp, points, rng, turn, type Mats } from "./util";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Base = { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; rad: number; tall: number; root: THREE.Object3D; /** In the air, or being carried. */ loose: boolean; held: boolean; spin: THREE.Vector3; gone: boolean };
-export type Car = Base & { kind: "car"; mesh: CarMesh; look: CarLook; role: "traffic" | "parked" | "agent" | "yours"; at: [number, number]; to: [number, number]; go: number; steer: number; fire: number; out: boolean; stuck: number; airborne: boolean };
-export type Person = Base & { kind: "person"; fig: Figure; agent: boolean; still: boolean; aim: THREE.Vector3; fear: number; down: number; fire: number; pace: number; home?: THREE.Vector3; nap?: number };
+export type Car = Base & { kind: "car"; mesh: CarMesh; look: CarLook; role: "traffic" | "parked" | "agent" | "yours"; /** The street it follows, which way, which lane, and the street after it. */ way: Way | null; /** Waits at a kerb until you come by. */ curb?: boolean; go: number; steer: number; fire: number; out: boolean; stuck: number; airborne: boolean };
+export type Person = Base & { kind: "person"; fig: Figure; agent: boolean; still: boolean; aim: THREE.Vector3; fear: number; down: number; fire: number; pace: number; home?: THREE.Vector3; nap?: number; walk?: Walk };
+type Way = { e: number; back: boolean; pick: number; next: number };
+/** Along which pavement somebody walks. */
+type Walk = { e: number; side: number; back: boolean; s: number };
 export type Cow = Base & { kind: "cow"; turnT: number };
 export type Heli = { mesh: HeliMesh; pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; fire: number; hp: number; falling: boolean };
 export type Thing = Car | Person | Cow;
-type Walker = { x: number; y: number; z: number; yaw: number; walked: number; kind: number; tint: THREE.Color; show: boolean; pos: THREE.Vector3; aim: THREE.Vector3; side: number; pace: number };
+type Walker = { x: number; y: number; z: number; yaw: number; walked: number; kind: number; tint: THREE.Color; show: boolean; pos: THREE.Vector3; aim: THREE.Vector3; side: number; pace: number; walk?: Walk };
 type Bolt = { m: THREE.Object3D; v: THREE.Vector3; life: number; yours: boolean };
 
 export type Ctx = {
@@ -28,62 +32,70 @@ export function blob(w: number, l: number) {
   if (!blobTex) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!, g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, "rgba(0,0,0,.62)"); g.addColorStop(0.55, "rgba(0,0,0,.34)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.045; m.renderOrder = 2; return m;
 }
-const STREET: CarLook[] = ["taxi", "sedan", "coupe", "suv", "taxi", "pickup", "limo", "sedan", "bus", "coupe", "taxi", "suv"];
+const STREET: CarLook[] = ["taxi", "one", "sedan", "suv", "mini", "taxi", "coupe", "pickup", "one", "limo", "sedan", "bus", "hyper", "taxi", "suv", "mini"];
+/** How fast the traffic goes on each kind of street. */
+const PACE = [24, 17, 14.5, 13, 11.5, 9, 7, 5];
 const COLORS = ["#c8203a", "#e8e0d0", "#2f6a8a", "#d8a22a", "#3a3f4a", "#7a3a9a", "#2a8a6a", "#d86a2a", "#9aa4b0"];
 
 export class Life {
   cars: Car[] = []; people: Person[] = []; cows: Cow[] = []; helis: Heli[] = []; bolts: Bolt[] = []; seen = 0; walkers: Walker[] = []; private crowd: Crowd | null = null; onDown: (p: Person) => void = () => {}; private r = rng(7); private t = 0; private spawnT = 0;
-  constructor(private s: Surface, private m: Mats, private tier: "high" | "low") {
-    const hi = tier === "high", L = LINES;
-    if (s.city) {
-      for (let i = 0; i < (hi ? 40 : 22); i++) { const a: [number, number] = [i % 5 < 3 ? 0 : Math.floor(this.r() * (2 * L + 1)) - L, Math.floor(this.r() * (2 * L + 1)) - L], b = this.next(a, a), look = STREET[i % STREET.length]; const c = this.car(look, look === "taxi" ? "#f2b61a" : look === "limo" ? ["#0c0c10", "#ece8e0", "#e85a9a"][i % 3] : COLORS[Math.floor(this.r() * COLORS.length)], "traffic"); c.at = a; c.to = b; const d = V(b[0] - a[0], 0, b[1] - a[1]); c.pos.set(a[0] * PITCH - d.z * 3.4 + d.x * (15 + this.r() * 40), 0, a[1] * PITCH + d.x * 3.4 + d.z * (15 + this.r() * 40)); c.yaw = Math.atan2(d.x, d.z); }
+  constructor(private s: Surface, private m: Mats, private tier: "high" | "low", /** A race is on: no traffic and nobody parked at the kerb. */ race = false) {
+    const hi = tier === "high", M = s.map;
+    if (M) {
+      for (let i = 0; i < (race ? 0 : hi ? 46 : 22); i++) { const look = STREET[i % STREET.length], c = this.car(look, look === "taxi" ? "#f2b61a" : look === "limo" ? ["#0c0c10", "#ece8e0", "#e85a9a"][i % 3] : COLORS[Math.floor(this.r() * COLORS.length)], "traffic"); this.again(c, s.spawn, 14, 240); }
+      for (let i = 0; i < (race ? 0 : hi ? 22 : 9); i++) { const c = this.car((["one", "suv", "sedan", "mini", "coupe", "pickup", "hyper"] as const)[i % 7], COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.curb = true; if (!this.dock(c, s.spawn, 10)) c.pos.set(0, -500, 0); }
       const kinds: (BeingKey | null)[] = [null, null, null, null, "grey", null, null, "nordic", null, null, "reptilian"];
-      for (let i = 0; i < (hi ? 28 : 13); i++) { const p = this.person(kinds[i % kinds.length] ?? "human", kinds[i % kinds.length] ? {} : stranger(this.r)); this.place(p, V(20, 0, 30), 8, 90); }
-      this.crowd = new Crowd(s.scene, m, hi ? 240 : 130, blob(1, 1)); for (let i = 0; i < (hi ? 240 : 130); i++) { const k = 0.72 + this.r() * 0.4, w: Walker = { x: 0, y: 0, z: 0, yaw: 0, walked: this.r() * 9, kind: Math.floor(this.r() * 8), tint: new THREE.Color(k * (0.9 + this.r() * 0.2), k, k * (0.88 + this.r() * 0.24)), show: true, pos: V(), aim: V(), side: 7.9 + this.r() * 3.4, pace: 1.1 + this.r() * 0.6 }; this.walkers.push(w); this.send(w, s.spawn, 26, 150); }
+      for (let i = 0; i < (hi ? 28 : 13); i++) { const p = this.person(kinds[i % kinds.length] ?? "human", kinds[i % kinds.length] ? {} : stranger(this.r)); this.place(p, s.spawn, 8, 90); }
+      this.crowd = new Crowd(s.scene, m, hi ? 240 : 130, blob(1, 1)); for (let i = 0; i < (hi ? 240 : 130); i++) { const k = 0.72 + this.r() * 0.4, w: Walker = { x: 0, y: 0, z: 0, yaw: 0, walked: this.r() * 9, kind: Math.floor(this.r() * 8), tint: new THREE.Color(k * (0.9 + this.r() * 0.2), k, k * (0.88 + this.r() * 0.24)), show: true, pos: V(), aim: V(), side: 0.9 + this.r() * 1.9, pace: 1.1 + this.r() * 0.6 }; this.walkers.push(w); this.send(w, s.spawn, 26, 150); }
     }
-    for (const p of s.parked) { const c = this.car(p.look, p.look === "rover" ? "#e8e4dc" : COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.pos.copy(p.at); c.pos.y = s.floor(p.at.x, p.at.z, s.city ? 3 : 999, 0); c.yaw = p.yaw; }
+    for (const p of s.parked) { const c = this.car(p.look, p.look === "rover" ? "#e8e4dc" : COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.pos.copy(p.at); c.pos.y = s.floor(p.at.x, p.at.z, s.city ? s.height(p.at.x, p.at.z) + 3 : 999, 0); c.yaw = p.yaw; }
     for (const q of s.cows) { const root = makeCow(m, this.r); root.add(blob(1.7, 2.8)); s.scene.add(root); this.cows.push({ kind: "cow", root, pos: q.clone(), vel: V(), yaw: this.r() * 6, rad: 0.9, tall: 1.7, loose: false, held: false, spin: V(), gone: false, turnT: this.r() * 5 }); }
     const all: BeingKey[] = ["grey", "mantis", "nordic", "blue_avian", "reptilian", "human"];
     s.crowd.slice(0, hi ? 24 : s.city ? 5 : 10).forEach((q, i) => { const p = this.person(all[i % 6], {}); p.still = true; p.home = q.clone(); p.pos.copy(q); p.pos.y = s.floor(q.x, q.z, q.y + 1); const o = s.places.lake ?? s.places.circle ?? s.places.throne ?? s.spawn; p.yaw = Math.atan2(o.x - q.x, o.z - q.z); });
   }
   private base(root: THREE.Object3D, rad: number, tall: number): Base { this.s.scene.add(root); return { root, pos: V(), vel: V(), yaw: 0, rad, tall, loose: false, held: false, spin: V(), gone: false }; }
-  private car(look: CarLook, color: string, role: Car["role"]) { const mesh = makeCar(look, color, this.m); mesh.root.add(blob(mesh.wide * 1.75, mesh.len * 1.4)); const c: Car = { ...this.base(mesh.root, 1.9, 1.5), kind: "car", mesh, look, role, at: [0, 0], to: [0, 0], go: 0, steer: 0, fire: 1 + this.r(), out: false, stuck: 0, airborne: false }; this.cars.push(c); return c; }
+  private car(look: CarLook, color: string, role: Car["role"]) { const mesh = makeCar(look, color, this.m); mesh.root.add(blob(mesh.wide * 1.75, mesh.len * 1.4)); const c: Car = { ...this.base(mesh.root, 1.9, 1.5), kind: "car", mesh, look, role, way: null, go: 0, steer: 0, fire: 1 + this.r(), out: false, stuck: 0, airborne: false }; this.cars.push(c); return c; }
   private person(k: BeingKey, d: Parameters<typeof makeBeing>[2], agent = false) { const fig = makeBeing(k, this.m, d); fig.root.add(blob(1.1, 1.1)); if (this.tier === "low") fig.shadow(false); const p: Person = { ...this.base(fig.root, 0.42, fig.height), kind: "person", fig, agent, still: false, aim: V(), fear: 0, down: 0, fire: 1 + this.r(), pace: 1.25 + this.r() * 0.6 }; this.people.push(p); return p; }
+  private q: Spot & { e?: Edge; s?: number } = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
   /** Puts somebody on a pavement, not too near and not too far. */
-  private place(p: { pos: THREE.Vector3; aim: THREE.Vector3; side?: number }, near: THREE.Vector3, min: number, max: number) {
-    for (let i = 0; i < 30; i++) {
-      const k = Math.abs(near.x) < 150 && this.r() < 0.72 ? 0 : Math.round(near.x / PITCH + (this.r() - 0.5) * 3), j = near.z + (this.r() - 0.5) * 2 * max, flip = this.r() < 0.25, W = p.side ?? WALK, side = this.r() < 0.5 ? 1 : -1, lim = PITCH * LINES + 6;
-      const x = flip ? near.x + (this.r() - 0.5) * 2 * max : k * PITCH + side * W, z = flip ? Math.round(near.z / PITCH + (this.r() - 0.5) * 3) * PITCH + side * W : j, d = Math.hypot(x - near.x, z - near.z);
-      if (Math.abs(x) > lim + 6 || Math.abs(z) > lim + 6 || d < min || d > max) continue;
-      p.pos.set(x, 0.0, z); this.corner(p); return true;
+  private place(p: { pos: THREE.Vector3; aim: THREE.Vector3; side?: number; walk?: Walk }, near: THREE.Vector3, min: number, max: number) {
+    const M = this.s.map; if (!M) return false; const busy = this.r() < 0.75;
+    for (let i = 0; i < 5; i++) {
+      const q = this.q, o = M.spot(this.r, near, min, max, (e) => M.hasFoot(e) && e.len > 12 && (!busy || i > 2 || e.kind < 5), q); if (!o) continue; const e = o.e!, side = this.r() < 0.5 ? 1 : -1, off = side * (e.w / 2 + (p.side ?? 1.6)); M.point(e, o.s!, off, q); if (M.building(q.x, q.z) >= 0) continue;
+      p.walk = { e: e.i, side, back: this.r() < 0.5, s: o.s! }; p.pos.set(q.x, q.y + 0.15, q.z); this.corner(p); return true;
     }
     return false;
   }
-  private corner(p: { pos: THREE.Vector3; aim: THREE.Vector3; side?: number }) { // walk along the pavement to a corner, then choose again
-    const W = p.side ?? WALK, cx = Math.round(p.pos.x / PITCH), cz = Math.round(p.pos.z / PITCH), ox = p.pos.x - cx * PITCH, oz = p.pos.z - cz * PITCH, onX = Math.abs(Math.abs(ox) - W) < 2.5, d = this.r() < 0.5 ? 1 : -1, L = LINES * PITCH;
-    if (onX && (Math.abs(oz) > 12 || this.r() < (cx === 0 ? 0.88 : 0.5))) p.aim.set(cx * PITCH + Math.sign(ox) * W, 0, clamp((cz + (Math.abs(oz) > 12 ? (oz > 0 ? (d > 0 ? 1 : 0) : d > 0 ? 0 : -1) : d)) * PITCH + (d > 0 ? -W : W), -L - W, L + W));
-    else p.aim.set(clamp((cx + (Math.abs(ox) > 12 ? (ox > 0 ? (d > 0 ? 1 : 0) : d > 0 ? 0 : -1) : d)) * PITCH + (d > 0 ? -W : W), -L - W, L + W), 0, cz * PITCH + (Math.sign(oz) || 1) * W);
+  /** Walks on along the pavement, and picks another street at the corner. */
+  private corner(p: { pos: THREE.Vector3; aim: THREE.Vector3; side?: number; walk?: Walk }) {
+    const M = this.s.map, w = p.walk; if (!M || !w) { p.aim.set(p.pos.x + (this.r() - 0.5) * 20, 0, p.pos.z + (this.r() - 0.5) * 20); return; } let e = M.edges[w.e]; const q = this.q, W = p.side ?? 1.6, cut = 2, end = w.back ? cut : e.len - cut, left = Math.abs(end - w.s);
+    if (left < 1.5 || e.len < 5) {
+      const node = w.back ? e.a : e.b, o = M.at[node].map((i) => M.edges[i]).filter((x) => x !== e && M.hasFoot(x) && x.len > 8); if (!o.length) { w.back = !w.back; w.side *= -1; w.side *= -1; }
+      else { const n = o[Math.floor(this.r() * o.length)], back = n.b === node; let best = 1e9, side = 1; const s = back ? n.len - Math.min(n.len * 0.4, Math.max(3, n.cut[2] + 2)) : Math.min(n.len * 0.4, Math.max(3, n.cut[0] + 2)); for (const k of [-1, 1]) { M.point(n, s, k * (n.w / 2 + W), q); const d = Math.hypot(q.x - p.pos.x, q.z - p.pos.z); if (d < best) { best = d; side = k; } } w.e = n.i; w.back = back; w.side = side; w.s = s; e = n; M.point(e, w.s, w.side * (e.w / 2 + W), q); p.aim.set(q.x, 0, q.z); return; }
+    }
+    w.s += (w.back ? -1 : 1) * Math.min(Math.abs((w.back ? cut : e.len - cut) - w.s), 14 + this.r() * 12); M.point(e, w.s, w.side * (e.w / 2 + W), q); p.aim.set(q.x, 0, q.z);
   }
   /** Puts somebody of the crowd down somewhere else. */
-  private send(w: Walker, near: THREE.Vector3, min: number, max: number) { w.show = this.place(w, near, min, max); w.x = w.pos.x; w.z = w.pos.z; w.y = this.s.floor(w.x, w.z, 1); w.yaw = Math.atan2(w.aim.x - w.x, w.aim.z - w.z); }
+  private send(w: Walker, near: THREE.Vector3, min: number, max: number) { w.show = this.place(w, near, min, max); w.x = w.pos.x; w.z = w.pos.z; w.y = w.show ? w.pos.y : -500; w.yaw = Math.atan2(w.aim.x - w.x, w.aim.z - w.z); }
   /** The crowd walks on, and whoever gets close becomes a whole person. */
   private stroll(dt: number, c: Ctx) {
-    if (!this.crowd) return; const me = c.me, low = me.y < 95, spare = this.people.filter((p) => !p.agent && !p.still && !p.loose && !p.held && p.down <= 0 && p.fear <= 0 && Math.hypot(p.pos.x - me.x, p.pos.z - me.z) > 44), v = Math.hypot(c.meVel.x, c.meVel.z), ax = me.x + c.meVel.x * 0.7, az = me.z + c.meVel.z * 0.7;
+    if (!this.crowd) return; const me = c.me, low = me.y < this.s.height(me.x, me.z) + 95, spare = this.people.filter((p) => !p.agent && !p.still && !p.loose && !p.held && p.down <= 0 && p.fear <= 0 && Math.hypot(p.pos.x - me.x, p.pos.z - me.z) > 44), v = Math.hypot(c.meVel.x, c.meVel.z), ax = me.x + c.meVel.x * 0.7, az = me.z + c.meVel.z * 0.7;
     for (const w of this.walkers) {
-      let dx = w.aim.x - w.x, dz = w.aim.z - w.z; if (Math.hypot(dx, dz) < 1.4) { this.corner(w); dx = w.aim.x - w.x; dz = w.aim.z - w.z; } w.yaw = turn(w.yaw, Math.atan2(dx, dz), 5, dt); w.x += Math.sin(w.yaw) * w.pace * dt; w.z += Math.cos(w.yaw) * w.pace * dt; w.walked += w.pace * dt; w.pos.set(w.x, 0, w.z);
+      let dx = w.aim.x - w.x, dz = w.aim.z - w.z; if (Math.hypot(dx, dz) < 1.4) { this.corner(w); dx = w.aim.x - w.x; dz = w.aim.z - w.z; } w.yaw = turn(w.yaw, Math.atan2(dx, dz), 5, dt); w.x += Math.sin(w.yaw) * w.pace * dt; w.z += Math.cos(w.yaw) * w.pace * dt; w.walked += w.pace * dt; w.pos.set(w.x, 0, w.z); if (this.s.map!.key === "sf") w.y = this.s.map!.ground(w.x, w.z) + 0.29;
       const d = Math.hypot(w.x - me.x, w.z - me.z); if (d > 165 || !w.show) { this.send(w, me, 60, 150); continue; }
-      if (low && spare.length && Math.min(d, Math.hypot(w.x - ax, w.z - az)) < 27 + v * 0.3) { const p = spare.pop()!, q = V(p.pos.x, 0, p.pos.z); p.pos.set(w.x, w.y, w.z); p.yaw = w.yaw; p.aim.copy(w.aim); p.pace = w.pace; w.x = q.x; w.z = q.z; w.pos.copy(q); this.corner(w); if (Math.hypot(q.x - me.x, q.z - me.z) > 190) this.send(w, me, 60, 150); }
+      if (low && spare.length && Math.min(d, Math.hypot(w.x - ax, w.z - az)) < 27 + v * 0.3) { const p = spare.pop()!, q = V(p.pos.x, 0, p.pos.z); p.pos.set(w.x, w.y, w.z); p.yaw = w.yaw; p.aim.copy(w.aim); p.walk = w.walk && { ...w.walk }; p.pace = w.pace; w.x = q.x; w.z = q.z; this.send(w, me, 50, 150); }
     }
     this.crowd.draw(this.walkers);
   }
-  private next(at: [number, number], from: [number, number], goal?: THREE.Vector3): [number, number] {
-    const on: [number, number] = [at[0] * 2 - from[0], at[1] * 2 - from[1]]; if (!goal && at[0] === 0 && from[0] === 0 && at[1] !== from[1] && Math.abs(on[1]) <= LINES && this.r() < 0.9) return on;
-    const o = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([a, b]) => [at[0] + a, at[1] + b] as [number, number]).filter((q) => Math.abs(q[0]) <= LINES && Math.abs(q[1]) <= LINES && (q[0] !== from[0] || q[1] !== from[1]));
-    if (goal) return o.sort((a, b) => Math.hypot(a[0] * PITCH - goal.x, a[1] * PITCH - goal.z) - Math.hypot(b[0] * PITCH - goal.x, b[1] * PITCH - goal.z))[0];
-    return o[Math.floor(this.r() * o.length)];
+  /** The street a car takes from a crossing: towards the goal, or mostly straight on. */
+  private exit(node: number, from: number, goal?: THREE.Vector3): number {
+    const M = this.s.map!, o = M.exits(node, from).filter((i) => M.edges[i].kind < 7 || goal), all = o.length ? o : M.exits(node, from); if (!all.length) return from; if (goal) return all.reduce((a, b) => { const d = (i: number) => { const n = M.other(M.edges[i], node); return Math.hypot(M.nx[n] - goal.x, M.nz[n] - goal.z); }; return d(b) < d(a) ? b : a; });
+    if (all.length === 1) return all[0]; const f = M.edges[from]; let best = all[0], bk = -99; const ax = M.nx[node] - M.nx[M.other(f, node)], az = M.nz[node] - M.nz[M.other(f, node)], al = Math.hypot(ax, az) || 1; for (const i of all) { const n = M.other(M.edges[i], node), bx = M.nx[n] - M.nx[node], bz = M.nz[n] - M.nz[node], k = (ax * bx + az * bz) / al / (Math.hypot(bx, bz) || 1) + (M.edges[i].kind <= f.kind ? 0.3 : -0.4) + this.r() * 1.5 - (M.shut.has(i) ? 9 : 0); if (k > bk) { bk = k; best = i; } } return best;
   }
   /** Somebody who waits at a place. */
   guest(at: THREE.Vector3, look: { x: number; z: number }) { const p = this.person("human", stranger(this.r)); p.still = true; p.pos.copy(at); p.pos.y = this.s.floor(at.x, at.z, at.y + 1); p.home = p.pos.clone(); p.yaw = Math.atan2(look.x - at.x, look.z - at.z); this.sync(p); return p; }
+  /** A car that is yours, right here. */
+  give(look: CarLook, color: string, at: THREE.Vector3, yaw: number) { const c = this.car(look, color, "yours"); c.pos.copy(at); c.yaw = yaw; c.root.position.copy(at); c.root.rotation.y = yaw; return c; }
   leave() { this.crowd?.stop(); }
   things(): Thing[] { return [...this.cars, ...this.people, ...this.cows].filter((x) => !x.gone); }
   remove(x: Thing) { x.gone = true; this.s.scene.remove(x.root); }
@@ -115,9 +127,9 @@ export class Life {
     this.cars = this.cars.filter((x) => !x.gone); this.people = this.people.filter((x) => { if (x.gone) x.fig.free(); return !x.gone; }); this.cows = this.cows.filter((x) => !x.gone);
   }
   private sendCar(me: THREE.Vector3) {
-    const x = this.car("agent", "#08080b", "agent"), inTown = Math.max(Math.abs(me.x), Math.abs(me.z)) < PITCH * LINES + 40;
-    if (inTown) { const o: [number, number][] = []; for (let i = -LINES; i <= LINES; i++) for (let j = -LINES; j <= LINES; j++) { const d = Math.hypot(i * PITCH - me.x, j * PITCH - me.z); if (d > 80 && d < 210) o.push([i, j]); } const a = o[Math.floor(this.r() * o.length)] ?? [LINES, 0]; x.at = a; x.to = this.next(a, a, me); const d = V(x.to[0] - a[0], 0, x.to[1] - a[1]); x.pos.set(a[0] * PITCH - d.z * 3.4, 0, a[1] * PITCH + d.x * 3.4); x.yaw = Math.atan2(d.x, d.z); }
-    else { let a = 0; for (let i = 0; i < 14; i++) { a = this.r() * 6.28; const px = me.x + Math.cos(a) * 120, pz = me.z + Math.sin(a) * 120; if (Math.hypot(px, pz) < EDGE && this.s.height(px, pz) > -1 && this.s.height(px, pz) < 30) break; } x.pos.set(me.x + Math.cos(a) * 120, 0, me.z + Math.sin(a) * 120); x.pos.y = Math.max(0, this.s.height(x.pos.x, x.pos.z)); x.yaw = Math.atan2(me.x - x.pos.x, me.z - x.pos.z); x.at = x.to = [9, 9]; }
+    const x = this.car("agent", "#08080b", "agent");
+    if (this.again(x, me, 85, 220, me)) return;
+    { let a = 0; for (let i = 0; i < 14; i++) { a = this.r() * 6.28; const px = me.x + Math.cos(a) * 120, pz = me.z + Math.sin(a) * 120; if (Math.hypot(px, pz) < EDGE && this.s.height(px, pz) > -1 && this.s.height(px, pz) < 30) break; } x.pos.set(me.x + Math.cos(a) * 120, 0, me.z + Math.sin(a) * 120); x.pos.y = Math.max(0, this.s.height(x.pos.x, x.pos.z)); x.yaw = Math.atan2(me.x - x.pos.x, me.z - x.pos.z); }
   }
   private free(x: Thing, dt: number, c: Ctx) { // thrown, dropped or falling
     x.vel.y -= this.s.world.gravity * dt; x.pos.addScaledVector(x.vel, dt); const hit = this.s.push(x.pos, x.rad * 0.7, x.tall); if (hit) { x.vel.x *= -0.35; x.vel.z *= -0.35; }
@@ -134,29 +146,42 @@ export class Life {
     if (x.role === "agent") {
       const mine = x.out ? this.people.filter((p) => p.agent && p.home === x.pos).length : 0;
       if ((c.heat <= 0 && far > 60) || far > 420) { this.remove(x); return; }
-      const direct = far < 48 && !this.s.blocked(V(x.pos.x, x.pos.y + 1.2, x.pos.z), V(c.me.x, c.me.y + 1.2, c.me.z)), town = Math.max(Math.abs(x.pos.x), Math.abs(x.pos.z)) < PITCH * LINES + 14;
+      const direct = far < 48 && !this.s.blocked(V(x.pos.x, x.pos.y + 1.2, x.pos.z), V(c.me.x, c.me.y + 1.2, c.me.z)), town = !!x.way || !!this.s.map?.nearest(x.pos.x, x.pos.z, (e) => e.kind < 7, 26);
       if (far < 85 && !c.hidden && (direct || !this.s.blocked(V(x.pos.x, x.pos.y + 1.4, x.pos.z), V(c.me.x, c.me.y + 1.2, c.me.z)))) this.seen = Math.max(this.seen, 1);
-      if (c.hidden || c.heat <= 0) this.lane(x, dt, 9); else if (direct || !town) { const stop = c.mode === "car" ? 0 : 15; this.steer(x, c.me, far > stop ? Math.min(33, 13 + far * 0.4 + (c.mode === "car" ? c.meVel.length() * 0.55 : 0)) : 0, dt, 2.7); if (!town) x.at = x.to = [Math.round(x.pos.x / PITCH), Math.round(x.pos.z / PITCH)]; else if (!direct) this.lane(x, 0, 0, c.me); } else this.lane(x, dt, 23, c.me);
+      if ((c.hidden || c.heat <= 0) && town) this.lane(x, dt, 9); else if (direct || !town) { const stop = c.mode === "car" ? 0 : 15; this.steer(x, c.me, far > stop ? Math.min(33, 13 + far * 0.4 + (c.mode === "car" ? c.meVel.length() * 0.55 : 0)) : 0, dt, 2.7); x.way = null; } else this.lane(x, dt, 23, c.me);
       if (direct && c.mode === "foot" && far < 24 && !x.out && Math.abs(x.go) < 6) { x.out = true; for (const o of [-1, 1]) { const p = this.person("human", AGENT, true); p.pos.set(x.pos.x + Math.cos(x.yaw) * o * 1.9, x.pos.y, x.pos.z - Math.sin(x.yaw) * o * 1.9); p.home = x.pos; } }
       if (x.out && c.mode !== "foot" && mine === 0) x.out = false;
       x.fire -= dt; if (x.fire <= 0 && far < 52 && !c.hidden && c.heat >= 1 && direct && !x.out) { x.fire = 1.5 + this.r(); this.fire(V(x.pos.x, x.pos.y + 1.5, x.pos.z), c); }
       const on = Math.sin(this.t * 14) > 0; x.mesh.siren?.forEach((q, i) => (q.visible = c.heat > 0 && on === !i));
-    } else if (x.role === "traffic") { if (far > 250 && Math.max(Math.abs(c.me.x), Math.abs(c.me.z)) < 330) this.again(x, c.me); if (!this.blockedAhead(x, c)) this.lane(x, dt, 11.5); else { x.go = damp(x.go, 0, 5, dt); this.roll(x, dt); } }
-    else x.go = 0;
+    } else if (x.role === "traffic") { const v = Math.hypot(c.meVel.x, c.meVel.z); if (far > 270 + v * 2) this.again(x, V(c.me.x + c.meVel.x * 2.5, c.me.y, c.me.z + c.meVel.z * 2.5), 130, 250); x.fire = Math.abs(x.go) < 0.6 ? x.fire + dt : 0; if (x.fire > 38 && far > 45) { x.fire = 0; this.again(x, c.me, 120, 250); } if (!this.blockedAhead(x, c)) this.lane(x, dt, 0); else { x.go = damp(x.go, 0, 5, dt); this.roll(x, dt); } }
+    else { x.go = 0; if (x.curb && far > 190) this.dock(x, c.me, 110); }
     this.sync(x); x.mesh.root.visible = far < 420;
     if (far < 420) { x.mesh.far(this.tier === "low" ? far + 26 : far); if (far < 60 && x.role !== "parked") x.mesh.feel(dt, x.go, x.yaw); } for (const w of x.mesh.wheels) w.children[0].rotation.x += (x.go * dt) / x.mesh.r;
   }
   /** A car that is long gone comes back round a corner nearby. */
-  private again(x: Car, me: THREE.Vector3) {
-    for (let i = 0; i < 12; i++) { const a: [number, number] = [this.r() < 0.7 && Math.abs(me.x) < 200 ? 0 : Math.floor(this.r() * (2 * LINES + 1)) - LINES, Math.floor(this.r() * (2 * LINES + 1)) - LINES], d = Math.hypot(a[0] * PITCH - me.x, a[1] * PITCH - me.z); if (d < 120 || d > 215) continue; const b = this.next(a, a), q = V(b[0] - a[0], 0, b[1] - a[1]), at = V(a[0] * PITCH - q.z * 3.4 + q.x * 16, 0, a[1] * PITCH + q.x * 3.4 + q.z * 16); if (this.cars.some((o) => o !== x && o.pos.distanceTo(at) < 12)) continue; x.at = a; x.to = b; x.pos.copy(at); x.yaw = Math.atan2(q.x, q.z); x.go = 9; x.stuck = 0; return; }
+  private again(x: Car, me: THREE.Vector3, min: number, max: number, goal?: THREE.Vector3) {
+    const M = this.s.map; if (!M) return false; const main = this.r() < 0.72;
+    for (let i = 0; i < 6; i++) { const q = this.q, o = M.spot(this.r, me, min, max, (e) => e.kind < 7 && e.len > 14 && (!main || i > 3 || e.kind < 5), q); if (!o) continue; const e = o.e!, back = !e.oneway && (goal ? Math.hypot(M.nx[e.a] - goal.x, M.nz[e.a] - goal.z) < Math.hypot(M.nx[e.b] - goal.x, M.nz[e.b] - goal.z) : this.r() < 0.5), pick = this.r(); M.point(e, clamp(o.s!, 5, e.len - 5), M.lane(e, back, pick), q); if (this.cars.some((c) => c !== x && Math.hypot(c.pos.x - q.x, c.pos.z - q.z) < 9)) continue; x.way = { e: e.i, back, pick, next: -1 }; x.pos.set(q.x, q.y, q.z); x.yaw = Math.atan2(back ? -q.dx : q.dx, back ? -q.dz : q.dz); x.go = 8; x.stuck = 0; x.vel.set(0, 0, 0); return true; }
+    return false;
+  }
+  /** Parks a car at a kerb. */
+  private dock(x: Car, me: THREE.Vector3, min: number) {
+    const M = this.s.map!; for (let i = 0; i < 5; i++) { const q = this.q, o = M.spot(this.r, me, min, 170, (e) => e.kind > 3 && e.kind < 7 && !e.link && !e.high && e.len > 40, q); if (!o) continue; const e = o.e!, side = this.r() < 0.5 ? 1 : -1; M.point(e, clamp(o.s!, 16, e.len - 16), side * (e.w / 2 - 1.05), q); if (this.cars.some((c) => c !== x && Math.hypot(c.pos.x - q.x, c.pos.z - q.z) < 7)) continue; x.pos.set(q.x, q.y, q.z); x.yaw = Math.atan2(q.dx * side, q.dz * side); return true; } return false;
   }
   private blockedAhead(x: Car, c: Ctx) { const fx = Math.sin(x.yaw), fz = Math.cos(x.yaw), look = 5 + Math.abs(x.go) * 0.75, test = (p: THREE.Vector3, w: number) => { const dx = p.x - x.pos.x, dz = p.z - x.pos.z, a = dx * fx + dz * fz, b = Math.abs(dx * fz - dz * fx); return a > 0.5 && a < look && b < w && Math.abs(p.y - x.pos.y) < 2.5; };
     if (test(c.me, 1.7) && c.mode !== "ship") return true; for (const o of this.cars) if (o !== x && !o.loose && test(o.pos, 1.9) && (Math.cos(o.yaw - x.yaw) > -0.5 || Math.abs(o.go) < 0.5)) { x.stuck += 0.016; if (x.stuck > 4) { x.stuck = 0; return false; } return true; } for (const p of this.people) if (test(p.pos, 1.5)) return true; x.stuck = Math.max(0, x.stuck - 0.03); return false; }
-  /** Follow the right-hand lane to the next crossing, and choose the next street there. */
+  /** Follow the right-hand lane to the next crossing, wait for the light, and choose the next street there. */
   private lane(x: Car, dt: number, speed: number, goal?: THREE.Vector3) {
-    const dx = Math.sign(x.to[0] - x.at[0]), dz = Math.sign(x.to[1] - x.at[1]), ax = x.at[0] * PITCH - dz * 3.4, az = x.at[1] * PITCH + dx * 3.4, along = (x.pos.x - ax) * dx + (x.pos.z - az) * dz;
-    if ((!dx && !dz) || along > PITCH - 9 || along < -30) { const near: [number, number] = [clamp(Math.round(x.pos.x / PITCH), -LINES, LINES), clamp(Math.round(x.pos.z / PITCH), -LINES, LINES)], at = along > PITCH - 9 && (dx || dz) ? x.to : near; const from = x.at; x.at = at; x.to = this.next(at, from, goal); return; }
-    if (!dt) return; const ahead = Math.max(along, 0) + 8 + x.go * 0.35; this.steer(x, V(ax + dx * ahead, 0, az + dz * ahead), speed, dt, 3.4);
+    const M = this.s.map!; let w = x.way;
+    if (!w) { const e = M.nearest(x.pos.x, x.pos.z, (e) => e.kind < 7, 40); if (!e) { x.go = damp(x.go, 0, 3, dt); this.roll(x, dt); return; } const o = M.on(e, x.pos.x, x.pos.z), q = M.point(e, o.s, 0, this.q), ahead = goal ? (goal.x - x.pos.x) * q.dx + (goal.z - x.pos.z) * q.dz : Math.sin(x.yaw) * q.dx + Math.cos(x.yaw) * q.dz; w = x.way = { e: e.i, back: !e.oneway && ahead < 0, pick: this.r(), next: -1 }; }
+    let e = M.edges[w.e], o = M.on(e, x.pos.x, x.pos.z), left = w.back ? o.s : e.len - o.s; const node = () => (w!.back ? e.a : e.b);
+    if (w.next < 0) w.next = this.exit(node(), w.e, goal);
+    if (left < 3.5 + Math.min(4, Math.abs(x.go) * 0.25) || o.d > 45) { const n = node(); if (o.d > 45) { x.way = null; return; } w.back = M.edges[w.next].a !== n || (M.edges[w.next].a === M.edges[w.next].b && this.r() < 0.5); w.e = w.next; w.next = -1; e = M.edges[w.e]; o = M.on(e, x.pos.x, x.pos.z); left = w.back ? o.s : e.len - o.s; w.next = this.exit(node(), w.e, goal); }
+    const ahead = 6.5 + Math.abs(x.go) * 0.5, q = this.q; let want = speed || PACE[e.kind]; const n = M.edges[w.next], nb = n.a !== node(), cut = Math.max(0, w.back ? Math.max(e.cut[0], e.cut[1]) : Math.max(e.cut[2], e.cut[3]));
+    if (!goal && !speed) { const l = M.light(node(), e.i, this.t); if (l && left - cut < 24 && left - cut > (l === 1 ? 9 : 0.5)) { const d = left - cut - 3.5; want = d < 1 ? 0 : Math.min(want, d * 0.8); } }
+    if (left < ahead) { M.point(n, nb ? n.len - (ahead - left) : ahead - left, M.lane(n, nb, w.pick), q); } else M.point(e, o.s + (w.back ? -ahead : ahead), M.lane(e, w.back, w.pick), q); const tx = q.x, tz = q.z;
+    if (left < 26 && want > 7) { M.point(e, w.back ? 0 : e.len, 0, q); const s = w.back ? -1 : 1, ax = q.dx * s, az = q.dz * s; M.point(n, nb ? n.len : 0, 0, q); const k = ax * q.dx * (nb ? -1 : 1) + az * q.dz * (nb ? -1 : 1); if (k < 0.8) want = lerp(want, 6.5, clamp((0.8 - k) * 1.6, 0, 1)); }
+    this.steer(x, V(tx, 0, tz), want, dt, 3.6);
   }
   private steer(x: Car, to: THREE.Vector3, speed: number, dt: number, rate: number) {
     let want = Math.atan2(to.x - x.pos.x, to.z - x.pos.z), d = Math.atan2(Math.sin(want - x.yaw), Math.cos(want - x.yaw));

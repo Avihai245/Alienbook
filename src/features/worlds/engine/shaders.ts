@@ -26,23 +26,25 @@ const col = (c: string) => new THREE.Color(c);
 export function makeSky(w: World, sunDir: THREE.Vector3) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
-    uniforms: { uZen: { value: col(w.zenith) }, uHor: { value: col(w.horizon) }, uSun: { value: sunDir }, uSunC: { value: col(w.sun) }, uNa: { value: col(w.nebula[0]) }, uNb: { value: col(w.nebula[1]) }, uStars: { value: w.stars }, uUp: { value: 0 }, uT: { value: 0 }, uAir: { value: w.air ? 1 : 0 }, uAurora: { value: w.key === "veya" ? 1 : 0 } },
+    uniforms: { uZen: { value: col(w.zenith) }, uHor: { value: col(w.horizon) }, uSun: { value: sunDir }, uSunC: { value: col(w.sun) }, uNa: { value: col(w.nebula[0]) }, uNb: { value: col(w.nebula[1]) }, uStars: { value: w.stars }, uUp: { value: 0 }, uT: { value: 0 }, uAir: { value: w.air ? 1 : 0 }, uAurora: { value: w.key === "veya" ? 1 : 0 }, uGrey: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uGlow: { value: 0 } },
     vertexShader: "varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }",
-    fragmentShader: `varying vec3 vD; uniform vec3 uZen,uHor,uSun,uSunC,uNa,uNb; uniform float uStars,uUp,uT,uAir,uAurora; ${NOISE}${STARS}
+    fragmentShader: `varying vec3 vD; uniform vec3 uZen,uHor,uSun,uSunC,uNa,uNb; uniform vec3 uMoon; uniform float uStars,uUp,uT,uAir,uAurora,uGrey,uGlow; ${NOISE}${STARS}
 void main(){ vec3 d=normalize(vD); float y=max(d.y,0.), up=uUp;
   float s=max(dot(d,uSun),0.);
   vec3 air=mix(uHor,uZen,pow(smoothstep(0.,.62,y),.55));
   air+=uSunC*(pow(s,6.)*.32*(1.-y)+pow(s,48.)*.55)*uAir;
   float haze=exp(-y*14.); air=mix(air,uHor*1.12,haze*.55*uAir);
+  if(uGlow>0.) air+=vec3(.5,.28,.2)*uGlow*exp(-y*5.)*.35;
   if(uAir>.5){ // clouds, lit from the side of the sun
-    vec2 q=d.xz/(max(d.y,.02)+.16); float cl=smoothstep(.5,.86,fb(vec3(q*1.35+uT*.006,uT*.01))); cl*=smoothstep(.015,.2,d.y)*(1.-uAurora*.7);
-    air=mix(air,mix(uZen*1.5+.02,uHor*1.25+uSunC*pow(s,3.)*.7,.35+.65*smoothstep(.55,.0,y)),cl*.6); }
+    vec2 q=d.xz/(max(d.y,.02)+.16); float cl=smoothstep(.5-uGrey*.42,.86-uGrey*.3,fb(vec3(q*1.35+uT*.006,uT*.01))); cl*=smoothstep(.015,.2,d.y)*(1.-uAurora*.7);
+    air=mix(air,mix(uZen*1.5+.02,uHor*1.25+uSunC*pow(s,3.)*.7,.35+.65*smoothstep(.55,.0,y)),cl*(.6+.35*uGrey)); air+=uHor*uGlow*exp(-y*7.); }
   vec3 st=starfield(d,uNa,uNb,uT);
-  float night=uStars*smoothstep(.02,.45,y); night=mix(night,1.,up);
-  vec3 c=mix(air,vec3(0.),up)+st*night;
+  float night=uStars*smoothstep(.02,.45,y)*(1.-uGrey); night=mix(night,1.,up);
+  vec3 c=mix(air,vec3(0.),up)+st*night*mix(1.,.45,uGlow*(1.-up));
   if(uAurora>.5){ float a=0.; vec2 q=d.xz/(d.y+.25); for(int i=0;i<3;i++){ float f=float(i); float l=q.y+.5*sin(q.x*1.7+uT*.12+f*2.1)+.3*fb(vec3(q*2.,uT*.05+f))-f*.9+.7; a+=exp(-l*l*22.)*(.6+.4*sin(q.x*9.+uT)); } c+=mix(vec3(.05,.95,.65),vec3(.65,.2,1.),clamp(y*1.7,0.,1.))*a*.6*smoothstep(.04,.3,d.y)*(1.-up); }
-  float disc=smoothstep(.9991,.9995,dot(d,uSun)); c+=uSunC*disc*3.4;
-  c+=uSunC*pow(s,420.)*.9;
+  float disc=smoothstep(.9991,.9995,dot(d,uSun)); c+=uSunC*disc*3.4*(1.-uGrey);
+  c+=uSunC*pow(s,420.)*.9*(1.-uGrey);
+  if(uMoon.y>-.05){ float md=dot(d,uMoon); float mm=smoothstep(.99955,.99968,md); vec3 mp=(d-uMoon*md)*38.; c=mix(c,vec3(1.05,1.04,.98)*(.62+.5*n3(vec3(mp*2.6)+4.)),mm*(1.-uGrey)); c+=vec3(.35,.42,.6)*pow(max(md,0.),700.)*.5*(1.-uGrey); }
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
