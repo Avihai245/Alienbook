@@ -9,3 +9,8 @@ These scripts build the files in `public/games/worlds`. They are not part of the
 Radio and sound effects in `radio/` and `sound/` are from Soundza; see `SOUNDZA-LICENSE.txt` beside them. Some were made with AI.
 
 Run `python3 cars.py OUTDIR name` or `python3 characters.py` with numpy and Pillow installed.
+
+## Walking and running
+
+`motion.py` turns three recorded loops (standing, walking, running) into `src/features/worlds/engine/motion.ts`. They come from the Universal Animation Library by Quaternius (CC0 1.0), as packed in the npm package `@pmndrs/viverse`.
+Run: `python3 -I scripts/worlds/motion.py <folder with idle.glb, walk.glb, run.glb> public/games/worlds/human.glb src/features/worlds/engine/motion.ts`

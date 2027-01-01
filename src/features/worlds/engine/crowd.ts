@@ -5,12 +5,12 @@ import * as THREE from "three";
 import { PEOPLE, loadBody, makeBeing } from "./beings";
 import type { Mats } from "./util";
 
-const FRAMES = 12, PACE = 1.4;
+const FRAMES = 16, PACE = 1.4;
 type Kind = { mesh: THREE.InstancedMesh; phase: THREE.InstancedBufferAttribute; n: number };
 type Simple = { index: number[]; color: Float32Array; tex: THREE.DataTexture; verts: number };
 const made = new Map<string, Promise<Simple>>();
 
-/** Joins all points that share a small cell, keeps their average colour, and records twelve moments of the walk. */
+/** Joins all points that share a small cell, keeps their average colour, and records sixteen moments of the walk. */
 async function simple(name: string, m: Mats): Promise<Simple> {
   const body = await loadBody(name), fig = makeBeing("human", m, { model: name }); await fig.ready; const g = body.geometry, pos = g.attributes.position, uv = g.attributes.uv, CELL = 0.062;
   const cells = new Map<string, number>(), first: number[] = [], to = new Int32Array(pos.count), sum: number[][] = [];
@@ -21,7 +21,7 @@ async function simple(name: string, m: Mats): Promise<Simple> {
   }
   const index: number[] = [], seen = new Set<string>(), ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const a = to[ix.getX(i)], b = to[ix.getX(i + 1)], d = to[ix.getX(i + 2)]; if (a === b || b === d || a === d) continue; const k = [a, b, d].sort((p, q) => p - q).join(); if (seen.has(k)) continue; seen.add(k); index.push(a, b, d); }
   const N = first.length, color = new Float32Array(N * 3), k = new THREE.Color(); sum.forEach((s, i) => { k.setRGB(s[0] / s[3] / 255, s[1] / s[3] / 255, s[2] / s[3] / 255, THREE.SRGBColorSpace); color.set([k.r, k.g, k.b], i * 3); });
-  let mesh: THREE.SkinnedMesh | null = null; fig.root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh; }); const skin = mesh as unknown as THREE.SkinnedMesh, stride = (fig.height / 1.8) * (0.75 + PACE * 0.5);
+  let mesh: THREE.SkinnedMesh | null = null; fig.root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh; }); const skin = mesh as unknown as THREE.SkinnedMesh, stride = fig.stride(PACE);
   for (let i = 0; i < 90; i++) fig.pose(0.03, { speed: PACE, air: false });
   const data = new Float32Array(N * FRAMES * 4), at = new Float32Array(N * 3), v = new THREE.Vector3(), tmp = new THREE.BufferGeometry(); tmp.setAttribute("position", new THREE.BufferAttribute(at, 3)); tmp.setIndex(index);
   for (let f = 0; f < FRAMES; f++) {

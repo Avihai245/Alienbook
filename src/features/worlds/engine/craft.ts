@@ -1,4 +1,4 @@
-// Things that move: cars, ships, a helicopter and cows.
+// Things that move: cars, ships, the Federation's helicopters and patrol ships, and cows.
 import * as THREE from "three";
 import { canvasTex } from "./signs";
 import type { ShipKind } from "../data";
@@ -15,6 +15,7 @@ const SIZE: Record<CarLook, { file: string; w: number; len: number; axle: number
   one: { file: "one", w: 1.97, len: 4.96, axle: 1.48, r: 0.365, top: 1.42, wheel: "aero" }, hyper: { file: "hyper", w: 2.04, len: 4.62, axle: 1.38, r: 0.365, top: 1.14, wheel: "sport" }, mini: { file: "mini", w: 1.76, len: 3.74, axle: 1.22, r: 0.335, top: 1.52, wheel: "aero" },
   sedan: { file: "sedan", w: 1.86, len: 4.78, axle: 1.41, r: 0.345, top: 1.45, wheel: "five" }, coupe: { file: "coupe", w: 1.94, len: 4.56, axle: 1.34, r: 0.355, top: 1.28, wheel: "sport" },
   taxi: { file: "sedan", w: 1.86, len: 4.78, axle: 1.41, r: 0.345, top: 1.45, wheel: "five" }, limo: { file: "sedan", w: 1.86, len: 4.78 + LONG * 2, axle: 1.41 + LONG, r: 0.345, top: 1.45, wheel: "five" }, suv: { file: "suv", w: 2.02, len: 5.1, axle: 1.52, r: 0.42, top: 1.86, wheel: "off" }, bus: { file: "", w: 2.6, len: 11, axle: 3.3, r: 0.52, top: 4.2, wheel: "five" },
+  pursuit: { file: "hyper", w: 2.04, len: 4.62, axle: 1.38, r: 0.365, top: 1.14, wheel: "sport" },
   pickup: { file: "pickup", w: 1.98, len: 5.35, axle: 1.66, r: 0.42, top: 1.84, wheel: "off" }, agent: { file: "suv", w: 2.02, len: 5.1, axle: 1.52, r: 0.42, top: 1.86, wheel: "off" }, rover: { file: "", w: 2.1, len: 4.4, axle: 1.45, r: 0.58, top: 2, wheel: "off" },
 };
 type Geo = THREE.BufferGeometry;
@@ -41,16 +42,21 @@ const HOUSE = "if(length(vec2(vAt.y-uHouse.x,abs(vAt.z)-uHouse.y))<uHouse.x+.05&
 const placed = (s: { vertexShader: string }) => { s.vertexShader = "varying vec3 vAt;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vAt=position;"); };
 /** Car paint: the red channel of the roughness picture says where the colour goes, and a clear coat lies over it. Near by, windows and lamps are cut out of it. */
 function paintOf(look: CarLook, color: string, b: Body, open = false, sky: Mirror | null = null) {
+  const law = look === "agent" || look === "pursuit", low = look === "pursuit";
   const k = `${look}${color}${open}`, got = sky ? undefined : paints.get(k); if (got) return got; const c = new THREE.Color(color);
   const m = new THREE.MeshPhysicalMaterial({ ...b.maps, roughness: 1, metalness: 1, metalnessMap: b.maps.roughnessMap, emissive: "#ffffff", emissiveIntensity: 1.5, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uPaint = { value: c }; s.uniforms.uHouse = { value: new THREE.Vector3(...b.info.wheel) }; if (sky) s.uniforms.uSky = sky; placed(s);
-    s.fragmentShader = `uniform vec3 uPaint,uHouse; varying vec3 vAt; ${sky ? "uniform samplerCube uSky;" : ""}\n` + s.fragmentShader.replace("#include <map_fragment>", `vec4 mt=texture2D(map,vMapUv); ${open ? "if(vColor.a>.5){ if(mt.a<.5) discard;" : "{"} ${HOUSE} } float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+uPaint*coat;`).replace("#include <metalnessmap_fragment>", `float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);`);
+    s.uniforms.uPaint = { value: c }; s.uniforms.uHouse = { value: new THREE.Vector3(...b.info.wheel) }; if (sky) s.uniforms.uSky = sky; if (law) s.uniforms.uMark = { value: livery() }; placed(s);
+    s.fragmentShader = `uniform vec3 uPaint,uHouse; varying vec3 vAt; ${sky ? "uniform samplerCube uSky;" : ""} ${law ? "uniform sampler2D uMark;" : ""}\n` + s.fragmentShader.replace("#include <map_fragment>", `vec4 mt=texture2D(map,vMapUv); ${open ? "if(vColor.a>.5){ if(mt.a<.5) discard;" : "{"} ${HOUSE} } float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+uPaint*coat; ${law ? (low ? LOW : MARKS) : ""}`).replace("#include <metalnessmap_fragment>", `float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);`);
     s.fragmentShader = s.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.clearcoat*=mix(.2,1.,coat)*smoothstep(.1,.8,vColor.r);");
     if (sky) s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n ${LIVE}`);
-  }; m.customProgramCacheKey = () => `paint${open}${!!sky}`;
+  }; m.customProgramCacheKey = () => `paint${open}${!!sky}${law}${low}`;
   if (!sky) paints.set(k, m); return m;
 }
+/** The Federation's colours on a car: words and stripes along both sides, and the emblem on the bonnet and the roof. */
+const MARKS = "{ vec3 fn=normalize(cross(dFdx(vAt),dFdy(vAt))); vec4 q=vec4(0.); float side=smoothstep(.45,.7,abs(fn.x)); vec2 a=vec2(.5-sign(vAt.x)*(vAt.z+.05)/5.1,(vAt.y-.42)/1.02); if(a.y>0.&&a.y<1.) q=texture2D(uMark,vec2(a.x,.5+a.y*.5))*side; float up=smoothstep(.6,.85,abs(fn.y)); vec2 h=(vec2(vAt.x,vAt.z)-vec2(0.,1.62))/vec2(.92,.92)+.5, f=(vec2(vAt.x,vAt.z)-vec2(0.,-.75))/vec2(1.1,1.1)+.5; if(vAt.y>.7&&h.x>0.&&h.x<1.&&h.y>0.&&h.y<1.) q=texture2D(uMark,vec2(.5-h.x*.5,h.y*.5))*up; if(vAt.y>1.4&&f.x>0.&&f.x<1.&&f.y>0.&&f.y<1.) q=texture2D(uMark,vec2(.5-f.x*.5,f.y*.5))*up; diffuseColor.rgb=mix(diffuseColor.rgb,q.rgb/max(q.a,.001),q.a*coat); }";
+/** The same on the low car. */
+const LOW = "{ vec3 fn=normalize(cross(dFdx(vAt),dFdy(vAt))); vec4 q=vec4(0.); float side=smoothstep(.45,.7,abs(fn.x)); vec2 a=vec2(.5-sign(vAt.x)*(vAt.z-.25)/2.36,(vAt.y-.26)/.62); if(a.y>0.&&a.y<1.) q=texture2D(uMark,vec2(a.x,.5+a.y*.5))*side; float up=smoothstep(.6,.85,abs(fn.y)); vec2 h=(vec2(vAt.x,vAt.z)-vec2(0.,1.5))/vec2(.8,.8)+.5, f=(vec2(vAt.x,vAt.z)-vec2(0.,-.2))/vec2(.7,.7)+.5; if(vAt.y>.5&&h.x>0.&&h.x<1.&&h.y>0.&&h.y<1.) q=texture2D(uMark,vec2(.5-h.x*.5,h.y*.5))*up; if(vAt.y>1.02&&f.x>0.&&f.x<1.&&f.y>0.&&f.y<1.) q=texture2D(uMark,vec2(.5-f.x*.5,f.y*.5))*up; diffuseColor.rgb=mix(diffuseColor.rgb,q.rgb/max(q.a,.001),q.a*coat); }";
 /** What is really around the car, mirrored in its clear coat. */
 const LIVE = "{ vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); vec4 live=textureCube(uSky,vec3(-rv.x,rv.yz)); clearcoatRadiance=mix(clearcoatRadiance,live.rgb,live.a); }";
 /** Everything on a car that is not paint: every piece carries its own colour, roughness (u), metal (v) and light (1 - alpha). */
@@ -97,7 +103,7 @@ export function makeCar(look: CarLook, color: string, m: Mats): CarMesh {
     const put = (q: Body) => {
       ready = true; level = -1; seat!.fromArray(q.info.seat); mid.geometry = q.mid; far.geometry = q.far; mid.material = far.material = paintOf(look, color, q);
       const add = (g: Geo, mat: THREE.Material, cast = false) => { const o = new THREE.Mesh(g, mat); o.userData.shared = true; o.castShadow = cast; o.receiveShadow = cast; near.add(o); return o; };
-      const shell = add(q.body, paintOf(look, color, q, true), true); let own: THREE.Material | null = null; skin = () => { shell.material = sky ? (own ??= paintOf(look, color, q, true, sky)) : paintOf(look, color, q, true); if (!sky) { own?.dispose(); own = null; } }; skin(); add(q.trim, trimOf()); who = add(q.driver, trimOf()); who.visible = driven; add(q.glass, glassOf()).renderOrder = 2; for (const w of q.info.words) if (look !== "taxi" || !w.text.includes(" ")) near.add(word(w));
+      const shell = add(q.body, paintOf(look, color, q, true), true); let own: THREE.Material | null = null; skin = () => { shell.material = sky ? (own ??= paintOf(look, color, q, true, sky)) : paintOf(look, color, q, true); if (!sky) { own?.dispose(); own = null; } }; skin(); add(q.trim, trimOf()); who = add(q.driver, trimOf()); who.visible = driven; add(q.glass, glassOf()).renderOrder = 2; for (const w of q.info.words) if (look === "pursuit" ? false : look !== "taxi" || !w.text.includes(" ")) near.add(word(w));
       stop.forEach((g, n) => g.position.set((n ? 1 : -1) * Math.max(0.5, q.info.tail[0]), q.info.tail[1], q.info.tail[2] - 0.08)); show(at);
     };
     if (look === "taxi") { const s = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.17, 0.17), new THREE.MeshBasicMaterial({ map: taxiTex(), toneMapped: false })); s.position.set(0, 1.52, -0.15); body.add(s); }
@@ -106,22 +112,34 @@ export function makeCar(look: CarLook, color: string, m: Mats): CarMesh {
   // Light on the road in front.
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 11), new THREE.MeshBasicMaterial({ map: beamTex(), color: "#ffe9c4", transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.09, b.len / 2 + 5.3); root.add(beam);
   stop.push(...[-1, 1].map((x) => { const g = glow("#ff1a26", 1.7, 0.7); g.position.set(x * b.w * 0.34, look === "rover" ? 1.2 : b.top * 0.6, -b.len / 2 - 0.12); g.visible = false; body.add(g); return g; }));
-  for (const z of [b.axle, -b.axle]) for (const x of [-1, 1]) { const w = new THREE.Mesh(undefined, trimOf()); w.userData.shared = true; w.castShadow = true; w.scale.setScalar(b.r); w.rotation.y = x > 0 ? 0 : Math.PI; const g = new THREE.Group(); g.position.set(x * (b.w / 2 - 0.145 - (look === "hyper" ? (z > 0 ? 0.05 : 0.02) : 0)), b.r, z); g.add(w); root.add(g); wheels.push(g); turning.push(w); }
+  for (const z of [b.axle, -b.axle]) for (const x of [-1, 1]) { const w = new THREE.Mesh(undefined, trimOf()); w.userData.shared = true; w.castShadow = true; w.scale.setScalar(b.r); w.rotation.y = x > 0 ? 0 : Math.PI; const g = new THREE.Group(); g.position.set(x * (b.w / 2 - 0.145 - (b.file === "hyper" ? (z > 0 ? 0.05 : 0.02) : 0)), b.r, z); g.add(w); root.add(g); wheels.push(g); turning.push(w); }
   later(); if (!b.file) { if (wheelSet) show(0); else void loadWheels().then(() => { level = -1; show(at); }).catch(() => {}); }
-  let siren: THREE.Object3D[] | undefined; if (look === "agent") { siren = [glow("#ff2a3a", 2.2), glow("#3a6aff", 2.2)]; siren.forEach((s, i) => { s.position.set(i ? 0.42 : -0.42, 1.92, 0); s.visible = false; body.add(s); }); }
-  let was = 0, wasYaw = NaN, ro = 0, roV = 0, pi = 0, piV = 0, bump = 0; const soft = look === "coupe" || look === "hyper" ? 0.6 : look === "one" ? 0.75 : look === "sedan" ? 1 : 1.35;
+  let siren: THREE.Object3D[] | undefined; if (look === "agent") {
+    body.add(new Shape().add(box(1.24, 0.07, 0.3), "#0c0f16", [0, 1.9, -0.1]).add(box(0.05, 0.05, 1.2), "#0c0f16", [0.6, 1.87, -0.3]).add(box(0.05, 0.05, 1.2), "#0c0f16", [-0.6, 1.87, -0.3]).mesh(m.gloss), new Shape().add(box(0.5, 0.1, 0.24), "#a01424", [-0.35, 1.97, -0.1]).add(box(0.5, 0.1, 0.24), "#1838b0", [0.35, 1.97, -0.1]).add(box(0.16, 0.1, 0.2), "#dfe9ff", [0, 1.97, -0.1]).mesh(m.glow));
+    siren = [glow("#ff2a3a", 3), glow("#3a6aff", 3)]; siren.forEach((s, i) => { s.position.set(i ? 0.4 : -0.4, 2, -0.1); s.visible = false; body.add(s); });
+  }
+  if (look === "pursuit") { // light under the sills, a thin bar on the roof and a wing
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 6), new THREE.MeshBasicMaterial({ map: underTex(), color: "#2f7bff", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); g.rotation.x = -Math.PI / 2; g.position.y = 0.05; root.add(g);
+    body.add(new Shape().add(box(0.9, 0.035, 0.13), "#0c0f16", [0, 1.15, -0.28]).mesh(m.gloss), new Shape().add(box(0.4, 0.05, 0.1), "#a01424", [-0.24, 1.185, -0.28]).add(box(0.4, 0.05, 0.1), "#1838b0", [0.24, 1.185, -0.28]).mesh(m.glow));
+    const w = new Shape().add(loft([[0.2, 0.9, 0.012, 0, 5], [0, 0.94, 0.035, 0.015, 5], [-0.24, 0.94, 0.012, 0.05, 5]], 32, 16), "#10141f", [0, 1.13, -2.02]); for (const x of [-1, 1]) w.add(box(0.04, 0.3, 0.2), "#10141f", [x * 0.62, 0.98, -1.95], 1, [0.3, 0, 0]).add(box(0.03, 0.2, 0.42), "#1b46ac", [x * 0.94, 1.15, -2.03]); body.add(w.mesh(m.gloss));
+    siren = [glow("#ff2a3a", 2.6), glow("#3a6aff", 2.6)]; siren.forEach((s, i) => { s.position.set(i ? 0.3 : -0.3, 1.22, -0.28); s.visible = false; body.add(s); });
+  }
+  let was = 0, wasYaw = NaN, ro = 0, roV = 0, pi = 0, piV = 0, bump = 0; const soft = look === "coupe" || look === "hyper" || look === "pursuit" ? 0.6 : look === "one" ? 0.75 : look === "sedan" ? 1 : 1.35;
   return { root, body, wheels, seat, siren, len: b.len, wide: b.w, top: b.top, r: b.r, brake: (on) => { for (const g of stop) g.visible = on; }, far: (d) => { show(d); for (const w of wheels) w.visible = ready && !!wheelSet && d < 120; beam.visible = lights && d < 90; }, mirror: (q) => { if (q === sky) return; sky = q; skin?.(); }, driven: (on, l = on) => { lights = l; driven = on; if (who) who.visible = on; }, feel: (dt, go, yaw) => {
     const k = Math.max(dt, 0.004); if (Number.isNaN(wasYaw)) wasYaw = yaw; const dy = Math.atan2(Math.sin(yaw - wasYaw), Math.cos(yaw - wasYaw)); wasYaw = yaw; const side = clamp((dy / k) * go, -26, 26), push = clamp((go - was) / k, -30, 24); was = go; bump += go * dt;
     roV += ((side * 0.0042 * soft - ro) * 120 - roV * 11) * dt; ro += roV * dt; piV += ((-push * 0.0021 * soft - pi) * 110 - piV * 10) * dt; pi += piV * dt; body.rotation.set(pi, 0, ro); body.position.y = Math.sin(bump * 0.9) * 0.006 * Math.min(1, Math.abs(go) / 10);
   } };
 }
 let tt: THREE.Texture | null = null; const taxiTex = () => (tt ??= canvasTex(256, 80, (x) => { x.fillStyle = "#fff2c8"; x.fillRect(0, 0, 256, 80); x.fillStyle = "#15130c"; x.font = "800 62px Figtree, Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("TAXI", 128, 44); }));
+let ut: THREE.Texture | null = null;
+/** Light that spills out from under a car. */
+function underTex() { if (ut) return ut; const c = canvas(64, 128), x = c.getContext("2d")!; x.fillStyle = "#000"; x.fillRect(0, 0, 64, 128); x.filter = "blur(8px)"; x.fillStyle = "#fff"; x.fillRect(16, 18, 32, 92); return (ut = new THREE.CanvasTexture(c)); }
 let bt: THREE.Texture | null = null;
 const canvas = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 function beamTex() { if (bt) return bt; const c = canvas(64, 128), x = c.getContext("2d")!, g = x.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, "#fff"); g.addColorStop(1, "#000"); x.filter = "blur(7px)"; x.fillStyle = g; x.beginPath(); x.moveTo(24, 124); x.lineTo(40, 124); x.lineTo(56, 10); x.lineTo(8, 10); x.fill(); return (bt = new THREE.CanvasTexture(c)); }
 
 /** A long body from cross sections: where along it, half width, half height, height of the middle, and how square it is (2 is round). */
-function loft(cut: [number, number, number, number, number?][], seg = 40, steps = 56) {
+export function loft(cut: [number, number, number, number, number?][], seg = 40, steps = 56) {
   const p: number[] = [], ix: number[] = [], n = cut.length - 1, get = (i: number, k: number) => cut[clamp(i, 0, n)][k] ?? 2;
   for (let s = 0; s <= steps; s++) { const f = (s / steps) * n, i = Math.min(n - 1, Math.floor(f)), t = f - i, v = [0, 1, 2, 3, 4].map((k) => { const a = get(i - 1, k), b = get(i, k), c = get(i + 1, k), d = get(i + 2, k); return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); });
     for (let j = 0; j <= seg; j++) { const a = (j / seg) * Math.PI * 2, e = 2 / Math.max(1.4, v[4]), x = Math.cos(a), y = Math.sin(a); p.push(Math.sign(x) * Math.pow(Math.abs(x), e) * Math.max(0.004, v[1]), v[3] + Math.sign(y) * Math.pow(Math.abs(y), e) * Math.max(0.004, v[2]), v[0]); if (s < steps && j < seg) { const q = s * (seg + 1) + j; ix.push(q, q + seg + 1, q + 1, q + 1, q + seg + 1, q + seg + 2); } } }
@@ -143,7 +161,7 @@ function panels() {
   panelTex = new THREE.CanvasTexture(c); panelTex.wrapS = panelTex.wrapT = THREE.RepeatWrapping; panelTex.anisotropy = 16; return panelTex;
 }
 /** A hull of plates laid on from three sides, so no shape needs its own drawing. */
-function hull(scale: number, rough: number, metal: number) {
+export function hull(scale: number, rough: number, metal: number) {
   const k = `${scale}/${rough}/${metal}`, got = hulls.get(k); if (got) return got; const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: rough, metalness: metal, clearcoat: 0.5, clearcoatRoughness: 0.18, envMapIntensity: 1.35, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => { s.uniforms.uP = { value: panels() }; s.uniforms.uK = { value: scale };
     s.vertexShader = "varying vec3 vO,vON;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vO=position; vON=normal;");
@@ -154,7 +172,7 @@ function hull(scale: number, rough: number, metal: number) {
 }
 export type ShipMesh = { root: THREE.Group; tick: (t: number, thrust: number) => void; /** Metres from the middle to the edge. */ size: number };
 export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
-  const root = new THREE.Group(), spin = new THREE.Group(), fire: { g: THREE.Sprite; s: number }[] = [], rings: THREE.Object3D[] = []; root.add(spin); let size = 3.7, core: THREE.Sprite | null = null;
+  const root = new THREE.Group(), spin = new THREE.Group(), fire: { g: THREE.Sprite; s: number }[] = [], rings: THREE.Object3D[] = []; root.add(spin); let size = 3.7, core: THREE.Sprite | null = null, turning: THREE.Object3D | null = null;
   const glass = new THREE.MeshPhysicalMaterial({ color: "#05080d", roughness: 0.03, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8, emissive: new THREE.Color(color), emissiveIntensity: 0.05 });
   const lathe = (p: [number, number][], n = 96) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), flat: [number, number, number] = [Math.PI / 2, 0, 0];
   const put = (s: Shape, scale = 0.16, rough = 0.3, metal = 0.85) => { const q = s.mesh(hull(scale, rough, metal)); q.userData.keepMaterial = true; root.add(q); return q; }, shine = (s: Shape, to: THREE.Object3D = root) => to.add(s.mesh(m.glow));
@@ -182,6 +200,20 @@ export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
     put(h, 0.13, 0.55, 0.45); canopy(sph(1, 36, 24), [0, 0.95, 3.7], [0.95, 0.5, 1]); for (const x of [-0.8, 0.8]) l.add(box(0.5, 0.12, 0.06), "#fff4d8", [x, 0.0, 4.86]); l.add(cyl(0.7, 0.7, 0.05, 28), color, [0, -0.5, 0]); shine(l); size = 5;
   } else if (kind === "needle") {
     const h = new Shape(), l = new Shape(); h.add(loft([[8.6, 0.01, 0.01, 0], [5, 0.2, 0.18, 0], [1.6, 0.46, 0.44, 0.03], [-1.6, 0.6, 0.55, 0.05], [-3.4, 0.4, 0.4, 0.05]], 44, 72), "#dfe3ea").add(new THREE.TorusGeometry(2.3, 0.16, 18, 128), "#aab0ba", [0, 0.05, -2.2], [1, 1, 2.4]); for (let i = 0; i < 3; i++) { const a = i * 2.094 + Math.PI / 2; h.add(box(1.8, 0.07, 0.9), "#aab0ba", [Math.cos(a) * 1.4, 0.05 + Math.sin(a) * 1.4, -2.2], 1, [0, 0, a]); } jet(0, 0.05, -4.1, 0.42, h, l); put(h, 0.17, 0.12, 0.92); canopy(sph(1, 36, 24), [0, 0.32, 1.2], [0.3, 0.32, 1.4]); l.add(new THREE.TorusGeometry(2.3, 0.05, 8, 128), color, [0, 0.05, -2.62]); shine(l); size = 5.2;
+  } else if (kind === "sentinel") {
+    // Two long blades with a cockpit hung between them, wings that sweep forward, four engines and a wheel of light.
+    const h = new Shape(), l = new Shape(), W = "#e6ebf2", N = "#121a2e", B = "#1b46ac";
+    h.add(loft([[5.2, 0.05, 0.05, 0], [3.9, 0.42, 0.3, 0.04, 2.3], [2.0, 0.82, 0.62, 0.12, 2.6], [-0.4, 1.02, 0.78, 0.16, 3], [-2.8, 0.82, 0.62, 0.18, 3.2], [-4.0, 0.5, 0.36, 0.18, 3]]), W).add(loft([[2.6, 0.1, 0.05, 0], [0.8, 0.34, 0.2, 0.05, 3], [-2.6, 0.42, 0.26, 0.08, 3], [-3.9, 0.2, 0.12, 0.04]]), N, [0, 0.84, 0]);
+    for (const x of [-1, 1]) {
+      h.add(loft([[8.4, 0.02, 0.05, -0.12], [6.2, 0.15, 0.24, -0.06, 2.4], [3.0, 0.32, 0.46, 0, 2.8], [-0.6, 0.46, 0.6, 0.05, 3], [-3.4, 0.42, 0.52, 0.06, 3], [-4.3, 0.26, 0.34, 0.06]]), W, [x * 2.05, -0.1, 0]).add(loft([[7.0, 0.02, 0.03, 0], [4.5, 0.06, 0.1, 0.03, 3], [-2.8, 0.12, 0.13, 0.08, 3], [-3.8, 0.05, 0.06, 0.06]]), B, [x * 2.05, 0.34, 0]).add(box(1.5, 0.2, 1.5), N, [x * 1.3, 0.06, 1.0], 1, [0, -x * 0.35, 0]).add(box(1.5, 0.24, 1.9), N, [x * 1.3, 0.08, -2.0], 1, [0, x * 0.25, 0]);
+      // The wing: back at the root, forward at the tip, and a fin that stands on it.
+      h.add(loft([[0, 1.35, 0.13, 0, 2.2], [1.6, 1.0, 0.1, 0, 2.2], [3.4, 0.5, 0.05, 0, 2.2], [3.9, 0.12, 0.03, 0]], 28, 24), W, [x * 2.3, 0.02, -2.5], 1, [0, x * 1.02, 0]).add(box(0.05, 0.05, 2.5), B, [x * 3.9, 0.13, -1.5], 1, [0, x * 1.02, 0]).add(loft([[1.0, 0.03, 0.05, -0.1], [0, 0.07, 0.95, 0.5, 2.4], [-1.3, 0.04, 0.5, 1.25]], 20, 24), N, [x * 2.35, 0.5, -3.3], 1, [0, 0, -x * 0.42]);
+      l.add(box(0.035, 0.05, 6.2), color, [x * 1.76, -0.06, 3.1], 1, [0, x * 0.045, 0]).add(box(0.04, 0.05, 1.7), color, [x * 2.52, 0.06, -3.0]).add(sph(0.1, 10, 8), x > 0 ? "#3aff8a" : "#ff3a4a", [x * 5.6, 0.06, -0.45]);
+      jet(x * 2.05, -0.04, -4.35, 0.36, h, l); jet(x * 0.5, 0.18, -4.1, 0.3, h, l);
+    }
+    put(h, 0.15, 0.24, 0.35); canopy(loft([[4.1, 0.05, 0.04, 0.3], [3.1, 0.36, 0.26, 0.4, 2.2], [1.8, 0.56, 0.38, 0.62, 2.3], [0.5, 0.4, 0.2, 0.8, 2.3], [-0.1, 0.1, 0.05, 0.84]]), [0, 0, 0]); shine(l);
+    const ring = new THREE.Group(); ring.position.set(0, 0.1, -2.5); for (const [r, w, c] of [[1.62, 0.07, "#8f9bb0"], [1.62, 0.03, color]] as const) ring.add(new Shape().add(new THREE.TorusGeometry(r, w, 12, 96), c, [0, 0, c === color ? 0.07 : 0]).mesh(c === color ? m.glow : m.paint)); for (let i = 0; i < 3; i++) { const g = glow(color, 0.9, 0.9); g.position.set(Math.cos(i * 2.094) * 1.62, Math.sin(i * 2.094) * 1.62, 0.08); ring.add(g); } root.add(ring); turning = ring;
+    for (const x of [-1, 1]) root.add(lettering("GALACTIC FEDERATION", 3.3, 0.33, [x * (2.05 + 0.5), 0.02, 1.9], x, 0.055)); const e = new THREE.Mesh(new THREE.CircleGeometry(0.34, 40), new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x) => emblem(x, 128, 128, 122, "#16306e", "#2f6bff", "#e6ebf2")), roughness: 0.4, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); e.position.set(0, 1.125, -0.9); e.rotation.x = -Math.PI / 2; e.userData.keepMaterial = true; root.add(e); size = 6;
   } else {
     const h = new Shape().add(lathe([[0.01, -1.5], [1.8, -1.45], [2.4, -1.1], [4.2, -0.8], [6.4, -0.35], [7.5, -0.05], [7.6, 0.08], [7.2, 0.3], [5.4, 0.7], [5.1, 1.05], [3.9, 1.25], [3.6, 1.7], [2.4, 1.95], [2.1, 2.25], [1.9, 2.35]], 160), "#8d929c"), l = new Shape(); for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; h.add(box(0.5, 0.35, 3.0), "#5b6069", [Math.cos(a) * 5.4, 0.62, Math.sin(a) * 5.4], 1, [0.22, Math.PI / 2 - a, 0]).add(cyl(0.05, 0.24, 1.7, 8), "#a8adb6", [Math.cos(a) * 2.5, 2.7, Math.sin(a) * 2.5], 1, [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35]); }
     put(h, 0.1, 0.36, 0.8); canopy(new THREE.SphereGeometry(1.95, 48, 24, 0, 6.3, 0, Math.PI / 2), [0, 2.3, 0], [1, 0.62, 1]); for (const [q, y, n] of [[5.27, 0.88, 90], [3.76, 1.48, 60], [7.52, 0.02, 48]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; if ((i * 7) % 11 > 2) l.add(box(0.16, 0.1, 0.05), q > 7 ? color : "#ffe6b8", [Math.cos(a) * q, y, Math.sin(a) * q], 1, [0, Math.PI / 2 - a, 0]); }
@@ -189,20 +221,46 @@ export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
   }
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = (o as THREE.Mesh).material !== m.glow; });
   const under = glow(color, size * 1.9, 0.3); under.position.y = -0.9; root.add(under);
-  return { root, size, tick: (t, th) => { spin.rotation.y = t * (1 + th * 3); under.material.opacity = 0.2 + Math.sin(t * 5) * 0.05; if (core) core.material.opacity = 0.3 + th * 0.3 + Math.sin(t * 3) * 0.06; rings.forEach((g, i) => g.rotation.set(t * (0.5 + i * 0.23) + th * i, t * (0.35 - i * 0.2), 0)); for (const q of fire) { q.g.material.opacity = 0.12 + th * 0.85; q.g.scale.setScalar(q.s * (0.7 + th * 0.75 + Math.sin(t * 43 + q.s) * 0.06)); } } };
+  return { root, size, tick: (t, th) => { spin.rotation.y = t * (1 + th * 3); under.material.opacity = 0.2 + Math.sin(t * 5) * 0.05; if (core) core.material.opacity = 0.3 + th * 0.3 + Math.sin(t * 3) * 0.06; if (turning) turning.rotation.z = t * (1.4 + th * 5); rings.forEach((g, i) => g.rotation.set(t * (0.5 + i * 0.23) + th * i, t * (0.35 - i * 0.2), 0)); for (const q of fire) { q.g.material.opacity = 0.12 + th * 0.85; q.g.scale.setScalar(q.s * (0.7 + th * 0.75 + Math.sin(t * 43 + q.s) * 0.06)); } } };
 }
 
-export type HeliMesh = { root: THREE.Group; rotor: THREE.Object3D; tailRotor: THREE.Object3D; light: THREE.Mesh };
+export type HeliMesh = { root: THREE.Group; rotor: THREE.Object3D; tailRotor: THREE.Object3D; light: THREE.Mesh; /** Red and blue. */ lamps: THREE.Object3D[]; size: number; tick?: ShipMesh["tick"] };
+/** A helicopter of the Federation: a closed tail fan, a wide glass nose and a searchlight. */
 export function makeHeli(m: Mats): HeliMesh {
-  const root = new THREE.Group();
-  root.add(new Shape().add(sph(1.25), "#101216", [0, 0, 0.5], [0.85, 0.95, 1.55]).add(cone(0.55, 5.2, 14), "#101216", [0, 0.28, -3.7], [0.75, 1, 1], [-Math.PI / 2, 0, 0]).add(box(0.1, 1.5, 0.8), "#101216", [0, 0.85, -5.9], 1, [-0.3, 0, 0]).add(cyl(0.12, 0.2, 0.6), "#222", [0, 1.35, 0]).add(cap(0.06, 3), "#222", [0.95, -1.4, 0.4], 1, [Math.PI / 2, 0, 0]).add(cap(0.06, 3), "#222", [-0.95, -1.4, 0.4], 1, [Math.PI / 2, 0, 0]).mesh(m.paint));
-  root.add(new Shape().add(sph(1.0), "#0a1420", [0, 0.18, 1.2], [0.86, 0.75, 1.2]).mesh(m.gloss));
-  const rotor = new Shape().add(box(10.5, 0.04, 0.32), "#191b20").add(box(0.32, 0.04, 10.5), "#191b20").mesh(m.paint); rotor.position.y = 1.7; root.add(rotor);
-  const tailRotor = new Shape().add(box(0.05, 1.7, 0.16), "#191b20").add(box(0.05, 0.16, 1.7), "#191b20").mesh(m.paint); tailRotor.position.set(0.2, 0.95, -6.1); root.add(tailRotor);
-  const g = new THREE.ConeGeometry(5.5, 30, 28, 1, true); g.translate(0, -15, 0);
-  const light = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: "#cfe0ff", transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); light.position.set(0, -0.8, 1.4); root.add(light);
-  const a = glow("#ff2a3a", 2.4); a.position.set(0, 1.6, -5.9); root.add(a);
-  return { root, rotor, tailRotor, light };
+  const root = new THREE.Group(), h = new Shape(), W = "#dfe5ec", N = "#141d33", B = "#1b46ac";
+  h.add(loft([[3.1, 0.05, 0.05, -0.28], [2.5, 0.62, 0.5, -0.16, 2.3], [1.2, 1.0, 0.95, 0.06, 2.5], [-0.6, 1.02, 1.05, 0.12, 2.6], [-1.9, 0.72, 0.72, 0.32, 2.4], [-3.2, 0.34, 0.36, 0.5], [-6.2, 0.2, 0.24, 0.66], [-6.9, 0.05, 0.08, 0.7]]), W).add(loft([[0.9, 0.3, 0.16, 0], [-0.4, 0.5, 0.3, 0, 2.6], [-2.2, 0.34, 0.2, 0], [-2.9, 0.1, 0.08, 0]]), N, [0, 1.25, 0]).add(new THREE.TorusGeometry(0.82, 0.17, 14, 40), W, [0, 0.95, -6.5], [1, 1, 1], [0, Math.PI / 2, 0]).add(loft([[0.5, 0.05, 0.05, 0], [0, 0.07, 0.5, 0.2], [-0.7, 0.03, 0.4, 0.5]], 20, 24), B, [0, 1.95, -6.5]).add(box(2.3, 0.07, 0.5), N, [0, 0.55, -4.7]).add(cyl(0.11, 0.18, 0.7), N, [0, 1.75, -0.3]);
+  for (const x of [-1, 1]) h.add(cap(0.055, 3.1), N, [x * 1.0, -1.42, 0.3], 1, [Math.PI / 2, 0, 0]).add(cyl(0.045, 0.045, 0.9), N, [x * 0.82, -1.05, 1.1], 1, [0, 0, x * 0.5]).add(cyl(0.045, 0.045, 0.9), N, [x * 0.82, -1.05, -0.6], 1, [0, 0, x * 0.5]).add(box(0.03, 0.2, 5.4), B, [x * 1.0, -0.12, -0.9], [0.5, 1, 0.42]);
+  const q = h.mesh(hull(0.24, 0.3, 0.3)); q.userData.keepMaterial = true; root.add(q);
+  root.add(new Shape().add(loft([[3.0, 0.1, 0.1, -0.12], [2.5, 0.6, 0.42, 0.02, 2.3], [1.4, 0.97, 0.7, 0.26, 2.4], [0.5, 1.03, 0.6, 0.42, 2.6], [0.1, 0.8, 0.3, 0.5]]), "#060a10").mesh(m.gloss));
+  for (const x of [-1, 1]) root.add(lettering("GALACTIC FEDERATION", 2.9, 0.3, [x * 0.62, 0.42, -2.55], x, -0.13));
+  const rotor = new Shape().add(cyl(0.3, 0.3, 0.16, 20), N); for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283; rotor.add(box(0.3, 0.035, 5.4), "#1a1d24", [Math.sin(a) * 2.8, 0.05, Math.cos(a) * 2.8], 1, [0, a, 0]); } const r = new THREE.Group(); r.add(rotor.mesh(m.paint)); const disc = new THREE.Mesh(new THREE.CircleGeometry(5.5, 64), new THREE.MeshBasicMaterial({ color: "#aab4c4", transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false })); disc.rotation.x = -Math.PI / 2; r.add(disc); r.position.y = 2.1; root.add(r);
+  const fan = new Shape(); for (let i = 0; i < 9; i++) fan.add(box(0.03, 1.45, 0.1), "#1a1d24", [0, 0, 0], 1, [(i / 9) * Math.PI, 0, 0]); const tailRotor = fan.mesh(m.paint); tailRotor.position.set(0, 0.95, -6.5); root.add(tailRotor);
+  const light = searchlight(5.5, 34); light.position.set(0, -0.95, 1.9); root.add(light); const a = glow("#ff2a3a", 2.4), b = glow("#3a6aff", 2.4); a.position.set(-0.6, -0.95, 0.9); b.position.set(0.6, -0.95, 0.9); root.add(a, b);
+  return { root, rotor: r, tailRotor, light, lamps: [a, b], size: 5.5 };
+}
+/** A cone of light, soft at the edges. */
+export function searchlight(r: number, l: number) { const g = new THREE.ConeGeometry(r, l, 36, 1, true); g.translate(0, -l / 2, 0); return new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "varying vec2 u; varying vec3 n,e; void main(){ u=uv; vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }", fragmentShader: "varying vec2 u; varying vec3 n,e; void main(){ float k=pow(abs(dot(normalize(n),normalize(e))),1.6); gl_FragColor=vec4(.72,.85,1.,k*pow(u.y,1.7)*.34); }" })); }
+const signsOf = new Map<string, THREE.MeshStandardMaterial>();
+/** Words on a hull. `side` is 1 on the left of the craft and -1 on the right. */
+function lettering(text: string, w: number, h: number, at: [number, number, number], side: number, lean = 0, color = "#16306e") {
+  const k = text + color; let m = signsOf.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ map: canvasTex(1024, 104, (x) => { x.clearRect(0, 0, 1024, 104); x.fillStyle = color; x.font = "800 78px Figtree, Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, 512, 56, 1004); }), transparent: true, alphaTest: 0.3, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }); signsOf.set(k, m); }
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(...at); q.rotation.set(0, side * (Math.PI / 2 + lean), 0); q.userData.keepMaterial = true; return q;
+}
+/** The emblem of the Galactic Federation: one star, and three paths round it. */
+export function emblem(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, line: string, star: string, back?: string) {
+  x.save(); x.translate(cx, cy); if (back) { x.fillStyle = back; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); } x.strokeStyle = line; x.lineWidth = r * 0.075; x.beginPath(); x.arc(0, 0, r * 0.94, 0, 7); x.stroke(); x.lineWidth = r * 0.05;
+  for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; x.beginPath(); x.ellipse(0, 0, r * 0.76, r * 0.27, a, 0, 7); x.stroke(); x.fillStyle = line; x.beginPath(); x.arc(Math.cos(a) * r * 0.76, Math.sin(a) * r * 0.76, r * 0.075, 0, 7); x.fill(); }
+  x.fillStyle = star; x.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - Math.PI / 2, d = i % 2 ? r * 0.1 : r * 0.36; x.lineTo(Math.cos(a) * d, Math.sin(a) * d); } x.closePath(); x.fill(); x.restore();
+}
+let mk: THREE.Texture | null = null;
+/** The picture on the Federation's cars: the side in the upper half, the emblem in the lower left. */
+function livery() {
+  if (mk) return mk; mk = canvasTex(2048, 1024, (x) => { x.clearRect(0, 0, 2048, 1024); x.fillStyle = "#16306e"; x.beginPath(); x.moveTo(0, 398); x.lineTo(2048, 398); x.lineTo(2048, 512); x.lineTo(0, 512); x.fill(); x.fillStyle = "#2f6bff"; x.fillRect(0, 380, 2048, 12); x.fillStyle = "#16306e"; x.font = "800 118px Figtree, Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("GALACTIC FEDERATION", 1024, 262, 1240); emblem(x, 512, 768, 236, "#16306e", "#2f6bff"); }); mk.anisotropy = 16; return mk;
+}
+/** A patrol ship of the Federation: the Sentinel, with red and blue on its back and a searchlight under its nose. */
+export function makePatrol(m: Mats): HeliMesh {
+  const q = makeShip("sentinel", "#6fc4ff", m), a = glow("#ff2a3a", 5), b = glow("#3a6aff", 5); a.position.set(-0.9, 1.35, -1.9); b.position.set(0.9, 1.35, -1.9); const light = searchlight(6, 40); light.position.set(0, -0.6, 2); q.root.add(a, b, light);
+  const none = new THREE.Group(); return { root: q.root, rotor: none, tailRotor: none, light, lamps: [a, b], size: 5.6, tick: q.tick };
 }
 
 export function makeCow(m: Mats, r: () => number) {
