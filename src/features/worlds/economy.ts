@@ -2,7 +2,7 @@
 // Credits exist only inside the game: they are earned by playing and cannot be bought with real money.
 import type { ShipKind, WorldKey } from "./data";
 
-export type Ship = { key: ShipKind; name: string; line: string; price: number; /** Karma it asks for: a positive number to be good, a negative one to be feared. */ karma?: number; color: string; /** 1 is normal. */ speed: number; turn: number; hull: number; pay: number };
+export type Ship = { key: ShipKind; name: string; line: string; price: number; /** Karma it asks for: a positive number to be good, a negative one to be feared. */ karma?: number; /** The Federation gives it to you at this rank, and it is never sold. */ rank?: number; color: string; /** 1 is normal. */ speed: number; turn: number; hull: number; pay: number };
 export const SHIPS: Ship[] = [
   { key: "saucer", name: "Pebble", line: "The classic. Small, round, trusted since 1947.", price: 1500, color: "#a0d8ff", speed: 1, turn: 1.15, hull: 1, pay: 1 },
   { key: "delta", name: "Nightwing", line: "Dark, quiet and hard to look at.", price: 1500, color: "#6fdc6a", speed: 1.1, turn: 1, hull: 1.1, pay: 1 },
@@ -11,7 +11,8 @@ export const SHIPS: Ship[] = [
   { key: "orb", name: "Mirror", line: "A perfect ball. It turns on nothing at all.", price: 7000, color: "#a0ffe0", speed: 1.1, turn: 2, hull: 1.1, pay: 1.1 },
   { key: "manta", name: "Manta", line: "Grown, not built. For those who were kind.", price: 10000, karma: 30, color: "#3ad0ff", speed: 1.3, turn: 1.4, hull: 1.3, pay: 1.15 },
   { key: "needle", name: "Needle", line: "The fastest thing in three galaxies. It only sells to the feared.", price: 14000, karma: -30, color: "#ff5a7a", speed: 1.75, turn: 0.95, hull: 0.8, pay: 1.1 },
-  { key: "crown", name: "Crown", line: "A mothership of your own. Agents think twice.", price: 40000, color: "#d3f82b", speed: 1.2, turn: 0.8, hull: 3, pay: 1.4 },
+  { key: "crown", name: "Crown", line: "A mothership of your own. Officers think twice.", price: 40000, color: "#d3f82b", speed: 1.2, turn: 0.8, hull: 3, pay: 1.4 },
+  { key: "sentinel", name: "Sentinel", line: "What the Federation flies. Two blades, four engines, and nothing outruns it.", price: 0, rank: 3, color: "#6fc4ff", speed: 1.95, turn: 1.6, hull: 2.2, pay: 1.3 },
 ];
 export const shipOf = (k: ShipKind): Ship => SHIPS.find((s) => s.key === k) ?? SHIPS[0];
 
@@ -21,10 +22,10 @@ export const PERKS: Perk[] = [
   { key: "spring", name: "Light feet", line: "Run a quarter faster and jump a third higher.", price: 2000 },
   { key: "heart", name: "Second heart", line: "Take twice as much before they catch you.", price: 2500 },
   { key: "twin", name: "Twin bolts", line: "Shoot twice as fast.", price: 3000 },
-  { key: "trail", name: "Cold trail", line: "Agents forget you twice as fast.", price: 3500 },
+  { key: "trail", name: "Cold trail", line: "Officers forget you twice as fast.", price: 3500 },
   { key: "mind", name: "Quiet mind", line: "Your power comes back in half the time.", price: 4500 },
   { key: "grace", name: "Grace", line: "Your ship heals you, and people never run from you.", price: 6000, karma: 40 },
-  { key: "dread", name: "Dread", line: "Every agent you knock down pays you 60 credits.", price: 6000, karma: -40 },
+  { key: "dread", name: "Dread", line: "Every officer you knock down pays you 60 credits.", price: 6000, karma: -40 },
 ];
 
 export type Home = { x: number; z: number; level: number };

@@ -32,7 +32,8 @@ export class Space {
     const L = this.lines, q = L.geometry.attributes.position as THREE.BufferAttribute, len = 4 + this.warp * 90; (L.material as THREE.LineBasicMaterial).opacity = smooth(0.05, 0.8, this.warp) * 0.75; L.visible = this.warp > 0.03;
     if (L.visible) { L.position.copy(ship); L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); for (let i = 0; i < q.count / 2; i++) { let z = this.seeds[i * 3 + 2] - dt * (120 + this.warp * 520); if (z < -130) z += 260; this.seeds[i * 3 + 2] = z; const x = this.seeds[i * 3], y = this.seeds[i * 3 + 1]; q.setXYZ(i * 2, x, y, z); q.setXYZ(i * 2 + 1, x, y, z - len); } q.needsUpdate = true; }
   }
+  /** Where ships slow down: the gate of Earth. */ slowAt: THREE.Vector3 | null = null;
   /** How fast it is safe to go here: light speed far from everything, slower near a surface. */
-  limit(p: THREE.Vector3) { return clamp((Math.min(this.nearest(p).d, p.distanceTo(this.hole) - HOLE * 9) - 40) * 1.15, 90, 1700); }
+  limit(p: THREE.Vector3) { return clamp((Math.min(this.nearest(p).d, p.distanceTo(this.hole) - HOLE * 9) - 40) * 1.15, 90, this.slowAt ? clamp(66 + p.distanceTo(this.slowAt), 90, 1700) : 1700); }
   free(keep: Set<THREE.Material>) { freeScene(this.scene, keep); }
 }

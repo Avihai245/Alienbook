@@ -465,11 +465,6 @@ def p8():
     person("p8", "male", "caucasian", "caucasian", "male_casualsuit03", "shoes03", "short01", 1.74, 0.42, 0.6, age="old", eyes="grey", haircolor="#a8a49e")
 
 
-@make
-def agent():
-    person("agent", "male", "caucasian", "caucasian", "toigo_male_double-breasted_suit", "shoes06", "short02", 1.88, 0.72, 0.55, clothes=lambda a: a * 0.75, shoe_tint=dye("#0b0b0d"), eyes="grey", haircolor="#17120f", extra={"head/head-square": 0.7, "chin/chin-width-incr": 0.5})
-
-
 # ——— aliens: the same anatomy, with another skull, another skin and a suit ———
 def ell(p, c, r):
     q = (p - c) / r
@@ -1076,6 +1071,109 @@ def blue_avian():
                 v, f, u = leaf(a0, out * 0.9 - d * (0.55 + 0.05 * i), [s, 0.2, 0], 1.5 - i * 0.09, 0.2, 0.15); b.solid(v, f, "fore" + n, "extra", u)
     alien("blue_avian", {**macro(muscle=0.5, weight=0.2, height=0.85), "neck/neck-scale-vert-incr": 0.6}, 2.05, {"suit": "#14233f", "plate": "#27406f", "trim": "#9c772e", "dark": "#101a2c", "glow": "#7fe0ff", "lit": (1, 2), "rough": 0.3, "metal": 0.6}, None, ("#2f6fd0", feathers), build=build,
           head={"form": form, "tone": tone, "neck": 6.85, "lo": A(0, 6.6, -0.8), "hi": A(1.1, 9.6, 2.4), "res": 0.024, "want": 11000})
+
+
+@make
+def officer():
+    """An officer of the Galactic Federation: white plates over navy, and a helmet with one dark pane."""
+    def pane(q):      # how far inside the edge of the visor
+        side = np.abs(q[..., 0]); top = 8.86 - 0.16 * side ** 2; low = 8.02 + 0.34 * np.clip(side - 0.35, 0, 1) - 0.1 * np.clip(0.35 - side, 0, 1)
+        return np.minimum(np.minimum(top - q[..., 1], q[..., 1] - low), (q[..., 2] - 0.42 + 0.25 * (q[..., 1] - 8.4)) * 0.8)
+    def form(p):
+        q = X(p)
+        d = egg(q, A(0, 8.56, 0.26), A(0.96, 1.0, 1.16))
+        d = add(d, egg(q, A(0, 7.98, 0.62), A(0.7, 0.56, 0.84)), 0.3)                    # jaw guard
+        d = add(d, rod(q, A(0, 9.52, 0.75), A(0, 9.1, -0.75), 0.07, 0.1), 0.1)           # crest
+        d = add(d, egg(q, A(0.93, 8.36, 0.2), A(0.15, 0.34, 0.34)), 0.05)                # ear cups
+        d = cut(d, egg(q, A(1.07, 8.36, 0.2), A(0.07, 0.2, 0.2)), 0.03)
+        k = pane(q)
+        d = d + 0.035 * STEP(0.0, 0.03, k)                                               # the pane sits a little deep
+        d = d - 0.03 * np.exp(-((k + 0.05) / 0.035) ** 2) * (q[..., 2] > 0.3)
+        d = cut(d, egg(q, A(0.3, 7.7, 1.36), A(0.13, 0.035, 0.1), rot(0, 0.3, 0.2)), 0.02)   # vents
+        d = cut(d, egg(q, A(0.27, 7.58, 1.28), A(0.11, 0.03, 0.1), rot(0, 0.3, 0.2)), 0.02)
+        return add(d, rod(q, A(0, 7.6, 0.25), A(0, 6.35, 0.28), 0.56, 0.62), 0.03)
+    def tone(P, g, shade):
+        q = X(P); k = pane(q); glass = STEP(0.0, 0.02, k); neck = STEP(0.05, 0.02, rod(q, A(0, 7.72, 0.25), A(0, 6.35, 0.28), 0.56, 0.62))
+        n = noise3(P * 2.4) * 0.6 + noise3(P * 8, 2) * 0.4
+        c = H("#dfe5ec") * (0.86 + 0.2 * n)[:, None]
+        seam = np.exp(-((np.abs(q[:, 0]) - 0.3) / 0.012) ** 2) * (P[:, 1] > 8.95) + np.exp(-((P[:, 2] + 0.1) / 0.012) ** 2) * (P[:, 1] < 8.9)
+        band = STEP(0.2, 0.17, q[:, 0]) * (P[:, 1] > 8.9)
+        c = c + (H("#1f56e0") - c) * band[:, None]
+        rim = np.exp(-((k + 0.03) / 0.03) ** 2) * (P[:, 2] > 0.3)
+        c = c + (H("#1a2130") - c) * (0.9 * np.maximum(rim, np.clip(seam, 0, 1)))[:, None]
+        wear = STEP(0.6, 0.9, noise3(P * A(3, 9, 3), 6)) * STEP(0.5, 0.8, noise3(P * 40, 7)) * 0.3
+        c = c * (1 - 0.35 * wear)[:, None]
+        c = c + (H("#05080f") - c) * glass[:, None]
+        ribs = 0.5 + 0.5 * np.sin(P[:, 1] * 46)
+        c = c + (H("#141a26") * (0.6 + 0.6 * ribs)[:, None] - c) * neck[:, None]
+        fine = -0.012 * np.clip(seam, 0, 1) * (1 - glass) + 0.02 * ribs * neck + noise3(P * 30, 4) * 0.002 * (1 - glass)
+        return c, fine, (0.26 + 0.2 * n + 0.2 * wear) * (1 - glass) * (1 - neck) + 0.03 * glass + 0.7 * neck
+    def build(b, B):
+        swatch(b.s, 0, "#8fdcff", 0.3, 0, 1.0)
+        for s in (-1, 1):
+            t = np.linspace(0, 2 * np.pi, 25); v, f = tube(np.stack([np.full(25, s * 1.055), 8.36 + np.sin(t) * 0.23, 0.2 + np.cos(t) * 0.23], 1), np.repeat([[0.022, 0.022]], 25, 0), 8)
+            b.solid(v, f, "head", "gem", np.repeat(gem(0), len(v), 0))
+    alien("officer", {**macro(muscle=0.82, weight=0.5, height=0.8)}, 1.94, {"suit": "#141d33", "plate": "#dfe5ec", "trim": "#173f9e", "dark": "#0d1220", "glow": "#8fdcff", "lit": (1, 2), "rough": 0.3, "metal": 0.25}, None, ("#141a26", None), build=build,
+          head={"form": form, "tone": tone, "neck": 7.0, "lo": A(0, 6.6, -1.2), "hi": A(1.3, 9.9, 1.9), "res": 0.024, "want": 9000}, size=1024)
+
+
+@make
+def feline():
+    """One of the cat people: a short muzzle, a fringe of mane and ears that stand up."""
+    eye, R = A(0.37, 8.46, 1.03), rot(-0.1, 0.36, 0.28)
+    def form(p):
+        q = X(p)
+        d = egg(q, A(0, 8.62, 0.25), A(0.86, 0.8, 1.02))
+        d = add(d, egg(q, A(0, 8.0, 1.05), A(0.5, 0.38, 0.52)), 0.26)                      # muzzle
+        d = add(d, egg(q, A(0.2, 7.99, 1.44), A(0.25, 0.21, 0.2)), 0.08)                   # whisker pads
+        d = add(d, rod(q, A(0, 8.62, 1.16), A(0, 8.24, 1.58), 0.15, 0.13), 0.14)          # bridge
+        d = add(d, egg(q, A(0, 8.2, 1.66), A(0.15, 0.08, 0.08)), 0.03)                    # nose
+        d = add(d, egg(q, A(0, 7.68, 1.22), A(0.25, 0.17, 0.27)), 0.1)                    # chin
+        d = add(d, egg(q, A(0.55, 8.0, 0.62), A(0.34, 0.42, 0.42)), 0.24)                 # cheeks
+        d = add(d, rod(q, A(0.12, 8.64, 1.2), A(0.66, 8.84, 0.8), 0.09, 0.1), 0.12)
+        d = add(d, egg(q, eye, A(0.25, 0.2, 0.2), R), 0.07)
+        d = cut(d, egg(q, eye + R @ A(0, 0, 0.14), A(0.18, 0.105, 0.17), R), 0.03)
+        d = cut(d, egg(q, A(0.075, 8.17, 1.75), A(0.035, 0.028, 0.06), rot(0, 0, 0.5)), 0.02)
+        w = 7.87 + 0.05 * np.cos(np.clip(q[..., 0], 0, 0.4) * 7)
+        d = cut(d, np.maximum(np.maximum(np.abs(q[..., 1] - w) - 0.008, 0.9 - q[..., 2]), np.maximum(q[..., 0] - 0.34, -d - 0.12)), 0.02)
+        d = cut(d, egg(q, A(0, 8.0, 1.72), A(0.01, 0.12, 0.08)), 0.02)
+        ear = rod(q, A(0.55, 9.1, 0.18), A(0.82, 9.98, 0.1), 0.34, 0.05)
+        ear = cut(ear, egg(q, A(0.68, 9.5, 0.44), A(0.17, 0.42, 0.22), rot(0, 0, -0.3)), 0.05)
+        d = add(d, ear, 0.1)
+        n = rod(q, A(0, 7.95, 0.1), A(0, 6.6, 0.3), 0.66, 0.84)
+        return add(d, n, 0.34)
+    def tone(P, g, shade):
+        q = X(P); e = egg(q, eye, A(0.2, 0.15, 0.17), R); n = noise3(P * 1.9, 3)
+        # short hair, combed back from the nose
+        way = P - A(0, 8.15, 1.9); far = np.linalg.norm(way, axis=1); a = np.arctan2(way[:, 0], way[:, 1]); b_ = np.arctan2(way[:, 2], np.hypot(way[:, 0], way[:, 1]))
+        hair = noise3(np.stack([a * 46, b_ * 46, far * 5.0], 1), 11) * 0.6 + noise3(np.stack([a * 90, b_ * 90, far * 9.0], 1), 12) * 0.4
+        c = H("#b98346") * (0.62 + 0.45 * n + 0.45 * (hair - 0.5))[:, None]
+        pale = np.maximum(STEP(8.12, 7.9, P[:, 1]) * STEP(0.7, 1.2, P[:, 2]), 0.8 * np.exp(-((egg(q, eye + A(0, -0.24, 0), A(0.2, 0.08, 0.2), R)) / 0.08).clip(0) ** 2))
+        pale = np.maximum(pale, STEP(7.7, 7.2, P[:, 1]) * STEP(0.3, 0.8, P[:, 2]))
+        c = c + (H("#eadcc0") * (0.8 + 0.4 * (hair - 0.3))[:, None] - c) * (0.85 * np.clip(pale, 0, 1))[:, None]
+        bars = STEP(0.15, 0.55, np.sin((q[:, 0] + 0.1 * noise3(P * 3, 5)) * 24)) * STEP(8.85, 9.05, P[:, 1]) * STEP(1.0, 0.6, q[:, 0]) * STEP(-0.6, 0.2, P[:, 2])
+        tear = np.exp(-((q[:, 0] - 0.24 - 0.12 * (8.3 - P[:, 1])) / 0.035) ** 2) * STEP(8.42, 8.3, P[:, 1]) * STEP(7.95, 8.1, P[:, 1]) * STEP(0.9, 1.1, P[:, 2])
+        spot = STEP(0.6, 0.72, noise3(P * 9, 22)) * STEP(0.3, -0.3, P[:, 2]) * (1 - pale.clip(0, 1))
+        c = c + (H("#3a2414") - c) * (0.75 * np.clip(bars * 0.7 + tear + 0.6 * spot, 0, 1))[:, None]
+        c = c + (H("#140d0a") - c) * (0.95 * np.exp(-np.maximum(e, 0) / 0.035))[:, None]
+        nose = STEP(0.04, 0.0, egg(q, A(0, 8.2, 1.68), A(0.14, 0.075, 0.1)))
+        c = c + (H("#6b3a34") * (0.8 + 0.3 * noise3(P * 40, 8))[:, None] - c) * nose[:, None]
+        inner = STEP(0.05, 0.0, egg(q, A(0.68, 9.5, 0.44), A(0.17, 0.42, 0.24), rot(0, 0, -0.3)))
+        c = c + (H("#c99a86") - c) * (0.7 * inner)[:, None]
+        dots = STEP(0.25, 0.1, np.hypot((P[:, 1] * 14) % 1 - 0.5, (P[:, 2] * 12 + np.floor(P[:, 1] * 14) * 0.5) % 1 - 0.5)) * np.exp(-((egg(q, A(0.2, 8.0, 1.52), A(0.18, 0.13, 0.2))) / 0.04).clip(0) ** 2)
+        c = c * (1 - 0.55 * dots)[:, None]
+        return c, (hair - 0.5) * 0.02 * (1 - nose) + noise3(P * 45, 9) * 0.004 * nose, 0.68 - 0.1 * hair - 0.4 * nose
+    def build(b, B):
+        iris(b, 0, "#4a3008", "#e8b52a", 0.5, 0.45); iris(b, 1, "#4a3008", "#e8b52a", 0.5, 0.45)
+        swatch(b.s, 2, "#8a5a2c", 0.8); swatch(b.s, 3, "#efe6d4", 0.5)
+        r = np.random.default_rng(4)
+        for s in (-1, 1):
+            look_out(b, eye * A(s, 1, 1), (0.18, 0.18, 0.17), rot(-0.06, s * 0.36, 0), 0)
+            for i in range(7):      # whiskers
+                a = onto(form, [0, 8.02, 1.45], [s * 1.0, -0.25 + i * 0.1, 0.35]); o = A(s * (0.55 + 0.25 * r.random()), -0.18 + i * 0.07, -0.16)
+                v, f = tube([a, a + o * 0.5 + [0, 0.03, 0], a + o], [0.006, 0.0045, 0.001], 5); b.solid(v, f, "head", "gem", np.repeat(gem(3), len(v), 0))
+    alien("feline", {**macro(muscle=0.85, weight=0.4, height=0.75)}, 2.02, {"suit": "#2a2420", "plate": "#7d6138", "trim": "#c79a45", "dark": "#191512", "glow": "#ffc65a", "lit": (1,), "skinrough": 0.6}, None, ("#a87840", spots("#5a3a1c", "#d8b078", 1.6, 0.5)), build=build,
+          head={"form": form, "tone": tone, "neck": 6.95, "lo": A(0, 6.6, -1.2), "hi": A(1.35, 10.3, 2.0), "res": 0.024, "want": 12000})
 
 
 if __name__ == "__main__":
