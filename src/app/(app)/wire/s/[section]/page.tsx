@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { SECTION_SLUGS, WireIndex, type SectionSlug } from "@/features/wire/WireIndex";
 import { SECTION } from "@/features/wire/sections";
 
-export const revalidate = 600;
-export function generateStaticParams() { return SECTION_SLUGS.map((section) => ({ section })); }
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ section: string }> }): Promise<Metadata> {
   const { section } = await params;

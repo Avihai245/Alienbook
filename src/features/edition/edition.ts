@@ -31,10 +31,21 @@ const realSources = (r: Row) => (r.sources ?? []).filter((s) => !/news\.google\.
 const SOFT_SUMMARY = /\b(film|movie|thriller|episode|documentary|trailer|premiere|box office|streaming|celebrity|horoscope|astrology|tickets?)\b/i;
 const newsworthy = (r: Row) => !isSoft(r.title) && !SOFT_SUMMARY.test(r.summary ?? "");
 
-export async function todaysEdition(now = new Date()): Promise<Edition> {
+// Made at most once a minute on each server, and waited for, so the edition is always today's.
+let memo: { at: number; edition: Promise<Edition> } | null = null;
+export function todaysEdition(): Promise<Edition> {
+  if (!memo || Date.now() - memo.at > 60_000) {
+    const mine = { at: Date.now(), edition: makeEdition(new Date()) };
+    memo = mine;
+    mine.edition.then((e) => { if (!e.lead && memo === mine) memo = null; }, () => { if (memo === mine) memo = null; });
+  }
+  return memo.edition;
+}
+
+async function makeEdition(now: Date): Promise<Edition> {
   const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const number = editionNumber(now);
-  const sb = anonServerClient();
+  const sb = anonServerClient({ fresh: true });
   let lead: EditionStory | null = null;
   const also: EditionStory[] = [];
   let lesson: Edition["lesson"] = null;
