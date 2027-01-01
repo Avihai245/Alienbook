@@ -7,55 +7,87 @@ import { loadModel, Shape, box, cap, clamp, cone, cyl, glow, lerp, sph, type Mat
 
 import type { CarLook } from "../garage";
 export type { CarLook };
-export type CarMesh = { root: THREE.Group; body: THREE.Group; wheels: THREE.Object3D[]; siren?: THREE.Object3D[]; len: number; wide: number; r: number; /** Weight: leans on its springs. Called every frame while it is near. */ feel: (dt: number, go: number, yaw: number) => void; /** Fewer triangles far away. */ far: (metres: number) => void; brake: (on: boolean) => void };
+export type Mirror = { value: THREE.CubeTexture | null };
+export type CarMesh = { root: THREE.Group; body: THREE.Group; wheels: THREE.Object3D[]; siren?: THREE.Object3D[]; len: number; wide: number; top: number; r: number; /** Weight: leans on its springs. Called every frame while it is near. */ feel: (dt: number, go: number, yaw: number) => void; /** Fewer triangles far away. */ far: (metres: number) => void; brake: (on: boolean) => void; /** Whether somebody sits at the wheel. */ driven: (on: boolean) => void; /** Where the one at the wheel sits. */ seat: THREE.Vector3 | null; /** Its paint mirrors this picture of what is around it. */ mirror: (sky: Mirror | null) => void };
 
-const SIZE: Record<CarLook, { file: string; w: number; len: number; axle: number; r: number; top: number }> = {
-  one: { file: "one", w: 1.97, len: 4.96, axle: 1.48, r: 0.365, top: 1.42 }, hyper: { file: "hyper", w: 2.04, len: 4.62, axle: 1.38, r: 0.365, top: 1.13 }, mini: { file: "mini", w: 1.74, len: 3.72, axle: 1.2, r: 0.335, top: 1.54 },
-  sedan: { file: "sedan", w: 1.86, len: 4.75, axle: 1.41, r: 0.345, top: 1.44 }, coupe: { file: "coupe", w: 1.98, len: 4.5, axle: 1.32, r: 0.355, top: 1.2 },
-  taxi: { file: "sedan", w: 1.86, len: 4.75, axle: 1.41, r: 0.345, top: 1.44 }, limo: { file: "sedan", w: 1.86, len: 7.3, axle: 2.17, r: 0.345, top: 1.44 }, suv: { file: "suv", w: 2.02, len: 5.2, axle: 1.56, r: 0.42, top: 1.86 }, bus: { file: "", w: 2.6, len: 11, axle: 3.3, r: 0.52, top: 4.2 },
-  pickup: { file: "pickup", w: 1.98, len: 5.3, axle: 1.62, r: 0.42, top: 1.84 }, agent: { file: "suv", w: 2.02, len: 5.2, axle: 1.56, r: 0.42, top: 1.86 }, rover: { file: "", w: 2.1, len: 4.4, axle: 1.45, r: 0.58, top: 2 },
+/** How much longer each half of a limousine is. */
+const LONG = 1.2;
+const SIZE: Record<CarLook, { file: string; w: number; len: number; axle: number; r: number; top: number; wheel: string }> = {
+  one: { file: "one", w: 1.97, len: 4.96, axle: 1.48, r: 0.365, top: 1.42, wheel: "aero" }, hyper: { file: "hyper", w: 2.04, len: 4.62, axle: 1.38, r: 0.365, top: 1.14, wheel: "sport" }, mini: { file: "mini", w: 1.76, len: 3.74, axle: 1.22, r: 0.335, top: 1.52, wheel: "aero" },
+  sedan: { file: "sedan", w: 1.86, len: 4.78, axle: 1.41, r: 0.345, top: 1.45, wheel: "five" }, coupe: { file: "coupe", w: 1.94, len: 4.56, axle: 1.34, r: 0.355, top: 1.28, wheel: "sport" },
+  taxi: { file: "sedan", w: 1.86, len: 4.78, axle: 1.41, r: 0.345, top: 1.45, wheel: "five" }, limo: { file: "sedan", w: 1.86, len: 4.78 + LONG * 2, axle: 1.41 + LONG, r: 0.345, top: 1.45, wheel: "five" }, suv: { file: "suv", w: 2.02, len: 5.1, axle: 1.52, r: 0.42, top: 1.86, wheel: "off" }, bus: { file: "", w: 2.6, len: 11, axle: 3.3, r: 0.52, top: 4.2, wheel: "five" },
+  pickup: { file: "pickup", w: 1.98, len: 5.35, axle: 1.66, r: 0.42, top: 1.84, wheel: "off" }, agent: { file: "suv", w: 2.02, len: 5.1, axle: 1.52, r: 0.42, top: 1.86, wheel: "off" }, rover: { file: "", w: 2.1, len: 4.4, axle: 1.45, r: 0.58, top: 2, wheel: "off" },
 };
-type Body = { near: THREE.BufferGeometry; far: THREE.BufferGeometry; maps: { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture; emissiveMap: THREE.Texture } };
+type Geo = THREE.BufferGeometry;
+type Word = { text: string; at: [number, number, number]; lean: number; high: number; color: string; back: boolean };
+type Body = { body: Geo; trim: Geo; glass: Geo; mid: Geo; far: Geo; driver: Geo; info: { words: Word[]; lamp: number[]; tail: number[]; seat: number[]; wheel: [number, number, number] }; maps: { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture; emissiveMap: THREE.Texture } };
 const bodies = new Map<string, Body>(), waiting = new Map<string, Promise<Body>>(), paints = new Map<string, THREE.MeshPhysicalMaterial>();
+let wheelSet: Record<string, Geo> | null = null, wheelWait: Promise<void> | null = null;
+const loadWheels = () => (wheelWait ??= loadModel("wheels").then((g) => { const q: Record<string, Geo> = {}; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) q[o.name] = (o as THREE.Mesh).geometry; }); wheelSet = q; }).catch((e) => { wheelWait = null; throw e; }));
 /** The sculpted bodies (scripts/worlds/cars.py) are loaded once and shared by every car. */
 export function loadCar(look: CarLook): Promise<Body | null> {
-  const f = SIZE[look].file; if (!f) return Promise.resolve(null); const got = waiting.get(f); if (got) return got;
-  const p = loadModel(f).then((g) => {
-    const l: THREE.Mesh[] = []; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) l.push(o as THREE.Mesh); }); const m = l[0].material as THREE.MeshStandardMaterial; for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 4;
-    const b: Body = { near: l[0].geometry, far: l[1].geometry, maps: { map: m.map!, normalMap: m.normalMap!, roughnessMap: m.roughnessMap!, emissiveMap: m.emissiveMap! } }; bodies.set(f, b); return b;
-  }); waiting.set(f, p); p.catch(() => waiting.delete(f)); return p;
+  const f = SIZE[look].file; if (!f) return loadWheels().then(() => null); const key = look === "limo" ? "limo" : f, got = waiting.get(key); if (got) return got;
+  const p = Promise.all([look === "limo" ? loadCar("sedan") : loadModel(f), loadWheels()]).then(([g]) => {
+    let b: Body; if (!g) throw new Error(`No car in ${f}`);
+    if ("scene" in g) { const q: Record<string, THREE.Mesh> = {}; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) q[o.name] = o as THREE.Mesh; }); const m = q.body.material as THREE.MeshStandardMaterial; for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 4; b = { body: q.body.geometry, trim: q.trim.geometry, glass: q.glass.geometry, mid: q.mid.geometry, far: q.far.geometry, driver: q.driver.geometry, info: g.scene.userData as Body["info"], maps: { map: m.map!, normalMap: m.normalMap!, roughnessMap: m.roughnessMap!, emissiveMap: m.emissiveMap! } }; }
+    else { // the long car: the same one, pulled apart in the middle
+      const pull = (v: number) => v + LONG * clamp(v / 0.5, -1, 1), long = (q: Geo) => { const c = q.clone(), at = c.attributes.position as THREE.BufferAttribute; for (let i = 0; i < at.count; i++) at.setZ(i, pull(at.getZ(i))); c.computeBoundingSphere(); c.computeBoundingBox(); return c; }, move = (v: number[]) => [v[0], v[1], pull(v[2])], i = g.info;
+      b = { ...g, body: long(g.body), trim: long(g.trim), glass: long(g.glass), mid: long(g.mid), far: long(g.far), info: { ...i, lamp: move(i.lamp), tail: move(i.tail), wheel: [i.wheel[0], i.wheel[1] + LONG, i.wheel[2]], words: i.words.map((w) => ({ ...w, at: move(w.at) as Word["at"] })) } };
+    }
+    bodies.set(key, b); return b;
+  }); waiting.set(key, p); p.catch(() => waiting.delete(key)); return p;
 }
-/** Car paint: the red channel of the roughness picture says where the colour goes, and a clear coat lies over it. */
-function paintOf(look: CarLook, color: string, b: Body, finish?: string) {
-  const fin = finishOf(finish), k = look + color + (fin ? finish : ""), got = paints.get(k); if (got) return got; const c = new THREE.Color(fin?.color ?? color);
+/** The wheel houses are cut out of the body exactly, whatever the triangles do. */
+const HOUSE = "if(length(vec2(vAt.y-uHouse.x,abs(vAt.z)-uHouse.y))<uHouse.x+.05&&abs(vAt.x)>uHouse.z*.5-.36) discard;";
+const placed = (s: { vertexShader: string }) => { s.vertexShader = "varying vec3 vAt;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vAt=position;"); };
+/** Car paint: the red channel of the roughness picture says where the colour goes, and a clear coat lies over it. Near by, windows and lamps are cut out of it. */
+function paintOf(look: CarLook, color: string, b: Body, finish?: string, open = false, sky: Mirror | null = null) {
+  const fin = finishOf(finish), k = `${look}${color}${fin ? finish : ""}${open}`, got = sky ? undefined : paints.get(k); if (got) return got; const c = new THREE.Color(fin?.color ?? color);
   const m = new THREE.MeshPhysicalMaterial({ ...b.maps, roughness: 1, metalness: 1, metalnessMap: b.maps.roughnessMap, emissive: "#ffffff", emissiveIntensity: 1.5, vertexColors: true, clearcoat: fin?.coat ?? 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 });
-  m.onBeforeCompile = (s) => { s.uniforms.uPaint = { value: c }; s.fragmentShader = "uniform vec3 uPaint;\n" + s.fragmentShader.replace("#include <map_fragment>", `${fin?.pre ?? ""} vec4 mt=texture2D(map,vMapUv); float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+${fin?.tint ?? "uPaint"}*coat;`).replace("#include <metalnessmap_fragment>", `float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,${(fin?.metal ?? 0.42).toFixed(2)},coat);`); if (fin?.rough != null) s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,${fin.rough.toFixed(2)},coat);`); }; if (fin) m.customProgramCacheKey = () => `paint${finish}`;
-  paints.set(k, m); return m;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uPaint = { value: c }; s.uniforms.uHouse = { value: new THREE.Vector3(...b.info.wheel) }; if (sky) s.uniforms.uSky = sky; placed(s);
+    s.fragmentShader = `uniform vec3 uPaint,uHouse; varying vec3 vAt; ${sky ? "uniform samplerCube uSky;" : ""}\n` + s.fragmentShader.replace("#include <map_fragment>", `${fin?.pre ?? ""} vec4 mt=texture2D(map,vMapUv); ${open ? "if(vColor.a>.5){ if(mt.a<.5) discard;" : "{"} ${HOUSE} } float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+${fin?.tint ?? "uPaint"}*coat;`).replace("#include <metalnessmap_fragment>", `float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,${(fin?.metal ?? 0.42).toFixed(2)},coat);`);
+    if (fin?.rough != null) s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,${fin.rough.toFixed(2)},coat);`);
+    s.fragmentShader = s.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.clearcoat*=mix(.2,1.,coat)*smoothstep(.1,.8,vColor.r);");
+    if (sky) s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n ${LIVE}`);
+  }; m.customProgramCacheKey = () => `paint${fin ? finish : ""}${open}${!!sky}`;
+  if (!sky) paints.set(k, m); return m;
+}
+/** What is really around the car, mirrored in its clear coat. */
+const LIVE = "{ vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); vec4 live=textureCube(uSky,vec3(-rv.x,rv.yz)); clearcoatRadiance=mix(clearcoatRadiance,live.rgb,live.a); }";
+/** Everything on a car that is not paint: every piece carries its own colour, roughness (u), metal (v) and light (1 - alpha). */
+let trimMat: THREE.MeshStandardMaterial | null = null, glassMat: THREE.MeshStandardMaterial | null = null;
+function trimOf() {
+  if (trimMat) return trimMat; const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
+  m.onBeforeCompile = (s) => { s.vertexShader = "varying vec2 vKind;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vKind=uv;"); s.fragmentShader = "varying vec2 vKind;\n" + s.fragmentShader.replace("#include <roughnessmap_fragment>", "float roughnessFactor=vKind.x;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=vKind.y;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=vColor.rgb*(1.-vColor.a)*3.;"); };
+  m.customProgramCacheKey = () => "trim"; return (trimMat = m);
+}
+/** Dark panes and clear lenses. What they mirror stays visible however clear they are. */
+function glassOf() {
+  if (glassMat) return glassMat; const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 1.1 });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", "float lens=vColor.r; diffuseColor.rgb=vec3(.006,.009,.011)*(1.-lens);").replace("#include <opaque_fragment>", "{ vec3 sp=totalSpecular; float veil=mix(.6,.03,lens); diffuseColor.a=clamp(veil+max(sp.r,max(sp.g,sp.b)),0.,1.); outgoingLight=(totalDiffuse*veil+sp)/max(diffuseColor.a,.02); }\n#include <opaque_fragment>"); };
+  m.customProgramCacheKey = () => "glass"; return (glassMat = m);
 }
 /** Whole cars for the car parks: body and wheels in one shape, painted per car. */
 export async function lotCars() {
-  const out: { near: THREE.BufferGeometry; paint: THREE.Material; wheels: THREE.BufferGeometry }[] = []; for (const l of ["sedan", "suv", "one", "pickup", "mini"] as const) { const b = await loadCar(l); if (!b) continue; const m = paintOf(l, "#ffffff", b).clone() as THREE.MeshPhysicalMaterial; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "vec4 mt=texture2D(map,vMapUv); float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb=mt.rgb+vColor.rgb*coat;").replace("#include <color_fragment>", "").replace("#include <metalnessmap_fragment>", "float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);"); }; m.emissiveIntensity = 0; const z = SIZE[l], w = new Shape(); for (const x of [-1, 1]) for (const e of [-1, 1]) w.add(cyl(z.r, z.r, 0.24, 14), "#0f0f11", [x * (z.w / 2 - 0.125), z.r, e * z.axle], 1, [0, 0, Math.PI / 2]).add(cyl(z.r * 0.66, z.r * 0.66, 0.26, 10), "#8d9299", [x * (z.w / 2 - 0.125), z.r, e * z.axle], 1, [0, 0, Math.PI / 2]); out.push({ near: b.far, paint: m, wheels: w.geometry() }); } return out;
+  const out: { near: THREE.BufferGeometry; paint: THREE.Material; wheels: THREE.BufferGeometry }[] = []; for (const l of ["sedan", "suv", "one", "pickup", "mini"] as const) {
+    const b = await loadCar(l); if (!b) continue; const m = paintOf(l, "#ffffff", b).clone() as THREE.MeshPhysicalMaterial;
+    m.onBeforeCompile = (s) => { s.uniforms.uHouse = { value: new THREE.Vector3(...b.info.wheel) }; placed(s); s.fragmentShader = "uniform vec3 uHouse; varying vec3 vAt;\n" + s.fragmentShader.replace("#include <map_fragment>", `${HOUSE} vec4 mt=texture2D(map,vMapUv); float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb=mt.rgb+vColor.rgb*coat;`).replace("#include <color_fragment>", "").replace("#include <metalnessmap_fragment>", "float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);"); }; m.customProgramCacheKey = () => "lot"; m.emissiveIntensity = 0;
+    const z = SIZE[l], w = new Shape(); for (const x of [-1, 1]) for (const e of [-1, 1]) w.add(cyl(z.r, z.r, 0.24, 14), "#0f0f11", [x * (z.w / 2 - 0.14), z.r, e * z.axle], 1, [0, 0, Math.PI / 2]).add(cyl(z.r * 0.66, z.r * 0.66, 0.26, 10), "#8d9299", [x * (z.w / 2 - 0.14), z.r, e * z.axle], 1, [0, 0, Math.PI / 2]); out.push({ near: b.far, paint: m, wheels: w.geometry() });
+  } return out;
 }
-let wheelMat: THREE.MeshStandardMaterial | null = null; const wheelGeo = new Map<string, THREE.BufferGeometry>();
-/** Rubber and metal in one draw: dark parts are rough, light parts shine. */
-function rubber() {
-  if (wheelMat) return wheelMat; wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
-  wheelMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", "float shine=smoothstep(.06,.3,vColor.r); float roughnessFactor=mix(.92,.24,shine);").replace("#include <metalnessmap_fragment>", "float metalnessFactor=shine*.9;"); }; return wheelMat;
-}
-function wheel(r: number, sporty: boolean, chunky = false, aero = false) {
-  const k = `${r}${sporty}${chunky}${aero}`, got = wheelGeo.get(k); if (got) return got; const s = new Shape(), w = chunky ? 0.2 : sporty ? 0.145 : 0.12, rim = r * (chunky ? 0.52 : sporty ? 0.76 : 0.68), Z: [number, number, number] = [0, 0, Math.PI / 2], ring = (p: [number, number][], c: string, n = 36) => s.add(new THREE.LatheGeometry(p.map(([a, b]) => new THREE.Vector2(a, b)), n), c, [0, 0, 0], 1, Z);
-  ring([[rim, -w * 0.9], [r * 0.93, -w], [r * 0.985, -w * 0.82], [r, -w * 0.45], [r, w * 0.45], [r * 0.985, w * 0.82], [r * 0.93, w], [rim, w * 0.9]], "#0e0e10", 40);
-  for (const x of [-1, 1]) ring(x > 0 ? [[rim * 0.86, w * 0.35], [rim * 0.94, w * 0.86], [rim, w * 0.93], [rim * 1.02, w * 0.85]] : [[rim * 1.02, -w * 0.85], [rim, -w * 0.93], [rim * 0.94, -w * 0.86], [rim * 0.86, -w * 0.35]], "#b9bec6");
-  for (const x of [-1, 1]) s.add(cyl(rim * 0.86, rim * 0.86, 0.01, 28), "#141416", [x * w * 0.32, 0, 0], 1, Z).add(cyl(rim * 0.62, rim * 0.62, 0.02, 28), "#4a4c50", [x * w * 0.36, 0, 0], 1, Z).add(cyl(rim * 0.2, rim * 0.24, 0.05, 16), "#a2a7ae", [x * w * 0.78, 0, 0], 1, Z);
-  if (aero) for (const x of [-1, 1]) { s.add(cyl(rim * 0.9, rim * 0.8, 0.03, 36), "#26282c", [x * w * 0.66, 0, 0], 1, [0, 0, (x * Math.PI) / -2]); for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283; s.add(box(0.02, rim * 0.7, rim * 0.13), "#c4c9d1", [x * w * 0.74, Math.cos(a) * rim * 0.52, Math.sin(a) * rim * 0.52], 1, [a + 0.35, 0, 0]); } s.add(cyl(rim * 0.12, rim * 0.12, 0.03, 16), "#d3f82b", [x * w * 0.8, 0, 0], 1, Z); }
-  const n = aero ? 0 : sporty ? 10 : 5; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (sporty ? (i % 2 ? 0.1 : -0.1) : 0), c = rim * 0.54; for (const x of [-1, 1]) s.add(box(0.03, rim * 0.82, rim * (sporty ? 0.1 : 0.25)), "#b0b5bd", [x * w * 0.7, Math.cos(a) * c, Math.sin(a) * c], 1, [a, 0, 0]); }
-  if (chunky) for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.283; s.add(box(w * 2.1, 0.05, 0.09), "#17171a", [0, Math.cos(a) * r, Math.sin(a) * r], 1, [a, 0, 0]); }
-  const g = s.geometry(); wheelGeo.set(k, g); return g;
+const signs = new Map<string, { m: THREE.MeshStandardMaterial; g: THREE.PlaneGeometry }>();
+/** The name on the tail and the plates. */
+function word(w: Word) {
+  const k = w.text + w.color; let q = signs.get(k); if (!q) { const W = 512, H = 64, t = canvasTex(W, H, (x) => { x.clearRect(0, 0, W, H); x.fillStyle = w.color; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "800 50px Figtree, Arial, sans-serif"; x.fillText(w.text, W / 2, H / 2 + 3, W - 8); }); q = { m: new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.35, roughness: 0.35, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -2 }), g: new THREE.PlaneGeometry(8, 1) }; signs.set(k, q); }
+  const o = new THREE.Mesh(q.g, q.m), h = w.high * 1.28; o.scale.set(h, h, 1); o.position.set(w.at[0], w.at[1], w.at[2] + (w.back ? -0.007 : 0.007)); o.rotation.set(w.back ? w.lean : w.lean, w.back ? Math.PI : 0, 0, "YXZ"); o.userData.shared = true; return o;
 }
 /** What the owner of a car or a ship chose for it. */
-export type Trim = { finish?: string; glow?: string | null };
+export type Trim = { finish?: string; glow?: string | null; /** From how near all of it is drawn. */ near?: number };
 export function makeCar(look: CarLook, color: string, m: Mats, trim: Trim = {}): CarMesh {
-  const b = SIZE[look], root = new THREE.Group(), body = new THREE.Group(), near = new THREE.Mesh(), far = new THREE.Mesh(), wheels: THREE.Object3D[] = []; let ready = !SIZE[look].file; root.add(body); body.add(near, far); far.visible = false; for (const q of [near, far]) { q.userData.shared = true; q.castShadow = q.receiveShadow = true; }
+  const b = SIZE[look], root = new THREE.Group(), body = new THREE.Group(), near = new THREE.Group(), mid = new THREE.Mesh(), far = new THREE.Mesh(), wheels: THREE.Object3D[] = []; let ready = !SIZE[look].file, who: THREE.Mesh | null = null, skin: (() => void) | null = null, sky: Mirror | null = null, level = -1, at = 0; root.add(body); body.add(near, mid, far); near.visible = mid.visible = far.visible = false; for (const q of [mid, far]) { q.userData.shared = true; q.castShadow = q.receiveShadow = true; }
+  let later = () => {}, driven = true; const seat = b.file ? new THREE.Vector3(0.37, 0.5, 0) : null; const stop: THREE.Sprite[] = [], turning: THREE.Mesh[] = [], fast = trim.near ?? 17;
+  const show = (d: number) => { at = d; const n = !ready ? -1 : d < fast ? 0 : d < 55 ? 1 : 2; if (n === level) return; level = n; if (b.file) { near.visible = n === 0; mid.visible = n === 1; far.visible = n === 2; } if (wheelSet && n >= 0) for (const w of turning) w.geometry = wheelSet[b.wheel + (n ? "-mid" : "")]; };
   if (look === "rover") {
     const f = new Shape(); f.add(box(1.7, 0.24, 3.9), "#2a2c31", [0, 0.86, 0]).add(box(1.5, 0.3, 1.1), color, [0, 1.12, 1.45]).add(box(1.6, 0.42, 1.3), color, [0, 1.16, -1.35]).add(box(0.62, 0.16, 0.6), "#1c1d21", [0.4, 1.08, 0.15]).add(box(0.62, 0.16, 0.6), "#1c1d21", [-0.4, 1.08, 0.15]).add(box(0.62, 0.7, 0.14), "#1c1d21", [0.4, 1.45, -0.2], 1, [-0.18, 0, 0]).add(box(0.62, 0.7, 0.14), "#1c1d21", [-0.4, 1.45, -0.2], 1, [-0.18, 0, 0]);
     for (const x of [-0.82, 0.82]) f.add(cap(0.045, 1.05, 8), "#c9ccd2", [x, 1.62, 0.72], 1, [-0.42, 0, 0]).add(cap(0.045, 1.05, 8), "#c9ccd2", [x, 1.62, -0.66], 1, [0.14, 0, 0]).add(cap(0.045, 1.1, 8), "#c9ccd2", [x, 2.14, -0.02], 1, [Math.PI / 2, 0, 0]); f.add(box(1.7, 0.06, 1.2), color, [0, 2.18, -0.02]).add(cyl(0.42, 0.06, 0.16, 20), "#d8dbe0", [0.45, 2.62, -1.3], 1, [0.7, 0, 0]).add(cyl(0.03, 0.03, 1.2, 6), "#c9ccd2", [0.45, 1.95, -1.35]);
@@ -64,15 +96,25 @@ export function makeCar(look: CarLook, color: string, m: Mats, trim: Trim = {}):
     const f = new Shape().add(box(2.55, 3.75, 10.9), color, [0, 2.35, 0]).add(box(2.6, 0.95, 10.2), "#12161c", [0, 1.95, 0]).add(box(2.6, 0.95, 10.2), "#12161c", [0, 3.45, 0]).add(box(2.3, 1.1, 0.1), "#12161c", [0, 1.95, 5.46]).add(box(2.3, 0.95, 0.1), "#12161c", [0, 3.45, 5.46]).add(box(2.58, 0.4, 10.95), "#1c1d22", [0, 0.55, 0]).add(box(2.2, 0.1, 9), "#d8d4cc", [0, 4.26, 0]); for (let i = 0; i < 7; i++) for (const y of [1.95, 3.45]) f.add(box(2.63, 1, 0.12), color, [0, y, -4.2 + i * 1.4]);
     const q = f.mesh(m.paint); q.castShadow = q.receiveShadow = true; const t = canvasTex(1024, 96, (x) => { x.fillStyle = "#0b0e0a"; x.fillRect(0, 0, 1024, 96); x.fillStyle = "#d3f82b"; x.font = "800 62px Figtree, Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("THE STRIP, ALL DAY. ALIENBOOK.IO", 512, 52, 980); }), side = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: "#d8d8d8" });
     body.add(q, new Shape().add(box(1.9, 0.12, 0.05), "#fff4d8", [0, 0.86, 5.5]).add(box(2, 0.12, 0.05), "#ff2036", [0, 0.9, -5.5]).add(box(1.7, 0.28, 0.05), "#ffb040", [0, 2.7, 5.5]).mesh(m.glow)); for (const x of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 0.55), side); p.position.set(x * 1.33, 2.7, 0); p.rotation.y = (x * Math.PI) / 2; body.add(p); }
-  } else { const put = (q: Body) => { ready = true; near.geometry = q.near; far.geometry = q.far; near.material = far.material = paintOf(look, color, q, trim.finish); }; near.visible = false; if (look === "limo") near.scale.z = far.scale.z = 1.54; if (look === "taxi") { const s = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.26), new THREE.MeshBasicMaterial({ map: taxiTex(), toneMapped: false })); s.position.set(0, 1.57, -0.1); body.add(s); } const got = bodies.get(b.file); if (got) { put(got); near.visible = true; } else void loadCar(look).then((q) => { if (q) { put(q); near.visible = !far.visible; } }).catch(() => {}); }
+  } else {
+    const put = (q: Body) => {
+      ready = true; level = -1; seat!.fromArray(q.info.seat); mid.geometry = q.mid; far.geometry = q.far; mid.material = far.material = paintOf(look, color, q, trim.finish);
+      const add = (g: Geo, mat: THREE.Material, cast = false) => { const o = new THREE.Mesh(g, mat); o.userData.shared = true; o.castShadow = cast; o.receiveShadow = cast; near.add(o); return o; };
+      const shell = add(q.body, paintOf(look, color, q, trim.finish, true), true); let own: THREE.Material | null = null; skin = () => { shell.material = sky ? (own ??= paintOf(look, color, q, trim.finish, true, sky)) : paintOf(look, color, q, trim.finish, true); if (!sky) { own?.dispose(); own = null; } }; skin(); add(q.trim, trimOf()); who = add(q.driver, trimOf()); who.visible = driven; add(q.glass, glassOf()).renderOrder = 2; for (const w of q.info.words) if (look !== "taxi" || !w.text.includes(" ")) near.add(word(w));
+      stop.forEach((g, n) => g.position.set((n ? 1 : -1) * Math.max(0.5, q.info.tail[0]), q.info.tail[1], q.info.tail[2] - 0.08)); show(at);
+    };
+    if (look === "taxi") { const s = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.17, 0.17), new THREE.MeshBasicMaterial({ map: taxiTex(), toneMapped: false })); s.position.set(0, 1.52, -0.15); body.add(s); }
+    later = () => { const got = bodies.get(look === "limo" ? "limo" : b.file); if (got && wheelSet) put(got); else void loadCar(look).then((q) => { if (q) put(q); }).catch(() => {}); };
+  }
   if (trim.glow) root.add(underglow(trim.glow, b.w, b.len));
   // Light on the road in front.
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 11), new THREE.MeshBasicMaterial({ map: beamTex(), color: "#ffe9c4", transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.09, b.len / 2 + 5.3); root.add(beam);
-  const stop = [-1, 1].map((x) => { const g = glow("#ff1a26", 1.7, 0.7); g.position.set(x * b.w * 0.34, look === "rover" ? 1.2 : b.top * 0.6, -b.len / 2 - 0.12); g.visible = false; body.add(g); return g; });
-  for (const z of [b.axle, -b.axle]) for (const x of [-1, 1]) { const w = new THREE.Mesh(wheel(b.r, look === "coupe" || look === "agent" || look === "hyper", look === "rover", look === "one" || look === "mini"), rubber()); w.userData.shared = true; w.castShadow = true; const g = new THREE.Group(); g.position.set(x * (b.w / 2 - 0.125), b.r, z); g.add(w); root.add(g); wheels.push(g); }
+  stop.push(...[-1, 1].map((x) => { const g = glow("#ff1a26", 1.7, 0.7); g.position.set(x * b.w * 0.34, look === "rover" ? 1.2 : b.top * 0.6, -b.len / 2 - 0.12); g.visible = false; body.add(g); return g; }));
+  for (const z of [b.axle, -b.axle]) for (const x of [-1, 1]) { const w = new THREE.Mesh(undefined, trimOf()); w.userData.shared = true; w.castShadow = true; w.scale.setScalar(b.r); w.rotation.y = x > 0 ? 0 : Math.PI; const g = new THREE.Group(); g.position.set(x * (b.w / 2 - 0.145 - (look === "hyper" ? (z > 0 ? 0.05 : 0.02) : 0)), b.r, z); g.add(w); root.add(g); wheels.push(g); turning.push(w); }
+  later(); if (!b.file) { if (wheelSet) show(0); else void loadWheels().then(() => { level = -1; show(at); }).catch(() => {}); }
   let siren: THREE.Object3D[] | undefined; if (look === "agent") { siren = [glow("#ff2a3a", 2.2), glow("#3a6aff", 2.2)]; siren.forEach((s, i) => { s.position.set(i ? 0.42 : -0.42, 1.92, 0); s.visible = false; body.add(s); }); }
   let was = 0, wasYaw = NaN, ro = 0, roV = 0, pi = 0, piV = 0, bump = 0; const soft = look === "coupe" || look === "hyper" ? 0.6 : look === "one" ? 0.75 : look === "sedan" ? 1 : 1.35;
-  return { root, body, wheels, siren, len: b.len, wide: b.w, r: b.r, brake: (on) => { for (const g of stop) g.visible = on; }, far: (d) => { const f = d > 42; if (b.file && near.geometry.index) { near.visible = !f; far.visible = f; } for (const w of wheels) w.visible = ready && d < 120; beam.visible = d < 90; }, feel: (dt, go, yaw) => {
+  return { root, body, wheels, seat, siren, len: b.len, wide: b.w, top: b.top, r: b.r, brake: (on) => { for (const g of stop) g.visible = on; }, far: (d) => { show(d); for (const w of wheels) w.visible = ready && !!wheelSet && d < 120; beam.visible = d < 90; }, mirror: (q) => { if (q === sky) return; sky = q; skin?.(); }, driven: (on) => { driven = on; if (who) who.visible = on; }, feel: (dt, go, yaw) => {
     const k = Math.max(dt, 0.004); if (Number.isNaN(wasYaw)) wasYaw = yaw; const dy = Math.atan2(Math.sin(yaw - wasYaw), Math.cos(yaw - wasYaw)); wasYaw = yaw; const side = clamp((dy / k) * go, -26, 26), push = clamp((go - was) / k, -30, 24); was = go; bump += go * dt;
     roV += ((side * 0.0042 * soft - ro) * 120 - roV * 11) * dt; ro += roV * dt; piV += ((-push * 0.0021 * soft - pi) * 110 - piV * 10) * dt; pi += piV * dt; body.rotation.set(pi, 0, ro); body.position.y = Math.sin(bump * 0.9) * 0.006 * Math.min(1, Math.abs(go) / 10);
   } };

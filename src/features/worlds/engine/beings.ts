@@ -9,7 +9,7 @@ import { loadModel, clamp, damp, lerp, smooth, type Mats } from "./util";
 
 /** Which body to use. Without one, the body of the kind itself. */
 export type Dress = { model?: string; wear?: Wear };
-export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; psi?: boolean; held?: boolean; /** A gesture, and how long it has been going on. */ act?: { k: Gesture; t: number } | null };
+export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; /** At the wheel of a car. */ sit?: boolean; /** How far the wheel is turned. */ steer?: number; psi?: boolean; held?: boolean; /** A gesture, and how long it has been going on. */ act?: { k: Gesture; t: number } | null };
 export type Figure = { root: THREE.Group; height: number; ready: Promise<void>; pose: (dt: number, p: Pose) => void; land: (hard: number) => void; shadow: (v: boolean) => void; free: () => void };
 
 const TALL: Record<string, number> = { human: 1.84, grey: 1.5, reptilian: 2.15, nordic: 2, mantis: 2.2, blue_avian: 2.05, agent: 1.88, p1: 1.7, p2: 1.75, p3: 1.72, p4: 1.83, p5: 1.63, p6: 1.78, p7: 1.69, p8: 1.74 };
@@ -90,6 +90,10 @@ export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
       else if (k === "bow") { const d = smooth(0.1, 0.8, q) * (1 - smooth(1.8, 2.6, q)); mix("spine", d * 0.55, 0, 0); mix("chest", d * 0.45, 0, 0); mix("head", d * 0.35, 0, 0); mix("armR", -0.75 * d, 0, 0.25 * d); mix("foreR", -1.7 * d, 0.4, 0); }
       else if (k === "cheer") { for (const [n, x] of [["L", 1], ["R", -1]] as const) { mix("arm" + n, -2.75 + b * 0.18, 0, x * 0.42); mix("fore" + n, -0.35 - b * 0.3, 0, 0); } mix("head", -0.25, 0, 0); g.hips.position.y += Math.abs(Math.sin(q * 7)) * 0.09 * S * e; }
       else { for (const [n, x] of [["L", 1], ["R", -1]] as const) { mix("arm" + n, -1.1 + x * s2 * 0.9, 0, x * 0.5); mix("fore" + n, -1.35 + x * b * 0.35, 0, 0); mix("thigh" + n, -0.22 - x * s2 * 0.24, 0, x * 0.12); mix("shin" + n, 0.42 + x * s2 * 0.34, 0, 0); } mix("hips", 0, s2 * 0.3, s2 * 0.12); mix("chest", 0.05, -s2 * 0.36, -s2 * 0.1); mix("head", 0.05 + Math.abs(b) * 0.1, s2 * 0.2, 0); g.hips.position.x += s2 * 0.09 * S * e; g.hips.position.y -= (0.05 + Math.abs(s2) * 0.03) * S * e; }
+    }
+    if (p.sit) { // a fixed seat, and hands that follow the wheel
+      const w = clamp(p.steer ?? 0, -1, 1); g.hips.position.set(0, hipY, 0); set("hips", -0.22); set("spine", 0.04 + br * 0.006); set("chest", 0.08); set("neck", 0.05, w * 0.18); set("head", 0.06, w * 0.22);
+      for (const [n, x] of [["L", 1], ["R", -1]] as const) { set("thigh" + n, -1.3, 0, x * 0.1); set("shin" + n, 1.12); set("foot" + n, 0.1); set("toe" + n, 0); set("clav" + n, 0); set("arm" + n, -0.62 - x * w * 0.16, 0, x * 0.16); set("fore" + n, -0.92 + x * w * 0.22, x * -0.3); set("hand" + n, 0.1); set("curl" + n, 0, 0, -x * 1.1); } body.rotation.set(0, 0, 0); body.position.y = 0; return;
     }
     body.rotation.set(fl * 1.2 - dn * 1.48, 0, -bank * (1 - fl * 0.2), "YXZ"); body.position.y = fl * 0.55 + dn * 0.14;
     tail.forEach((q, i) => { q.rotation.set(i === 0 ? 0.05 + run * 0.35 * go : -0.04 - i * 0.02 + fl * 0.05, Math.sin(ph * Math.PI * 2 - i * 0.75) * 0.16 * f + Math.sin(t * 1.1 - i * 0.7) * 0.09, 0); });
