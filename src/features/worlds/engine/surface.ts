@@ -19,9 +19,9 @@ export const CITY: Partial<Record<WorldKey, CityKey>> = { earth: "vegas", newyor
 type Frame = { ox: number; oz: number; x: number; y: number; z: number; k: number; c: number; s: number };
 /** The sky over a city by the height of the sun, from noon to midnight. */
 const SKY = [
-  { e: 0.42, zen: "#1d57ac", hor: "#a3c4e0", sun: "#ffeed2", power: 3.5, soft: "#bccade", lift: 0.8 }, { e: 0.2, zen: "#2f5cab", hor: "#dfc9b4", sun: "#ffdcae", power: 3.7, soft: "#bcc0d6", lift: 0.82 },
-  { e: 0.06, zen: "#33498f", hor: "#f3ae7e", sun: "#ffae6a", power: 3.6, soft: "#b2a8cc", lift: 0.9 }, { e: -0.07, zen: "#1b2458", hor: "#b3617a", sun: "#ff8a6a", power: 1, soft: "#8a86ba", lift: 0.95 },
-  { e: -0.22, zen: "#0a1030", hor: "#3a2f52", sun: "#93abe6", power: 1, soft: "#8088b8", lift: 1.05 }, { e: -0.5, zen: "#05081a", hor: "#231f3c", sun: "#93abe6", power: 1.1, soft: "#7c86b8", lift: 1.05 },
+  { e: 0.42, zen: "#1f5ba8", hor: "#b2cee4", sun: "#fff0da", power: 3.9, soft: "#c8d3de", lift: 0.78 }, { e: 0.2, zen: "#3568a8", hor: "#d9d3c8", sun: "#ffe2ba", power: 3.9, soft: "#c6cacf", lift: 0.8 },
+  { e: 0.06, zen: "#45648f", hor: "#efbd94", sun: "#ffb87a", power: 3.6, soft: "#bdb8ba", lift: 0.84 }, { e: -0.07, zen: "#22315a", hor: "#bd7a6a", sun: "#ff946a", power: 1, soft: "#9496aa", lift: 0.95 },
+  { e: -0.22, zen: "#0a1230", hor: "#322f4c", sun: "#a2b4e0", power: 1, soft: "#848cb0", lift: 1.05 }, { e: -0.5, zen: "#050a1a", hor: "#1e2038", sun: "#a2b4e0", power: 1.1, soft: "#7e88b0", lift: 1.05 },
 ];
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const CELL = 40;
