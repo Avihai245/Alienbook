@@ -8,7 +8,7 @@ import { loadModel, Shape, box, cap, clamp, cone, cyl, glow, lerp, sph, type Mat
 import type { CarLook } from "../garage";
 export type { CarLook };
 export type Mirror = { value: THREE.CubeTexture | null };
-export type CarMesh = { root: THREE.Group; body: THREE.Group; wheels: THREE.Object3D[]; siren?: THREE.Object3D[]; len: number; wide: number; top: number; r: number; /** Weight: leans on its springs. Called every frame while it is near. */ feel: (dt: number, go: number, yaw: number) => void; /** Fewer triangles far away. */ far: (metres: number) => void; brake: (on: boolean) => void; /** Whether somebody sits at the wheel. */ driven: (on: boolean) => void; /** Where the one at the wheel sits. */ seat: THREE.Vector3 | null; /** Its paint mirrors this picture of what is around it. */ mirror: (sky: Mirror | null) => void };
+export type CarMesh = { root: THREE.Group; body: THREE.Group; wheels: THREE.Object3D[]; siren?: THREE.Object3D[]; len: number; wide: number; top: number; r: number; /** Weight: leans on its springs. Called every frame while it is near. */ feel: (dt: number, go: number, yaw: number) => void; /** Fewer triangles far away. */ far: (metres: number) => void; brake: (on: boolean) => void; /** Whether somebody sits at the wheel. */ driven: (on: boolean, lights?: boolean) => void; /** Where the one at the wheel sits. */ seat: THREE.Vector3 | null; /** Its paint mirrors this picture of what is around it. */ mirror: (sky: Mirror | null) => void };
 
 /** How much longer each half of a limousine is. */
 const LONG = 1.2;
@@ -68,9 +68,10 @@ function glassOf() {
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", "float lens=vColor.r; diffuseColor.rgb=vec3(.006,.009,.011)*(1.-lens);").replace("#include <opaque_fragment>", "{ vec3 sp=totalSpecular; float veil=mix(.6,.03,lens); diffuseColor.a=clamp(veil+max(sp.r,max(sp.g,sp.b)),0.,1.); outgoingLight=(totalDiffuse*veil+sp)/max(diffuseColor.a,.02); }\n#include <opaque_fragment>"); };
   m.customProgramCacheKey = () => "glass"; return (glassMat = m);
 }
+export const PARKED = ["sedan", "suv", "one", "pickup", "mini"] as const;
 /** Whole cars for the car parks: body and wheels in one shape, painted per car. */
 export async function lotCars() {
-  const out: { near: THREE.BufferGeometry; paint: THREE.Material; wheels: THREE.BufferGeometry }[] = []; for (const l of ["sedan", "suv", "one", "pickup", "mini"] as const) {
+  const out: { near: THREE.BufferGeometry; paint: THREE.Material; wheels: THREE.BufferGeometry }[] = []; for (const l of PARKED) {
     const b = await loadCar(l); if (!b) continue; const m = paintOf(l, "#ffffff", b).clone() as THREE.MeshPhysicalMaterial;
     m.onBeforeCompile = (s) => { s.uniforms.uHouse = { value: new THREE.Vector3(...b.info.wheel) }; placed(s); s.fragmentShader = "uniform vec3 uHouse; varying vec3 vAt;\n" + s.fragmentShader.replace("#include <map_fragment>", `${HOUSE} vec4 mt=texture2D(map,vMapUv); float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb=mt.rgb+vColor.rgb*coat;`).replace("#include <color_fragment>", "").replace("#include <metalnessmap_fragment>", "float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);"); }; m.customProgramCacheKey = () => "lot"; m.emissiveIntensity = 0;
     const z = SIZE[l], w = new Shape(); for (const x of [-1, 1]) for (const e of [-1, 1]) w.add(cyl(z.r, z.r, 0.24, 14), "#0f0f11", [x * (z.w / 2 - 0.14), z.r, e * z.axle], 1, [0, 0, Math.PI / 2]).add(cyl(z.r * 0.66, z.r * 0.66, 0.26, 10), "#8d9299", [x * (z.w / 2 - 0.14), z.r, e * z.axle], 1, [0, 0, Math.PI / 2]); out.push({ near: b.far, paint: m, wheels: w.geometry() });
@@ -86,7 +87,7 @@ function word(w: Word) {
 export type Trim = { finish?: string; glow?: string | null; /** From how near all of it is drawn. */ near?: number };
 export function makeCar(look: CarLook, color: string, m: Mats, trim: Trim = {}): CarMesh {
   const b = SIZE[look], root = new THREE.Group(), body = new THREE.Group(), near = new THREE.Group(), mid = new THREE.Mesh(), far = new THREE.Mesh(), wheels: THREE.Object3D[] = []; let ready = !SIZE[look].file, who: THREE.Mesh | null = null, skin: (() => void) | null = null, sky: Mirror | null = null, level = -1, at = 0; root.add(body); body.add(near, mid, far); near.visible = mid.visible = far.visible = false; for (const q of [mid, far]) { q.userData.shared = true; q.castShadow = q.receiveShadow = true; }
-  let later = () => {}, driven = true; const seat = b.file ? new THREE.Vector3(0.37, 0.5, 0) : null; const stop: THREE.Sprite[] = [], turning: THREE.Mesh[] = [], fast = trim.near ?? 17;
+  let later = () => {}, driven = true, lights = true; const seat = b.file ? new THREE.Vector3(0.37, 0.5, 0) : null; const stop: THREE.Sprite[] = [], turning: THREE.Mesh[] = [], fast = trim.near ?? 17;
   const show = (d: number) => { at = d; const n = !ready ? -1 : d < fast ? 0 : d < 55 ? 1 : 2; if (n === level) return; level = n; if (b.file) { near.visible = n === 0; mid.visible = n === 1; far.visible = n === 2; } if (wheelSet && n >= 0) for (const w of turning) w.geometry = wheelSet[b.wheel + (n ? "-mid" : "")]; };
   if (look === "rover") {
     const f = new Shape(); f.add(box(1.7, 0.24, 3.9), "#2a2c31", [0, 0.86, 0]).add(box(1.5, 0.3, 1.1), color, [0, 1.12, 1.45]).add(box(1.6, 0.42, 1.3), color, [0, 1.16, -1.35]).add(box(0.62, 0.16, 0.6), "#1c1d21", [0.4, 1.08, 0.15]).add(box(0.62, 0.16, 0.6), "#1c1d21", [-0.4, 1.08, 0.15]).add(box(0.62, 0.7, 0.14), "#1c1d21", [0.4, 1.45, -0.2], 1, [-0.18, 0, 0]).add(box(0.62, 0.7, 0.14), "#1c1d21", [-0.4, 1.45, -0.2], 1, [-0.18, 0, 0]);
@@ -114,7 +115,7 @@ export function makeCar(look: CarLook, color: string, m: Mats, trim: Trim = {}):
   later(); if (!b.file) { if (wheelSet) show(0); else void loadWheels().then(() => { level = -1; show(at); }).catch(() => {}); }
   let siren: THREE.Object3D[] | undefined; if (look === "agent") { siren = [glow("#ff2a3a", 2.2), glow("#3a6aff", 2.2)]; siren.forEach((s, i) => { s.position.set(i ? 0.42 : -0.42, 1.92, 0); s.visible = false; body.add(s); }); }
   let was = 0, wasYaw = NaN, ro = 0, roV = 0, pi = 0, piV = 0, bump = 0; const soft = look === "coupe" || look === "hyper" ? 0.6 : look === "one" ? 0.75 : look === "sedan" ? 1 : 1.35;
-  return { root, body, wheels, seat, siren, len: b.len, wide: b.w, top: b.top, r: b.r, brake: (on) => { for (const g of stop) g.visible = on; }, far: (d) => { show(d); for (const w of wheels) w.visible = ready && !!wheelSet && d < 120; beam.visible = d < 90; }, mirror: (q) => { if (q === sky) return; sky = q; skin?.(); }, driven: (on) => { driven = on; if (who) who.visible = on; }, feel: (dt, go, yaw) => {
+  return { root, body, wheels, seat, siren, len: b.len, wide: b.w, top: b.top, r: b.r, brake: (on) => { for (const g of stop) g.visible = on; }, far: (d) => { show(d); for (const w of wheels) w.visible = ready && !!wheelSet && d < 120; beam.visible = lights && d < 90; }, mirror: (q) => { if (q === sky) return; sky = q; skin?.(); }, driven: (on, l = on) => { lights = l; driven = on; if (who) who.visible = on; }, feel: (dt, go, yaw) => {
     const k = Math.max(dt, 0.004); if (Number.isNaN(wasYaw)) wasYaw = yaw; const dy = Math.atan2(Math.sin(yaw - wasYaw), Math.cos(yaw - wasYaw)); wasYaw = yaw; const side = clamp((dy / k) * go, -26, 26), push = clamp((go - was) / k, -30, 24); was = go; bump += go * dt;
     roV += ((side * 0.0042 * soft - ro) * 120 - roV * 11) * dt; ro += roV * dt; piV += ((-push * 0.0021 * soft - pi) * 110 - piV * 10) * dt; pi += piV * dt; body.rotation.set(pi, 0, ro); body.position.y = Math.sin(bump * 0.9) * 0.006 * Math.min(1, Math.abs(go) / 10);
   } };
