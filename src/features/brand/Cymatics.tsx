@@ -2,35 +2,17 @@
 // The figure a tone draws: thousands of grains wander on a round plate and settle where it is still, as sand does on a
 // Chladni plate. Each tone has its own figure. In the middle, the Alienbook eye, which opens while the sound plays.
 import { useRef } from "react";
+import { drift, scatter, type Figure, type Grain } from "./figure";
 import { useCanvasLoop } from "./useCanvasLoop";
 
-export type Figure = { petals: number; rings: number; twist: number };
-type Grain = { x: number; y: number };
-
-/** How strongly the plate moves at a point of the unit disc (0 = still, where grains gather). */
-export function sway(f: Figure, x: number, y: number) {
-  const r = Math.hypot(x, y), a = Math.atan2(y, x);
-  return Math.cos(f.petals * a) * Math.sin(f.rings * Math.PI * r) + 0.75 * Math.cos(f.twist * Math.PI * r);
-}
+export type { Figure } from "./figure";
 
 export function Cymatics({ figure, color, playing, level, className = "" }: { figure: Figure; color: string; playing: boolean; level: () => number; className?: string }) {
   const cv = useRef<HTMLCanvasElement>(null), grains = useRef<Grain[]>([]), open = useRef(0);
-  const step = (loud: number) => {
-    const e = 0.004;
-    for (const g of grains.current) {
-      const v = sway(figure, g.x, g.y), gx = (sway(figure, g.x + e, g.y) - v) / e, gy = (sway(figure, g.x, g.y + e) - v) / e;
-      const pull = (0.12 * v) / (gx * gx + gy * gy + 6), jump = 0.013 + Math.abs(v) * 0.03 * loud;
-      g.x -= gx * pull; g.y -= gy * pull;
-      g.x += (Math.random() - 0.5) * jump; g.y += (Math.random() - 0.5) * jump;
-      const r = Math.hypot(g.x, g.y);
-      if (r > 1 || r < 0.2) { const a = Math.random() * Math.PI * 2, n = 0.24 + Math.random() * 0.74; g.x = Math.cos(a) * n; g.y = Math.sin(a) * n; }
-    }
-  };
+  const step = (loud: number) => drift(figure, grains.current, loud);
   useCanvasLoop(cv, (c, w, h, t, still) => {
     const R = Math.min(w, h) * 0.47, loud = playing ? 0.5 + level() : 0.35;
-    if (!grains.current.length) {
-      grains.current = Array.from({ length: w < 420 ? 2400 : 4200 }, (_, i) => { const a = i * 2.39996, n = 0.22 + 0.77 * Math.sqrt(Math.random()); return { x: Math.cos(a) * n, y: Math.sin(a) * n }; });
-    }
+    if (!grains.current.length) grains.current = scatter(w < 420 ? 2400 : 4200);
     if (still) for (let i = 0; i < 90; i++) step(0.2); else step(loud);
     c.save(); c.translate(w / 2, h / 2);
     const halo = c.createRadialGradient(0, 0, 0, 0, 0, R * 1.05);

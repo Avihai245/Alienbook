@@ -34,7 +34,7 @@ export const NAV_V2: NavItem[] = [
   { to: "/wire", label: "News", icon: Newspaper, group: "main" },
   { to: "/learn", label: "Learn", icon: GraduationCap, also: ["/channels"], group: "discover" },
   { to: "/atlas", label: "The Record", icon: Landmark, group: "discover" },
-  { to: "/sound", label: "Sound", say: "Meditate, rest, focus", icon: AudioLines, group: "practice" },
+  { to: "/sound", label: "Sound healing", say: "Meditate, rest, focus", icon: AudioLines, group: "practice" },
   { to: "/games", label: "Games", say: "Train your mind", icon: Gamepad2, group: "practice" },
   { to: "/membership", label: "Membership", icon: BadgeCheck, group: "grow" },
     { to: "/bookmarks", label: "Saved", icon: Bookmark, member: true, also: ["/history"], group: "grow" },
