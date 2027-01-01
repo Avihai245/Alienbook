@@ -6,7 +6,7 @@ import { loadModel, clamp, damp, lerp, smooth, type Mats } from "./util";
 
 /** Which body to use. Without one, the body of the kind itself. */
 export type Dress = { model?: string };
-export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; psi?: boolean; held?: boolean };
+export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; /** At the wheel of a car. */ sit?: boolean; /** How far the wheel is turned. */ steer?: number; psi?: boolean; held?: boolean };
 export type Figure = { root: THREE.Group; height: number; ready: Promise<void>; pose: (dt: number, p: Pose) => void; land: (hard: number) => void; shadow: (v: boolean) => void; free: () => void };
 
 const TALL: Record<string, number> = { human: 1.84, grey: 1.5, reptilian: 2.15, nordic: 2, mantis: 2.2, blue_avian: 2.05, agent: 1.88, p1: 1.7, p2: 1.75, p3: 1.72, p4: 1.83, p5: 1.63, p6: 1.78, p7: 1.69, p8: 1.74 };
@@ -81,6 +81,10 @@ export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
     set("hips", fwd * 0.35, tw * lerp(0.1, 0.17, run), w * f * 0.035 * (1 - run * 0.4) + sway * 0.02); set("spine", fwd * 0.4 + br * 0.006, -tw * lerp(0.1, 0.17, run), -w * f * 0.03 - sway * 0.03);
     set("chest", fwd * 0.35 + br * 0.012 - ps * 0.12 - fl * 0.12, -tw * lerp(0.1, 0.2, run) - rc * 0.12, 0); const look = still * (Math.sin(t * 0.37 + side * 2) * 0.22 + Math.sin(t * 0.83) * 0.06) * (1 - rc) * (1 - ps);
     set("neck", -fwd * 0.45 - fl * 0.5 - ps * 0.12, look * 0.5 + tw * 0.03, 0); set("head", -fwd * 0.5 - fl * 0.55 - ps * 0.16 + br * 0.006 * still, look * 0.6 + tw * 0.02 + rc * 0.1, bank * 0.5);
+    if (p.sit) { // a fixed seat, and hands that follow the wheel
+      const w = clamp(p.steer ?? 0, -1, 1); g.hips.position.set(0, hipY, 0); set("hips", -0.22); set("spine", 0.04 + br * 0.006); set("chest", 0.08); set("neck", 0.05, w * 0.18); set("head", 0.06, w * 0.22);
+      for (const [n, x] of [["L", 1], ["R", -1]] as const) { set("thigh" + n, -1.3, 0, x * 0.1); set("shin" + n, 1.12); set("foot" + n, 0.1); set("toe" + n, 0); set("clav" + n, 0); set("arm" + n, -0.62 - x * w * 0.16, 0, x * 0.16); set("fore" + n, -0.92 + x * w * 0.22, x * -0.3); set("hand" + n, 0.1); set("curl" + n, 0, 0, -x * 1.1); } body.rotation.set(0, 0, 0); body.position.y = 0; return;
+    }
     body.rotation.set(fl * 1.2 - dn * 1.48, 0, -bank * (1 - fl * 0.2), "YXZ"); body.position.y = fl * 0.55 + dn * 0.14;
     tail.forEach((q, i) => { q.rotation.set(i === 0 ? 0.05 + run * 0.35 * go : -0.04 - i * 0.02 + fl * 0.05, Math.sin(ph * Math.PI * 2 - i * 0.75) * 0.16 * f + Math.sin(t * 1.1 - i * 0.7) * 0.09, 0); });
   };

@@ -156,7 +156,7 @@ export class Life {
     } else if (x.role === "traffic") { const v = Math.hypot(c.meVel.x, c.meVel.z); if (far > 270 + v * 2) this.again(x, V(c.me.x + c.meVel.x * 2.5, c.me.y, c.me.z + c.meVel.z * 2.5), 130, 250); x.fire = Math.abs(x.go) < 0.6 ? x.fire + dt : 0; if (x.fire > 38 && far > 45) { x.fire = 0; this.again(x, c.me, 120, 250); } if (!this.blockedAhead(x, c)) this.lane(x, dt, 0); else { x.go = damp(x.go, 0, 5, dt); this.roll(x, dt); } }
     else { x.go = 0; if (x.curb && far > 190) this.dock(x, c.me, 110); }
     this.sync(x); x.mesh.root.visible = far < 420;
-    if (far < 420) { x.mesh.far(this.tier === "low" ? far + 26 : far); if (far < 60 && x.role !== "parked") x.mesh.feel(dt, x.go, x.yaw); } for (const w of x.mesh.wheels) w.children[0].rotation.x += (x.go * dt) / x.mesh.r;
+    x.mesh.driven(x.role !== "parked"); if (far < 420) { x.mesh.far(this.tier === "low" ? far + 26 : far); if (far < 60 && x.role !== "parked") x.mesh.feel(dt, x.go, x.yaw); } for (const w of x.mesh.wheels) w.children[0].rotation.x += (x.go * dt) / x.mesh.r;
   }
   /** A car that is long gone comes back round a corner nearby. */
   private again(x: Car, me: THREE.Vector3, min: number, max: number, goal?: THREE.Vector3) {
