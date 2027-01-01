@@ -17,7 +17,7 @@ Tests: `tests/unit/backup.test.ts`, `tests/unit/crypto.test.ts`, `supabase/tests
 - **Delete for everyone** wipes ciphertext, nonce and attachment reference and leaves a mark. **Disappearing messages**:
   the database stamps `expires_at`, stops serving the row at that moment and deletes it within 15 minutes.
 - **Replies** carry the quoted excerpt inside the encrypted payload (`r`).
-- **Notifications** are empty web pushes: no name, no text, no ids. The browser maker learns that something arrived.
+- **Notifications** are empty web pushes: no name, no text, no ids. The browser maker learns that something arrived. The service worker then asks `/api/push` what kind it was (chat, activity or the daily reminder) and gets one word and a count.
 - **Translate** uses the browser's own translator when there is one. Otherwise that single message is sent to the
   `translate` function after the reader agrees; it is not stored. **Ask Ali** hands the text over inside the tab
   (sessionStorage), never in a URL.

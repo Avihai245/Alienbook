@@ -643,6 +643,7 @@ const RULES = {
   insights_daily: { owner: ["user_id"], read: nobody },
   karma_events: { read: karmaRule }, karma_scored: { read: karmaRule },
   key_backups: { owner: ["user_id"], read: own("user_id") }, lesson_progress: { owner: ["user_id"], read: own("user_id") },
+  daily_signals: { owner: ["user_id"], read: own("user_id") }, push_preferences: { owner: ["user_id"], read: nobody },
   practice_sessions: { owner: ["user_id"], read: own("user_id") }, learning_events: { owner: ["user_id"], read: own("user_id") }, lesson_audio: { read: pub },
   link_previews: { read: nobody },
   list_members: { parent: { list_id: "LIST" }, read: (r, v) => (LISTS.has(r.list_id) ? LISTS.get(r.list_id).owner === v.name : U) },

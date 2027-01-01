@@ -82,6 +82,15 @@ export async function logPractice(id: string, kind: PracticeKind, seconds: numbe
   } catch { /* offline: the next report catches up */ }
 }
 
+/** A Daily Signal result, saved once a day. Throws when it could not be saved. */
+export async function recordSignal(day: string, rows: string) {
+  const { data, error } = await supabase().rpc("save_signal", { _day: day, _rows: rows });
+  if (error) throw new Error(error.message);
+  const j = data as { awarded?: number; new?: boolean; streak?: number };
+  apply(j as never);
+  if (j.new) toast((j.awarded ?? 0) > 0 ? `+${j.awarded} karma` : "Signal saved", `${j.streak ?? 1}-day streak`);
+}
+
 export async function relatedBriefs(ref: string, n = 3): Promise<{ ref: string; kind: string; title: string; summary: string | null }[]> {
   const { data } = await supabase().rpc("related_briefs", { _ref: ref, _n: n });
   return (data ?? []) as never;
@@ -90,7 +99,7 @@ export async function relatedBriefs(ref: string, n = 3): Promise<{ ref: string; 
 /** Where a brief or learning ref lives inside Alienbook. */
 export function hrefFor(ref: string): string {
   const [kind, a, b] = ref.split(":");
-  if (kind === "practice") return a?.startsWith("play") ? "/games" : "/sound";
+  if (kind === "practice") return a?.startsWith("signal") ? "/signal" : a?.startsWith("play") ? "/games" : "/sound";
   if (kind === "wire") return `/wire/${a}`;
   if (kind === "archive") return `/atlas/archive/${a}`;
   if (kind === "timeline") return `/atlas/timeline/${a}`;

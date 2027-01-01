@@ -1,6 +1,6 @@
 "use client";
-// Phone and desktop notifications for new chat messages (Web Push). The push is empty: the browser maker's push
-// service learns only that something arrived, and public/sw.js shows one fixed line. Off until the being turns it on.
+// Phone and desktop notifications (Web Push): chat, activity and the daily reminder. The push is empty: the browser
+// maker's push service learns only that something arrived, and public/sw.js shows one fixed line. Off until the being turns it on.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 
