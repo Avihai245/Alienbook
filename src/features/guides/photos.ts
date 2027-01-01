@@ -78,6 +78,25 @@ const LIB = {
   plasma: p("plasma", "0201963", "An engineer aims a laser while a plasma thruster fires in a vacuum chamber"),
   korea: p("korea", "iss038e038300", "The Korean Peninsula and the Yellow Sea at night, from the space station, 2014"),
   sunrise: p("sunrise", "iss035e034848", "Sunrise over the South Pacific, from the space station"),
+  port: p("port", "KSC-03pd1807", "Cargo lifted off a container ship at Port Canaveral, Florida, 2003"),
+  factory: p("factory", "MAF_20240813_CS3_BoattailLift04", "A factory floor in New Orleans, where rocket parts are built, 2024", "NASA/Michael DeMocker"),
+  newyork: p("newyork", "iss035e008051", "New York at night, from the space station, 2013", "NASA/Chris Hadfield"),
+  tokyo: p("tokyo", "iss036e030793", "Tokyo at night, from the space station, 2013", "NASA/Karen Nyberg"),
+  london: p("london", "iss074e0405029", "London at night, from the space station, 2026"),
+  dubai: p("dubai", "iss069e005018", "Dubai and Sharjah at night, from the space station, 2023"),
+  shanghai: p("shanghai", "iss073e0420094", "Shanghai at night, from the space station, 2025"),
+  wind: p("wind", "GRC-1979-C-02443", "A wind turbine on Block Island, Rhode Island, 1979"),
+  meeting: p("meeting", "KSC-20181023-PH_FWM01_0065", "People at a talk about saving energy, Florida, 2018", "NASA/Frank Michaux"),
+  circuit: p("circuit", "iss075e0103078", "A circuit board being repaired on the space station, 2026"),
+  zinnia: p("zinnia", "iss046e017204", "A zinnia that bloomed on the space station, 2016", "NASA/Scott Kelly"),
+  osprey: p("osprey", "KSC-20190925-PH-GEB01_0006", "An osprey near the water in Florida", "NASA/Glenn Benson"),
+  dolphins: p("dolphins", "KSC00pp0193", "A mother dolphin and her baby in Florida, 2000"),
+  tomatoes: p("tomatoes", "KSC-20200110-PH-CSH01_0016", "A plant scientist measures dwarf tomatoes in Florida, 2020", "NASA/Cory Huston"),
+  pepper: p("pepper", "KSC-20200115-PH-JBS01_0078", "A chile pepper being picked in a plant lab, 2020", "NASA/Ben Smegelsky"),
+  classroom: p("classroom", "jsc2004e14751", "Students raise their hands in a video lesson, 2004"),
+  robotteam: p("robotteam", "AFRC2025-0063-55", "Students adjust their robot at a competition in California, 2025", "NASA/Genaro Vavuris"),
+  farmland: p("farmland", "iss043e227213", "Farm fields in central Brazil, from the space station, 2015", "NASA/Terry Virts"),
+  airport: p("airport", "iss074e0622240", "Los Angeles and its airport, from the space station, 2026"),
 } satisfies Record<string, FilePhoto>;
 type Key = keyof typeof LIB;
 
@@ -101,9 +120,10 @@ const RULES: [RegExp, Key[]][] = [
   [/\b(congress|congressman|congresswoman|congressional|lawmakers?|capitol hill|senate|senators?|house (chair|oversight|committee|hearing))\b|\bRep\. [A-Z]/i, ["capitol", "capitolnight", "peace"]],
   [/\b(f\/a-18|fighter (jet|pilot)s?|navy (pilot|aviator|jet)s?)\b/i, ["jet", "formation"]],
   [/\b(SETI|radio telescope|radio signals?|deep space network|technosignatures?)\b/i, ["antenna", "dish", "dishnight"]],
+  [/\b(bitcoin|ethereum|blockchains?|crypto|cryptocurrency|cryptocurrencies|stablecoins?)\b/i, ["circuit", "shanghai", "computer"]],
   [/\b(humanoid|robots?|robotic|robotics)\b/i, ["robot"]],
   [/\b(quantum|semiconductors?|chips?|photonic)\b/i, ["chip", "chip2"]],
-  [/\b(supercomputers?|artificial intelligence|AI|data cent(er|re)s?)\b/, ["computer"]],
+  [/\b(supercomputers?|artificial intelligence|AI|data cent(er|re)s?)\b/, ["computer", "circuit", "chip", "chip2", "robotteam", "cleanroom"]],
   [/\b(ion (drive|thruster|engine)s?|propulsion|plasma thruster)\b/i, ["ion", "plasma"]],
   [/\bfusion\b/i, ["plasma"]],
   [/\b(supersonic|hypersonic)\b/i, ["x59"]],
@@ -129,14 +149,30 @@ const RULES: [RegExp, Key[]][] = [
   [/\bradar\b/i, ["dishnight", "dish"]],
   [/\b(pilots?|aircrew|flight crew|airliner|cockpit|aircraft)\b/i, ["nightflight", "formation", "jet"]],
 ];
+// Everyday subjects, for the AI, business and everyday sections only: "a farm" in a sighting report is not the story.
+const WORLD_RULES: [RegExp, Key[]][] = [
+  [/\b(airports?|airlines?|travell?ers?)\b/i, ["airport"]],
+  [/\b(New York|Wall Street|Manhattan)\b/, ["newyork"]], [/\b(Tokyo|Japan|Japanese)\b/, ["tokyo"]], [/\b(London|Britain|British)\b/, ["london"]],
+  [/\b(Dubai|Emirates|UAE)\b/, ["dubai"]], [/\b(Shanghai|China|Chinese)\b/, ["shanghai"]],
+  [/\b(tariffs?|exports?|imports?|shipping|container ships?|supply chains?)\b/i, ["port"]],
+  [/\b(factory|factories|manufacturing|manufacturers?|carmakers?)\b/i, ["factory"]],
+  [/\b(wind (power|farms?|turbines?)|renewables?|renewable energy)\b/i, ["wind"]],
+  [/\b(dolphins?|whales?)\b/i, ["dolphins"]], [/\b(birds?|wildlife)\b/i, ["osprey"]],
+  [/\b(farms?|farmers?|farming|crops?|harvests?)\b/i, ["farmland", "tomatoes"]],
+  [/\b(food|foods|diets?|vegetables?|fruits?|recipes?|cooking)\b/i, ["tomatoes", "pepper"]],
+  [/\b(gardens?|gardening|flowers?|bees?)\b/i, ["zinnia"]],
+  [/\b(schools?|students?|teachers?|classrooms?|pupils)\b/i, ["classroom", "robotteam"]],
+];
 
 /** What fits a subject when the headline names nothing we have a picture of. */
-export type Pool = "news" | "space" | "ancient" | "tech" | "record";
+export type Pool = "news" | "space" | "ancient" | "tech" | "business" | "life" | "record";
 const POOLS: Record<Pool, Key[]> = {
   news: ["meteor", "nightflight", "laser", "citylights", "clouds", "dishnight", "lightning", "control", "airglow", "moonrise"],
   space: ["airglow", "keck", "milkyway", "nebula", "galaxies", "earthset", "aurora", "sunrise", "sofia"],
   ancient: ["dunes", "richat", "aegean", "sinai", "nile", "titicaca", "gulf", "redsea", "delta"],
-  tech: ["chip", "cleanroom", "computer", "tunnel", "helios", "x59", "ion", "chip2", "satellite", "robot", "plasma"],
+  tech: ["chip", "cleanroom", "computer", "tunnel", "helios", "x59", "ion", "chip2", "satellite", "robot", "plasma", "circuit", "robotteam"],
+  business: ["newyork", "port", "factory", "tokyo", "london", "dubai", "shanghai", "wind", "meeting", "airport"],
+  life: ["zinnia", "tomatoes", "osprey", "pepper", "classroom", "farmland", "dolphins", "sunrise", "airport"],
   record: ["control", "dish", "moonrise", "meteor2", "tunnel", "keck", "citylights", "sofia"],
 };
 
@@ -151,7 +187,8 @@ const pick = (keys: Key[], seed: string) => {
 export function photoFor(title: string, body?: string, pool?: undefined, seed?: string): FilePhoto | null;
 export function photoFor(title: string, body: string, pool: Pool, seed?: string): FilePhoto;
 export function photoFor(title: string, body = "", pool?: Pool, seed = title): FilePhoto | null {
-  for (const text of [title, body]) for (const [re, keys] of RULES) if (re.test(text)) return pick(keys, seed);
+  const rules = pool === "business" || pool === "life" || pool === "tech" ? [...RULES, ...WORLD_RULES] : RULES;
+  for (const text of [title, body]) for (const [re, keys] of rules) if (re.test(text)) return pick(keys, seed);
   return pool ? pick(POOLS[pool], seed) : null;
 }
 /** The keys, for the test that every picture is really there. */

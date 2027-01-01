@@ -1,5 +1,5 @@
 // Alienbook's official pages: the accounts that publish the news. They have a name, a logo and a subject, never a face
-// or a character. They are automated and say so (the mark beside the name, the line under it, the profile).
+// or a character. They say they are run by the Alienbook Team, and /about/editorial explains how the posts are made.
 // The handles must match private.official_pages (tests/unit/pages.test.ts checks it).
 import type { Pool } from "@/features/guides/photos";
 
@@ -14,8 +14,12 @@ export const PAGE_LIST: OfficialPage[] = [
     about: "The long read: old cases, original documents and new finds from the ancient world, with the sources beside them." },
   { handle: "alienspace", name: "Alien Space", subject: "Space and the search for life", color: "#8fbcff", pool: "space", banner: "nebula",
     about: "Planets, signals and the search for life. New findings, told in plain words." },
-  { handle: "alientech", name: "Alien Tech", subject: "Technology that changes what is possible", color: "#b9a2ff", pool: "tech", banner: "chip",
-    about: "Robots, energy, engines and chips. The technology that used to be science fiction, and how far along it really is." },
+  { handle: "alientech", name: "Alien Tech", subject: "AI and technology", color: "#b9a2ff", pool: "tech", banner: "chip",
+    about: "Artificial intelligence, robots, energy and chips. What is new, what really works, and what is still a promise." },
+  { handle: "alienbusiness", name: "Alien Business", subject: "Companies, money and blockchain", color: "#4fe0a0", pool: "business", banner: "newyork",
+    about: "Companies, work, the economy and blockchain, in plain words. Facts with their sources, never tips on what to buy." },
+  { handle: "aliendaily", name: "Alien Daily", subject: "Health, food, nature and everyday life", color: "#ff9d6e", pool: "life", banner: "zinnia",
+    about: "The everyday side of the planet: health, food, nature, travel, and people doing good things." },
 ];
 const BY_HANDLE = new Map(PAGE_LIST.map((p) => [p.handle, p]));
 
@@ -24,4 +28,4 @@ type AccountLike = { handle?: string | null; is_demo?: boolean | null } | null |
 export const pageOf = (a: AccountLike): OfficialPage | null => (a?.is_demo && a.handle ? BY_HANDLE.get(a.handle) ?? null : null);
 
 /** The picture pool of a Wire section, so a story keeps the same photo everywhere it appears. */
-export const poolOfTopic = (topic: string): Pool => (topic === "space" ? "space" : topic === "frontier" ? "ancient" : topic === "tech" ? "tech" : "news");
+export const poolOfTopic = (topic: string): Pool => (topic === "space" ? "space" : topic === "frontier" ? "ancient" : topic === "tech" || topic === "ai" ? "tech" : topic === "business" || topic === "crypto" ? "business" : topic === "life" ? "life" : "news");

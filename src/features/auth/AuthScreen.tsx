@@ -169,7 +169,7 @@ export function AuthScreen() {
   };
 
   const heading = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back";
-  const sub = mode === "signup" && locked ? "For people who were let in from the waitlist. Use the same email." : mode === "signup" ? "Free. The Wire, the Record and Learn, every story with its sources." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to today's Wire and your reading.";
+  const sub = mode === "signup" && locked ? "For people who were let in from the waitlist. Use the same email." : mode === "signup" ? "Free. The news, the Record and Learn, every story with its sources." : mode === "reset" ? "We'll email you a secure link to choose a new password." : "Sign in to today's Wire and your reading.";
 
   return (
     <>

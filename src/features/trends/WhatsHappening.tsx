@@ -4,8 +4,7 @@
 // marked Trending only when it has more stories this week than last.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Hash, Landmark, TrendingUp } from "lucide-react";
-import { PlateTile } from "@/components/ui/PlateTile";
+import { Hash, TrendingUp } from "lucide-react";
 import { getTrending } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { StoryPhoto } from "@/features/wire/StoryPhoto";
@@ -20,7 +19,7 @@ export function NewsRow({ s, summary, now }: { s: Story; summary?: boolean; now?
   return (
     <Link href={`/wire/${s.id}`} className={row}>
       <span className="min-w-0 flex-1">
-        <span className={meta}>{SECTION[s.topic] ?? "The Wire"} · {formatRelative(s.at, now)}</span>
+        <span className={meta}>{SECTION[s.topic] ?? "News"} · {formatRelative(s.at, now)}</span>
         <span className="mt-0.5 line-clamp-2 block text-[15px] font-bold leading-5 text-ab-text">{s.title}</span>
         {summary && s.summary ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{s.summary}</span> : null}
       </span>
@@ -79,7 +78,7 @@ export function WhatsHappening() {
           {tags.slice(0, h.trends.length >= 5 ? 1 : 3).map((t) => <HashtagRow key={t.tag} {...t} />)}
         </>
       )}
-      <Link href="/explore?tab=trending" className="block px-4 py-3 text-[15px] text-ab-ink transition-colors hover:bg-ab-text/[0.03]">Show more</Link>
+      <Link href="/explore?tab=news" className="block px-4 py-3 text-[15px] font-semibold text-ab-ink transition-colors hover:bg-ab-text/[0.03]">All the news</Link>
     </section>
   );
 }
@@ -98,31 +97,6 @@ export function TrendingList({ topic }: { topic?: string }) {
         {tags.map((t) => <HashtagRow key={t.tag} {...t} />)}
       </> : null}
       {!topic ? <p className="border-t border-ab-line px-4 py-3 text-[13px] leading-5 text-ab-muted">Trends are the names in the most stories this week, counted from our newsroom and from posts. Trending means more than last week.</p> : null}
-    </div>
-  );
-}
-
-/** One section (UFO & UAP, Space, Archaeology, Tech): what is trending in it, then its stories of the last two weeks. */
-export function SectionTab({ topic }: { topic: "disclosure" | "space" | "frontier" | "tech" }) {
-  const h = useHappening();
-  const list = (h?.stories ?? []).filter((s) => s.topic === topic);
-  const trends = (h?.trends ?? []).filter((t) => t.topic === topic).slice(0, 4);
-  return (
-    <div>
-      {topic === "disclosure" ? (
-        <Link href="/atlas/tracker" className="flex items-center gap-3 border-b border-ab-line px-4 py-3 transition-colors hover:bg-ab-text/[0.03]">
-          <PlateTile icon={Landmark} size={44} />
-          <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-5 text-ab-text">Disclosure Tracker</span><span className="block text-[13px] leading-4 text-ab-muted">Every government UFO program, worldwide, with its source</span></span>
-        </Link>
-      ) : null}
-      {trends.length ? (
-        <section aria-label={`Trending in ${SECTION[topic]}`} className="border-b border-ab-line">
-          <h2 className="px-4 pb-1 pt-3 text-[20px] font-extrabold text-ab-text">Trending in {SECTION[topic]}</h2>
-          {trends.map((t, i) => <TrendRow key={t.name} t={t} rank={i + 1} />)}
-        </section>
-      ) : null}
-      {!h ? <Skeleton rows={8} /> : list.slice(0, 40).map((s) => <NewsRow key={s.id} s={s} summary />)}
-      <Link href={`/wire/s/${topic}`} className="block border-t border-ab-line px-4 py-4 text-[15px] font-semibold text-ab-ink hover:bg-ab-text/[0.03]">Every {SECTION[topic]} story</Link>
     </div>
   );
 }

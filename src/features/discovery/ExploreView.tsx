@@ -23,15 +23,16 @@ import { KnowledgePreview, KnowledgeResults } from "./KnowledgeResults";
 import { BeingRow, RowsSkeleton, TabBar, useFollowStates } from "./ui";
 import { PhotoGrid, VideoGrid, hasPhoto, hasVideo } from "./MediaGrid";
 import { ExploreForYou } from "./ExploreForYou";
-import { SectionTab, TrendingList } from "@/features/trends/WhatsHappening";
-import { SECTION } from "@/features/wire/sections";
+import { TrendingList } from "@/features/trends/WhatsHappening";
+import { NewsTab } from "@/features/wire/NewsTab";
+import { isSection, type SectionSlug } from "@/features/wire/sections";
 import { usePaged } from "./usePaged";
 import { FREQUENCIES, frequencyLabel } from "./constants";
 import { hasOperators, parseSearch } from "@/features/social/searchQuery";
 import { searchPosts } from "@/features/social/api";
 import { AdvancedSearch } from "./AdvancedSearch";
 
-type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities" | "trending" | "uap" | "space" | "archaeology" | "tech";
+type Tab = "top" | "articles" | "latest" | "beings" | "media" | "communities" | "trending" | "news";
 // Searching: the result tabs.
 const ALL_TABS: { key: Tab; label: string }[] = [
   { key: "top", label: "Top" }, { key: "articles", label: "Articles" }, { key: "latest", label: "Latest" }, { key: "beings", label: "People" },
@@ -39,14 +40,14 @@ const ALL_TABS: { key: Tab; label: string }[] = [
 ];
 // Browsing (no search): the classic Explore tabs. Older links (?tab=latest, ?tab=communities…) still open their list.
 const BROWSE_TABS: { key: Tab; label: string }[] = [
-  { key: "top", label: "For you" }, { key: "beings", label: "People" }, { key: "communities", label: "Communities" }, { key: "trending", label: "Trending" },
-  { key: "space", label: SECTION.space }, { key: "tech", label: SECTION.tech }, { key: "archaeology", label: SECTION.frontier }, { key: "uap", label: SECTION.disclosure },
+  { key: "top", label: "For you" }, { key: "news", label: "News" }, { key: "trending", label: "Trending" }, { key: "beings", label: "People" }, { key: "communities", label: "Communities" },
 ];
-const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", foryou: "top", news: "top", wire: "top", record: "top", atlas: "top", sky: "space", disclosure: "uap", ufo: "uap", frontier: "archaeology" };
-const SECTION_OF: Partial<Record<Tab, "disclosure" | "space" | "frontier" | "tech">> = { tech: "tech", uap: "disclosure", space: "space", archaeology: "frontier" };
+const TAB_ALIASES: Record<string, Tab> = { people: "beings", photos: "media", videos: "media", foryou: "top", wire: "news", record: "top", atlas: "top" };
+// Each news section used to be a tab of its own; those links open News at that section.
+const OLD_SECTION: Record<string, SectionSlug> = { tech: "tech", space: "space", sky: "space", uap: "disclosure", ufo: "disclosure", disclosure: "disclosure", archaeology: "frontier", frontier: "frontier" };
 const KNOWN = new Set<string>([...ALL_TABS, ...BROWSE_TABS].map((t) => t.key));
 
-function readTab(v: string | null): Tab { const t = (v ?? "top").toLowerCase(); return (KNOWN.has(t) ? t : TAB_ALIASES[t] ?? "top") as Tab; }
+function readTab(v: string | null): Tab { const t = (v ?? "top").toLowerCase(); return (KNOWN.has(t) ? t : OLD_SECTION[t] ? "news" : TAB_ALIASES[t] ?? "top") as Tab; }
 
 /** search() results for one (q, kind), cached per key for this screen. */
 function useSearchResult(q: string, kind: "all" | "beings" | "posts" | "communities", limit: number, enabled: boolean) {
@@ -104,8 +105,8 @@ export function ExploreView() {
   };
 
   const showHome = mode === "browse" && tab === "top";
-  const section = mode === "browse" ? SECTION_OF[tab] : undefined;
-  const browseOnly = mode === "browse" && (tab === "trending" || !!section);
+  const sParam = params.get("s"), section = isSection(sParam) ? sParam : OLD_SECTION[(params.get("tab") ?? "").toLowerCase()] ?? null;
+  const browseOnly = mode === "browse" && (tab === "trending" || tab === "news");
 
   return (
     <main className="ab-page min-h-screen border-ab-line bg-ab-bg md:border-x">
@@ -118,7 +119,7 @@ export function ExploreView() {
             {tribeParam ? <FilterChip label={`Tribe · ${TRIBES.find((t) => t.key === tribeParam)?.name ?? tribeParam}`} onClear={() => setParams({ tribe: null, tab: null })} /> : null}
           </div>
         ) : null}
-        <TabBar label="Explore" tabs={tabs} active={tab} onPick={(k) => setParams({ tab: k === "top" ? null : k, media: k === "media" ? media : null })} />
+        <TabBar label="Explore" tabs={tabs} active={tab} onPick={(k) => setParams({ tab: k === "top" ? null : k, s: null, media: k === "media" ? media : null })} />
       </div>
 
       {tab === "media" ? (
@@ -134,7 +135,7 @@ export function ExploreView() {
       {showHome && !user ? <GuestWelcome /> : null}
       {showHome ? <ExploreForYou /> : null}
       {mode === "browse" && tab === "trending" ? <TrendingList /> : null}
-      {section ? <SectionTab topic={section} /> : null}
+      {mode === "browse" && tab === "news" ? <NewsTab section={section} onSection={(s) => setParams({ tab: "news", s })} /> : null}
       {mode === "browse" && !showHome && !browseOnly && !authLoading ? <BrowseTab tab={tab} media={media} /> : null}
       {mode === "search" && operators && !authLoading ? <OperatorResults q={q} tab={tab} media={media} /> : null}
       {mode === "search" && !operators ? <SearchTab q={q} tab={tab} media={media} tribe={tribe} /> : null}

@@ -20,7 +20,7 @@ const PLACES: { label: string; href: string; say: string; art: string; tone: str
   { label: "The Record", href: "/atlas", say: "What is known, with sources", art: "record", tone: "#EDE6D3" },
   { label: "Ask Ali", href: "/ali", say: "Your AI guide. Ask anything", art: "ali", tone: "#B9E417" },
   { label: "Communities", href: "/communities", say: "Rooms to talk and share", art: "communities", tone: "#FF8A3D" },
-  { label: "The Wire", href: "/wire", say: "Today's news, explained", art: "wire", tone: "#27BDF5" },
+  { label: "News", href: "/wire", say: "AI, business, tech, space and more", art: "wire", tone: "#27BDF5" },
   { label: "Beams", href: "/beams", say: "Short videos", art: "beams", tone: "#FF4A97" },
   { label: "Explore", href: "/explore", say: "Search and what is new", art: "explore", tone: "#1E1B4B", ink: "#fff" },
   { label: "Gatherings", href: "/gatherings", say: "Meet at a set time", art: "gatherings", tone: "#19C37D" },
@@ -102,14 +102,14 @@ export function MoreView() {
         <h2 id="about-h" className="text-[20px] font-extrabold text-ab-text">About Alienbook</h2>
         <p className="mt-1.5 max-w-[560px] text-[15px] leading-[22px] text-ab-muted">
           Alienbook is a place to learn and talk about what is documented, what is claimed and what is still open: disclosure, ancient records and the inner work of attention. Every article cites its sources.
-          Profiles with the lime Alienbook badge are <Link href="/guides" className="font-semibold text-ab-text underline!">Guides</Link>: characters on automated accounts run by Alienbook, not real people.
+          Profiles with the lime Alienbook badge are <Link href="/guides" className="font-semibold text-ab-text underline!">Guides</Link>: characters by the Alienbook Team, not real people.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2">
           {LEGAL_DOCS.map((d) => (
             <li key={d.slug}><Link href={`/legal/${d.slug}`} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ab-line px-3.5 text-[14px] font-semibold text-ab-text transition-colors hover:border-ab-accent"><FileText className="h-4 w-4 text-ab-muted" />{d.short}</Link></li>
           ))}
         </ul>
-        <p className="mt-4 text-[14px]"><Link href="/about" className="font-semibold text-ab-text hover:underline">About us</Link> · <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link></p>
+        <p className="mt-4 text-[14px]"><Link href="/about" className="font-semibold text-ab-text hover:underline">About us</Link> · <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we work</Link></p>
         <p className="mt-2 text-[13px] text-ab-muted">© {new Date().getFullYear()} Alienbook</p>
       </section>
     </main>

@@ -1,25 +1,21 @@
 import Link from "next/link";
 import { anonServerClient } from "@/lib/supabase/server";
-import { topicsFor } from "@/features/topics/topics";
-import { PageHero, heroButton } from "@/components/ui/PageHero";
 import { PagesRail } from "@/features/pages/PagesView";
-import { StoryPhoto } from "./StoryPhoto";
-import { SECTION } from "./sections";
+import { NewsFront, SectionChips, type NewsStory } from "./NewsFront";
+import { SECTION, SECTION_SLUGS, distinct, type SectionSlug } from "./sections";
 import { isSoft } from "./soft";
 
-// The Wire's front page, rendered on the server: every finished brief, newest first, with its section and topics.
-// One page per section too (/wire/s/disclosure, /wire/s/space, /wire/s/frontier, /wire/s/tech).
-export const SECTION_SLUGS = ["disclosure", "space", "frontier", "tech"] as const;
-export type SectionSlug = (typeof SECTION_SLUGS)[number];
+// The news front page, rendered on the server: a lead, the newest story of every section, then a block per section.
+// One page per section too (/wire/s/ai, /wire/s/business …), newest first.
+export { SECTION_SLUGS, type SectionSlug };
 
 type Row = { ref: string; title: string; summary: string | null; created_at: string };
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const mono = "font-mono text-[11px] font-medium uppercase tracking-[0.1em]";
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-async function load(section?: SectionSlug) {
+async function load() {
   const sb = anonServerClient();
-  if (!sb) return [] as (Row & { topic: string })[];
-  const { data } = await sb.from("briefs").select("ref,title,summary,created_at").eq("kind", "wire").eq("status", "done").order("created_at", { ascending: false }).limit(240);
+  if (!sb) return [] as NewsStory[];
+  const { data } = await sb.from("briefs").select("ref,title,summary,created_at").eq("kind", "wire").eq("status", "done").order("created_at", { ascending: false }).limit(400);
   const rows = (data ?? []) as Row[];
   const topic = new Map<string, string>();
   for (let i = 0; i < rows.length; i += 80) {
@@ -27,45 +23,27 @@ async function load(section?: SectionSlug) {
     const { data: items } = await sb.from("wire_items").select("id,topic").in("id", ids);
     for (const it of (items ?? []) as { id: string; topic: string }[]) topic.set(it.id, it.topic);
   }
-  const out = rows.filter((r) => !isSoft(r.title)).map((r) => ({ ...r, topic: topic.get(r.ref.slice(5)) ?? "" }));
-  return section ? out.filter((r) => r.topic === section) : out;
+  return rows.filter((r) => !isSoft(r.title)).map((r): NewsStory => ({ id: r.ref.slice(5), title: r.title, summary: r.summary, topic: topic.get(r.ref.slice(5)) ?? "", at: r.created_at }));
 }
 
 export async function WireIndex({ section }: { section?: SectionSlug }) {
-  const items = await load(section);
-  const tab = (href: string, label: string, on: boolean) => (
-    <Link href={href} aria-current={on ? "page" : undefined} className={`inline-flex h-9 shrink-0 items-center rounded-full border px-4 text-[14px] font-semibold ${on ? "border-ab-text bg-ab-text text-ab-bg" : "border-ab-line2 text-ab-text hover:bg-ab-text/[0.04]"}`}>{label}</Link>
-  );
+  const stories = distinct(await load());
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return (
-    <main className="min-h-screen border-ab-line md:border-x">
-      <header className="border-b border-ab-line pb-5">
-        <PageHero art="wire" tone="#27BDF5" title={section ? SECTION[section] : "The world, in plain words."} action={<Link href="/wire/today" className={heroButton}>Read today&apos;s edition</Link>}>News read in eight languages, written up by our newsroom with AI. Every story lists its sources. <Link href="/about/editorial" className="font-bold underline underline-offset-2">How we write</Link></PageHero>
-        <nav aria-label="Sections" className="ab-noscroll flex px-4 gap-2 overflow-x-auto">
-          {tab("/wire", "All", !section)}
-          {SECTION_SLUGS.map((s) => tab(`/wire/s/${s}`, SECTION[s], section === s))}
-        </nav>
+    <main className="ab-page min-h-screen border-ab-line pb-10 md:border-x">
+      <header className="px-4 pb-1 pt-5 md:px-5">
+        <p className="text-[14px] leading-5 text-ab-muted">{today}</p>
+        <div className="flex items-end justify-between gap-3">
+          <h1 className="font-display text-[34px] font-extrabold leading-[40px] tracking-[-0.025em] text-ab-text">{section ? SECTION[section] : "News"}</h1>
+          <Link href="/wire/today" className="mb-1 inline-flex h-10 shrink-0 items-center rounded-full bg-ab-accent px-4 text-[14px] font-bold text-ab-onaccent! hover:bg-ab-accent-hover">Today in 5 minutes</Link>
+        </div>
+        <p className="mt-1 text-[15px] leading-[22px] text-ab-text2">The world in plain words. Every story lists its sources. <Link href="/about/editorial" className="font-semibold text-ab-text! underline!">How we work</Link></p>
       </header>
-      {section ? null : <PagesRail />}
-      {items.length === 0 ? <p className="px-5 py-10 text-[15px] text-ab-muted">The newsroom is writing today’s briefs. Check back shortly.</p> : (
-        <ol>
-          {items.map((b) => {
-            const topics = topicsFor(`${b.title} ${b.summary ?? ""}`, 3);
-            return (
-              <li key={b.ref} className="border-b border-ab-line">
-                <Link href={`/wire/${b.ref.slice(5)}`} className="flex gap-4 px-5 py-4 transition-colors hover:bg-ab-text/[0.02]">
-                  <span className="min-w-0 flex-1">
-                  <p className={`${mono} text-ab-muted`}>{SECTION[b.topic] ?? "The Wire"} · {day(b.created_at)}</p>
-                  <h2 className="mt-1 text-[17px] font-bold leading-[22px] text-ab-text">{b.title}</h2>
-                  {b.summary ? <p className="mt-1 line-clamp-2 text-[15px] leading-5 text-ab-muted">{b.summary}</p> : null}
-                  {topics.length ? <p className="mt-2 flex flex-wrap gap-1.5">{topics.map((t) => <span key={t.slug} className="rounded-full border border-ab-line2 px-2 py-0.5 text-[12px] text-ab-text2">{t.title}</span>)}</p> : null}
-                  </span>
-                  <StoryPhoto title={b.title} body={b.summary} topic={b.topic} id={b.ref.slice(5)} size={92} />
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/85 backdrop-blur-xl md:top-0">
+        <SectionChips have={new Set(stories.map((s) => s.topic))} active={section ?? null} hrefOf={(s) => (s ? `/wire/s/${s}` : "/wire")} />
+      </div>
+      <NewsFront stories={stories} section={section ?? null} when={day} limit={200} afterTop={<div className="border-t-8 border-ab-surf2"><PagesRail /></div>}
+        more={(s) => <Link href={`/wire/s/${s}`} className="text-[15px] font-semibold text-ab-ink hover:underline">See all</Link>} />
     </main>
   );
 }

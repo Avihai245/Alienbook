@@ -107,7 +107,7 @@ export default function SoundPlayer() {
                 {SCENES.map((x) => <button key={x.key} aria-pressed={pic === x.key} onClick={() => setScene(x.key)} className={`h-10 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${pic === x.key ? "bg-white text-black" : "bg-white/10 text-white/80 hover:bg-white/20"}`}>{x.label}</button>)}
               </div>
               <div className="mt-6 flex items-start gap-3">
-                <div className="min-w-0 flex-1"><p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">{track.title}</p><p className="mt-1 text-[15px] text-white/75">{track.desc}</p><p className="mt-1 text-[14px] text-white/70">{kindOf(track).label} · {track.hzLabel}{track.song ? " · Made with AI" : ""}</p></div>
+                <div className="min-w-0 flex-1"><p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">{track.title}</p><p className="mt-1 text-[15px] text-white/75">{track.desc}</p><p className="mt-1 text-[14px] text-white/70">{kindOf(track).label} · {track.hzLabel}{track.song ? " · By Alienbook" : ""}</p></div>
                 <button onClick={toggleLike} aria-label={like ? "Unlike" : "Like"} aria-pressed={like} className={`${round} h-11 w-11 ${like ? "text-ab-accent" : "text-white/80"}`}><Heart className="h-6 w-6" strokeWidth={2} fill={like ? "currentColor" : "none"} /></button>
               </div>
               <div className="mt-5">
@@ -156,7 +156,7 @@ export default function SoundPlayer() {
           <LivingScene scene={pic} color={trackColor(track)} playing={playing} level={level} breath={breath} breathe={pacing} className="absolute inset-0 h-full w-full" />
           <div className={`absolute inset-0 transition-opacity duration-700 focus-within:opacity-100 ${idle && playing ? "opacity-0" : "opacity-100"}`}>
             <div className="absolute inset-x-0 top-0 flex items-start gap-3 bg-gradient-to-b from-black/70 to-transparent p-4 pb-14 sm:p-6 sm:pb-16">
-              <div className="min-w-0 flex-1"><p className="truncate text-[20px] font-extrabold tracking-[-0.02em] sm:text-[26px]">{title}</p><p className="truncate text-[13px] text-white/75">{track.hzLabel}{track.song ? " · Music made with AI" : ""}</p></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-[20px] font-extrabold tracking-[-0.02em] sm:text-[26px]">{title}</p><p className="truncate text-[13px] text-white/75">{track.hzLabel}{track.song ? " · Music by Alienbook" : ""}</p></div>
               <button onClick={() => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); else void document.getElementById("ab-watch")?.requestFullscreen?.().catch(() => undefined); }} aria-label="Full screen" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/40 hover:bg-black/70 sm:flex"><Maximize2 className="h-5 w-5" strokeWidth={2} /></button>
               <button autoFocus onClick={() => setWatch(false)} aria-label="Close video" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/40 hover:bg-black/70"><X className="h-5 w-5" strokeWidth={2} /></button>
             </div>

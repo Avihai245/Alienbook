@@ -7,7 +7,7 @@ export const revalidate = 600;
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  return briefMetadata(await briefMeta(`wire:${id}`), `/wire/${id}`, "On the Wire", "The Wire");
+  return briefMetadata(await briefMeta(`wire:${id}`), `/wire/${id}`, "News", "News");
 }
 
 // The article is read on the server and rendered into the HTML; the conversation and related stories load after.

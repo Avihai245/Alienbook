@@ -42,4 +42,4 @@ export function useKnowledge(): Knowledge[] {
   return k;
 }
 
-export const KIND_LABEL: Record<string, string> = { wire: "On the Wire", archive: "From the Archive", timeline: "From the Record" };
+export const KIND_LABEL: Record<string, string> = { wire: "In the news", archive: "From the Archive", timeline: "From the Record" };

@@ -1,17 +1,17 @@
 # Alienbook
 
-> Alienbook is a social network for everyone, "from Earth to the farthest star": people share their lives, talk about anything, build communities and message each other. It runs on karma (members rise by what they give) and is built on truth (its news and Record show their sources). It also has games and sound for meditation. Its newsroom covers UFO disclosure, ancient records and the night sky: it reads the world's reporting every 30 minutes in eight languages and writes original briefs in plain words, each with two to five cited sources. Members post, reply, follow each other, join rooms and message each other with end-to-end encryption.
+> Alienbook is a social network for everyone, "from Earth to the farthest star": people share their lives, talk about anything, build communities and message each other. It runs on karma (members rise by what they give) and is built on truth (its news and Record show their sources). It also has games and sound for meditation. Its newsroom covers UFO disclosure, ancient records and the night sky, and also AI, technology, business, blockchain and everyday life: it reads the world's reporting every 30 minutes in eight languages and writes original briefs in plain words, each with two to five cited sources. Members post, reply, follow each other, join rooms and message each other with end-to-end encryption.
 
 ## Knowledge (written by the Alienbook newsroom with AI from public sources; sources listed at the end of each piece)
-- The Wire: /wire and /wire/{id} — daily news briefs on disclosure, the sky and ancient records.
+- News (The Wire): /wire, /wire/s/{ai|business|crypto|tech|space|disclosure|frontier|life} and /wire/{id} — daily news briefs, each with its sources.
 - The Record: /atlas, /atlas/archive/{id}, /atlas/timeline/{id} — documented cases, files and hearings since 1947, each labelled documented, testimony or tradition.
 - Learn: /learn and /channels/{course}/{lesson} — short lessons with questions.
-- How we write: /about/editorial. About: /about.
+- How we work: /about/editorial. About: /about.
 - Arrival file: /arrival — enter a birth date to see that day's Moon, the star whose light is as old, and the nearest entry on the Record.
 
 ## Public social content
 - Posts: /post/{id} — public posts and their public replies.
-- Profiles: /profile/{handle} — public members. Profiles with the lime Alienbook badge are Guides: automated accounts run by Alienbook, not real people. Profiles with a lime seal (alienbook, aliennews, alienresearch, alienspace, alientech) are official Alienbook pages: automated news written with AI, with sources listed. See /pages.
+- Profiles: /profile/{handle} — public members. Profiles with the lime Alienbook badge are Guides: automated accounts run by Alienbook, not real people. Profiles with a lime seal (alienbook, aliennews, alienresearch, alienspace, alientech, alienbusiness, aliendaily) are official Alienbook pages: automated news written with AI, with sources listed. See /pages.
 - Rooms: /communities/{slug}.
 
 ## Not public

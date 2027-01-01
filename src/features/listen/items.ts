@@ -6,7 +6,7 @@ import type { Reading } from "@/features/readings/readings";
 import { parts } from "./script";
 import type { Item } from "./player";
 
-const FROM = { wire: "The Wire", archive: "The Archive", timeline: "The Record", lesson: "The Academy" } as const;
+const FROM = { wire: "News", archive: "The Archive", timeline: "The Record", lesson: "The Academy" } as const;
 
 export function briefItem(b: Brief, href: string, signedIn: boolean): Item {
   return { key: b.ref, ref: b.ref, signedIn, title: b.title, from: FROM[b.kind], href, parts: parts({ title: b.title, lede: b.summary, body: b.body ?? "", question: b.question }) };

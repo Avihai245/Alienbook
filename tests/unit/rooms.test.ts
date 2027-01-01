@@ -9,7 +9,10 @@ test("a community gets the picture of its subject, and none when nothing fits", 
   assert.equal(roomKeyFor({ name: "Dog Parents" }), "pets");
   assert.equal(roomKeyFor({ name: "Night Sky" }), "sky");
   assert.equal(roomKeyFor({ name: "Martial Arts" }), null);
-  assert.equal(roomKeyFor({ name: "Startups" }), null);          // words, not letters inside a word
+  assert.equal(roomKeyFor({ name: "Startups" }), "work");
+  assert.equal(roomKeyFor({ name: "Work & Business" }), "work");
+  assert.equal(roomKeyFor({ name: "AI & Technology" }), "tech");
+  assert.equal(roomKeyFor({ name: "Rainy Days" }), null);        // words, not letters inside a word
   const pic = roomPicFor({ slug: "lineages" });
   assert.ok(pic && existsSync(`public${pic.src}`));
 });

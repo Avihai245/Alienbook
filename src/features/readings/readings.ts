@@ -8,7 +8,7 @@ import type { Ledger } from "@/features/atlas/types";
 export type ReadBy = "scholars" | "both" | "open";
 export const READ_BY: Record<ReadBy, { label: string; hint: string; tone: string }> = {
   scholars: { label: "Read by scholars", hint: "This follows the accepted scholarly reading. The wording here is ours.", tone: "border-sky-500/40 text-sky-600 dark:text-sky-400" },
-  both: { label: "Read again by AI", hint: "Scholars already knew this text. An AI read it again from this photograph, and no expert has checked its version.", tone: "border-ab-accent/50 text-ab-ink" },
+  both: { label: "Read again here", hint: "Scholars already knew this text. An AI read it again from this photograph, and no expert has checked its version.", tone: "border-ab-accent/50 text-ab-ink" },
   open: { label: "Still unread", hint: "Nobody has a reading that other experts accept. That includes AI.", tone: "border-amber-500/50 text-amber-600 dark:text-amber-400" },
 };
 

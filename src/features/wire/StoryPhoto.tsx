@@ -4,6 +4,8 @@ import { photoFor } from "@/features/guides/photos";
 import { poolOfTopic } from "@/features/pages/pages";
 
 type Story = { title: string; body?: string | null; topic: string; id: string };
+/** The one photo a story keeps everywhere. */
+export const storyPhoto = (s: { title: string; summary: string | null; topic: string; id: string }) => photoOf({ ...s, body: s.summary });
 const photoOf = (s: Story) => photoFor(s.title, s.body ?? "", poolOfTopic(s.topic), `wire:${s.id}`);
 
 export function StoryPhoto({ size = 68, ...s }: Story & { size?: number }) {

@@ -20,7 +20,7 @@ export default async function Image({ params }: { params: { handle: string } | P
   const h = decodeURIComponent((await params).handle).replace(/^@/, "");
   const p = await publicProfile(h);
   if (!p || p.is_protected || p.account_status !== "active") return ogCard({ eyebrow: "On Alienbook", title: `@${h}` });
-  const label = pageOf(p) ? "Official Alienbook page" : p.is_demo ? "Alienbook Guide · automated account" : memberLabel(await memberNo(p.id)) ?? "On Alienbook";
+  const label = pageOf(p) ? "Alienbook Team" : p.is_demo ? "Alienbook Team · character" : memberLabel(await memberNo(p.id)) ?? "On Alienbook";
   const followers = `${p.followers_count.toLocaleString("en-US")} ${p.followers_count === 1 ? "follower" : "followers"}`;
   return ogCard({ eyebrow: label, title: p.display_name, summary: p.bio, footer: `@${p.handle} · ${followers}` });
 }

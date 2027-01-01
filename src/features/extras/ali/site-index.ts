@@ -17,7 +17,7 @@ export type IndexItem = { kind: "lineage" | "topic" | "tracker" | "game" | "soun
 const PAGES: [href: string, title: string, text: string][] = [
   ["/feed", "Home", "The feed: For you, Following. Write a post, a thread, a poll or a Burst (a story that disappears)."],
   ["/explore", "Explore and search", "Search posts, people, articles, communities and hashtags. Trending topics."],
-  ["/wire", "The Wire", "The newsroom: today's news about UFO, UAP, space and archaeology, with sources."],
+  ["/wire", "News", "Today's news: AI, business, blockchain, tech, space, UFO and UAP, archaeology and everyday life, with sources."],
   ["/wire/today", "The Daily Brief", "Today's edition: the most important stories of the day in one page."],
   ["/atlas", "The Record", "The knowledge base: lineages, cases, timeline, tracker."],
   ["/atlas/timeline", "Timeline", "The history of UFO sightings and disclosure, year by year."],

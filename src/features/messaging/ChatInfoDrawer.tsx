@@ -79,7 +79,7 @@ export function ChatInfoDrawer({ conv, uid, members, muted, pinned, safety, devi
             <span className="h-24 w-24 overflow-hidden rounded-full bg-ab-surf2"><BeingAvatar being={peer} size="lg" /></span>
             <p className="mt-3 text-[24px] font-extrabold text-ab-text">{peer.display_name}</p>
             <Link href={`/profile/${peer.handle}`} className="text-[15px] text-ab-muted hover:underline">@{peer.handle}</Link>
-            {peer.is_demo ? <span className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-ab-muted"><GuideBadge size={16} />Automated account run by Alienbook</span> : null}
+            {peer.is_demo ? <span className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-ab-muted"><GuideBadge size={16} />Alienbook Team, not a real person</span> : null}
           </div>
         ) : (
           <div className="pb-3 pt-4">

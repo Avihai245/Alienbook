@@ -19,5 +19,5 @@ function Row({ from, back = false }: { from: number; back?: boolean }) {
 }
 
 export function Species() {
-  return <div className="space-y-3 md:space-y-5"><Row from={0} /><Row from={6} back /><p className="px-5 pt-1 text-center text-[14px] text-white/60">Example posts, not real members. Portraits made with AI.</p></div>;
+  return <div className="space-y-3 md:space-y-5"><Row from={0} /><Row from={6} back /><p className="px-5 pt-1 text-center text-[14px] text-white/60">Example posts by the Alienbook Team, not real members.</p></div>;
 }

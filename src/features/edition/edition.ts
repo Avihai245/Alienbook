@@ -1,6 +1,6 @@
 import "server-only";
 // The Daily Brief: one finite edition a day, made from the newsroom's own work (council seat 3). It is computed from
-// finished briefs, so it needs no table: the lead (the newest well-sourced Wire story, disclosure first), one story
+// finished briefs, so it needs no table: the lead (the story of the day with the most sources, whatever its subject), one story
 // from each other section, one entry from the Record, one lesson, what happened on this day in the record, tonight's
 // moon, and the question of the day.
 import { anonServerClient } from "@/lib/supabase/server";
@@ -40,14 +40,14 @@ export async function todaysEdition(now = new Date()): Promise<Edition> {
   let lesson: Edition["lesson"] = null;
   if (sb) {
     const since = new Date(now.getTime() - 36 * 3_600_000).toISOString();
-    const { data: rows } = await sb.from("briefs").select("ref,title,summary,question,sources,created_at").eq("kind", "wire").eq("status", "done").gte("created_at", since).order("created_at", { ascending: false }).limit(80);
+    const { data: rows } = await sb.from("briefs").select("ref,title,summary,question,sources,created_at").eq("kind", "wire").eq("status", "done").gte("created_at", since).order("created_at", { ascending: false }).limit(160);
     const list = (rows ?? []) as Row[];
     const ids = list.map((r) => r.ref.slice(5));
     const { data: items } = ids.length ? await sb.from("wire_items").select("id,topic").in("id", ids) : { data: [] };
     const topic = new Map(((items ?? []) as { id: string; topic: string }[]).map((i) => [i.id, i.topic]));
-    const story = (r: Row): EditionStory => ({ ref: r.ref, href: `/wire/${r.ref.slice(5)}`, title: r.title, summary: r.summary, section: SECTION[topic.get(r.ref.slice(5)) ?? ""] ?? "The Wire", sources: realSources(r), question: r.question });
+    const story = (r: Row): EditionStory => ({ ref: r.ref, href: `/wire/${r.ref.slice(5)}`, title: r.title, summary: r.summary, section: SECTION[topic.get(r.ref.slice(5)) ?? ""] ?? "News", sources: realSources(r), question: r.question });
     const solid = list.filter((r) => realSources(r) >= 2 && newsworthy(r));
-    const first = solid.find((r) => topic.get(r.ref.slice(5)) === "disclosure") ?? solid[0] ?? list[0];
+    const first = [...solid].sort((a, b) => realSources(b) - realSources(a))[0] ?? list[0];
     if (first) {
       lead = story(first);
       const seen = new Set([topic.get(first.ref.slice(5))]);

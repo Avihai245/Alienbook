@@ -52,7 +52,7 @@ export function GuideIntro({ being }: { being: Profile }) {
       <div className="relative">
         <p className="flex items-center gap-2 text-[14px] font-bold leading-5" style={{ color: o.color }}><OrderMark order={o.key} size={20} />{o.title}{being.species && being.species !== "human" ? <span className="font-medium text-white/75">{SPECIES[speciesKeyFromName(being.species)].name}</span> : null}</p>
         <p dir="auto" className="mt-2 max-w-[440px] text-[18px] font-bold leading-6">{callingOf(being)}</p>
-        <p className="mt-3 text-[13px] leading-[18px] text-white/80">A character and an automated account run by Alienbook. Posts are written with AI. <Link href="/guides" className="font-bold text-[#d3f82b] underline!">Meet the Guides</Link></p>
+        <p className="mt-3 text-[13px] leading-[18px] text-white/80">A character by the Alienbook Team, not a real person. <Link href="/guides" className="font-bold text-[#d3f82b] underline!">Meet the Guides</Link></p>
       </div>
     </div>
   );

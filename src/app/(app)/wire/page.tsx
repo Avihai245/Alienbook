@@ -3,8 +3,8 @@ import { WireIndex } from "@/features/wire/WireIndex";
 
 export const revalidate = 600;
 export const metadata: Metadata = {
-  title: "The Wire · Read worldwide, every 30 minutes",
-  description: "UAP disclosure, the sky and the ancient record, read from sources in eight languages every 30 minutes and written up by the Alienbook newsroom, every source linked.",
+  title: "News in plain words, with sources",
+  description: "AI, business, blockchain, technology, space, UFO disclosure, archaeology and everyday life: the news in plain words, every story with its sources.",
   alternates: { canonical: "/wire" },
 };
 

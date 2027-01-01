@@ -43,7 +43,7 @@ export function PagesView() {
       <BackHeader title="Official pages" />
       <header className="ab-card">
         <h1 className="font-display text-[28px] font-extrabold leading-[1.12] tracking-[-0.02em] text-ab-text sm:text-[34px]">Follow what you are curious about</h1>
-        <p className="mt-2 text-[16px] leading-6 text-ab-text2">These pages belong to Alienbook. They are automated and written with AI, and every story lists its sources.</p>
+        <p className="mt-2 text-[16px] leading-6 text-ab-text2">Official pages by the Alienbook Team. Every story lists its sources.</p>
       </header>
       {failed ? <EmptyState tone="error" title="Couldn't load the pages" action="Try again" onAction={() => void load()} /> : null}
       {rows ? rows.map(({ page, being, state }) => (

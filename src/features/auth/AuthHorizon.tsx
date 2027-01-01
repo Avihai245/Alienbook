@@ -29,7 +29,7 @@ export function Telemetry({ compact = false }: { compact?: boolean }) {
   const m = now ? moonPhase(now) : null;
   const full = now ? nextMoon("full", now) : null;
   const rows: [string, string][] = [
-    ["The Wire", briefs === null ? "…" : `${briefs} ${briefs === 1 ? "brief" : "briefs"} in 24 h`],
+    ["News", briefs === null ? "…" : `${briefs} ${briefs === 1 ? "brief" : "briefs"} in 24 h`],
     ["Sources", "8 languages · every 30 min"],
     ["Moon", m ? `${m.name} · ${Math.round(m.illumination * 100)}%` : "…"],
     ["Next full moon", full ? full.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "…"],

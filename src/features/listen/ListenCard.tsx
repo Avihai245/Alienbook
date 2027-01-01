@@ -49,7 +49,7 @@ export function ListenCard({ item, color = "var(--ab-accent)", extra, className 
   const dur = active ? s.dur : recorded || length, t = active ? s.t : 0;
   const line = error || (loading ? s.note || "Getting ready…" : active && s.note ? s.note
     : active ? item.parts.slice(0, s.part + 1).reverse().find((p) => p.kind === "h")?.text.replace(/\.$/, "") ?? item.from
-    : `${minutes(dur / s.rate)}${again ? " · picks up where you stopped" : recorded ? " · AI studio voice" : ""}`);
+    : `${minutes(dur / s.rate)}${again ? " · picks up where you stopped" : recorded ? " · Alienbook voice" : ""}`);
   return (
     <section aria-label="Listen" data-listen-card
       className={`${active ? "sticky top-[110px] z-10 md:top-[60px]" : ""} rounded-2xl border border-ab-line bg-ab-bg p-3 ${className}`}>
