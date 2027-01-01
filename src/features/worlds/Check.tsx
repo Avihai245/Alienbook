@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { beingOf, type BeingKey } from "./data";
+import { beingOf, faceOf, type BeingKey } from "./data";
 import { RANKS, WHY, rankOf, type Pass, type Why } from "./federation";
 import { PostIt } from "./Phone";
 
@@ -15,8 +15,8 @@ function star(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, li
   x.save(); x.translate(cx, cy); x.strokeStyle = line; x.fillStyle = line; x.lineWidth = r * 0.06; x.beginPath(); x.arc(0, 0, r * 0.95, 0, 7); x.stroke(); x.lineWidth = r * 0.045; for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; x.beginPath(); x.ellipse(0, 0, r * 0.76, r * 0.27, a, 0, 7); x.stroke(); x.beginPath(); x.arc(Math.cos(a) * r * 0.76, Math.sin(a) * r * 0.76, r * 0.07, 0, 7); x.fill(); }
   x.fillStyle = middle; x.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - Math.PI / 2, d = i % 2 ? r * 0.1 : r * 0.36; x.lineTo(Math.cos(a) * d, Math.sin(a) * d); } x.closePath(); x.fill(); x.restore();
 }
-async function paint(c: HTMLCanvasElement, p: Pass, being: BeingKey, name: string, duty: number) {
-  await document.fonts?.ready; const x = c.getContext("2d")!, img = await face(`/species/${being}.webp`), b = beingOf(being), font = getComputedStyle(document.body).fontFamily, say = (t: string, px: number, py: number, size: number, color: string, weight = 800, max = 660) => { x.fillStyle = color; x.font = `${weight} ${size}px ${font}`; x.fillText(t, px, py, max); };
+async function paint(c: HTMLCanvasElement, p: Pass, being: BeingKey, woman: boolean, name: string, duty: number) {
+  await document.fonts?.ready; const x = c.getContext("2d")!, img = await face(faceOf(being, woman)), b = beingOf(being), font = getComputedStyle(document.body).fontFamily, say = (t: string, px: number, py: number, size: number, color: string, weight = 800, max = 660) => { x.fillStyle = color; x.font = `${weight} ${size}px ${font}`; x.fillText(t, px, py, max); };
   x.clearRect(0, 0, W, H); x.save(); x.beginPath(); x.roundRect(0, 0, W, H, 56); x.clip(); x.fillStyle = "#e9eef5"; x.fillRect(0, 0, W, H);
   // Fine lines across the card, like the ones on a passport.
   x.lineWidth = 1.4; for (let i = 0; i < 46; i++) { x.strokeStyle = i % 2 ? "rgba(27,70,172,.13)" : "rgba(47,107,255,.1)"; x.beginPath(); for (let q = 0; q <= W; q += 12) { const y = 170 + i * 13 + Math.sin(q * 0.009 + i * 0.3) * 34 * Math.sin(i * 0.11 + 0.4); if (q) x.lineTo(q, y); else x.moveTo(q, y); } x.stroke(); }
@@ -29,9 +29,9 @@ async function paint(c: HTMLCanvasElement, p: Pass, being: BeingKey, name: strin
 }
 
 /** `pass`: show the tag you already have. Without it, the Federation asks first. */
-export function Check({ pass, being, duty, onWhy, onClose }: { pass: Pass | null; being: BeingKey; duty: number; onWhy: (w: Why) => Pass; onClose: () => void }) {
+export function Check({ pass, being, woman, duty, onWhy, onClose }: { pass: Pass | null; being: BeingKey; woman: boolean; duty: number; onWhy: (w: Why) => Pass; onClose: () => void }) {
   const { user, profile } = useAuth(), [p, setP] = useState(pass), [shot, setShot] = useState<Blob | null>(null), c = useRef<HTMLCanvasElement>(null), name = profile?.display_name ?? "Traveller", fresh = !pass;
-  useEffect(() => { const q = c.current; if (!p || !q) return; let on = true; void paint(q, p, being, name, duty).then(() => { if (on) q.toBlob((b) => { if (on) setShot(b); }, "image/png"); }); return () => { on = false; }; }, [p, being, name, duty]);
+  useEffect(() => { const q = c.current; if (!p || !q) return; let on = true; void paint(q, p, being, woman, name, duty).then(() => { if (on) q.toBlob((b) => { if (on) setShot(b); }, "image/png"); }); return () => { on = false; }; }, [p, being, woman, name, duty]);
   const save = () => { if (!shot) return; const a = document.createElement("a"); a.href = URL.createObjectURL(shot); a.download = "federation-tag.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   return <div role="dialog" aria-modal="true" aria-label={p ? "Your Federation tag" : "The Galactic Federation has a question"} className={`absolute inset-0 z-20 flex overflow-y-auto p-4 ${p ? "bg-black/55" : ""}`} style={{ touchAction: "pan-y" }}>
     {p ? <div className="ab-in m-auto w-full max-w-[520px]"><canvas ref={c} width={W} height={H} role="img" aria-label={`Galactic Federation tag. ${name}, ${beingOf(being).name}, ${RANKS[rankOf(duty)].name}, number ${p.no}`} className="ew-tag w-full rounded-[24px] shadow-[0_30px_90px_rgba(0,0,0,.7)]" />

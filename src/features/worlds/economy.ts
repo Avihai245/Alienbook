@@ -1,6 +1,7 @@
 // Credits, karma, ships, jobs and homes. Pure data and rules, no three.js, so all of it can be tested.
 // Credits exist only inside the game: they are earned by playing and cannot be bought with real money.
 import type { ShipKind, WorldKey } from "./data";
+import { CRAFTS } from "./cases";
 
 export type Ship = { key: ShipKind; name: string; line: string; price: number; /** Karma it asks for: a positive number to be good, a negative one to be feared. */ karma?: number; /** The Federation gives it to you at this rank, and it is never sold. */ rank?: number; color: string; /** 1 is normal. */ speed: number; turn: number; hull: number; pay: number };
 export const SHIPS: Ship[] = [
@@ -14,7 +15,7 @@ export const SHIPS: Ship[] = [
   { key: "crown", name: "Crown", line: "A mothership of your own. Officers think twice.", price: 40000, color: "#d3f82b", speed: 1.2, turn: 0.8, hull: 3, pay: 1.4 },
   { key: "sentinel", name: "Sentinel", line: "What the Federation flies. Two blades, four engines, and nothing outruns it.", price: 0, rank: 3, color: "#6fc4ff", speed: 1.95, turn: 1.6, hull: 2.2, pay: 1.3 },
 ];
-export const shipOf = (k: ShipKind): Ship => SHIPS.find((s) => s.key === k) ?? SHIPS[0];
+export const shipOf = (k: ShipKind): Ship => SHIPS.find((s) => s.key === k) ?? CRAFTS.find((s) => s.key === k) ?? SHIPS[0];
 
 export type PerkKey = "heart" | "mind" | "twin" | "trail" | "spring" | "grace" | "dread";
 export type Perk = { key: PerkKey; name: string; line: string; price: number; karma?: number };

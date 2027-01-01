@@ -304,6 +304,9 @@ def pick(im, u, v):
     return (im[j, i] * (1 - fx) + im[j, i + 1] * fx) * (1 - fy) + (im[j + 1, i] * (1 - fx) + im[j + 1, i + 1] * fx) * fy
 
 
+MOLES = {"male": 0.9, "female": 0.965}
+
+
 def alive(b, sex, hair, haircolor, brow, beard, loose):
     """What makes a face a face: shade in the folds, blood under the skin, pores, brows and stubble hair by hair, and a soft hairline."""
     import bpy  # noqa: F401  (brings mathutils)
@@ -353,7 +356,7 @@ def alive(b, sex, hair, haircolor, brow, beard, loose):
     c = c * (1 + 0.05 * STEP(0.3, 0.7, Y)[:, None] * A(0.3, 0.2, -1.2)) * (0.9 + 0.2 * blot)[:, None]
     under = np.exp(-(((X_ - 0.32) / 0.2) ** 2 + ((Y + 0.17) / 0.07) ** 2)) * front          # tired eyes, a little
     c = c * (1 - under[:, None] * A(0.1, 0.15, 0.1))
-    d1, d2, who = cells(P * 21, 44); mole = (who > 0.82) * np.exp(-(d1 / (0.13 + 0.12 * (who - 0.82) / 0.18)) ** 2)
+    d1, d2, who = cells(P * 21, 44); mole = (who > MOLES[sex]) * np.exp(-(d1 / (0.13 + 0.12 * (who - 0.82) / 0.18)) ** 2)
     c = c * (1 - (0.3 if not dark else 0.18) * mole[:, None] * A(0.6, 1, 1.15))
     d1, d2, who = cells(P * 62, 45); pore = np.exp(-(d1 / 0.28) ** 2) * (0.4 + 0.6 * np.exp(-((X_ / 0.5) ** 2)) * front)
     c = c * (1 - 0.1 * pore)[:, None]
@@ -371,15 +374,15 @@ def alive(b, sex, hair, haircolor, brow, beard, loose):
         c = c + (H0 * 0.7 - c) * (0.6 * k * dot)[:, None]; fine += 0.5 * k * dot; rough += 0.1 * k
     # brows
     e = b.b.fit("eyebrows_" + brow)["v"]; e = e[e[:, 0] > 0]; lo, hi = e[:, 0].min(), e[:, 0].max(); mid = np.polyfit(e[:, 0], e[:, 1], 3)
-    half = np.percentile(np.abs(e[:, 1] - np.polyval(mid, e[:, 0])), 95) * (1.25 if sex == "male" else 0.95)
+    half = np.percentile(np.abs(e[:, 1] - np.polyval(mid, e[:, 0])), 95) * (1.25 if sex == "male" else 1.1)
     s, t = (X_ - lo) / (hi - lo), (P[:, 1] - np.polyval(mid, np.clip(X_, lo, hi))) / (half * 2)
     on = (s > -0.03) & (s < 1.05) & (np.abs(t) < 0.9) & (Z > -0.6)
     hairs = np.where(on, np.where(P[:, 0] > 0, pick(strokes(7), (s + 0.02) / 1.05, 0.5 - t * 0.75), pick(strokes(8), (s + 0.02) / 1.05, 0.5 - t * 0.75)), 0)
     hairs = hairs * np.where(on, STEP(0.9, 0.62, np.abs(t)), 0)
-    c = c + (H0 * 0.55 * (0.8 + 0.5 * blot)[:, None] - c) * ((0.9 if sex == "male" else 0.7) * hairs)[:, None]; fine += hairs * 0.8; rough = rough + (0.7 - rough) * hairs
+    c = c + (H0 * 0.55 * (0.8 + 0.5 * blot)[:, None] - c) * ((0.95 if sex == "male" else 0.88) * getattr(b, "browk", 1.0) * hairs)[:, None]; fine += hairs * 0.8; rough = rough + (0.7 - rough) * hairs
     # the scalp under the hair, and a hairline that thins out
     if hair:
-        edge = STEP(0.15, 0.0, dist + 0.16 * (noise3(P * A(30, 5, 30), 51) - 0.5)) * STEP(-0.5, 0.2, Y + 0.6 * STEP(0.2, -0.4, Z))
+        edge = STEP(0.11, -0.02, dist + 0.07 * (noise3(P * A(34, 7, 34), 51) - 0.5)) * STEP(-0.5, 0.2, Y + 0.6 * STEP(0.2, -0.4, Z))
         c = c + (H0 * 0.5 - c) * (0.82 * edge)[:, None]; rough = rough + (0.8 - rough) * edge
     deep = np.clip(shade, 0, 1) ** 1.25
     c = c * (A(0.34, 0.2, 0.17) + (1 - A(0.34, 0.2, 0.17)) * deep[:, None])
@@ -633,8 +636,11 @@ def alien(name, body, height, look, shape=None, skin=("#8a9aa0", None), keep=0.8
             grime = noise3(P * 2.2) * 0.6 + noise3(P * 7) * 0.4
             wear = np.clip(np.abs(hh.clip(0, 1) - np.asarray(Image.fromarray((hh.clip(0, 1) * 255).astype("u1")).filter(ImageFilter.GaussianBlur(4))) / 255.0) * 2.4 * (noise3(P * 9, 4) > 0.45), 0, 0.5)
             c = c * (0.82 + 0.3 * grime)[..., None] + wear[..., None] * 0.35
+            bare = STEP(0, 0.02, P[..., 1] - look["collar"] + 0.22 * STEP(0.2, 0.9, P[..., 2])) * STEP(0.9, 0.8, np.abs(P[..., 0])) if "collar" in look else np.zeros(hh.shape)
+            hem = np.exp(-((P[..., 1] - look.get("collar", -9) + 0.05 + 0.22 * STEP(0.2, 0.9, P[..., 2])) / 0.035) ** 2) * (np.abs(P[..., 0]) < 0.95)
+            c = c + (H(look["trim"]) - c) * hem[..., None]; c = c + (col * (0.9 + 0.16 * noise3(P * 5))[..., None] - c) * bare[..., None]; lit = lit * (1 - bare); hh = hh * (1 - bare)
             b.s.map[a] = np.dstack([np.clip(c * (1 - lit[..., None] * 0.6), 0, 1), np.ones((h, w))])
-            b.s.orm[a] = np.dstack([np.ones((h, w)), np.where(who == 0, 0.78, look.get("rough", 0.34)) + 0.18 * grime - 0.1, np.where(who == 0, 0.0, look.get("metal", 0.75))])
+            b.s.orm[a] = np.dstack([1 - bare, np.where(who == 0, 0.78, look.get("rough", 0.34)) + 0.18 * grime - 0.1, np.where(who == 0, 0.0, look.get("metal", 0.75)) * (1 - bare)])
             b.s.light[a] = lit[..., None] * H(look["glow"])
             b.s.nor[a] = bumps(hh * 1.0 + fine + noise3(P * 26) * 0.03, 1.5)
             b.glows = True

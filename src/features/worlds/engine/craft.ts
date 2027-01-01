@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import { canvasTex } from "./signs";
 import type { ShipKind } from "../data";
+import { CASE_KEYS, type CaseKey } from "../cases";
+import { caseShip } from "./caseships";
 import { loadModel, Shape, box, cap, clamp, cone, cyl, glow, lerp, sph, type Mats } from "./util";
 
 import type { CarLook } from "../garage";
@@ -146,7 +148,7 @@ export function loft(cut: [number, number, number, number, number?][], seg = 40,
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(cut[0][0] < cut[n][0] ? ix.reverse() : ix); g.computeVertexNormals(); const N = g.attributes.normal; for (let s = 0; s <= steps; s++) { const a = s * (seg + 1), b = a + seg, v = new THREE.Vector3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } return g;
 }
 /** A wing: for every place across it (-1 to 1) its front, back, height and thickness. */
-function wing(span: number, f: (u: number) => { front: number; back: number; y: number; thick: number }, across = 64, along = 20) {
+export function wing(span: number, f: (u: number) => { front: number; back: number; y: number; thick: number }, across = 64, along = 20) {
   const p: number[] = [], ix: number[] = [], M = along * 2; for (let i = 0; i <= across; i++) { const u = (i / across) * 2 - 1, q = f(Math.abs(u)); for (let j = 0; j <= M; j++) { const a = (j / M) * Math.PI * 2, t = 0.5 - 0.5 * Math.cos(a), h = 2.6 * (0.2969 * Math.sqrt(t) - 0.126 * t - 0.3516 * t * t + 0.2843 * t * t * t - 0.1036 * t * t * t * t); p.push(u * span, q.y + (j <= along ? 1.25 : -0.75) * h * q.thick, lerp(q.front, q.back, t)); if (i < across && j < M) { const o = i * (M + 1) + j; ix.push(o, o + 1, o + M + 1, o + 1, o + M + 2, o + M + 1); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
@@ -178,7 +180,9 @@ export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
   const put = (s: Shape, scale = 0.16, rough = 0.3, metal = 0.85) => { const q = s.mesh(hull(scale, rough, metal)); q.userData.keepMaterial = true; root.add(q); return q; }, shine = (s: Shape, to: THREE.Object3D = root) => to.add(s.mesh(m.glow));
   const canopy = (g: THREE.BufferGeometry, p: number[], s = [1, 1, 1]) => { const q = new THREE.Mesh(g, glass); q.position.set(p[0], p[1], p[2]); q.scale.set(s[0], s[1], s[2]); root.add(q); };
   const jet = (x: number, y: number, z: number, r: number, h: Shape, l: Shape) => { h.add(lathe([[r * 0.7, 0.1], [r, 0], [r * 1.12, 0.35], [r * 1.05, 0.9], [r * 0.8, 1.3]], 36), "#3a3d44", [x, y, z], 1, [Math.PI / 2, 0, 0]); l.add(cyl(r * 0.72, r * 0.72, 0.05, 28), color, [x, y, z + 0.16], 1, [Math.PI / 2, 0, 0]).add(cyl(r * 0.4, r * 0.4, 0.06, 24), "#ffffff", [x, y, z + 0.15], 1, [Math.PI / 2, 0, 0]); const g = glow(color, r * 5, 0); g.position.set(x, y, z - 0.3); root.add(g); fire.push({ g, s: r * 5 }); };
-  if (kind === "saucer") {
+  let more: ((t: number, th: number) => void) | null = null;
+  if ((CASE_KEYS as readonly string[]).includes(kind)) { const q = caseShip(kind as CaseKey, color, { root, spin, glass, put, shine, canopy, jet, lathe }); size = q.size; more = q.tick ?? null; }
+  else if (kind === "saucer") {
     put(new Shape().add(lathe([[0.01, -0.66], [1.0, -0.64], [1.25, -0.5], [1.9, -0.4], [2.9, -0.19], [3.55, -0.07], [3.7, 0.0], [3.72, 0.04], [3.62, 0.11], [3.0, 0.25], [2.2, 0.43], [1.72, 0.6], [1.5, 0.74], [1.42, 0.78]], 128), "#b9c0ca").add(new THREE.TorusGeometry(1.45, 0.09, 14, 96), "#767c86", [0, 0.76, 0], 1, flat).add(new THREE.TorusGeometry(2.62, 0.035, 8, 96), "#565c66", [0, 0.345, 0], 1, flat));
     canopy(new THREE.SphereGeometry(1.4, 48, 24, 0, 6.3, 0, Math.PI / 2), [0, 0.74, 0], [1, 0.8, 1]);
     const li = new Shape(); for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283; li.add(sph(0.07, 10, 8), i % 6 ? color : "#ffffff", [Math.cos(a) * 3.3, 0.2, Math.sin(a) * 3.3], [1, 0.5, 1]); } shine(li, spin); shine(new Shape().add(new THREE.TorusGeometry(1.12, 0.07, 10, 64), color, [0, -0.62, 0], 1, flat).add(cyl(0.55, 0.55, 0.05, 32), "#ffffff", [0, -0.665, 0]));
@@ -221,7 +225,7 @@ export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
   }
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = (o as THREE.Mesh).material !== m.glow; });
   const under = glow(color, size * 1.9, 0.3); under.position.y = -0.9; root.add(under);
-  return { root, size, tick: (t, th) => { spin.rotation.y = t * (1 + th * 3); under.material.opacity = 0.2 + Math.sin(t * 5) * 0.05; if (core) core.material.opacity = 0.3 + th * 0.3 + Math.sin(t * 3) * 0.06; if (turning) turning.rotation.z = t * (1.4 + th * 5); rings.forEach((g, i) => g.rotation.set(t * (0.5 + i * 0.23) + th * i, t * (0.35 - i * 0.2), 0)); for (const q of fire) { q.g.material.opacity = 0.12 + th * 0.85; q.g.scale.setScalar(q.s * (0.7 + th * 0.75 + Math.sin(t * 43 + q.s) * 0.06)); } } };
+  return { root, size, tick: (t, th) => { more?.(t, th); spin.rotation.y = t * (1 + th * 3); under.material.opacity = 0.2 + Math.sin(t * 5) * 0.05; if (core) core.material.opacity = 0.3 + th * 0.3 + Math.sin(t * 3) * 0.06; if (turning) turning.rotation.z = t * (1.4 + th * 5); rings.forEach((g, i) => g.rotation.set(t * (0.5 + i * 0.23) + th * i, t * (0.35 - i * 0.2), 0)); for (const q of fire) { q.g.material.opacity = 0.12 + th * 0.85; q.g.scale.setScalar(q.s * (0.7 + th * 0.75 + Math.sin(t * 43 + q.s) * 0.06)); } } };
 }
 
 export type HeliMesh = { root: THREE.Group; rotor: THREE.Object3D; tailRotor: THREE.Object3D; light: THREE.Mesh; /** Red and blue. */ lamps: THREE.Object3D[]; size: number; tick?: ShipMesh["tick"] };

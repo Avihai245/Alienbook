@@ -7,7 +7,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
 import { Spinner } from "@/components/ui/Spinner";
 import { gameLeaderboard, submitGameScore, type Leaderboard } from "@/features/extras/games/api";
-import type { Save } from "./data";
+import { bornAs, type Save } from "./data";
 import { RacePick } from "./RacePick";
 import { racePoints, trackOf, type Ride } from "./tracks";
 import { Stage, guessTier, loadSave, store, type Tier } from "./WorldsGame";
@@ -18,7 +18,7 @@ const GAMES = {
 } as const;
 
 export function RaceGame({ kind }: { kind: "car" | "ship" }) {
-  const G = GAMES[kind], { user } = useAuth(), [save, setSave] = useState<Save | null>(null), [run, setRun] = useState<{ id: number; tier: Tier; ride: Ride } | null>(null), [board, setBoard] = useState<Leaderboard | null | "none">(null), last = useRef<Partial<Ride>>({});
+  const G = GAMES[kind], { user, profile } = useAuth(), [kept, setSave] = useState<Save | null>(null), [run, setRun] = useState<{ id: number; tier: Tier; ride: Ride } | null>(null), [board, setBoard] = useState<Leaderboard | null | "none">(null), last = useRef<Partial<Ride>>({}), save = kept && bornAs(kept, profile?.species);
   useEffect(() => setSave(loadSave()), []);
   useEffect(() => { if (run) return; let on = true; gameLeaderboard(G.key, 5).then((b) => { if (on) setBoard(b.entries.length ? b : "none"); }).catch(() => { if (on) setBoard("none"); }); return () => { on = false; }; }, [run, G.key]);
   useEffect(() => { const back = () => { setRun(null); setTimeout(() => setSave(loadSave()), 0); }; window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);

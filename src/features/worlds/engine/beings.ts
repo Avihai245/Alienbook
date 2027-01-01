@@ -1,7 +1,7 @@
 // The beings: rigged bodies loaded from /games/worlds, moved by recorded steps
 // that are stretched to the speed of the body, so that a foot on the ground stays where it is.
 import * as THREE from "three";
-import type { BeingKey } from "../data";
+import { BEINGS, type BeingKey } from "../data";
 import { BONES, LOOPS, ROWS } from "./motion";
 import { loadModel, clamp, damp, lerp, smooth, type Mats } from "./util";
 
@@ -10,7 +10,7 @@ export type Dress = { model?: string };
 export type Pose = { speed: number; air: boolean; fly?: boolean; down?: boolean; reach?: boolean; /** At the wheel of a car. */ sit?: boolean; /** How far the wheel is turned. */ steer?: number; psi?: boolean; held?: boolean };
 export type Figure = { root: THREE.Group; height: number; ready: Promise<void>; pose: (dt: number, p: Pose) => void; /** How far one full step of both feet goes at a speed. */ stride: (speed: number) => number; land: (hard: number) => void; shadow: (v: boolean) => void; free: () => void };
 
-const TALL: Record<string, number> = { human: 1.84, grey: 1.5, reptilian: 2.15, nordic: 2, mantis: 2.2, blue_avian: 2.05, officer: 1.94, feline: 2.02, p1: 1.7, p2: 1.75, p3: 1.72, p4: 1.83, p5: 1.63, p6: 1.78, p7: 1.69, p8: 1.74 };
+const TALL: Record<string, number> = { ...Object.fromEntries(BEINGS.map((b) => [b.key, b.height])), human_f: 1.72, officer: 1.94, p1: 1.7, p2: 1.75, p3: 1.72, p4: 1.83, p5: 1.63, p6: 1.78, p7: 1.69, p8: 1.74 };
 export const PEOPLE = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
 /** An officer of the Galactic Federation. */
 export const AGENT: Dress = { model: "officer" };
@@ -55,7 +55,7 @@ const gait = (v: number) => ({ run: smooth(2, 3.3, v), walk: clamp(0.72 + 0.28 *
 const strideAt = (v: number) => { const g = gait(v); return lerp(CLIPS.walk.stride * g.walk, CLIPS.run.stride * g.sprint, g.run); };
 const e0 = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), v0_ = new THREE.Vector3(), v1_ = new THREE.Vector3();
 /** Arms that hang further out, for bodies with armour or muscle in the way. */
-const WIDE: Record<string, number> = { reptilian: 0.16, officer: 0.1, feline: 0.06 };
+const WIDE: Record<string, number> = { reptilian: 0.16, draconian: 0.16, anunnaki: 0.14, officer: 0.1, orion: 0.06, lyran: 0.06, felinoid: 0.06 };
 
 /** Light goes a little way into skin and comes out red, so the edge of a shadow on a face is soft and warm. The pictures mark skin with an empty red channel. */
 function flesh(m: THREE.MeshStandardMaterial) {
