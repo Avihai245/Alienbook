@@ -7,7 +7,7 @@ import { makeCar, makeCow, makeHeli, makePatrol, type CarLook, type CarMesh, typ
 import { Crowd } from "./crowd";
 import type { Edge, Spot } from "./citymap";
 import { EDGE, Surface } from "./surface";
-import { clamp, damp, glow, lerp, points, rng, turn, type Mats } from "./util";
+import { clamp, damp, glow, lerp, points, rng, turn, type Mats, under } from "./util";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Base = { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; rad: number; tall: number; root: THREE.Object3D; /** In the air, or being carried. */ loose: boolean; held: boolean; spin: THREE.Vector3; gone: boolean };
@@ -19,10 +19,11 @@ type Walk = { e: number; side: number; back: boolean; s: number };
 export type Cow = Base & { kind: "cow"; turnT: number };
 export type Heli = { mesh: HeliMesh; pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; fire: number; hp: number; falling: boolean; /** A patrol ship, not a helicopter. */ ship: boolean };
 export type Thing = Car | Person | Cow;
-type Walker = { x: number; y: number; z: number; yaw: number; walked: number; kind: number; tint: THREE.Color; show: boolean; pos: THREE.Vector3; aim: THREE.Vector3; side: number; pace: number; walk?: Walk };
+type Walker = { x: number; y: number; z: number; yaw: number; walked: number; kind: number; tint: THREE.Color; show: boolean; /** Not right in front of the camera. */ far?: boolean; pos: THREE.Vector3; aim: THREE.Vector3; side: number; pace: number; walk?: Walk };
 type Bolt = { m: THREE.Object3D; v: THREE.Vector3; life: number; yours: boolean };
 
 export type Ctx = {
+  /** Where the camera is. */ eye?: THREE.Vector3;
   /** Where the player is, and what they are in. */
   me: THREE.Vector3; meVel: THREE.Vector3; mode: "foot" | "car" | "ship"; car: Car | null; heat: number; hidden: boolean; /** People do not run from you. */ calm: boolean;
   hurt: (n: number) => void; noticed: (n: number) => void; boom: (at: THREE.Vector3, size: number, color: string) => void; sound: (k: "hit" | "zap" | "moo" | "thud", at: THREE.Vector3) => void;
@@ -30,7 +31,7 @@ export type Ctx = {
 let blobTex: THREE.Texture | null = null;
 export function blob(w: number, l: number) {
   if (!blobTex) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!, g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, "rgba(0,0,0,.62)"); g.addColorStop(0.55, "rgba(0,0,0,.34)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.045; m.renderOrder = 2; return m;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -10 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.045; m.renderOrder = 2; return m;
 }
 const STREET: CarLook[] = ["taxi", "one", "sedan", "suv", "mini", "taxi", "coupe", "pickup", "one", "limo", "sedan", "bus", "hyper", "taxi", "suv", "mini"];
 /** How fast the traffic goes on each kind of street. */
@@ -56,7 +57,7 @@ export class Life {
     s.crowd.slice(0, hi ? 24 : s.city ? 5 : 10).forEach((q, i) => { const p = this.person(all[i % 6], {}); p.still = true; p.home = q.clone(); p.pos.copy(q); p.pos.y = s.floor(q.x, q.z, q.y + 1); const o = s.places.lake ?? s.places.circle ?? s.places.throne ?? s.spawn; p.yaw = Math.atan2(o.x - q.x, o.z - q.z); });
   }
   private base(root: THREE.Object3D, rad: number, tall: number): Base { this.s.scene.add(root); return { root, pos: V(), vel: V(), yaw: 0, rad, tall, loose: false, held: false, spin: V(), gone: false }; }
-  private car(look: CarLook, color: string, role: Car["role"], trim?: Trim) { const mesh = makeCar(look, color, this.m, trim); mesh.root.add(blob(mesh.wide * 1.75, mesh.len * 1.4)); const c: Car = { ...this.base(mesh.root, 1.9, 1.5), kind: "car", mesh, look, paint: color, role, way: null, go: 0, steer: 0, fire: 1 + this.r(), out: false, stuck: 0, airborne: false }; this.cars.push(c); return c; }
+  private car(look: CarLook, color: string, role: Car["role"], trim?: Trim) { const mesh = makeCar(look, color, this.m, trim); mesh.root.add(under(mesh.wide, mesh.len)); const c: Car = { ...this.base(mesh.root, 1.9, 1.5), kind: "car", mesh, look, paint: color, role, way: null, go: 0, steer: 0, fire: 1 + this.r(), out: false, stuck: 0, airborne: false }; this.cars.push(c); return c; }
   private person(k: BeingKey, d: Parameters<typeof makeBeing>[2], agent = false) { const fig = makeBeing(k, this.m, d); fig.root.add(blob(1.1, 1.1)); if (this.tier === "low") fig.shadow(false); const p: Person = { ...this.base(fig.root, 0.42, fig.height), kind: "person", fig, agent, still: false, aim: V(), fear: 0, down: 0, fire: 1 + this.r(), pace: 1.25 + this.r() * 0.6 }; this.people.push(p); return p; }
   private q: Spot & { e?: Edge; s?: number } = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
   /** Puts somebody on a pavement, not too near and not too far. */
@@ -87,7 +88,7 @@ export class Life {
       const d = Math.hypot(w.x - me.x, w.z - me.z); if (d > 165 || !w.show) { this.send(w, me, 60, 150); continue; }
       if (low && spare.length && Math.min(d, Math.hypot(w.x - ax, w.z - az)) < 27 + v * 0.3) { const p = spare.pop()!, q = V(p.pos.x, 0, p.pos.z); p.pos.set(w.x, w.y, w.z); p.yaw = w.yaw; p.aim.copy(w.aim); p.walk = w.walk && { ...w.walk }; p.pace = w.pace; w.x = q.x; w.z = q.z; this.send(w, me, 50, 150); }
     }
-    this.crowd.draw(this.walkers);
+    const e = c.eye; for (const w of this.walkers) w.far = !e || Math.hypot(w.x - e.x, w.z - e.z) > 9; this.crowd.draw(this.walkers);
   }
   /** The street a car takes from a crossing: towards the goal, or mostly straight on. */
   private exit(node: number, from: number, goal?: THREE.Vector3): number {
@@ -224,7 +225,7 @@ export class Life {
     }
     if (v) { p.pos.x += Math.sin(p.yaw) * v * dt; p.pos.z += Math.cos(p.yaw) * v * dt; if (this.s.push(p.pos, p.rad, p.tall) && !p.agent && !p.still && p.fear <= 0 && this.r() < dt * 2) this.corner(p); }
     const f = this.s.floor(p.pos.x, p.pos.z, p.pos.y); p.pos.y = f < p.pos.y - 0.6 ? Math.max(f, p.pos.y - 12 * dt) : f;
-    p.fig.root.visible = far < (this.tier === "low" && this.crowd ? 80 : 150); p.nap = (p.nap ?? 0) + dt; if (far < 60 || (far < 150 && p.nap > (far < 95 ? 0.03 : 0.07))) { p.fig.pose(Math.min(p.nap, 0.12), { speed: v, air: false, reach: p.agent && c.heat > 0 && far < 34 }); p.nap = 0; } this.sync(p);
+    p.fig.root.visible = far < (this.tier === "low" && this.crowd ? 80 : 150) && (!c.eye || Math.hypot(p.pos.x - c.eye.x, p.pos.z - c.eye.z, (p.pos.y + 1.4 - c.eye.y) * 0.7) > 1); p.nap = (p.nap ?? 0) + dt; if (far < 60 || (far < 150 && p.nap > (far < 95 ? 0.03 : 0.07))) { p.fig.pose(Math.min(p.nap, 0.12), { speed: v, air: false, reach: p.agent && c.heat > 0 && far < 34 }); p.nap = 0; } this.sync(p);
   }
   private moveCow(w: Cow, dt: number, c: Ctx) {
     if (w.held) { this.sync(w); return; } if (w.loose) { this.free(w, dt, c); if (!w.gone) this.sync(w); return; }

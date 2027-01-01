@@ -94,3 +94,9 @@ export function loadModel(name: string) {
   const l = new GLTFLoader(); l.register((p) => { (p as unknown as { textureLoader: THREE.TextureLoader }).textureLoader = new THREE.TextureLoader(); return { name: "plain-images" }; });
   return l.loadAsync(`/games/worlds/${name}.glb`);
 }
+/** The dark under a car: deep between the wheels, soft at the edge. */
+let underTex: THREE.Texture | null = null;
+export function under(w: number, l: number) {
+  if (!underTex) { const c = document.createElement("canvas"); c.width = 64; c.height = 128; const x = c.getContext("2d")!; x.shadowColor = "rgba(0,0,0,1)"; x.fillStyle = "#000"; x.shadowOffsetX = 300; for (const [b, a, e] of [[14, 0.5, 13], [7, 0.62, 17]]) { x.shadowBlur = b; x.globalAlpha = a; x.beginPath(); x.roundRect(e - 300, e, 64 - e * 2, 128 - e * 2, 8); x.fill(); } underTex = new THREE.CanvasTexture(c); }
+  const g = new THREE.PlaneGeometry(w * 1.5, l * 1.24); g.rotateX(-Math.PI / 2); g.translate(0, 0.05, 0); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: underTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -10 })); m.renderOrder = 2; return m;
+}

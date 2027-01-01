@@ -1,6 +1,6 @@
 // How sharp the picture is. It starts at the full sharpness of your screen. Only when the device really cannot keep up
 // does it give something away, the things you notice least first, and it takes them back when it can.
-export type Step = { ratio: number; bloom: boolean; mirror: boolean; shadows: boolean };
+export type Step = { ratio: number; bloom: boolean; mirror: boolean; shadows: boolean; ao: boolean };
 /** Frames in one measurement, and how long after an arrival nothing is measured: loading always stutters. */
 const FRAMES = 90, SETTLE = 6, SLOW = 0.027, FINE = 0.0205, CALM = 3;
 
@@ -8,8 +8,8 @@ const FRAMES = 90, SETTLE = 6, SLOW = 0.027, FINE = 0.0205, CALM = 3;
 export function sharpest(dpr: number, w: number, h: number, high: boolean) { const most = Math.sqrt((high ? 7.4e6 : 3e6) / Math.max(1, w * h)); return Math.max(Math.min(dpr || 1, 1), Math.min(dpr || 1, 2, most)); }
 /** What is given away, in this order. */
 export function steps(best: number, high: boolean): Step[] {
-  const l: Step[] = [{ ratio: best, bloom: true, mirror: true, shadows: true }], add = (q: Partial<Step>) => { const a = l[l.length - 1], b = { ...a, ...q }; b.ratio = Math.min(a.ratio, b.ratio); if (JSON.stringify(a) !== JSON.stringify(b)) l.push(b); };
-  add({ ratio: Math.max(1.5, best * 0.8) }); if (high) add({ mirror: false }); add({ ratio: 1.25 }); if (high) add({ bloom: false }); add({ ratio: 1 }); add({ shadows: false }); add({ ratio: 0.85 }); return l;
+  const l: Step[] = [{ ratio: best, bloom: true, mirror: true, shadows: true, ao: high }], add = (q: Partial<Step>) => { const a = l[l.length - 1], b = { ...a, ...q }; b.ratio = Math.min(a.ratio, b.ratio); if (JSON.stringify(a) !== JSON.stringify(b)) l.push(b); };
+  add({ ratio: Math.max(1.5, best * 0.8) }); if (high) add({ ao: false }); if (high) add({ mirror: false }); add({ ratio: 1.25 }); if (high) add({ bloom: false }); add({ ratio: 1 }); add({ shadows: false }); add({ ratio: 0.85 }); return l;
 }
 export class Pace {
   private list: Step[]; private i = 0; private run: number[] = []; private wait = SETTLE; private calm = 0; private clock = 0; private tried = { at: -1, i: -1, rest: 20 };
