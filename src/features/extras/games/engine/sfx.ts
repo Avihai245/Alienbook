@@ -2,7 +2,7 @@
 // Short synthesized sounds for the games. No files and no network: each one is a few oscillators through a soft echo.
 // Off or on is remembered on this device. Demo games on cards never make a sound.
 type AC = AudioContext;
-let ac: AC | null = null, out: GainNode | null = null;
+let ac: AC | null = null, out: GainNode | null = null, end: AudioNode | null = null, tap: MediaStreamAudioDestinationNode | null = null;
 const KEY = "ab_game_sound";
 let on = true, read = false;
 
@@ -22,10 +22,16 @@ export function wake() {
       ac = new C(); out = ac.createGain(); out.gain.value = 0.32;
       const comp = ac.createDynamicsCompressor(), d = ac.createDelay(0.5), fb = ac.createGain(), wet = ac.createGain(), lp = ac.createBiquadFilter();
       d.delayTime.value = 0.17; fb.gain.value = 0.28; wet.gain.value = 0.22; lp.type = "lowpass"; lp.frequency.value = 2600;
-      out.connect(comp); out.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(comp); comp.connect(ac.destination);
+      out.connect(comp); out.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(comp); comp.connect(ac.destination); end = comp; tap = null;
     }
     if (ac.state === "suspended") void ac.resume();
   } catch { ac = null; }
+}
+
+/** Everything you hear, for a film of the round. Null while sounds are off. */
+export function stream(): MediaStream | null {
+  if (!soundOn() || !ac || !end) return null;
+  try { if (!tap) { tap = ac.createMediaStreamDestination(); end.connect(tap); } return tap.stream; } catch { return null; }
 }
 
 function note(f: number, at: number, len: number, vol: number, type: OscillatorType = "sine", to?: number) {

@@ -22,6 +22,7 @@ import { siteUrl } from "@/lib/site";
 import type { AppError } from "@/lib/errors";
 import type { Post, ReactionType } from "@/lib/types";
 import { useKnowledge, type Knowledge } from "@/features/learn/knowledge";
+import { PlayChip } from "@/features/challenge/PlayChip";
 import { KnowledgeReel } from "@/features/learn/KnowledgeReel";
 import { NameMark } from "@/components/ui/VerifiedBadge";
 
@@ -158,7 +159,7 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
           </div>
         ) : null}
 
-        <div className="absolute bottom-0 left-0 right-16 px-3.5 pb-4">
+        <div className={`absolute bottom-0 left-0 right-16 px-3.5 pb-4 ${user ? "" : "max-md:pb-[88px]"}`}>{/* above the sign-up bar */}
           <div className="flex items-center gap-2.5">
             <Link href={a ? `/profile/${a.handle}` : "#"} className="block h-8 w-8 shrink-0 overflow-hidden rounded-full ring-2" style={{ ["--tw-ring-color" as string]: color }} aria-label={a ? `@${a.handle}` : "Author"}><BeingAvatar being={a} /></Link>
             <Link href={a ? `/profile/${a.handle}` : "#"} className="min-w-0 truncate text-[14px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">{a?.handle ?? "unknown"}</Link>
@@ -173,13 +174,14 @@ const Beam = memo(function Beam({ post: initial, muted, active, showFollow }: { 
               {long && !open ? <span className="font-semibold text-white/70"> … more</span> : null}
             </p>
           ) : null}
+          <PlayChip post={post} over className="mt-3" />
           <div className="mt-2.5 flex items-center gap-2 text-[12.5px] text-white/90">
             <Music2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
             <span className="ab-marquee-wrap min-w-0 flex-1 overflow-hidden whitespace-nowrap"><span className={active ? "ab-marquee inline-block" : "inline-block"}>{video ? `Original audio · ${a?.display_name ?? "Alienbook"}` : `Frequency · ${a?.display_name ?? "Alienbook"}`} · {formatRelative(post.created_at, now)}</span></span>
           </div>
         </div>
 
-        <div className="absolute bottom-4 right-2 flex w-14 flex-col items-center gap-[18px] text-white">
+        <div className={`absolute bottom-4 ${user ? "" : "max-md:bottom-[88px]"} right-2 flex w-14 flex-col items-center gap-[18px] text-white`}>
           <button onClick={() => react("resonate")} aria-label={liked ? "Unlike" : "Like"} aria-pressed={liked} className={rail}><Heart className={`${ico} ${liked ? "text-[#ff3b5c]" : ""}`} fill={liked ? "#ff3b5c" : "none"} strokeWidth={1.9} />{n(post.counts.resonate)}</button>
           <Link href={`/post/${post.id}`} aria-label="Comments" className={rail}><MessageCircle className={`${ico} -scale-x-100`} strokeWidth={1.9} />{n(post.counts.replies)}</Link>
           <button onClick={() => react("transmit")} aria-label={reposted ? "Undo repost" : "Repost"} aria-pressed={reposted} className={rail}><Repeat2 className={`${ico} ${reposted ? "text-[var(--ab-repost)]" : ""}`} strokeWidth={1.9} />{n(post.counts.transmit)}</button>

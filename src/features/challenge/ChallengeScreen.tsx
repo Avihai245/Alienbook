@@ -11,7 +11,7 @@ import { GAME_BY_KEY, formatScore } from "@/features/extras/games/catalog";
 import { HOW } from "@/features/extras/games/howto";
 import { TONE } from "@/features/extras/games/tones";
 
-export function ChallengeScreen({ gameKey, target }: { gameKey: string; target: number }) {
+export function ChallengeScreen({ gameKey, target, from }: { gameKey: string; target: number; from?: string }) {
   const game = GAME_BY_KEY.get(gameKey)!, router = useRouter(), [open, setOpen] = useState(false), how = HOW[game.key];
   return (
     <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[#07070c] text-white">
@@ -27,7 +27,7 @@ export function ChallengeScreen({ gameKey, target }: { gameKey: string; target: 
           <p className="mt-4 text-[15px] text-white/75">Free, no account needed. <Link href="/games" className="font-bold text-white hover:text-white hover:underline">See all games</Link></p>
         </div>
       </main>
-      {open ? <GameStage game={game} goal={null} log={{}} target={target} onFinished={() => undefined} onNext={(k) => router.push(`/games?game=${k}`)} onExit={() => setOpen(false)} onBoard={() => router.push(`/games?tab=board&board=${game.key}`)} /> : null}
+      {open ? <GameStage game={game} goal={null} log={{}} target={target} from={from} onFinished={() => undefined} onNext={(k) => router.push(`/games?game=${k}`)} onExit={() => setOpen(false)} onBoard={() => router.push(`/games?tab=board&board=${game.key}`)} /> : null}
     </div>
   );
 }

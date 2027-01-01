@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  ChevronRight, Gamepad2, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, Bookmark, Link as LinkIcon,
+  ChevronRight, Lock, MoreHorizontal, MessageCircle, Repeat2, PenLine, Heart, Bookmark, Link as LinkIcon,
   User, Frown, Hash, VolumeX, Volume2, Ban, Flag, Pin, Trash2, TrendingUp, Timer, EyeOff, Eye, Share2, Archive, BarChart3, FileSearch, Landmark, GraduationCap, Sparkles, ListPlus, MessageCircleOff, UserPlus, UserCheck, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { BeingAvatar } from "@/components/ui/BeingAvatar";
@@ -20,6 +20,7 @@ import type { AppError } from "@/lib/errors";
 import type { Post, ReactionType, ResonateVariant } from "@/lib/types";
 import { emitFollowChanged, emitPostPatched, emitPostRemoved, onFollowChanged, onPostPatched } from "./events";
 import { QuotedPost } from "./QuotedPost";
+import { PlayChip } from "@/features/challenge/PlayChip";
 import { PollView } from "./PollView";
 import { PhotoViewer } from "./PhotoViewer";
 import { SPECIES, type SpeciesKey } from "@/features/species/species";
@@ -40,7 +41,7 @@ import { hideReply } from "@/features/social/api";
 import { replyLimit } from "@/features/social/replyScope";
 import { ReplyScopeDialog } from "@/features/social/ReplyScopeDialog";
 import { AddToListDialog } from "@/features/lists/AddToListDialog";
-import { dispatchOf, gameOf, ownPath } from "@/features/guides/guides";
+import { dispatchOf, ownPath } from "@/features/guides/guides";
 import { DispatchCard } from "@/features/guides/DispatchCard";
 import { GuideLine, GuideQuestion, TeachingFrame } from "@/features/guides/GuideParts";
 
@@ -394,14 +395,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
                   <video src={video} onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setShape(Math.min(16 / 9, Math.max(4 / 5, v.videoWidth / v.videoHeight))); }} controls playsInline preload="metadata" muted aria-label={altOf(video) || (a ? `Video by ${a.display_name}` : "Video")} className="absolute inset-0 h-full w-full object-contain" />
                 </div>
               ) : null}
-              {post.link_url && post.media_urls?.length && gameOf(ownPath(post.link_url)) ? (
-                // A picture taken inside one of our games: the way in is right under it.
-                <Link href={ownPath(post.link_url)!} onClick={(e) => e.stopPropagation()} className="mt-3 flex min-h-[52px] items-center gap-3 rounded-2xl border border-ab-line px-4 py-2 transition-colors hover:bg-ab-text/[0.03]">
-                  <Gamepad2 className="h-6 w-6 shrink-0 text-ab-text" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate text-[16px] font-bold text-ab-text">Play {gameOf(ownPath(post.link_url))}</span>
-                  <ChevronRight className="h-5 w-5 shrink-0 text-ab-muted" aria-hidden />
-                </Link>
-              ) : null}
+              <PlayChip post={post} className="mt-3" />
               {dispatch && a ? (
                 <>
                   <DispatchCard author={a} dispatch={dispatch} />

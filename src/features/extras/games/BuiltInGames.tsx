@@ -6,17 +6,19 @@ import { Check, X } from "lucide-react";
 import { SPECIES_LIST, type SpeciesInfo } from "@/features/species/species";
 import { LineagePhoto } from "@/features/species/LineagePhoto";
 import * as sfx from "./engine/sfx";
+import { paintMatch, paintPulse, paintTrivia, type Paint } from "@/features/replay/scenes";
 
 function shuffle<T>(a: T[]): T[] {
   const x = a.slice();
   for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; }
   return x;
 }
-export type RoundProps = { onScore: (n: number) => void; onFinish: (score: number) => void };
+/** `paint` draws the same round on a canvas, so that it can be filmed like the canvas games. */
+export type RoundProps = { onScore: (n: number) => void; onFinish: (score: number) => void; paint?: { current: Paint | null } };
 
 // ── Lineage Match ────────────────────────────────────────────────────────
 type Card = { uid: number; s: SpeciesInfo };
-export function MatchGame({ onScore, onFinish }: RoundProps) {
+export function MatchGame({ onScore, onFinish, paint }: RoundProps) {
   const [cards] = useState<Card[]>(() => { const p = shuffle(SPECIES_LIST).slice(0, 8); return shuffle([...p, ...p].map((s, i) => ({ uid: i, s }))); });
   const [open, setOpen] = useState<number[]>([]);
   const [done, setDone] = useState<number[]>([]);
@@ -37,6 +39,7 @@ export function MatchGame({ onScore, onFinish }: RoundProps) {
       if (d.length === cards.length) timer.current = setTimeout(() => cb.current.onFinish(m), 700);
     } else { setOpen(next); setLock(true); timer.current = setTimeout(() => { setOpen([]); setLock(false); }, 850); }
   };
+  if (paint) paint.current = (c) => paintMatch(c, cards.map((x) => ({ key: x.s.key, name: x.s.name, up: open.includes(x.uid), done: done.includes(x.uid) })));
   return (
     <div className="flex h-full w-full flex-col justify-center">
       <p className="mb-3 text-center text-[15px] font-semibold text-white/80">Pairs found: <b className="tabular-nums text-white">{done.length / 2} of 8</b></p>
@@ -64,7 +67,7 @@ export function MatchGame({ onScore, onFinish }: RoundProps) {
 
 // ── Lineage Trivia ───────────────────────────────────────────────────────
 type Q = { text: string; correct: string; opts: { key: string; name: string }[] };
-export function TriviaGame({ onScore, onFinish }: RoundProps) {
+export function TriviaGame({ onScore, onFinish, paint }: RoundProps) {
   const [qs] = useState<Q[]>(() => shuffle(SPECIES_LIST).slice(0, 8).map((s) => {
     const esc = s.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return { text: s.description.replace(new RegExp(esc, "gi"), "▮▮▮▮"), correct: s.key, opts: shuffle([s, ...shuffle(SPECIES_LIST.filter((y) => y.key !== s.key)).slice(0, 3)]).map((o) => ({ key: o.key, name: o.name })) };
@@ -75,6 +78,7 @@ export function TriviaGame({ onScore, onFinish }: RoundProps) {
   const q = qs[i];
   const pick = (k: string) => { if (picked) return; sfx.wake(); setPicked(k); if (k === q.correct) { setScore(score + 1); onScore(score + 1); sfx.good(score); } else sfx.bad(); };
   const next = () => { if (i + 1 < qs.length) { setI(i + 1); setPicked(null); } else onFinish(score); };
+  if (paint) paint.current = (c) => paintTrivia(c, { n: i + 1, of: qs.length, text: q.text, opts: q.opts, correct: q.correct, picked });
   return (
     <div className="mx-auto flex h-full w-full max-w-[560px] flex-col justify-center">
       <div className="flex gap-1.5" aria-hidden>{qs.map((_, k) => <span key={k} className={`h-1.5 flex-1 rounded-full transition-colors ${k < i || (k === i && picked) ? "bg-[#d3f82b]" : "bg-white/20"}`} />)}</div>
@@ -100,7 +104,7 @@ export function TriviaGame({ onScore, onFinish }: RoundProps) {
 
 // ── Signal Pulse ─────────────────────────────────────────────────────────
 const VERDICT = ["Missed", "Close +1", "Good +2", "Perfect +3"];
-export function SignalPulse({ onScore, onFinish }: RoundProps) {
+export function SignalPulse({ onScore, onFinish, paint }: RoundProps) {
   const [round, setRound] = useState(0);
   const [score, setScore] = useState(0);
   const [last, setLast] = useState<number | null>(null);
@@ -127,10 +131,11 @@ export function SignalPulse({ onScore, onFinish }: RoundProps) {
     if (round + 1 >= 10) setTimeout(() => onFinish(s), 700);
   }, [fin, round, score, onScore, onFinish]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === " " && !e.repeat && (e.target as HTMLElement)?.tagName !== "BUTTON") { e.preventDefault(); lock(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === " " && !e.repeat && !fin && !/^(BUTTON|TEXTAREA|INPUT)$/.test((e.target as HTMLElement)?.tagName)) { e.preventDefault(); lock(); } };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [lock]);
+  }, [lock, fin]);
+  if (paint) paint.current = (c) => paintPulse(c, { round, at: pos.current, word: last == null ? "Stop in the middle" : VERDICT[last] });
   return (
     <div className="mx-auto flex h-full w-full max-w-[560px] flex-col justify-center" onPointerDown={(e) => { if ((e.target as HTMLElement).tagName !== "BUTTON") lock(); }}>
       <div className="flex gap-1.5" aria-hidden>{Array.from({ length: 10 }, (_, k) => <span key={k} className={`h-1.5 flex-1 rounded-full ${k < round ? "bg-[#d3f82b]" : "bg-white/20"}`} />)}</div>
