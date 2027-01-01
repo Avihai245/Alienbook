@@ -1,4 +1,4 @@
--- Undoes 20261231200000_world_lives.sql. Every kept game, meeting and home is deleted; games stay on the players' own devices.
+-- Undoes 20270101210000_world_lives.sql. Every kept game, meeting and home is deleted; games stay on the players' own devices.
 do $$
 declare d text := pg_get_functiondef('public.export_my_data'::regproc);
 begin execute regexp_replace(d, '    ''every_world'', [^\n]*\n', ''); end $$;

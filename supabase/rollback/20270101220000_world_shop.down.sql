@@ -1,4 +1,4 @@
--- Undoes 20261231300000_world_shop.sql. Everything bought in the shop is deleted. If credits were ever sold for money,
+-- Undoes 20270101220000_world_shop.sql. Everything bought in the shop is deleted. If credits were ever sold for money,
 -- set 'world.credit_sales' to "off", refund what people have not used in Stripe, and keep a copy of private.world_orders first.
 do $$
 declare d text := pg_get_functiondef('public.world_enter'::regproc);
@@ -6,7 +6,7 @@ begin execute replace(d, $a$'wear', private.world_wear_of(h.user_id), $a$, ''); 
 do $$
 declare d text := pg_get_functiondef('public.export_my_data'::regproc);
 begin execute regexp_replace(d, '    ''every_world_shop'', [^\n]*\n[^\n]*\n[^\n]*\n', ''); end $$;
--- A home is paid with earned credits only, as in 20261231200000.
+-- A home is paid with earned credits only, as in 20270101210000.
 create or replace function public.world_buy(_lot int) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v uuid := private.world_uid(); l private.world_lots; have int; f int;
 begin

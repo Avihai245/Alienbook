@@ -1,4 +1,4 @@
--- Every World shop (migration 20261231300000): things, two kinds of credits, and orders that only Stripe's messages can pay.
+-- Every World shop (migration 20270101220000): things, two kinds of credits, and orders that only Stripe's messages can pay.
 -- NON-PRODUCTION databases only. One transaction, rolled back.
 begin;
 set client_min_messages = warning;

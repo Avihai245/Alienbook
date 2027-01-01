@@ -81,6 +81,8 @@ export const EXHIBITS: Exhibit[] = [
 ];
 export const exhibitsOf = (w: WorldKey) => EXHIBITS.filter((e) => e.world === w);
 export const seenKey = (e: Exhibit) => `evidence/${e.key}`;
+/** The address a post about a piece carries: our page on the case, and which piece it was. */
+export const talkLink = (e: Exhibit) => `https://alienbook.io${e.read.href}?every-world=${e.key}`;
 export const EVIDENCE_PAY = { one: 200, all: 2500 };
 /** How each kind of claim is named on the site. */
 export const KIND: Record<Ledger, string> = { documented: "Documented", testimony: "Testimony", tradition: "Tradition", channelled: "Channelled", hypothesis: "Hypothesis" };

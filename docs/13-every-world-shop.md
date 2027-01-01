@@ -4,7 +4,7 @@ Everything starts switched off. The shop sells looks only: suits, hats, back pie
 
 | Part | Where |
 |---|---|
-| Items, packs, wallets, orders | `20261231300000_world_shop.sql` |
+| Items, packs, wallets, orders | `20270101220000_world_shop.sql` |
 | Names, texts, rules in the browser | `src/features/worlds/shop.ts` (a test compares it with the table) |
 | Shop and wallet | `src/features/worlds/Shop.tsx`, drawn by `engine/studio.ts` |
 | Suits and things on the body | `src/features/worlds/engine/style.ts` |

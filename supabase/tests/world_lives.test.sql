@@ -1,4 +1,4 @@
--- Every World lives (migration 20261231200000): a life kept with the account, rooms of people who may see each other, and homes.
+-- Every World lives (migration 20270101210000): a life kept with the account, rooms of people who may see each other, and homes.
 -- NON-PRODUCTION databases only. One transaction, rolled back.
 begin;
 set client_min_messages = warning;

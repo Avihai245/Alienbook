@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { ITEMS, KINDS, inMoney, packFor, readWear, toggle, itemOf } from "../../src/features/worlds/shop";
 import { GARAGE } from "../../src/features/worlds/garage";
 
-const sql = readFileSync("supabase/migrations/20261231300000_world_shop.sql", "utf8");
+const sql = readFileSync("supabase/migrations/20270101220000_world_shop.sql", "utf8");
 const packs = [...sql.matchAll(/\('(\w+)', '(\w+)', (\d+), (\d+)\)/g)].map((m) => ({ key: m[1], name: m[2], credits: Number(m[3]), cents: Number(m[4]), currency: "usd" }));
 
 test("the shop and the database sell the same things at the same prices", () => {

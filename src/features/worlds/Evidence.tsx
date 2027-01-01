@@ -1,8 +1,16 @@
 "use client";
 // The evidence in the game: what a piece says when you stop at it, and the list of all of them.
+import { useEffect, useRef, useState } from "react";
+import NextLink from "next/link";
 import { ArrowUpRight, Check, Play } from "lucide-react";
+import { BeingAvatar } from "@/components/ui/BeingAvatar";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { createPost } from "@/features/posts/api";
+import { toAppError } from "@/lib/errors";
+import { uuid } from "@/lib/uuid";
+import { talkAbout, type Said } from "./link";
 import { WORLDS, planetOf, type WorldKey } from "./data";
-import { EVIDENCE_PAY, EXHIBITS, KIND, exhibitsOf, seenKey, type Exhibit } from "./evidence";
+import { EVIDENCE_PAY, EXHIBITS, KIND, exhibitsOf, seenKey, talkLink, type Exhibit } from "./evidence";
 import type { Game } from "./engine/game";
 
 const pill = "flex h-10 shrink-0 items-center justify-center rounded-full px-4 text-[14px] font-extrabold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70";
@@ -16,7 +24,26 @@ export function Reader({ e, first, onClose }: { e: Exhibit; first: boolean; onCl
       <div className="mt-5 grid gap-5 sm:grid-cols-2 sm:gap-7"><section><h3 className="text-[17px] font-extrabold text-[#d3f82b]">On record</h3><p className="mt-1.5 text-[16px] leading-6 text-white/90">{e.record}</p></section><section><h3 className="text-[17px] font-extrabold">Claimed, not shown</h3><p className="mt-1.5 text-[16px] leading-6 text-white/90">{e.claim}</p></section></div>
       <p className="mt-5 text-[14px] text-white/65">Source: <a href={e.source.url} target="_blank" rel="noreferrer" className="underline hover:text-white">{e.source.label}</a></p>
       <div className="mt-5 flex flex-wrap gap-2.5"><button autoFocus onClick={onClose} className={`${pill} !h-12 gap-2 bg-[#d3f82b] !px-6 !text-[16px] text-[#0b0e0a]`}><Play aria-hidden className="h-4 w-4" fill="currentColor" strokeWidth={0} />Back to the game</button><a href={e.read.href} target="_blank" rel="noopener" className={`${pill} !h-12 gap-1.5 bg-white/12 !text-[16px] hover:bg-white/20`}>{e.read.label}<ArrowUpRight aria-hidden className="h-4 w-4" /></a></div>
+      <Talk key={e.key} e={e} />
     </article></div>;
+}
+
+/** What members think of this piece. Everything here is a normal post on Alienbook, with its replies there. */
+function Talk({ e }: { e: Exhibit }) {
+  const { user, profile } = useAuth(), link = talkLink(e), [said, setSaid] = useState<{ count: number; posts: Said[] } | null>(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), id = useRef(uuid());
+  useEffect(() => { let on = true; talkAbout(link).then((s) => on && setSaid(s), () => {}); return () => { on = false; }; }, [link]);
+  const followers = profile?.privacy?.default_post_audience === "followers";
+  const send = async () => {
+    const content = text.trim(); if (!user || !profile || !content || busy) return; setBusy(true); setError(null);
+    try { await createPost({ id: id.current, content, link_url: link, visibility: followers ? "followers" : "public" }); const mine: Said = { id: id.current, text: content, at: new Date().toISOString(), handle: profile.handle, name: profile.display_name, avatar: profile.avatar_url ?? null, replies: 0 }; setSaid((s) => ({ count: (s?.count ?? 0) + 1, posts: [mine, ...(s?.posts ?? [])].slice(0, 4) })); setText(""); id.current = uuid(); }
+    catch (x) { setError(toAppError(x).message); } finally { setBusy(false); }
+  };
+  return <section aria-labelledby="ev-talk" className="mt-7 border-t border-white/12 pt-5"><h3 id="ev-talk" className="text-[20px] font-extrabold tracking-[-0.01em]">What do you think happened?</h3>
+    {user ? <form className="mt-3 flex items-end gap-2" onSubmit={(x) => { x.preventDefault(); void send(); }}><textarea value={text} onChange={(x) => setText(x.target.value)} maxLength={500} rows={2} dir="auto" aria-label="What you think about it" placeholder={followers ? "Your followers will see it" : "Posted on Alienbook, for everybody"} className="block min-w-0 flex-1 select-text resize-none rounded-2xl bg-white/10 px-4 py-3 text-[16px] leading-6 text-white placeholder:text-white/65 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70" /><button disabled={busy || !text.trim()} className={`${pill} !h-12 bg-white !px-5 !text-[16px] text-[#0b0e0a] disabled:opacity-50`}>{busy ? "Posting" : "Post"}</button></form>
+      : <p className="mt-2 text-[16px] leading-6 text-white/85"><NextLink replace href="/auth?next=/every-world" className="font-bold text-white underline">Join Alienbook</NextLink> to say it.</p>}
+    {error ? <p role="alert" className="mt-2 text-[15px] font-semibold text-[#ff8a94]">{error}</p> : null}
+    {said?.posts.length ? <ul className="mt-4 divide-y divide-white/10">{said.posts.map((p) => <li key={p.id}><a href={`/post/${p.id}`} target="_blank" rel="noopener" className="flex gap-3 rounded-xl py-3 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70"><span className="h-10 w-10 shrink-0"><BeingAvatar being={{ handle: p.handle, display_name: p.name, avatar_url: p.avatar }} /></span><span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{p.name}</b><span dir="auto" className="line-clamp-3 text-[16px] leading-6 text-white/90">{p.text}</span><span className="mt-0.5 block text-[14px] text-white/65">{p.replies ? `${p.replies} ${p.replies === 1 ? "reply" : "replies"}. Answer on Alienbook` : "Answer on Alienbook"}</span></span></a></li>)}</ul> : null}
+  </section>;
 }
 
 export function EvidenceList({ game, onClose, onGo }: { game: Game; onClose: () => void; onGo: (w: WorldKey) => void }) {

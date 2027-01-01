@@ -16,6 +16,12 @@ export const lotView = (id: number) => rpc<LotView | null>("world_lot", { _lot: 
 export const buyLot = (id: number) => rpc<{ floor: number; paid: number; /** What is left of the credits you bought. Only with the shop. */ bought?: number; homes: Owned[] }>("world_buy", { _lot: id });
 export const giveBack = (id: number) => rpc<{ paid: number; homes: Owned[] }>("world_give_back", { _lot: id });
 export const collectRent = () => rpc<{ paid: number; homes: Owned[] }>("world_collect");
+/** What a profile shows of a life in the game. Null when there is none, or it is not for you to see. */
+export const worldCard = (handle: string) => rpc<{ hidden: boolean; save: unknown; met: number; homes: { world: WorldKey; name: string; floor: number }[] } | null>("world_card", { _handle: handle });
+/** How many members are in every world now. */
+export const worldNow = () => rpc<Partial<Record<WorldKey, number>>>("world_now");
+export type Said = { id: string; text: string; at: string; handle: string; name: string; avatar: string | null; replies: number };
+export const talkAbout = (link: string) => rpc<{ count: number; posts: Said[] }>("world_talk", { _link: link });
 export const meet = (tag: string) => rpc<boolean>("world_meet", { _tag: tag });
 
 export type Heard = { at: (p: Person, w: Where) => void; did: (p: Person, g: Gesture) => void; race: (p: Person, w: RaceWord) => void; people: (l: Person[]) => void };

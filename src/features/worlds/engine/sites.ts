@@ -164,12 +164,22 @@ export function giza(s: Surface) {
 }
 
 // ——— Roswell, New Mexico ———
+/** An airfield floor: poured slabs with tar in the joints, each a little different, with the oil and cracks of years. `m` is how many meters one picture covers. */
+function paved(s: Surface, w: number, d: number, x: number, y: number, z: number, color: string, m: number) {
+  const t = canvasTex(1024, 1024, (c) => {
+    const r = rng(w + d), S = 256; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const q = 214 + r() * 34; c.fillStyle = `rgb(${q},${q - 2},${q - 6})`; c.fillRect(i * S, j * S, S, S); }
+    for (let i = 0; i < 30; i++) { const a = 60 + r() * 904, b = 60 + r() * 904, k = 8 + r() * 46, g = c.createRadialGradient(a, b, 0, a, b, k); g.addColorStop(0, `rgba(34,28,22,${0.1 + r() * 0.26})`); g.addColorStop(1, "rgba(34,28,22,0)"); c.fillStyle = g; c.fillRect(a - k, b - k, k * 2, k * 2); }
+    c.strokeStyle = "rgba(30,26,22,.5)"; c.lineWidth = 1.6; for (let i = 0; i < 7; i++) { let a = Math.floor(r() * 4) * S + 20, b = Math.floor(r() * 4) * S + 30 + r() * 190; c.beginPath(); c.moveTo(a, b); for (let j = 0; j < 9; j++) { a += 14 + r() * 10; b += (r() - 0.5) * 26; c.lineTo(a, b); } c.stroke(); }
+    c.fillStyle = "rgba(28,25,22,.78)"; for (let i = 0; i < 4; i++) { c.fillRect(i * S, 0, 5, 1024); c.fillRect(0, i * S, 1024, 5); }
+  }, true);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / m, d / m); t.anisotropy = 8; const g = new THREE.PlaneGeometry(w, d); g.rotateX(-PI / 2); const q = new THREE.Mesh(g, worn(new THREE.MeshStandardMaterial({ color, map: t, roughness: 0.93 }), 0)); q.position.set(x, y, z); q.receiveShadow = true; s.add(q);
+}
 export function roswell(s: Surface) {
   const hi = s.tier === "high", r = s.r, ranch = V(-610, 0, -500), train = V(430, 0, -520), off = (x: number, z: number) => Math.max(Math.abs(x) / 330, Math.abs(z - 30) / 210);
   s.wide(3400, 0, 0, hi ? 280 : 170); s.terrain((x, z) => { const k = Math.max(smooth(1.45, 1, off(x, z)), smooth(120, 50, Math.hypot(x - ranch.x, z - ranch.z)), smooth(90, 40, Math.hypot(x - train.x, z - train.z))); return lerp((fbm(x * 0.0045 + 21, z * 0.0045 + 4, 4) - 0.42) * 46, 2, k) + smooth(1100, 1600, Math.hypot(x, z)) * 150 * fbm(x * 0.002, z * 0.002, 3); }, (x, z, _y, sl, c) => { c.lerp(new THREE.Color("#8f8a4a"), 0.35 * smooth(0.3, 0.6, noise(x * 0.02, z * 0.02)) * (1 - sl)); });
   const Y = 2, sh = new Shape(), li = new Shape(), solid = (x: number, z: number, hx: number, hz: number, y0: number, y1: number, round = false) => s.solid({ x, z, hx, hz, y0: Y + y0, y1: Y + y1, round });
   // The runway and the apron.
-  sh.add(box(620, 0.1, 44), "#5b5853", [0, Y, 150]).add(box(230, 0.1, 80), "#77736b", [10, Y, 74]); for (let i = 0; i < 24; i++) li.add(box(12, 0.02, 0.6), "#d8d4c4", [-290 + i * 25, Y + 0.07, 150]); for (let i = 0; i < 26; i++) for (const e of [-1, 1]) li.add(sph(0.16, 8, 6), "#ffd890", [-300 + i * 24, Y + 0.3, 150 + e * 23]);
+  sh.add(box(620, 0.1, 44), "#5b5853", [0, Y, 150]).add(box(230, 0.1, 80), "#77736b", [10, Y, 74]); paved(s, 230, 80, 10, Y + 0.056, 74, "#a39d92", 24); paved(s, 620, 44, 0, Y + 0.056, 150, "#6f6b65", 44); for (let i = 0; i < 24; i++) li.add(box(12, 0.02, 0.6), "#d8d4c4", [-290 + i * 25, Y + 0.07, 150]); for (let i = 0; i < 26; i++) for (const e of [-1, 1]) li.add(sph(0.16, 8, 6), "#ffd890", [-300 + i * 24, Y + 0.3, 150 + e * 23]);
   // Hangar 84.
   const H = { x: 60, z: -4 }; { const g = new THREE.CylinderGeometry(27, 27, 50, 40, 1, true, 0, PI); g.rotateX(PI / 2); g.rotateZ(PI / 2); g.scale(1, 0.62, 1); const roof = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: "#8b8f8a", roughness: 0.7, metalness: 0.35, side: THREE.DoubleSide })); roof.position.set(H.x, Y + 4, H.z); s.add(roof);
     for (const e of [-1, 1]) { sh.add(box(0.5, 4.4, 50), "#7d8078", [H.x + e * 26.8, Y + 2.2, H.z]).add(box(9, 11, 0.5), "#6f7269", [H.x + e * 21.8, Y + 5.5, H.z + 25.4]); solid(H.x + e * 26.8, H.z, 0.5, 25, 0, 9); solid(H.x + e * 21.8, H.z + 25.4, 4.5, 0.4, 0, 12); } sh.add(box(53, 9, 0.5), "#7d8078", [H.x, Y + 4.5, H.z - 24.8]).add(box(38, 6, 0.4), "#6f7269", [H.x, Y + 15, H.z + 25.2]).add(box(54, 0.12, 50), "#8a867c", [H.x, Y + 0.03, H.z]); solid(H.x, H.z - 24.8, 27, 0.4, 0, 12); for (let i = 0; i < 5; i++) { const t = new THREE.TorusGeometry(26.6, 0.24, 6, 40, PI); sh.add(t, "#5a5d58", [H.x, Y + 4, H.z - 22 + i * 11], [1, 0.62, 1]); li.add(box(1.4, 0.1, 1.4), "#ffe2ae", [H.x, Y + 18.6, H.z - 18 + i * 9]); }
