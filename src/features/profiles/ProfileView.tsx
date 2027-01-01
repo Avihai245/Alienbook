@@ -5,6 +5,7 @@ import { CreationsGallery } from "@/features/avatar/CreationsGallery";
 import Link from "next/link";
 import { PageIntro } from "@/features/pages/PageParts";
 import { pageOf } from "@/features/pages/pages";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Mail, CalendarDays, MapPin, Link as LinkIcon, Lock, MoreHorizontal, Ban, VolumeX, Volume2, Flag, Copy, BarChart3, Sparkles, Bell, BellRing, ListPlus } from "lucide-react";
@@ -39,6 +40,9 @@ import { isFounding, memberLabel, shareLine } from "./founding";
 import { useMemberNo } from "./useMemberNo";
 import { followersYouKnow, getPostAlerts, setPostAlerts } from "@/features/social/api";
 import { AddToListDialog } from "@/features/lists/AddToListDialog";
+
+// Comes after the profile itself: it reads the lists of the game.
+const ProfileWorld = dynamic(() => import("@/features/worlds/ProfileWorld").then((m) => m.ProfileWorld), { ssr: false });
 
 const TABS: { key: FeedKind | "creations"; label: string }[] = [
   { key: "profile_posts", label: "Posts" },
@@ -268,6 +272,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
           </span>
         </Link>
       ) : null}
+      {!limited && !page && !p.is_demo && !p.viewer.blocked ? <ProfileWorld handle={p.handle} me={me} /> : null}
       {known && known.count > 0 ? (
         <Link href={`/profile/${p.handle}/followers`} className="mt-3 flex items-center gap-2 px-4 text-[13px] leading-4 text-ab-muted hover:underline">
           <span className="flex shrink-0 -space-x-1.5" aria-hidden>{known.items.map((k) => <span key={k.id} className="h-5 w-5 overflow-hidden rounded-full border border-ab-bg bg-ab-surf2"><BeingAvatar being={k} /></span>)}</span>

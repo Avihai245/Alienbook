@@ -1,16 +1,17 @@
 // The ground of a world: its shape, what stands on it, what you bump into, and where things are.
 import * as THREE from "three";
-import { SIGNALS_PER_WORLD, WORLDS, type World, type WorldKey } from "../data";
+import { SIGNALS_PER_WORLD, WORLDS, planetOf, type World, type WorldKey } from "../data";
 import { blades, blossomLeaves, blossomTrunk, facades, palmGeometry, worn } from "./city";
 import { CityMap, cityReady, type CityKey } from "./citymap";
 import { Metro } from "./metro";
 import { canvasTex, neon } from "./signs";
+import { faceOnMars, giza, inRoom, roswell, stands, stepAt } from "./sites";
 import { TOWNS } from "./towns";
 import { makeLiquid, makeSky, type Liquid } from "./shaders";
 import { Shape, box, clamp, cone, cyl, fbm, freeScene, glow, lerp, noise, points, rng, smooth, sph, type Mats } from "./util";
 
 /** Something solid: a box on the axes, or a cylinder when `round`. */
-export type Solid = { x: number; z: number; hx: number; hz: number; y0: number; y1: number; round?: boolean; /** Turned around the upright axis, in radians. */ turn?: number };
+export type Solid = { x: number; z: number; hx: number; hz: number; y0: number; y1: number; round?: boolean; /** Turned around the upright axis, in radians. */ turn?: number; /** A pyramid with this many steps. */ steps?: number; /** A room inside it: west, east, bottom, top, north, south. */ room?: [number, number, number, number, number, number] };
 export type Tier = "high" | "low";
 export const EDGE = 1130, CEILING = 820;
 /** The worlds that are a real city, and the map each one is drawn from. */
@@ -31,13 +32,14 @@ export class Surface {
   spawn = V(0, 0, 0); face = 0; sunDir: THREE.Vector3; sun: THREE.DirectionalLight; sky: THREE.Mesh; env: THREE.WebGLRenderTarget | null = null;
   /** Below this there is no ground to stand on: water, lava or nothing. */
   liquid: { y: number; kind: Liquid; mesh: THREE.Mesh } | null = null;
-  city = false; map: CityMap | null = null; metro: Metro | null = null; /** How far you can go, when it is not a circle: west, north, east, south. */ box: [number, number, number, number] | null = null; pads: THREE.Vector3[] = []; tour: { key: string; label: string; top: number }[] = []; cards: { key: string; label: string }[] = []; night = 0; wet = 0; /** Something very loud, and where it is. */ rumble: { at: THREE.Vector3; power: number } | null = null;
+  /** Which way the evidence faces, and the doors you go through. */ turns: Record<string, number> = {}; doors: { at: THREE.Vector3; to: THREE.Vector3; yaw: number; label: string }[] = [];
+  /** Has a day and a night: every place on Earth. */ earthly = false; city = false; map: CityMap | null = null; metro: Metro | null = null; /** How far you can go, when it is not a circle: west, north, east, south. */ box: [number, number, number, number] | null = null; pads: THREE.Vector3[] = []; tour: { key: string; label: string; top: number }[] = []; cards: { key: string; label: string }[] = []; night = 0; wet = 0; /** Something very loud, and where it is. */ rumble: { at: THREE.Vector3; power: number } | null = null;
   cows: THREE.Vector3[] = []; crowd: THREE.Vector3[] = []; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" | "one" | "hyper" }[] = []; guarded: { x: number; z: number; hx: number; hz: number } | null = null;
   private grid = new Map<number, Solid[]>(); N: number; private size = 2500; private tx = 0; private tz = 0; private T: Frame | null = null; private hs!: Float32Array; ticks: ((t: number, dt: number) => void)[] = []; r: () => number; private fogBase: THREE.FogExp2; private soft: THREE.HemisphereLight;
 
   constructor(key: WorldKey, public m: Mats, public tier: Tier, private gl: THREE.WebGLRenderer) {
     const w = (this.world = WORLDS[key]); this.r = rng(w.seed * 977 + 3); this.N = tier === "high" ? 250 : 150;
-    const dir: Record<WorldKey, [number, number, number]> = { earth: [-1, 0.42, 0.6], newyork: [-0.8, 0.5, 0.5], california: [-0.9, 0.5, 0.3], moon: [0.7, 0.5, 0.4], mars: [-0.6, 0.24, -0.7], veya: [0.4, 0.5, -0.6], nimbus: [-0.8, 0.3, 0.5], draxis: [0.5, 0.16, -0.8] };
+    const dir: Record<WorldKey, [number, number, number]> = { earth: [-1, 0.42, 0.6], newyork: [-0.8, 0.5, 0.5], california: [-0.9, 0.5, 0.3], giza: [-0.8, 0.5, 0.4], roswell: [-0.8, 0.4, 0.5], moon: [0.7, 0.5, 0.4], mars: [-0.6, 0.24, -0.7], veya: [0.4, 0.5, -0.6], nimbus: [-0.8, 0.3, 0.5], draxis: [0.5, 0.16, -0.8] };
     this.sunDir = V(...dir[key]).normalize();
     this.sky = makeSky(w, this.sunDir); this.scene.add(this.sky);
     this.scene.fog = this.fogBase = new THREE.FogExp2(new THREE.Color(w.horizon).lerp(new THREE.Color(w.zenith), CITY[key] ? 0.22 : 0.3), w.fog);
@@ -49,8 +51,8 @@ export class Surface {
     this.env = this.reflect();
     this.lamp.copy(this.sunDir);
     this.scene.environment = this.env.texture; this.scene.environmentIntensity = key === "moon" ? 0.25 : 0.75;
-    const ck = CITY[key]; if (ck) { const raw = cityReady(ck); if (!raw) throw new Error("The map of this city is not loaded"); this.city = true; this.map = new CityMap(raw); TOWNS[ck](this); this.standClear(); } else (this as unknown as Record<string, () => void>)[key]();
-    this.findSignals();
+    this.earthly = planetOf(key) === "earth"; const ck = CITY[key]; if (ck) { const raw = cityReady(ck); if (!raw) throw new Error("The map of this city is not loaded"); this.city = true; this.map = new CityMap(raw); TOWNS[ck](this); this.standClear(); } else (this as unknown as Record<string, () => void>)[key]();
+    stands(this); this.findSignals();
   }
 
   /** Where you stop to look at a famous place is never inside a wall. */
@@ -104,7 +106,7 @@ export class Surface {
   /** The highest thing to stand on at a point, for feet at height y. */
   floor(x: number, z: number, y: number, step = 0.65) {
     let h = this.height(x, z); const M = this.map; if (M?.inside(x, z)) { const q = M.street(x, z, y + Math.max(step, 0.9)); if (q > h) h = q; h = M.roof(x, z, y + step, h); }
-    for (const s of this.near(x, z) ?? []) if (s.y1 > h && s.y1 <= y + step && inside(s, x, z, 0)) h = s.y1;
+    for (const s of this.near(x, z) ?? []) { if (s.steps) { const t = stepAt(s, x, z); if (t > h && t <= y + step && !inRoom(s, x, y + 0.2, z)) h = t; } else if (s.y1 > h && s.y1 <= y + step && inside(s, x, z, 0)) h = s.y1; }
     return h;
   }
   /** Keeps a round thing out of walls. True if it touched one. */
@@ -114,6 +116,7 @@ export class Surface {
       const cx = Math.floor(p.x / CELL) + i, cz = Math.floor(p.z / CELL) + j;
       for (const s of this.grid.get(this.k(cx, cz)) ?? []) {
         if (p.y + step >= s.y1 || p.y + tall <= s.y0) continue;
+        if (s.steps) { const wide = rad > 1 ? rad : 0; if (inRoom(s, p.x, p.y + 0.2, p.z) || (stepAt(s, p.x, p.z) <= p.y + step && !wide)) continue; const n = s.steps, k = 1 - Math.max(0, Math.floor(((p.y + step - s.y0) / (s.y1 - s.y0)) * n + 1e-6)) / n, a = s.hx * k + wide + 0.01, b = s.hz * k + wide + 0.01, dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(dx) >= a || Math.abs(dz) >= b) continue; hit = true; if (a - Math.abs(dx) < b - Math.abs(dz)) p.x = s.x + Math.sign(dx || 1) * a; else p.z = s.z + Math.sign(dz || 1) * b; continue; }
         if (s.round) { const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || 1, q = s.hx + rad - d; if (q > 0) { p.x += (dx / d) * q; p.z += (dz / d) * q; hit = true; } continue; }
         if (s.turn) { const c = Math.cos(s.turn), n = Math.sin(s.turn), dx = p.x - s.x, dz = p.z - s.z; let u = dx * c - dz * n, v = dx * n + dz * c; const a = clamp(u, -s.hx, s.hx), b = clamp(v, -s.hz, s.hz), d = Math.hypot(u - a, v - b); if (d > rad) continue; hit = true; if (d > 1e-5) { u = a + ((u - a) / d) * rad; v = b + ((v - b) / d) * rad; } else if (s.hx - Math.abs(u) < s.hz - Math.abs(v)) u = Math.sign(u || 1) * (s.hx + rad); else v = Math.sign(v || 1) * (s.hz + rad); p.x = s.x + u * c + v * n; p.z = s.z - u * n + v * c; continue; }
         const nx = clamp(p.x, s.x - s.hx, s.x + s.hx), nz = clamp(p.z, s.z - s.hz, s.z + s.hz), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
@@ -128,14 +131,14 @@ export class Surface {
   /** Is there a wall or a hill between two points? */
   blocked(a: THREE.Vector3, b: THREE.Vector3, from = 0) {
     const d = a.distanceTo(b), n = Math.min(60, Math.ceil(d / 1.2));
-    for (let i = Math.max(1, Math.ceil(from * n)); i < n; i++) { const t = i / n, x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t), z = lerp(a.z, b.z, t); if (y < this.height(x, z) || this.map?.wall(x, y, z)) return t; for (const s of this.near(x, z) ?? []) if (y > s.y0 && y < s.y1 && inside(s, x, z, 0.1)) return t; }
+    for (let i = Math.max(1, Math.ceil(from * n)); i < n; i++) { const t = i / n, x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t), z = lerp(a.z, b.z, t); if (y < this.height(x, z) || this.map?.wall(x, y, z)) return t; for (const s of this.near(x, z) ?? []) if (s.steps ? y > s.y0 && y < stepAt(s, x, z) - 0.7 && !inRoom(s, x, y, z) : y > s.y0 && y < s.y1 && inside(s, x, z, 0.1)) return t; }
     return 0;
   }
 
   private last = { e: 9, g: 9 }; private hue = { zen: new THREE.Color(), hor: new THREE.Color(), sun: new THREE.Color(), soft: new THREE.Color(), b: new THREE.Color() }; hour = 12;
   /** Sets the time of day (0 to 24) and how grey and wet it is (0 to 1), in a city. */
   clock(h: number, rain: number) {
-    if (!this.city) return; this.hour = h; const a = ((h - 6) / 12) * Math.PI, e = Math.sin(a), q = this.hue, u = (this.sky.material as THREE.ShaderMaterial).uniforms, n = SKY.findIndex((k) => e >= k.e), i = n < 0 ? SKY.length - 1 : n, A = SKY[Math.max(0, i - 1)], B = SKY[i], t = n <= 0 ? (n < 0 ? 1 : 0) : (e - A.e) / (B.e - A.e), mix = (c: THREE.Color, x: string, y: string) => c.set(x).lerp(q.b.set(y), t);
+    if (!this.earthly) return; this.hour = h; const a = ((h - 6) / 12) * Math.PI, e = Math.sin(a), q = this.hue, u = (this.sky.material as THREE.ShaderMaterial).uniforms, n = SKY.findIndex((k) => e >= k.e), i = n < 0 ? SKY.length - 1 : n, A = SKY[Math.max(0, i - 1)], B = SKY[i], t = n <= 0 ? (n < 0 ? 1 : 0) : (e - A.e) / (B.e - A.e), mix = (c: THREE.Color, x: string, y: string) => c.set(x).lerp(q.b.set(y), t);
     mix(q.zen, A.zen, B.zen); mix(q.hor, A.hor, B.hor); mix(q.sun, A.sun, B.sun); mix(q.soft, A.soft, B.soft); const grey = rain * 0.85, day = smooth(-0.15, 0.3, e), g = 0.1 + day * 0.5; q.zen.lerp(q.b.setRGB(g * 0.42, g * 0.46, g * 0.52), grey); q.hor.lerp(q.b.setRGB(g * 0.8, g * 0.84, g * 0.9), grey);
     this.night = smooth(0.13, -0.07, e); this.wet = rain; if (this.metro) { this.metro.night.value = Math.max(this.night, rain * 0.45); this.metro.wet.value = smooth(0.1, 0.5, rain); }
     const down = e < -0.07; this.sunDir.set(Math.cos(a), e, 0.55).normalize(); u.uMoon.value.set(-Math.cos(a), -e, 0.55).normalize(); u.uZen.value.copy(q.zen); u.uHor.value.copy(q.hor); u.uSunC.value.copy(q.sun).multiplyScalar(down ? 0 : 1); u.uStars.value = smooth(0.02, -0.25, e); u.uGrey.value = grey; u.uGlow.value = this.night * 0.9;
@@ -325,9 +328,14 @@ export class Surface {
     for (let i = 0; i < 16; i++) { const cx = x - 100 + (i % 8) * 7.4, cz = z + 30 + Math.floor(i / 8) * 26, h = 2.6 * (1 + (i % 3 === 0 ? 1 : 0)); s.add(box(6.2, h, 2.6), ["#7a4a2a", "#3a5a4a", "#4a4a6a"][i % 3], [cx, h / 2, cz]); this.solid({ x: cx, z: cz, hx: 3.1, hz: 1.3, y0: 0, y1: h }); }
     const dish = new THREE.Group(), dg = new THREE.SphereGeometry(10, 32, 12, 0, 6.283, 0, 0.95); dg.rotateX(-Math.PI / 2 - 0.5); dg.translate(0, 4, 9); const dm = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ color: "#d8dce4", side: THREE.DoubleSide, roughness: 0.5 })); dish.add(dm, new Shape().add(cyl(1, 2, 13, 14), "#8a8f98", [0, -6, 0]).mesh(this.m.rough)); dish.position.set(x + 40, 13, z - 70); this.add(dish); this.ticks.push((t) => (dish.rotation.y = t * 0.16)); this.solid({ x: x + 40, z: z - 70, hx: 2, hz: 2, y0: 0, y1: 13, round: true });
     this.add(s.mesh(this.m.rough)); this.scene.add(g.mesh(this.m.glow)); const n = neon("AREA 51", "#ff3a4a", { h: 3.4, box: true }); n.position.set(x + 18, 6.8, z + D + 0.8); this.scene.add(n);
-    this.guarded = { x, z, hx: W, hz: D }; this.places.gate = V(x, 0, z + D + 14);
+    this.guarded = { x, z, hx: W, hz: D }; this.places.gate = V(x, 0, z + D + 14); this.places["ev-groom"] = V(x + 11, 0, z + D + 9); this.places["ev-lazar"] = V(x - 74, 0.1, z - 47); this.turns["ev-groom"] = this.turns["ev-lazar"] = Math.PI;
   }
 
+  /** The places on Earth our articles are about. */
+  private giza() { giza(this); }
+  private roswell() { roswell(this); }
+  /** The room inside a pyramid you are in. */
+  indoors(p: THREE.Vector3) { return this.solids.some((s) => inRoom(s, p.x, p.y + 0.2, p.z)); }
   // ——— The Moon ———
   private moon() {
     const r = this.r, cr = Array.from({ length: 90 }, () => { const s = 9 + Math.pow(r(), 3) * 130; return { x: (r() * 2 - 1) * 1150, z: (r() * 2 - 1) * 1150, s }; }).filter((c) => Math.hypot(c.x, c.z) > c.s * 1.5 + 60);
@@ -348,7 +356,7 @@ export class Surface {
     ([[-50, -20, 26], [14, -58, 18], [48, 10, 21], [-18, 52, 15]] as const).forEach(([x, z, q], i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(q, 32, 16, 0, 6.283, 0, Math.PI / 2), glass); d.position.set(x, 2, z); this.scene.add(d); const wf = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(q, 3)), new THREE.LineBasicMaterial({ color: "#e8f0f8", transparent: true, opacity: 0.35 })); wf.position.copy(d.position); this.scene.add(wf); s.add(cyl(q + 0.6, q + 1, 1.2, 48), "#c8ccd4", [x, 2.3, z]); g.add(new THREE.TorusGeometry(q + 0.4, 0.09, 8, 72), "#8ae8ff", [x, 3, z], 1, [Math.PI / 2, 0, 0]); for (let k = 0; k < 9; k++) { const a = k * 0.7, o = q * 0.55; s.add(sph(1.6 + r(), 10, 8), "#3f7a42", [x + Math.cos(a) * o, 3.8, z + Math.sin(a) * o]).add(box(4, 3 + (k % 3) * 3, 4), "#d0c8c0", [x + Math.cos(a + 1) * o * 0.4, 3.5, z + Math.sin(a + 1) * o * 0.4]); } const gl = glow("#8ae8ff", q * 3.2, 0.16); gl.position.set(x, 8, z); this.scene.add(gl); this.solid({ x, z, hx: q + 0.5, hz: q + 0.5, y0: -5, y1: 3, round: true }); this.solid({ x, z, hx: q * 0.86, hz: q * 0.86, y0: 3, y1: 2 + q * 0.7, round: true }); if (i) s.add(cyl(2, 2, 40, 14), "#b8bcc6", [x * 0.45 - 12, 3.2, z * 0.45], 1, [Math.PI / 2, Math.atan2(x + 12, z), 0]); });
     this.add(s.mesh(this.m.rough)); this.scene.add(g.mesh(this.m.glow)); for (let i = 0; i < 12; i++) this.crowd.push(V((r() - 0.5) * 60, 2, 84 + (r() - 0.5) * 30));
     const n = neon("NEW HALO, POP. 212", "#ff8a4a", { h: 5 }); n.position.set(0, 10, 78); this.scene.add(n);
-    this.parked.push({ at: V(24, 2, 88), yaw: 1, look: "rover" }, { at: V(-28, 2, 92), yaw: -0.6, look: "rover" }); this.spawn.set(0, 2, 104); this.face = Math.PI; this.places.colony = V(0, 2, 96); this.dust("#e0a070", 500);
+    this.parked.push({ at: V(24, 2, 88), yaw: 1, look: "rover" }, { at: V(-28, 2, 92), yaw: -0.6, look: "rover" }); this.spawn.set(0, 2, 104); this.face = Math.PI; this.places.colony = V(0, 2, 96); faceOnMars(this, 118, 196); this.dust("#e0a070", 500);
   }
   dust(color: string, n: number, size = 0.5, up = false) {
     const p = points(Array.from({ length: this.tier === "high" ? n : n / 2 }, () => V((this.r() - 0.5) * 120, this.r() * 50, (this.r() - 0.5) * 120)), [color], size, 0.75), a = p.geometry.attributes.position as THREE.BufferAttribute; this.scene.add(p);

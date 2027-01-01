@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { BRANDS, drawBrand } from "../brands";
 import { HASH, blossomLeaves, facades, leafTexture, palmGeometry } from "./city";
-import { CityMap, FOOT, KERB, type Edge, type Spot } from "./citymap";
+import { CityMap, FOOT, KERB, type Edge, type Spot, terraces } from "./citymap";
 import { PARKED, makeCar, type CarMesh } from "./craft";
 import { canvasTex } from "./signs";
 import { Shape, box, clamp, cyl, glowTexture, lerp, rng, smooth, type Mats, under } from "./util";
@@ -159,7 +159,7 @@ vec3 slab(){ float d=length(cameraPosition-vWP), nr=exp(-d*.035); vec2 p=vWP.xz+
       if (t === 0 && rich && h > 5.5) this.front(w, q, base, top, st);
       if (!(rich && st.house && this.hip(w, pts, top, st.seed, st.tint))) { const up = rich && !st.house && h > 5; w.roof(q, top, st.k, st.seed, st.tint); if (up) this.edgeOf(w, q, top, h, st.k, st.seed, st.tint); } from = top;
     });
-    if (rich && !st.house && st.area > 170 && h > 5) { const r = rng(i + 99), k = Math.min(6, 1 + Math.floor(st.area / 420)), sc = tiers[tiers.length - 1][1], top = base + h; for (let a = 0; a < k; a++) { const e = Math.floor(r() * n), f = 0.25 + r() * 0.4, x = lerp(cx, pts[e * 2], f * sc), z = lerp(cz, pts[e * 2 + 1], f * sc); if (!M.over(i, x, z)) continue; const b = 0.9 + r() * 1.6, d = 0.9 + r() * 1.2, y = 0.9 + r() * (h > 40 ? 3 : 1.2), t = [x - b, z - d, x + b, z - d, x + b, z + d, x - b, z + d]; for (let c = 0; c < 4; c++) { const g = c * 2, o = ((c + 1) % 4) * 2; w.wall(t[o], t[o + 1], t[g], t[g + 1], top, top + y, 0, 9, st.seed, 0.6 + r() * 0.5); } w.roof(t, top + y, 9, st.seed, 0.7); } }
+    if (rich && !st.house && st.area > 170 && h > 5 && !terraces.get(M.key)?.has(i)) { const r = rng(i + 99), k = Math.min(6, 1 + Math.floor(st.area / 420)), sc = tiers[tiers.length - 1][1], top = base + h; for (let a = 0; a < k; a++) { const e = Math.floor(r() * n), f = 0.25 + r() * 0.4, x = lerp(cx, pts[e * 2], f * sc), z = lerp(cz, pts[e * 2 + 1], f * sc); if (!M.over(i, x, z)) continue; const b = 0.9 + r() * 1.6, d = 0.9 + r() * 1.2, y = 0.9 + r() * (h > 40 ? 3 : 1.2), t = [x - b, z - d, x + b, z - d, x + b, z + d, x - b, z + d]; for (let c = 0; c < 4; c++) { const g = c * 2, o = ((c + 1) % 4) * 2; w.wall(t[o], t[o + 1], t[g], t[g + 1], top, top + y, 0, 9, st.seed, 0.6 + r() * 0.5); } w.roof(t, top + y, 9, st.seed, 0.7); } }
   }
   /** What stands out of a front towards the street: awnings over the shops, and the bay windows of San Francisco. */
   private front(w: Walls, q: number[], base: number, top: number, st: { k: number; seed: number; tint: number; shop: boolean }) {

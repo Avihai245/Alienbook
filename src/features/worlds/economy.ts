@@ -1,5 +1,6 @@
 // Credits, karma, ships, jobs and homes. Pure data and rules, no three.js, so all of it can be tested.
-// Credits exist only inside the game: they are earned by playing and cannot be bought with real money.
+// Credits exist only inside the game. The ones in this file are earned by playing. Bought credits live on the server
+// (private.world_wallets) and never pay for a ship or an upgrade: see shop.ts.
 import type { ShipKind, WorldKey } from "./data";
 import { CRAFTS } from "./cases";
 
@@ -53,8 +54,8 @@ export type Job = { kind: JobKind; name: string; line: string; pay: number; karm
 type P = { x: number; y: number; z: number };
 export type Site = { world: WorldKey; from: P; city: boolean; /** The highest thing under a point, roofs too, for things that hang in the air. */ spot: (near: P, min: number, max: number) => P; ground: (x: number, z: number) => number; /** A place on a street, `min` to `max` metres from a point. */ street: (near?: P, min?: number, max?: number) => P; places: Record<string, P>; /** Famous places: how high above each one its ring hangs. */ tour: { key: string; label: string; top: number }[]; /** Good spots for a picture. */ cards: { key: string; label: string }[] };
 /** Where parcels go on each world. */
-export const DROPS: Record<WorldKey, { place: string; label: string }> = { earth: { place: "diner", label: "Eclipse Diner, Las Vegas" }, newyork: { place: "square", label: "Times Square, New York" }, california: { place: "ferry", label: "The Ferry Building, San Francisco" }, moon: { place: "monolith", label: "The monolith, the Moon" }, mars: { place: "colony", label: "New Halo, Mars" }, veya: { place: "circle", label: "The circle of lights, Veya" }, nimbus: { place: "crown", label: "The highest island, Nimbus" }, draxis: { place: "throne", label: "The throne, Draxis" } };
-const far: Record<WorldKey, number> = { earth: 0, newyork: 0, california: 0, moon: 0, mars: 0, veya: 1, nimbus: 1, draxis: 2 };
+export const DROPS: Record<WorldKey, { place: string; label: string }> = { earth: { place: "diner", label: "Eclipse Diner, Las Vegas" }, newyork: { place: "square", label: "Times Square, New York" }, california: { place: "ferry", label: "The Ferry Building, San Francisco" }, giza: { place: "sphinx", label: "The Great Sphinx, Giza" }, roswell: { place: "hangar", label: "Hangar 84, Roswell" }, moon: { place: "monolith", label: "The monolith, the Moon" }, mars: { place: "colony", label: "New Halo, Mars" }, veya: { place: "circle", label: "The circle of lights, Veya" }, nimbus: { place: "crown", label: "The highest island, Nimbus" }, draxis: { place: "throne", label: "The throne, Draxis" } };
+const far: Record<WorldKey, number> = { earth: 0, newyork: 0, california: 0, giza: 0, roswell: 0, moon: 0, mars: 0, veya: 1, nimbus: 1, draxis: 2 };
 const flat = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z), ten = (n: number) => Math.round(n / 10) * 10;
 
 /** The jobs on offer now. The same dice give the same jobs. */
