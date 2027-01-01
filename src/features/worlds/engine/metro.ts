@@ -246,7 +246,7 @@ vec3 slab(){ float d=length(cameraPosition-vWP), nr=exp(-d*.035); vec2 p=vWP.xz+
   /** The parked cars you walk past are whole cars, and the rest of the lot is drawn simply. */
   closeUp(at: THREE.Vector3, dt: number) {
     if ((this.closeT -= dt) > 0) return; this.closeT = 0.25; const far = this.high ? 30 : 13, most = this.high ? 10 : 4, l = this.parked.map((c) => ({ c, d: Math.hypot(c.p.x - at.x, c.p.z - at.z) })).filter((q) => q.d < far + 6).sort((a, b) => a.d - b.d), on = new Set(l.filter((q, i) => i < most && q.d < (q.c.full ? far + 5 : far)).map((q) => q.c));
-    for (const c of this.parked) if (c.full && !on.has(c)) this.swap(c, false); let made = 0; for (const { c, d } of l) if (on.has(c)) { if (!c.full && made++ < 2) this.swap(c, true); c.full?.far(d); }
+    for (const c of this.parked) if (c.full && !on.has(c)) this.swap(c, false); let made = 0; for (const { c, d } of l) if (on.has(c)) { if (!c.full && made++ < 2) this.swap(c, true); c.full?.far(this.high ? d : d + 17); }
   }
   park(looks: { near: THREE.BufferGeometry; paint: THREE.Material; wheels: THREE.BufferGeometry }[]) { looks.forEach((q, i) => { const k = `lot${i}`; if (this.pools[k]) return; const m = new THREE.InstancedMesh(q.near, q.paint, this.high ? 190 : 60); m.count = 0; m.frustumCulled = false; m.castShadow = this.high; m.receiveShadow = true; m.userData.shared = true; m.setColorAt(0, new THREE.Color("#fff")); this.group.add(m); this.pools[k] = m; const w = new THREE.InstancedMesh(q.wheels, this.m.rough, m.instanceMatrix.count); w.instanceMatrix = m.instanceMatrix; w.count = 0; w.frustumCulled = false; this.group.add(w); this.pools[`lotw${i}`] = w; }); this.propAt.set(1e9, 0, 0); }
   private stalls(at: THREE.Vector3) {
