@@ -106,7 +106,7 @@ export default async function Today() {
         </section>
       ) : null}
 
-      <p className="px-5 pb-10 text-[13px] leading-5 text-ab-muted md:px-8">Written by the Alienbook newsroom with AI from public sources, listed in each story. A new edition every morning. <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link></p>
+      <p className="px-5 pb-10 text-[13px] leading-5 text-ab-muted md:px-8">By the Alienbook Team, from public sources listed in each story. A new edition every morning. <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we work</Link></p>
     </main>
   );
 }

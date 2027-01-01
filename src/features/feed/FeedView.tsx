@@ -23,6 +23,8 @@ import { GuestWelcome } from "./GuestWelcome";
 import { SponsoredCard } from "@/features/business/SponsoredCard";
 import { getFeedAds, type FeedAd } from "@/features/business/api";
 import { getListFeed, myLists, onListsChanged, type ListSummary } from "@/features/social/api";
+import { NewsTab } from "@/features/wire/NewsTab";
+import type { SectionSlug } from "@/features/wire/sections";
 import { PagedPosts } from "@/features/social/PagedPosts";
 
 // Sponsored cards sit between organic posts: before the 4th card, then every 12, at most 3 per feed session.
@@ -35,10 +37,11 @@ function readPref<T extends string>(key: string, fallback: T, allowed: readonly 
 
 export function FeedView({ initial }: { initial?: Post[] }) {
   const { user, loading: authLoading } = useAuth();
-  const [picked, setTab] = useState<string>("foryou");           // "foryou", "following" or the id of a list shown on Home
+  const [picked, setTab] = useState<string>("foryou");           // "foryou", "following", "news" or the id of a list shown on Home
+  const [section, setSection] = useState<SectionSlug | null>(null);
   const [lists, setLists] = useState<ListSummary[]>([]);
   const list = lists.find((l) => l.id === picked);
-  const tab = list || picked === "following" ? picked : "foryou";   // a list that was removed falls back to For you
+  const tab = list || picked === "following" || picked === "news" ? picked : "foryou";   // a list that was removed falls back to For you
   const [sort, setSort] = useState<FeedKind>("best");
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
@@ -110,9 +113,9 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="hidden h-[53px] w-full items-center px-4 text-left text-[20px] font-extrabold tracking-[-0.01em] text-ab-text md:flex" aria-label="Home, back to top">Home</button>
               <div className="flex items-center">
                 <div role="tablist" aria-label="Feed" className="ab-noscroll flex min-w-0 flex-1 overflow-x-auto">
-                  {["foryou", "following", ...lists.map((l) => l.id)].map((t) => (
+                  {["foryou", "following", "news", ...lists.map((l) => l.id)].map((t) => (
                     <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setSort("best"); if (t === "foryou" || t === "following") persist("ab_feed_tab", t); resetFresh(); }} className={`${tabCls(tab === t)} shrink-0 whitespace-nowrap px-4`}>
-                      <span dir="auto" className="max-w-[160px] truncate">{t === "foryou" ? "For you" : t === "following" ? "Following" : lists.find((l) => l.id === t)?.name}</span>
+                      <span dir="auto" className="max-w-[160px] truncate">{t === "foryou" ? "For you" : t === "following" ? "Following" : t === "news" ? "News" : lists.find((l) => l.id === t)?.name}</span>
                       {tab === t ? <span className="ab-in absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-ab-accent" /> : null}
                     </button>
                   ))}
@@ -120,9 +123,9 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               </div>
             </div>
 
-            <Composer variant="inline" />
+            {tab === "news" ? null : <Composer variant="inline" />}
             {mine.post ? <JustPosted key={mine.post.id} post={mine.post} onClose={mine.clear} /> : null}
-            <BurstRail />
+            {tab === "news" ? null : <BurstRail />}
             {user && tab === "foryou" ? <FirstSteps /> : null}
 
             {fresh > 0 ? (
@@ -134,7 +137,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
               </div>
             ) : null}
 
-            {list ? <PagedPosts id={`list:${list.id}`} load={(c) => getListFeed(list.id, c)} empty={{ title: "No posts yet", body: "When people on this list post, it shows up here." }} /> : <>
+            {tab === "news" ? <NewsTab section={section} onSection={setSection} /> : list ? <PagedPosts id={`list:${list.id}`} load={(c) => getListFeed(list.id, c)} empty={{ title: "No posts yet", body: "When people on this list post, it shows up here." }} /> : <>
             {items.map((p, i) => (
               <Fragment key={p.id + (p.reposted_by?.handle ?? "")}>
                 {i === sugAt ? <BeingsCarousel beings={beings} /> : null}

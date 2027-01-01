@@ -29,6 +29,7 @@ import { GESTURES, MEET_PAY, due, type Gesture, type Lot, type Owned, type Perso
 import type { Heard as Word, Link } from "../link";
 import { glowOf, itemOf, type Item, type Wear } from "../shop";
 import { spectrum, Studio } from "./studio";
+import { putNews } from "./vegas";
 import { clamp, damp, glow, lerp, makeMats, noise, rng, smooth, turn, type Mats } from "./util";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -374,7 +375,15 @@ export class Game {
   /** Where to go for something on another world: that planet, or the black hole on the way to it. */
   private towards(world: WorldKey): { at: THREE.Vector3; r: number; label: string } | null { if (!this.space) return null; const b = this.gal.bodies.find((x) => x.land === planetOf(world)); return b ? { at: V(...b.at), r: b.r, label: b.name } : { at: this.space.hole, r: 0, label: "Black hole" }; }
   /** A picture of what you see now, without the buttons. */
-  photo(): Promise<Blob | null> { this.draw(); return new Promise((f) => this.canvas.toBlob(f, "image/jpeg", 0.92)); }
+  /** What you see now, as a picture. With `self`, your own phone at arm's length: you, and the place behind you. */
+  photo(self = false): Promise<Blob | null> {
+    const c = this.cam, was = { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov }; if (self && this.canSelfie) this.armsLength(); this.draw(); const b = new Promise<Blob | null>((f) => this.canvas.toBlob(f, "image/jpeg", 0.92));
+    c.position.copy(was.p); c.quaternion.copy(was.q); c.fov = was.f; c.updateProjectionMatrix(); c.updateMatrixWorld(); return b;
+  }
+  get canSelfie() { return this.mode === "foot" && !!this.s && !this.tunnel && this.fig.root.visible; }
+  private armsLength() { const c = this.cam, h = this.fig.height, arm = c.aspect < 1 ? 0.72 : 0.52, a = this.fig.root.rotation.y + 0.3, eye = V(this.pos.x, this.pos.y + h * 0.9, this.pos.z), to = V(this.pos.x + Math.sin(a) * h * arm, this.pos.y + h * 0.97, this.pos.z + Math.cos(a) * h * arm), t = this.s!.blocked(eye, to, 0.1); c.position.copy(t ? eye.clone().lerp(to, Math.max(0.65, t - 0.1)) : to); c.fov = 58; const side = h * Math.min(0.16, c.aspect * 0.06 + (c.aspect > 1 ? 0.06 : 0)); c.lookAt(eye.x + Math.cos(a) * side, eye.y - h * 0.02, eye.z - Math.sin(a) * side); c.updateProjectionMatrix(); c.updateMatrixWorld(); }
+  /** Today's headlines, on the big screens in town. */
+  news(titles: string[]) { putNews(titles); }
 
   // ——— the story ———
   get mission(): Mission | undefined { return MISSIONS[this.save.mission]; }

@@ -18,7 +18,7 @@ export function ReadingsHome() {
       <BackHeader title="The Reading Room" />
       <header className="border-b border-ab-line px-5 pb-6 pt-4 md:px-8">
         <h2 className="max-w-[520px] font-display text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] text-ab-text md:text-[38px]">Read what they wrote. Then decide what they saw.</h2>
-        <p className="mt-3 max-w-[540px] text-[17px] leading-[25px] text-ab-text2">Old tablets, books and signals, shown as photographs, with the words in English beside them. Some were read by scholars long ago. Some were read again here by AI. Some are waiting for you.</p>
+        <p className="mt-3 max-w-[540px] text-[17px] leading-[25px] text-ab-text2">Old tablets, books and signals, shown as photographs, with the words in English beside them. Some were read by scholars long ago. Some we read again here. Some are waiting for you.</p>
       </header>
       <div role="group" aria-label="Who has read it" className="flex gap-2 overflow-x-auto border-b border-ab-line px-5 py-3 [scrollbar-width:none] md:px-8">
         {(["all", "scholars", "both", "open"] as const).map((k) => (

@@ -8,8 +8,8 @@ export function generateStaticParams() { return SECTION_SLUGS.map((section) => (
 
 export async function generateMetadata({ params }: { params: Promise<{ section: string }> }): Promise<Metadata> {
   const { section } = await params;
-  if (!SECTION_SLUGS.includes(section as SectionSlug)) return { title: "The Wire" };
-  return { title: `${SECTION[section]} · The Wire`, description: `Every ${SECTION[section].toLowerCase()} story on the Alienbook Wire, newest first, each with its sources.`, alternates: { canonical: `/wire/s/${section}` } };
+  if (!SECTION_SLUGS.includes(section as SectionSlug)) return { title: "News" };
+  return { title: `${SECTION[section]} news`, description: `${SECTION[section]} news in plain words on Alienbook, newest first, each story with its sources.`, alternates: { canonical: `/wire/s/${section}` } };
 }
 
 export default async function Page({ params }: { params: Promise<{ section: string }> }) {

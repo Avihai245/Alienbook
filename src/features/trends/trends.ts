@@ -2,6 +2,7 @@
 // many stories this week are about (a place, a person, a mission, a program), not a fixed list of subjects. Stories
 // about the same event are grouped, so one event is one trend. Every number is a count of real, finished stories
 // (and real posts); nothing is estimated. Pure functions, shared by the right rail, Explore and the tests.
+import { distinct, mixed } from "@/features/wire/sections";
 import { isSoft } from "@/features/wire/soft";
 
 export type Story = { id: string; title: string; summary: string | null; topic: string; at: string };
@@ -124,9 +125,9 @@ function countPosts(posts: string[], name: string) {
   return posts.filter((p) => re.test(p)).length;
 }
 
-/** The newest stories that are news (not entertainment or listings). */
+/** The newest stories that are news (not entertainment or listings), from as many sections as there are. */
 export function topStories(stories: Story[], n = 3): Story[] {
-  return stories.filter((s) => !isSoft(s.title)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, n);
+  return mixed(distinct(stories.filter((s) => !isSoft(s.title))), n);
 }
 
 /** "11 stories this week · 3 posts". */

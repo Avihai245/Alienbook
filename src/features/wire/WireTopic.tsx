@@ -69,17 +69,17 @@ export function WireTopic({ id, initialItem, initialBrief }: { id: string; initi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  if (item === undefined) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><div className="space-y-3 p-4"><div className="ab-skeleton h-24 rounded-2xl" /><div className="ab-skeleton h-40 rounded-2xl" /></div></main>;
-  if (!item) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="On the Wire" /><EmptyState title="We couldn’t find this story" body="It may have been removed because it was off-topic." action="See what’s on the Wire now" href="/wire" /></main>;
+  if (item === undefined) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="News" /><div className="space-y-3 p-4"><div className="ab-skeleton h-24 rounded-2xl" /><div className="ab-skeleton h-40 rounded-2xl" /></div></main>;
+  if (!item) return <main className="min-h-screen border-ab-line md:border-x"><BackHeader title="News" /><EmptyState title="We couldn’t find this story" body="It may have been removed because it was off-topic." action="See today’s news" href="/wire" /></main>;
   const here = `${siteUrl()}/wire/${item.id}`;
   const discuss = () => (user ? compose.open({ text: `${item.title}\n${here}\n\n` }) : router.push(`/auth?next=/wire/${item.id}`));
   return (
     <main className="min-h-screen border-ab-line md:border-x">
-      <BackHeader title="The Wire" sub="Alienbook Newsroom" />
+      <BackHeader title="News" sub="Alienbook Team" />
       <section className="border-b border-ab-line px-5 py-6 md:px-8">
-        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{SECTION[item.topic] ?? (item.topic || "The Wire")} · {formatRelative(item.published_at)}</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ab-ink">{SECTION[item.topic] ?? "News"} · {formatRelative(item.published_at)}</p>
         <h1 className="mt-2 text-[26px] font-black leading-8 text-ab-text md:text-[30px] md:leading-9">{item.title}</h1>
-        <p className="mt-2 text-[14px] text-ab-muted">By the Alienbook Newsroom, from reporting worldwide. Sources at the end.</p>
+        <p className="mt-2 text-[14px] text-ab-muted">By the Alienbook Team, from reporting worldwide. Sources at the end.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={discuss} className="inline-flex h-11 items-center gap-2 rounded-full bg-ab-accent px-5 text-[15px] font-bold text-ab-onaccent"><MessageSquarePlus className="h-5 w-5" />Discuss on Alienbook</button>
           <ShareButton url={here} text={item.title} />
@@ -99,9 +99,9 @@ export function WireTopic({ id, initialItem, initialBrief }: { id: string; initi
       </section>
       {more.length ? (
         <section className="border-t border-ab-line px-5 py-5 md:px-8">
-          <h2 className="text-[18px] font-extrabold text-ab-text">More on the Wire</h2>
+          <h2 className="text-[18px] font-extrabold text-ab-text">More news</h2>
           <ul className="mt-2 divide-y divide-ab-line">{more.map((m) => (
-            <li key={m.id}><Link href={`/wire/${m.id}`} className="flex gap-3 py-3 hover:bg-ab-text/[0.03]"><span className="min-w-0 flex-1"><span className="block text-[12px] text-ab-muted">{SECTION[m.topic] ?? "Newsroom"} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span>{sums[`wire:${m.id}`] ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{sums[`wire:${m.id}`]}</span> : null}</span><StoryPhoto title={m.title} body={sums[`wire:${m.id}`]} topic={m.topic} id={m.id} /></Link></li>
+            <li key={m.id}><Link href={`/wire/${m.id}`} className="flex gap-3 py-3 hover:bg-ab-text/[0.03]"><span className="min-w-0 flex-1"><span className="block text-[12px] text-ab-muted">{SECTION[m.topic] ?? "News"} · {formatRelative(m.published_at)}</span><span className="block text-[15px] font-bold leading-5 text-ab-text">{m.title}</span>{sums[`wire:${m.id}`] ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-5 text-ab-muted">{sums[`wire:${m.id}`]}</span> : null}</span><StoryPhoto title={m.title} body={sums[`wire:${m.id}`]} topic={m.topic} id={m.id} /></Link></li>
           ))}</ul>
         </section>
       ) : null}

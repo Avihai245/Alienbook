@@ -14,7 +14,7 @@ let cache: { at: number; p: Promise<Story[]> } | null = null;
 async function fetchStories(): Promise<Story[]> {
   const sb = supabase();
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
-  const { data } = await sb.from("briefs").select("ref,title,summary,created_at").eq("kind", "wire").eq("status", "done").gte("created_at", since).order("created_at", { ascending: false }).limit(400);
+  const { data } = await sb.from("briefs").select("ref,title,summary,created_at").eq("kind", "wire").eq("status", "done").gte("created_at", since).order("created_at", { ascending: false }).limit(700);
   const rows = (data ?? []) as { ref: string; title: string; summary: string | null; created_at: string }[];
   const topic = new Map<string, string>();
   for (let i = 0; i < rows.length; i += 100) {

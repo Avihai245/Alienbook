@@ -10,7 +10,7 @@ type Hit = { ref: string; kind: string; title: string; summary: string | null };
 
 export { briefHref } from "@/features/topics/href";
 import { briefHref } from "@/features/topics/href";
-const KIND: Record<string, string> = { wire: "The Wire", archive: "The Record · Case", timeline: "The Record · Timeline", lesson: "Learn · Lesson" };
+const KIND: Record<string, string> = { wire: "News", archive: "The Record · Case", timeline: "The Record · Timeline", lesson: "Learn · Lesson" };
 
 export function useKnowledgeSearch(q: string, limit: number) {
   const [state, setState] = useState<{ key: string; hits: Hit[]; loading: boolean }>({ key: "", hits: [], loading: false });

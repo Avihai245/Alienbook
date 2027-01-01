@@ -15,7 +15,7 @@ import { pageOf } from "@/features/pages/pages";
 
 const SLIDE_MS = 5000;
 const KIND: Record<string, string> = { wire: "News", archive: "Case file", timeline: "On this subject, from history", lesson: "Learn" };
-const PAGE_KIND: Record<string, string> = { aliennews: "UFO news", alienspace: "Space news", alienresearch: "Discovery", alientech: "Tech news" };
+const PAGE_KIND: Record<string, string> = { aliennews: "UFO news", alienspace: "Space news", alienresearch: "Discovery", alientech: "AI & tech", alienbusiness: "Business", aliendaily: "Everyday" };
 const ORDER_POOL: Record<string, Pool> = { navigators: "space", keepers: "news", tuners: "ancient" };
 const arrow = "absolute top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/85 sm:flex";
 

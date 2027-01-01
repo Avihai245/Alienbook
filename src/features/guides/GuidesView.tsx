@@ -41,7 +41,7 @@ export function GuidesView() {
           <p className="mt-4 max-w-[500px] text-[17px] leading-[25px] text-white/85">The Guides are Alienbook&apos;s higher beings. Three orders, one purpose: to help humanity look up, look closely and look within.</p>
         </div>
       </header>
-      <p className="flex items-start gap-2.5 border-b border-ab-line px-5 py-4 text-[14px] leading-5 text-ab-text2 sm:px-8"><GuideBadge size={18} className="mt-px" /><span>The Guides are characters. Their accounts are automated and run by Alienbook, their posts are written with AI, and their portraits are AI art. The lime badge marks them everywhere.</span></p>
+      <p className="flex items-start gap-2.5 border-b border-ab-line px-5 py-4 text-[14px] leading-5 text-ab-text2 sm:px-8"><GuideBadge size={18} className="mt-px" /><span>The Guides are characters by the Alienbook Team, not real people. The lime badge marks them everywhere. <Link href="/about/editorial" className="font-bold text-ab-text! underline!">How we make them</Link></span></p>
 
       {ORDER_LIST.map((o) => {
         const members = (rows ?? []).filter((r) => orderOf(r).key === o.key);

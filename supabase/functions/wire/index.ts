@@ -1,5 +1,5 @@
 // wire — keeps public.wire_items fresh with headlines from a fixed list of public RSS feeds (disclosure, space,
-// frontier science, technology). Stores only the title, link, source name and date; readers open the original article.
+// frontier science, technology, AI, business, blockchain, everyday life). Stores only the title, link, source name and date; readers open the original article.
 // Run by pg_cron only (fromScheduler). Self-throttled: does nothing if the last fetch was under 20 minutes ago.
 // The feed list is fixed here (no caller-supplied URLs). Headlines with a finished article are kept for good; the
 // rest are pruned after 21 days by the alienbook-wire-prune cron job.
@@ -8,7 +8,19 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://alienbook.io,https://www.alienbook.io,http://localhost:3000").split(",").map((s) => s.trim());
 // Google News search, in many languages and regions, so the newsroom reads the world and not one agency.
 const g = (q: string, hl = "en-US", gl = "US", ceid = "US:en") => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=${hl}&gl=${gl}&ceid=${ceid}`;
-const FEEDS: { url: string; topic: "disclosure" | "space" | "frontier" | "tech"; source?: string; max?: number }[] = [
+// Business, AI, blockchain and everyday news is full of promotion and rumour, so these sections read only publications
+// with a newsroom and a corrections policy. A story from anywhere else is dropped, whatever the search returns.
+const TRUSTED: Record<string, string[]> = {
+  ai: ["reuters.com", "apnews.com", "bbc.com", "bbc.co.uk", "technologyreview.com", "arstechnica.com", "nature.com", "science.org", "spectrum.ieee.org", "theguardian.com", "theverge.com", "wired.com"],
+  business: ["reuters.com", "apnews.com", "bbc.com", "bbc.co.uk", "ft.com", "economist.com", "cnbc.com", "npr.org", "theguardian.com"],
+  crypto: ["reuters.com", "apnews.com", "bbc.com", "bbc.co.uk", "ft.com", "cnbc.com", "coindesk.com", "theblock.co", "decrypt.co"],
+  life: ["apnews.com", "bbc.com", "bbc.co.uk", "npr.org", "theguardian.com", "smithsonianmag.com", "nationalgeographic.com", "positive.news", "sciencedaily.com"],
+};
+// The database lets in at most six new stories a day in each of those sections (private.wire_gate), so no subject
+// floods the page or the writing budget.
+const from = (topic: string, q: string) => g(`(${q}) (${TRUSTED[topic].slice(0, 10).map((h) => `site:${h}`).join(" OR ")}) when:2d`);
+const trusted = (topic: string, host: string) => !TRUSTED[topic] || TRUSTED[topic].some((h) => host === h || host.endsWith(`.${h}`));
+const FEEDS: { url: string; topic: string; source?: string; max?: number }[] = [
   // Disclosure: hearings, files, programs and sightings, worldwide.
   { url: g("UAP OR UFO disclosure when:7d"), topic: "disclosure" },
   { url: g("Pentagon UAP files OR AARO OR \"non-human intelligence\" when:7d"), topic: "disclosure" },
@@ -30,6 +42,10 @@ const FEEDS: { url: string; topic: "disclosure" | "space" | "frontier" | "tech";
   { url: g("humanoid robot OR \"brain-computer interface\" OR exoskeleton breakthrough when:3d"), topic: "tech", max: 1 },
   { url: g("fusion energy OR \"quantum computer\" OR \"room-temperature\" scientists when:3d"), topic: "tech", max: 1 },
   { url: g("\"ion thruster\" OR \"plasma propulsion\" OR hypersonic OR \"new propulsion\" when:7d"), topic: "tech", max: 1 },
+  { url: from("ai", "\"artificial intelligence\" OR \"AI model\" OR \"AI safety\""), topic: "ai", max: 3 },
+  { url: from("business", "economy OR startup OR \"small business\" OR jobs OR trade"), topic: "business", max: 3 },
+  { url: from("crypto", "blockchain OR stablecoin OR tokenized OR \"crypto regulation\" OR ethereum"), topic: "crypto", max: 3 },
+  { url: from("life", "health study OR food OR wildlife OR travel OR community"), topic: "life", max: 3 },
 ];
 
 function cors(origin: string | null) {
@@ -45,12 +61,16 @@ const similar = (a: Set<string>, b: Set<string>) => { let n = 0; for (const w of
 const decode = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, " ").trim();
 const tag = (xml: string, t: string) => { const m = xml.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i")); return m ? decode(m[1]) : ""; };
 
+// The publisher's own address, from <source url="…">: the item's link is a Google News redirect.
+const publisher = (item: string) => { try { return new URL(item.match(/<source[^>]*\burl="([^"]+)"/i)?.[1] ?? "").hostname.replace(/^www\./, ""); } catch { return ""; } };
+
 async function read(feed: (typeof FEEDS)[number]) {
   const r = await fetch(feed.url, { headers: { "User-Agent": "AlienbookWire/1.0 (+https://alienbook.io)" }, signal: AbortSignal.timeout(12_000) }).catch(() => null);
   if (!r || !r.ok) return [];
   const xml = (await r.text()).slice(0, 1_500_000);
   const out: { url: string; title: string; source: string; topic: string; published_at: string }[] = [];
-  for (const item of xml.split(/<item[\s>]/i).slice(1, 1 + (feed.max ?? 8))) {
+  for (const item of xml.split(/<item[\s>]/i).slice(1, 60)) {
+    if (out.length >= (feed.max ?? 8)) break;
     let title = tag(item, "title");
     const url = tag(item, "link");
     const src = feed.source ?? tag(item, "source");
@@ -58,6 +78,7 @@ async function read(feed: (typeof FEEDS)[number]) {
     if (src && title.endsWith(` - ${src}`)) title = title.slice(0, -(src.length + 3));
     if (!/^https:\/\//.test(url) || url.length > 1000 || title.length < 5 || !src || isNaN(at.getTime())) continue;
     if (SKIP_SOURCE.test(src.trim())) continue;
+    if (!trusted(feed.topic, publisher(item))) continue;
     if (Date.now() - at.getTime() > 14 * 86_400_000) continue;
     out.push({ url, title: title.slice(0, 300), source: src.slice(0, 80), topic: feed.topic, published_at: at.toISOString() });
   }

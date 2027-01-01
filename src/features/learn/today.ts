@@ -63,7 +63,7 @@ export function useTodayQuest() {
     const lesson = PATHS.flatMap((p) => p.steps).find((s) => s.ref === picks.lesson);
     const track = trackById(TRACKS_OF_DAY[dayIndex() % TRACKS_OF_DAY.length])!, game = mindGameOfDay();
     return [
-      w ? { icon: Newspaper, label: "Today on the Wire", ref: w.ref, title: w.title, summary: w.summary } : null,
+      w ? { icon: Newspaper, label: "Today in the news", ref: w.ref, title: w.title, summary: w.summary } : null,
       a ? { icon: Orbit, label: "From the Record", ref: a.ref, title: a.title, summary: a.summary } : null,
       lesson ? { icon: BookOpen, label: "Your next lesson", ref: lesson.ref, title: lesson.title, summary: null } : null,
       { icon: AudioLines, label: "Three minutes of sound", ref: practiceRef("listen"), title: track.title, summary: track.desc, track: track.id, practice: "listen" },

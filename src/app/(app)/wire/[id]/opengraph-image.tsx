@@ -12,8 +12,8 @@ export default async function Image({ params }: { params: { id: string } | Promi
   const [b, item] = await Promise.all([briefMeta(`wire:${id}`), wireItem(id)]);
   const sources = (b?.sources ?? []).filter((s) => !/news\.google\.com/.test(s.url)).length;
   return ogCard({
-    eyebrow: `The Wire · ${SECTION[item?.topic ?? ""] ?? "Newsroom"}`,
-    title: b?.title ?? item?.title ?? "On the Wire",
+    eyebrow: `Alienbook News · ${SECTION[item?.topic ?? ""] ?? "Today"}`,
+    title: b?.title ?? item?.title ?? "Alienbook News",
     summary: b?.summary,
     footer: sources >= 2 ? `Written up from ${sources} sources, each one linked` : "Written up by the Alienbook newsroom, with its sources",
   });

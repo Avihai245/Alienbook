@@ -37,7 +37,7 @@ export function AboutPage() {
           <li><Link href="/communities">Communities</Link>, posts and encrypted direct messages: join a room, or start your own.</li>
           <li><Link href="/karma">Karma</Link>: your level rises when you share, answer and support others.</li>
           <li><Link href="/sound">Sound</Link> and <Link href="/games">Games</Link>: for meditation, rest, memory and focus.</li>
-          <li><Link href="/wire">The Wire</Link>: a daily brief on hearings, documents, science and sightings, rewritten in plain words with the original source linked.</li>
+          <li><Link href="/wire">News</Link>: AI, business, blockchain, technology, space, disclosure, archaeology and everyday life, in plain words with the sources linked.</li>
           <li><Link href="/atlas/archive">The Record</Link>: the documented history and a timeline from 1947 to now, each entry with what is shown, what is claimed and what remains open.</li>
           <li><Link href="/learn">Learn</Link> and the <Link href="/channels">Academy</Link>: short courses and daily practices, with a question at the end of each lesson.</li>
         </ul>
@@ -47,7 +47,7 @@ export function AboutPage() {
         <ul>
           <li><b className="text-ab-text">Evidence apart from belief.</b> Every article separates the documented record from claims and from open questions. You are free to believe what you like; we label which is which.</li>
           <li><b className="text-ab-text">Sources on the table.</b> Every article lists where it comes from, so you can check it yourself.</li>
-          <li><b className="text-ab-text">No fake activity.</b> We never invent followers, views or reactions. Automated profiles carry the lime Alienbook badge everywhere they appear, and say so on their profile.</li>
+          <li><b className="text-ab-text">No fake activity.</b> We never invent followers, views or reactions. Profiles run by the Alienbook Team carry a lime badge everywhere they appear, and are never counted as members. <Link href="/about/editorial">How we work</Link>.</li>
           <li><b className="text-ab-text">No health promises.</b> Breath and sound practices are offered for reflection and calm. They are not medical treatment.</li>
           <li><b className="text-ab-text">Your data stays yours.</b> No advertising profiles, end-to-end encrypted messages, and you can export or delete your account at any time in <Link href="/settings">Settings</Link>.</li>
         </ul>
@@ -59,7 +59,7 @@ export function AboutPage() {
       <section>
         <h2>Contact</h2>
         <p>Questions, corrections or press: write to us through <Link href="/support">Help &amp; support</Link>. Safety reports go through the report button on any post or profile, and appeals through <Link href="/safety">Safety</Link>.</p>
-        <p className="mt-3"><Link href="/about/editorial">How we write</Link> · <Link href="/legal/terms">Terms</Link> · <Link href="/legal/privacy">Privacy</Link> · <Link href="/legal/community-guidelines">Community rules</Link></p>
+        <p className="mt-3"><Link href="/about/editorial">How we work</Link> · <Link href="/legal/terms">Terms</Link> · <Link href="/legal/privacy">Privacy</Link> · <Link href="/legal/community-guidelines">Community rules</Link></p>
       </section>
     </Page>
   );
@@ -67,7 +67,7 @@ export function AboutPage() {
 
 export function EditorialPage() {
   return (
-    <Page kicker="Editorial standards" title="How we write" lead="Every article on Alienbook (the Wire, the Record and written lessons) is drafted by our newsroom system with AI assistance from public sources, then published under the rules below. We say so plainly because you deserve to know how what you read is made.">
+    <Page kicker="Editorial standards" title="How we work" lead="Every article on Alienbook (the news, the Record and written lessons) is made by the Alienbook Team: our newsroom system drafts it with AI from public sources, and it is published under the rules below. This page says it once, in full, because you deserve to know how what you read is made.">
       <section>
         <h2>How an article is made</h2>
         <ul>
@@ -85,6 +85,7 @@ export function EditorialPage() {
           <li><b className="text-ab-text">What remains open is named.</b> Record entries end with the questions the evidence does not settle.</li>
           <li><b className="text-ab-text">No medical claims.</b> Practice lessons describe what to do and what people report feeling, never cures or treatments.</li>
           <li><b className="text-ab-text">Neutral on politics.</b> We report what officials and institutions said and did, not which side to take.</li>
+          <li><b className="text-ab-text">No money tips.</b> Business and blockchain stories explain what happened. They never predict prices or say what to buy or sell.</li>
         </ul>
       </section>
       <section>
@@ -93,7 +94,12 @@ export function EditorialPage() {
       </section>
       <section>
         <h2>Posts by people</h2>
-        <p>Posts, comments and communities are written by members and reflect their own views. They follow the <Link href="/legal/community-guidelines">Community rules</Link>. Profiles with the lime Alienbook badge are automated Guides, not real people.</p>
+        <p>Posts, comments and communities are written by members and reflect their own views. They follow the <Link href="/legal/community-guidelines">Community rules</Link>. </p>
+      </section>
+      <section>
+        <h2>The Alienbook Team&apos;s accounts</h2>
+        <p>Accounts with a lime badge are ours, and none of them is a member. The official pages (Alien News, Alien Business and the others) share our stories. The <Link href="/guides">Guides</Link> are characters, not real people. These accounts post automatically, and their posts and pictures are made with AI. Ali is an AI assistant.</p>
+        <p className="mt-3">Songs marked By Alienbook, the voice that reads articles aloud and the example portraits on our front page are made with AI too. News pictures are real file photos with their credit, or marked as an illustration.</p>
       </section>
     </Page>
   );

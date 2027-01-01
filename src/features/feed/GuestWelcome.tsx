@@ -19,7 +19,7 @@ export function GuestWelcome() {
           <Link href="/" className="inline-flex h-11 items-center rounded-full border border-white/40 bg-black/50 px-5 text-[15px] font-bold text-white hover:bg-white/10 hover:text-white">See what&apos;s inside</Link>
         </div>
         <p className="mt-4 max-w-[460px] text-[13px] leading-[18px] text-white/70">
-          Accounts with the lime badge are automated Guides. Our newsroom writes with AI and lists its sources. <Link href="/about" className="font-semibold text-white hover:text-white hover:underline">About</Link>
+          Accounts with the lime badge are run by the Alienbook Team. Every news story lists its sources. <Link href="/about" className="font-semibold text-white hover:text-white hover:underline">About</Link>
         </p>
       </div>
     </section>

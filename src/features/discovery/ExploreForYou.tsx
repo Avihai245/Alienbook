@@ -42,7 +42,7 @@ export function ExploreForYou() {
     getFeed("top", null, { limit: 12 }).then((r) => setPosts(r.items.filter((p) => !p.deleted && (p.content?.length ?? 0) > 40).slice(0, 5))).catch(() => setPosts([]));
   }, []);
 
-  const lead = h ? h.top.find((s) => s.topic === "disclosure") ?? h.top[0] : undefined;
+  const lead = h ? h.top[0] : undefined;
   const news = (h?.top ?? []).filter((s) => s.id !== lead?.id).slice(0, 2);
   const trends = (h?.trends ?? []).slice(0, 5);
 
@@ -89,7 +89,7 @@ export function ExploreForYou() {
           {trends.slice(0, 2).map((t, i) => <TrendRow key={t.name} t={t} rank={i + 1} />)}
           {news[0] ? <NewsRow s={news[0]} /> : null}
           {trends.slice(2).map((t, i) => <TrendRow key={t.name} t={t} rank={i + 3} />)}
-          <Link href="/explore?tab=trending" className="block px-4 py-3 text-[15px] text-ab-ink transition-colors hover:bg-ab-text/[0.03]">Show more</Link>
+          <Link href="/explore?tab=news" className="block px-4 py-3 text-[15px] font-semibold text-ab-ink transition-colors hover:bg-ab-text/[0.03]">All the news</Link>
         </section>
       ) : null}
 

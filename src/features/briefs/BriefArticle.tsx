@@ -34,7 +34,7 @@ export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief
       {brief.summary ? <p data-part="lede" className="text-[19px] font-semibold leading-7 text-ab-text">{brief.summary}</p> : null}
       {brief.key_points?.length ? (
         <ul className="mt-5 space-y-2 rounded-2xl border border-ab-line bg-ab-surf p-4">
-          {brief.key_points.map((k, i) => <li key={i} className="flex gap-2.5 text-[15px] leading-6 text-ab-text"><span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-ab-accent" />{k}</li>)}
+          {brief.key_points.map((k, i) => <li key={i} className="flex gap-2.5 text-[16px] leading-6 text-ab-text"><span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-ab-accent" />{k}</li>)}
         </ul>
       ) : null}
       {topics.length ? (
@@ -46,7 +46,7 @@ export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief
       <div className="mt-6 space-y-4">
         {bs.map((b, i) => b.kind === "h"
           ? <h2 key={i} data-part={i} className="pt-2 text-[20px] font-extrabold leading-7 text-ab-text">{b.text}</h2>
-          : <p key={i} data-part={i} className="text-[16px] leading-[1.75] text-ab-text/90">{inline(b.text)}</p>)}
+          : <p key={i} data-part={i} className="text-[17px] leading-[1.7] text-ab-text/90">{inline(b.text)}</p>)}
       </div>
       <ReadMarker refKey={brief.ref} />
       {brief.quiz?.length ? <Quiz refKey={brief.ref} items={brief.quiz} /> : null}
@@ -61,7 +61,7 @@ export function BriefArticle({ brief, discussText, discussNext }: { brief: Brief
         </div>
       ) : null}
       <footer className="mt-8 border-t border-ab-line pt-4">
-        <p className="flex items-start gap-1.5 text-[13px] leading-5 text-ab-muted"><Sparkles className="h-3.5 w-3.5 shrink-0 text-ab-ink" /><span>Written by the Alienbook newsroom with AI assistance, from the public sources below. <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we write</Link> · <Link href={`/support?topic=content&from=${encodeURIComponent(discussNext)}`} className="font-semibold text-ab-text hover:underline">Report a mistake</Link> · Updated {new Date(brief.updated_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span></p>
+        <p className="flex items-start gap-1.5 text-[13px] leading-5 text-ab-muted"><Sparkles className="h-3.5 w-3.5 shrink-0 text-ab-ink" /><span>By the Alienbook Team, from the public sources below. <Link href="/about/editorial" className="font-semibold text-ab-text hover:underline">How we work with AI</Link> · <Link href={`/support?topic=content&from=${encodeURIComponent(discussNext)}`} className="font-semibold text-ab-text hover:underline">Report a mistake</Link> · Updated {new Date(brief.updated_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span></p>
         {sources.length ? (
           <>
             <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.14em] text-ab-muted">Sources</p>

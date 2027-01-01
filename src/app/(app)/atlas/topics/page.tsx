@@ -19,7 +19,7 @@ export default async function Topics() {
       <header className="border-b border-ab-line px-5 pb-6 pt-7 md:px-8">
         <p className={`${mono} text-ab-muted`}><Link href="/atlas" className="hover:text-ab-text">The Record</Link> · Topics</p>
         <h1 className="mt-2 text-[34px] font-extrabold leading-[38px] tracking-[-0.03em] text-ab-text" style={{ fontFamily: "Saira, Figtree, sans-serif", fontWeight: 500 }}>Everything we know, by topic</h1>
-        <p className="mt-3 max-w-[620px] text-[16px] leading-7 text-ab-muted">Each topic gathers the Record&apos;s cases and timeline, every story on the Wire and the lessons about it. New pieces join as they are written.</p>
+        <p className="mt-3 max-w-[620px] text-[16px] leading-7 text-ab-muted">Each topic gathers the Record&apos;s cases and timeline, every news story and the lessons about it. New pieces join as they are written.</p>
       </header>
       {TOPIC_GROUPS.map((g) => {
         const list = TOPICS.filter((t) => t.group === g);
