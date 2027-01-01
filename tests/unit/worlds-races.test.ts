@@ -5,7 +5,8 @@ import { gunzipSync } from "node:zlib";
 import { freshSave, readSave } from "@/features/worlds/data";
 import { CityMap, readCity } from "@/features/worlds/engine/citymap";
 import { nextTurn } from "@/features/worlds/engine/guide";
-import { STATIONS, onAir, running, turnDial } from "@/features/worlds/radio";
+import { existsSync } from "node:fs";
+import { NEWS, STATIONS, aloud, onAir, running, turnDial } from "@/features/worlds/radio";
 import { RACERS, RIVALS, TRACKS, clock, racePay, racePoints, trackOf } from "@/features/worlds/tracks";
 
 const FILE = { earth: "vegas", newyork: "nyc", california: "sf" } as Record<string, string>, made = new Map<string, CityMap>();
@@ -37,6 +38,11 @@ test("best times are kept, and nonsense is dropped", () => {
 test("the radio is always in the middle of something, and the dial goes round", () => {
   for (const s of STATIONS) { const list = running(s), all = list.reduce((n, x) => n + x.secs, 0); for (const now of [0, 17.3, all - 0.01, all * 41 + 3, 1.8e9]) { const a = onAir(s, now); assert.ok(a.at >= 0 && a.at < a.track.secs); assert.equal(list[a.i], a.track); } }
   let k: string | null = STATIONS[0].key; for (let i = 0; i <= STATIONS.length; i++) k = turnDial(k); assert.equal(k, STATIONS[0].key); assert.equal(turnDial(null, -1), STATIONS[STATIONS.length - 1].key); assert.equal(turnDial(null, 1), STATIONS[0].key);
+});
+
+test("every station talks between songs, all of it is there to play, and headlines are read as they are", () => {
+  for (const s of STATIONS) { const l = running(s); for (const t of l) assert.ok(existsSync(`public/games/worlds/radio/${t.file}.mp3`), t.file); for (const t of s.talk) assert.ok(l.includes(t)); }
+  assert.ok(STATIONS.filter((s) => s.talk.includes(NEWS)).length >= 3); assert.equal(aloud("Navy  pilot: \u201cIt had *no* wings\u201d"), "Navy pilot: It had no wings");
 });
 
 test("the next turn is called by its side, its street and how far it is", () => {

@@ -1,5 +1,5 @@
 // All the sound of Every World: recorded engines, rain, streets and rockets, small made-up sounds for powers, and the radio.
-import { STATIONS, onAir, running, turnDial, type Station } from "../radio";
+import { NEWS, STATIONS, aloud, onAir, running, turnDial, type Station } from "../radio";
 type AC = AudioContext;
 export type Cue = "jump" | "land" | "shot" | "zap" | "hit" | "thud" | "moo" | "door" | "call" | "arrive" | "signal" | "mission" | "caught" | "light" | "blink" | "power" | "hole" | "click" | "horn" | "step" | "pass" | "leave" | "sonic" | "count" | "go" | "till" | "slow" | "fast" | "scan" | "stunt";
 /** What the ears need to know this frame. */
@@ -30,18 +30,29 @@ export class Sound {
     const get = async (n: string) => { const r = await fetch(`${AT}sound/${n}.mp3`); if (!r.ok) throw new Error(n); return ac.decodeAudioData(await r.arrayBuffer()); };
     for (const k of Object.keys(LOOPS) as (keyof typeof LOOPS)[]) { const g = ac.createGain(), lp = ac.createBiquadFilter(), l: Loop = { g, f: lp, src: null }; g.gain.value = 0; lp.type = "lowpass"; lp.frequency.value = 16000; lp.connect(g); g.connect(this.fx); this.loops[k] = l; void get(k).then((q) => { if (this.ac !== ac) return; const s = ac.createBufferSource(); s.buffer = q; s.loop = true; s.loopStart = 0.2; s.loopEnd = 0.2 + LOOPS[k]; s.connect(lp); s.start(0, 0.2 + Math.random() * LOOPS[k] * 0.9); l.src = s; }).catch(() => {}); }
     for (const k of SHOTS) void get(k).then((q) => (this.shots[k] = q)).catch(() => {});
-    this.el = new Audio(); this.el.preload = "none"; ac.createMediaElementSource(this.el).connect(this.air); this.el.addEventListener("ended", () => { const s = STATIONS.find((x) => x.key === this.tuned); if (s) this.play(s, this.track + 1, 0); });
+    this.el = new Audio(); this.el.preload = "none"; ac.createMediaElementSource(this.el).connect(this.air); this.el.addEventListener("ended", () => { const s = STATIONS.find((x) => x.key === this.tuned); if (!s) return; if (running(s)[this.track] === NEWS) this.read(s); else this.play(s, this.track + 1, 0); });
   }
   /** Everything you hear, for a film. */
   tap(): MediaStream | null { if (!this.ac || !this.end) return null; this.dest ??= this.ac.createMediaStreamDestination(); this.end.connect(this.dest); return this.dest.stream; }
-  mute(v: boolean) { this.on = !v; if (this.ac) this.out.gain.setTargetAtTime(v ? 0 : this.vol, this.ac.currentTime, 0.05); }
-  pause(v: boolean) { this.held = v; if (!this.ac) return; void (v ? this.ac.suspend() : this.ac.resume()); if (v) this.el?.pause(); else if (this.want && this.tuned) void this.el?.play().catch(() => {}); }
-  stop() { this.el?.pause(); this.el?.removeAttribute("src"); this.el = null; void this.ac?.close(); this.ac = null; }
+  mute(v: boolean) { this.on = !v; if (v) { if (this.hush()) this.tuned = null; } else this.again(); if (this.ac) this.out.gain.setTargetAtTime(v ? 0 : this.vol, this.ac.currentTime, 0.05); }
+  pause(v: boolean) { this.held = v; if (!this.ac) return; if (v && this.hush()) this.tuned = null; void (v ? this.ac.suspend() : this.ac.resume()); if (v) this.el?.pause(); else if (this.want && this.tuned) void this.el?.play().catch(() => {}); else this.again(); }
+  /** Back on the air, after the robot was cut off. */
+  private again() { if (this.want && !this.tuned && this.station && !this.held) this.start(); }
+  stop() { this.hush(); this.el?.pause(); this.el?.removeAttribute("src"); this.el = null; void this.ac?.close(); this.ac = null; }
 
   // ——— the radio ———
+  /** Today's headlines, and the next one to read. */
+  titles: string[] = []; private nextTitle = 0; private reading = 0;
+  /** The robot reads two headlines. Where a device has no voice, the music just goes on. */
+  private read(s: Station) {
+    const id = ++this.reading, on = () => this.reading === id, done = () => { if (on()) { this.reading = 0; if (this.tuned === s.key && this.want) this.play(s, this.track + 1, 0); } }, v = typeof speechSynthesis === "undefined" ? null : speechSynthesis;
+    if (!v || !this.on || this.held || !this.titles.length) { done(); return; } let n = Math.min(2, this.titles.length), wait: ReturnType<typeof setTimeout>;
+    const next = () => { clearTimeout(wait); if (!on()) return; if (!n--) { done(); return; } const title = this.titles[this.nextTitle++ % this.titles.length], u = new SpeechSynthesisUtterance(aloud(title)); u.lang = "en-US"; u.pitch = 0.45; u.rate = 0.95; u.volume = 0.9; u.onend = next; u.onerror = done; wait = setTimeout(() => { if (on()) { v.cancel(); done(); } }, 16_000); this.onStation(s, title); v.speak(u); }; next();
+  }
+  private hush() { if (!this.reading) return false; this.reading = 0; speechSynthesis.cancel(); return true; }
   /** The next station on the dial, or the one you name. */
-  tune(to: string | null | 1 | -1) { this.station = to === 1 || to === -1 ? turnDial(this.station, to) : to; if (this.ac?.state === "running") this.burst(0, 0.28, 0.16, 2600, 1100); this.tuned = null; if (this.want) this.start(); else this.tell(); }
-  private tell() { const s = STATIONS.find((x) => x.key === this.station) ?? null; this.onStation(s, s ? running(s)[this.track % (s.tracks.length * 2)].title : ""); }
+  tune(to: string | null | 1 | -1) { this.hush(); this.station = to === 1 || to === -1 ? turnDial(this.station, to) : to; if (this.ac?.state === "running") this.burst(0, 0.28, 0.16, 2600, 1100); this.tuned = null; if (this.want) this.start(); else this.tell(); }
+  private tell() { const s = STATIONS.find((x) => x.key === this.station) ?? null; this.onStation(s, s ? running(s)[this.track % running(s).length].title : ""); }
   private start() { const s = STATIONS.find((x) => x.key === this.station); if (!s) { this.el?.pause(); this.tuned = null; this.track = 0; this.tell(); return; } const a = onAir(s, Date.now() / 1000); this.play(s, a.i, a.at); }
   private play(s: Station, i: number, at: number) { const e = this.el; if (!e) return; const l = running(s); this.track = i % l.length; this.tuned = s.key; e.src = `${AT}radio/${l[this.track].file}.mp3`; if (at > 1) e.addEventListener("loadedmetadata", () => { e.currentTime = Math.min(at, Math.max(0, e.duration - 3)); }, { once: true }); if (!this.held) void e.play().catch(() => {}); if (l[this.track] !== s.dj || at > 0) this.tell(); }
 
@@ -74,6 +85,6 @@ export class Sound {
     const h = this.ship!; this.set(h.g.gain, fly ? 0.09 : 0, 0.2); this.set(h.a.frequency, 72 + Math.min(90, v * 0.4) + s.light * 60, 0.2); this.set(h.b.frequency, 108.5 + Math.min(130, v * 0.6) + s.light * 90, 0.2); this.loop("drone", s.mode === "tunnel" ? 0.7 : fly ? 0.26 + s.light * 0.35 : 0, 0.8 + Math.min(0.5, v * 0.002) + s.light * 0.5, 3000 + s.light * 6000, 0.25); this.loop("rocket", Math.min(1, (s.rumble ?? 0) + s.light * 0.35), s.mode === "space" ? 0.7 : 1, s.mode === "space" ? 500 : 9000, 0.2);
     this.set(this.beam!.gain, s.beam ? 0.16 : 0, 0.06); this.set(this.siren!.g.gain, s.heat > 0 ? (s.mode === "space" ? 0.016 : 0.035) : 0, 0.3); this.siren!.o.frequency.setValueAtTime((650 + 260 * Math.sin(ac.currentTime * (4.2 - this.slow * 3))) * (1 - this.slow * 0.45), ac.currentTime);
     // The radio plays where there is a dashboard, and ducks when the sky is loud.
-    const want = inside || (s.mode === "tunnel" && this.want); if (want !== this.want) { this.want = want; if (want) this.start(); else setTimeout(() => { if (!this.want) this.el?.pause(); }, 900); } this.set(this.air.gain, want ? (s.mode === "tunnel" ? 0.12 : s.light > 0.5 ? 0.3 : 0.62) : 0, want ? 0.35 : 0.18);
+    const want = inside || (s.mode === "tunnel" && this.want); if (want !== this.want) { this.want = want; if (want) this.start(); else { this.hush(); setTimeout(() => { if (!this.want) this.el?.pause(); }, 900); } } this.set(this.air.gain, want ? (s.mode === "tunnel" ? 0.12 : s.light > 0.5 ? 0.3 : 0.62) : 0, want ? 0.35 : 0.18);
   }
 }
