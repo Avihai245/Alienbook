@@ -1,6 +1,7 @@
 // Antarctica: a station on the ice, a coast with penguins, a dry valley with red water, and a lake under it all. What is on
 // record stands on the desks. What we made up (the craft in the lake) says so.
 import * as THREE from "three";
+import { depot } from "./base";
 import { worn } from "./city";
 import { hall, page, rows } from "./sites";
 import { canvasTex, neon } from "./signs";
@@ -10,7 +11,7 @@ import { Shape, box, clamp, cone, cyl, fbm, glow, lerp, noise, points, rng, smoo
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), PI = Math.PI;
 /** The lake, and the hole above it. */
 export const LAKE = { x: -350, z: -330, r: 118, rim: 158, top: 66, hole: 21 };
-const PEAK = { x: 500, z: -470 }, VALLEY = { x: 590, z: 150 }, CAMP = { x: -560, z: 300 }, COVE = { x: 380, z: 560 }, BIRDS = { x: -90, z: 430 }, PAD = { x: 190, z: -210 };
+const PEAK = { x: 500, z: -470 }, VALLEY = { x: 590, z: 150 }, CAMP = { x: -560, z: 300 }, COVE = { x: 380, z: 560 }, BIRDS = { x: -90, z: 430 }, PAD = { x: 190, z: -210 }, DEPOT = { x: -640, z: -40 };
 const coast = (x: number, z: number) => z + (fbm(x * 0.004 + 3, 7, 3) - 0.45) * 190;
 
 function ground(x: number, z: number) {
@@ -19,7 +20,7 @@ function ground(x: number, z: number) {
   // The mountains round the edge, and the one that looks built.
   const m = smooth(820, 1080, d) * smooth(420, 60, z); h += m * (0.35 + smooth(0.3, 0.68, fbm(x * 0.0016 + 60, z * 0.0016 + 20, 2)) * 1.1) * (90 + Math.pow(1 - Math.abs(fbm(x * 0.0042 + 31, z * 0.0042 + 9, 4) * 2 - 1), 2) * 300);
   { const a = x - PEAK.x, b = z - PEAK.z, k = Math.max(Math.abs(a * 0.87 + b * 0.5), Math.abs(b * 0.87 - a * 0.5)), n = (fbm(x * 0.02, z * 0.02, 3) - 0.5) * 26; h = lerp(h, 34, smooth(330, 210, k)); h = Math.max(h, 30 + (252 - k * 1.72 + n * smooth(6, 60, k) * 0.7)); }
-  for (const [p, q, y] of [[PAD, 60, 32], [CAMP, 120, 30], [BIRDS, 70, 26]] as const) h = lerp(h, y, smooth(q * 1.7, q, at(p))); h = lerp(h, 30, smooth(190, 120, Math.hypot(x, z - 10)));
+  for (const [p, q, y] of [[DEPOT, 84, 38], [PAD, 60, 32], [CAMP, 120, 30], [BIRDS, 70, 26]] as const) h = lerp(h, y, smooth(q * 1.7, q, at(p))); h = lerp(h, 30, smooth(190, 120, Math.hypot(x, z - 10)));
   // The dry valley, and the glacier that ends in it.
   { const a = (x - VALLEY.x) / 190, b = (z - VALLEY.z) / 120, k = Math.hypot(a, b); h = lerp(h, 9 + fbm(x * 0.02, z * 0.02, 3) * 5, smooth(1.35, 0.9, k)); const g = smooth(120, 88, Math.abs(z - VALLEY.z - Math.sin(x * 0.012) * 22)); h = lerp(h, 52 + smooth(760, 1000, x) * 60 + fbm(x * 0.03, z * 0.03, 3) * 10, smooth(686, 712, x + (fbm(z * 0.03, 3, 3) - 0.5) * 30) * g); }
   const c = coast(x, z); h = lerp(h, 24 + (h - 30) * 0.25, smooth(380, 500, c)); h = lerp(h, -14, smooth(636, 652, c)); { const q = at(COVE); h = lerp(h, 2.6 + fbm(x * 0.03, z * 0.03, 2) * 1.6 + smooth(30, 120, -(z - COVE.z)) * 6, smooth(150, 96, q) * smooth(COVE.z + 92, COVE.z + 66, z)); }
@@ -134,7 +135,8 @@ export function antarctica(s: Surface) {
   // ——— A balloon that listens to the ice ———
   { const y = 32, g = new THREE.Group(), prof = Array.from({ length: 30 }, (_, i) => { const k = i / 29; return new THREE.Vector2(Math.pow(Math.sin(Math.pow(k, 0.62) * PI), 0.8) * 20 + 0.02, k * 58); }), gore = canvasTex(1024, 64, (c) => { c.fillStyle = "#cfd8e2"; c.fillRect(0, 0, 1024, 64); for (let i = 0; i < 32; i++) { const q = c.createLinearGradient(i * 32, 0, i * 32 + 32, 0); q.addColorStop(0, "#8c9aaa"); q.addColorStop(0.5, "#e6ecf2"); q.addColorStop(1, "#8c9aaa"); c.fillStyle = q; c.fillRect(i * 32, 0, 32, 64); } }), b = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), new THREE.MeshStandardMaterial({ map: gore, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide })); b.position.y = 46; const f = new Shape(); f.add(cyl(0.06, 0.06, 32, 6), "#3a3f46", [0, 30, 0]); for (let j = 0; j < 4; j++) { const n = j < 2 ? 8 : 16, R = j < 2 ? 2 : 3.4; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, yy = 13 - j * 2; f.add(new THREE.CylinderGeometry(0.62, 0.16, 0.9, 4), "#e4e8ec", [Math.cos(a) * R, yy, Math.sin(a) * R], 1, [0, -a, -PI / 2]); } } for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; f.add(cyl(0.05, 0.05, 11, 6), "#8f98a4", [Math.cos(a) * 2.6, 9.6, Math.sin(a) * 2.6]); } f.add(cyl(4.4, 4.4, 0.12, 8), "#1d3f7a", [0, 4.4, 0]); const q = f.mesh(s.m.skin); g.add(q); g.add(b); g.position.set(PAD.x, y, PAD.z); s.add(g); s.ticks.push((t) => { g.position.y = y + 2 + Math.sin(t * 0.4) * 0.7; g.rotation.x = Math.sin(t * 0.23) * 0.03; g.rotation.y = t * 0.03; }); sh.add(cyl(13, 13, 0.3, 40), "#aab2bc", [PAD.x, y + 0.05, PAD.z]); s.solid({ x: PAD.x, z: PAD.z, hx: 13, hz: 13, y0: y - 1, y1: y + 0.2, round: true }); s.places["ev-anita"] = V(PAD.x - 6, y + 0.2, PAD.z + 9); s.turns["ev-anita"] = -0.5; s.places.balloon = V(PAD.x - 2, y + 0.2, PAD.z + 10.5); }
 
-  const open = (x: number, z: number, y: number) => y > 8 && Math.hypot(x, z - 10) > 130 && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.rim + 8 && Math.hypot(x - CAMP.x, z - CAMP.z) > 90 && Math.hypot(x - BIRDS.x, z - BIRDS.z) > 76; s.rocks(hi ? 300 : 130, ["#3c342e", "#6b5d50"], (x, z, y) => open(x, z, y) && (Math.hypot(x, z) > 700 || Math.hypot((x - VALLEY.x) / 190, (z - VALLEY.z) / 120) < 1.1 || Math.hypot(x - PEAK.x, z - PEAK.z) < 300), 4);
+  depot(s, DEPOT.x, DEPOT.z, 9, ["pulse", "storm"], true);
+  const open = (x: number, z: number, y: number) => y > 8 && Math.hypot(x, z - 10) > 130 && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.rim + 8 && Math.hypot(x - CAMP.x, z - CAMP.z) > 90 && Math.hypot(x - BIRDS.x, z - BIRDS.z) > 76 && Math.hypot(x - DEPOT.x, z - DEPOT.z) > 84; s.rocks(hi ? 300 : 130, ["#3c342e", "#6b5d50"], (x, z, y) => open(x, z, y) && (Math.hypot(x, z) > 700 || Math.hypot((x - VALLEY.x) / 190, (z - VALLEY.z) / 120) < 1.1 || Math.hypot(x - PEAK.x, z - PEAK.z) < 300), 4);
   s.many(new THREE.IcosahedronGeometry(1, 1), iceMat("#d4ecf8", "#1a5a86", 0.08), s.scatter(hi ? 260 : 110, (x, z, y) => open(x, z, y) && Math.hypot((x - VALLEY.x) / 190, (z - VALLEY.z) / 120) > 1.4).map((p) => { const k = 0.5 + Math.pow(r(), 4) * 6; if (k > 1.5) s.solid({ x: p.x, z: p.z, hx: k * 0.8, hz: k * 0.8, y0: p.y - 2, y1: p.y + k, round: true }); return { p, s: V(k, k * (0.8 + r()), k), ry: r() * 6 }; }));
   s.add(sh.mesh(s.m.skin)); s.add(me.mesh(s.m.flat)); s.scene.add(li.mesh(s.m.glow));
   for (let i = 0; i < 12; i++) s.crowd.push(V(-24 + r() * 48, Y, 14 + r() * 34)); s.parked.push({ at: V(-18, Y, 8), yaw: 0.3, look: "rover" }, { at: V(18, Y, 8), yaw: -0.2, look: "pickup" }, { at: V(LAKE.x + 60, LAKE.top, LAKE.z + 20), yaw: 0.6, look: "rover" }); s.places.station = V(0, Y, 20); s.places.birds = V(BIRDS.x, 26, BIRDS.z - 48); s.spawn.set(8, Y, 54); s.face = PI + 0.12;

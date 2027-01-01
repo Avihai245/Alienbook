@@ -12,7 +12,7 @@ test("every lineage on Alienbook has a body in the game", () => {
 });
 test("a place survives the trip, and nonsense does not", () => {
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack(at)))), { ...at, x: 10 });
-  const p = pack(at); for (const [i, v] of [[0, 9], [1, 1e9], [1, null], [5, 9999], [8, "tank"], [8, "constructor"], [9, "red"]] as [number, unknown][]) { const q = [...p]; q[i] = v; assert.equal(unpack(q), null, `${i} ${String(v)}`); }
+  const p = pack(at); for (const [i, v] of [[0, 9], [1, 1e9], [1, null], [5, 9999], [8, "bicycle"], [8, "constructor"], [9, "red"]] as [number, unknown][]) { const q = [...p]; q[i] = v; assert.equal(unpack(q), null, `${i} ${String(v)}`); }
   assert.equal(unpack("x"), null); assert.equal(unpack([]), null);
 });
 test("the way goes on for a moment, then stops", () => { assert.equal(guess(at, 1).x, 20.04); assert.equal(guess(at, 60).x, guess(at, 1.5).x); });

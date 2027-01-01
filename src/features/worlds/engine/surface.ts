@@ -7,6 +7,7 @@ import { Metro } from "./metro";
 import { canvasTex, neon } from "./signs";
 import { faceOnMars, giza, inRoom, roswell, stands, stepAt } from "./sites";
 import { TOWNS } from "./towns";
+import { depot, type Hold } from "./base";
 import { antarctica } from "./ice";
 import { makeLiquid, makeSky, type Liquid } from "./shaders";
 import { Shape, box, clamp, cone, cyl, fbm, freeScene, glow, lerp, noise, points, rng, smooth, sph, type Mats } from "./util";
@@ -35,7 +36,7 @@ export class Surface {
   liquid: { y: number; kind: Liquid; mesh: THREE.Mesh } | null = null;
   /** Which way the evidence faces, and the doors you go through. */ turns: Record<string, number> = {}; doors: { at: THREE.Vector3; to: THREE.Vector3; yaw: number; label: string }[] = [];
   /** Has a day and a night: every place on Earth. */ earthly = false; /** How deep under the ice a point is, 0 to 1, and how deep you are now. */ deep: ((p: THREE.Vector3) => number) | null = null; under = 0; private fill!: THREE.DirectionalLight; city = false; map: CityMap | null = null; metro: Metro | null = null; /** How far you can go, when it is not a circle: west, north, east, south. */ box: [number, number, number, number] | null = null; pads: THREE.Vector3[] = []; tour: { key: string; label: string; top: number }[] = []; cards: { key: string; label: string }[] = []; night = 0; wet = 0; /** Something very loud, and where it is. */ rumble: { at: THREE.Vector3; power: number } | null = null;
-  cows: THREE.Vector3[] = []; crowd: THREE.Vector3[] = []; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" | "one" | "hyper" }[] = []; guarded: { x: number; z: number; hx: number; hz: number } | null = null;
+  cows: THREE.Vector3[] = []; crowd: THREE.Vector3[] = []; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" | "one" | "hyper" }[] = []; guarded: { x: number; z: number; hx: number; hz: number } | null = null; /** Bases you can break into. */ holds: Hold[] = [];
   private grid = new Map<number, Solid[]>(); N: number; private size = 2500; private tx = 0; private tz = 0; private T: Frame | null = null; private hs!: Float32Array; ticks: ((t: number, dt: number) => void)[] = []; r: () => number; private fogBase: THREE.FogExp2; private soft: THREE.HemisphereLight;
 
   constructor(key: WorldKey, public m: Mats, public tier: Tier, private gl: THREE.WebGLRenderer) {
@@ -344,8 +345,8 @@ export class Surface {
   // ——— The Moon ———
   private moon() {
     const r = this.r, cr = Array.from({ length: 90 }, () => { const s = 9 + Math.pow(r(), 3) * 130; return { x: (r() * 2 - 1) * 1150, z: (r() * 2 - 1) * 1150, s }; }).filter((c) => Math.hypot(c.x, c.z) > c.s * 1.5 + 60);
-    this.terrain((x, z) => { let h = fbm(x * 0.004, z * 0.004, 4) * 36 - 12; for (const c of cr) { const d = Math.hypot(x - c.x, z - c.z) / c.s; if (d < 1.9) h += c.s * 0.2 * (d < 1 ? (d * d - 1) * 1.1 + 0.32 : 0.32 * Math.exp(-(d - 1) * 4)); } h = lerp(h, 4, smooth(80, 30, Math.hypot(x, z))); return h + smooth(980, 1230, Math.hypot(x, z)) * 130; }, undefined, 1);
-    this.rocks(this.tier === "high" ? 700 : 300, ["#5a5a5e", "#8d8d92"], () => true, 5);
+    this.terrain((x, z) => { let h = fbm(x * 0.004, z * 0.004, 4) * 36 - 12; for (const c of cr) { const d = Math.hypot(x - c.x, z - c.z) / c.s; if (d < 1.9) h += c.s * 0.2 * (d < 1 ? (d * d - 1) * 1.1 + 0.32 : 0.32 * Math.exp(-(d - 1) * 4)); } h = lerp(h, 4, smooth(80, 30, Math.hypot(x, z))); h = lerp(h, 6, smooth(120, 80, Math.hypot(x + 330, z - 270))); return h + smooth(980, 1230, Math.hypot(x, z)) * 130; }, undefined, 1);
+    depot(this, -330, 270, 4, ["frost", "gravity"], false); this.rocks(this.tier === "high" ? 700 : 300, ["#5a5a5e", "#8d8d92"], (x, z) => Math.hypot(x + 330, z - 270) > 84, 5);
     this.planetInSky(V(-0.5, 0.42, -0.8), 260, "#1a4a8a", "#dfeaf4");
     const ld = new Shape().add(cyl(2.1, 2.1, 1.6, 8), "#c8a24a", [0, 2.6, 0]).add(cyl(1.5, 1.8, 1.7, 8), "#b8bcc4", [0, 4.2, 0]).add(box(1, 1, 0.6), "#24262c", [0, 4.2, 1.5]); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; ld.add(cyl(0.09, 0.09, 4, 6), "#c8a24a", [Math.cos(a) * 2.7, 1.6, Math.sin(a) * 2.7], 1, [Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55 * -1]).add(cyl(0.5, 0.5, 0.12, 12), "#c8a24a", [Math.cos(a) * 3.6, 0.1, Math.sin(a) * 3.6]); }
     const lm = ld.mesh(this.m.hull); lm.position.set(26, this.height(26, -18), -18); this.add(lm); this.solid({ x: 26, z: -18, hx: 2.4, hz: 2.4, y0: 0, y1: this.height(26, -18) + 5, round: true });
@@ -355,8 +356,8 @@ export class Surface {
   // ——— Mars ———
   private mars() {
     const r = this.r;
-    this.terrain((x, z) => { const d = Math.hypot(x, z); let h = fbm(x * 0.005 + 9, z * 0.005, 4) * 40 - 14 + Math.sin(x * 0.03 + fbm(x * 0.008, z * 0.008, 2) * 9) * 1.4; const m = smooth(0.55, 0.62, fbm(x * 0.0035 + 5, z * 0.0035 + 60, 3)) * smooth(200, 330, d); h += m * (60 + noise(x * 0.01, z * 0.01) * 26); h = lerp(h, 2, smooth(190, 110, d)); return h + smooth(960, 1220, d) * 170; });
-    this.rocks(this.tier === "high" ? 800 : 320, ["#7a3a26", "#b5613c"], (x, z) => Math.hypot(x, z) > 120, 7);
+    this.terrain((x, z) => { const d = Math.hypot(x, z); let h = fbm(x * 0.005 + 9, z * 0.005, 4) * 40 - 14 + Math.sin(x * 0.03 + fbm(x * 0.008, z * 0.008, 2) * 9) * 1.4; const m = smooth(0.55, 0.62, fbm(x * 0.0035 + 5, z * 0.0035 + 60, 3)) * smooth(200, 330, d); h += m * (60 + noise(x * 0.01, z * 0.01) * 26); h = lerp(h, 2, smooth(190, 110, d)); h = lerp(h, 4, smooth(130, 82, Math.hypot(x - 380, z + 330))); return h + smooth(960, 1220, d) * 170; });
+    depot(this, 380, -330, 7, ["gravity", "storm"], false); this.rocks(this.tier === "high" ? 800 : 320, ["#7a3a26", "#b5613c"], (x, z) => Math.hypot(x, z) > 120 && Math.hypot(x - 380, z + 330) > 84, 7);
     const glass = new THREE.MeshStandardMaterial({ color: "#a8e0ff", transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false }), s = new Shape(), g = new Shape();
     ([[-50, -20, 26], [14, -58, 18], [48, 10, 21], [-18, 52, 15]] as const).forEach(([x, z, q], i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(q, 32, 16, 0, 6.283, 0, Math.PI / 2), glass); d.position.set(x, 2, z); this.scene.add(d); const wf = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(q, 3)), new THREE.LineBasicMaterial({ color: "#e8f0f8", transparent: true, opacity: 0.35 })); wf.position.copy(d.position); this.scene.add(wf); s.add(cyl(q + 0.6, q + 1, 1.2, 48), "#c8ccd4", [x, 2.3, z]); g.add(new THREE.TorusGeometry(q + 0.4, 0.09, 8, 72), "#8ae8ff", [x, 3, z], 1, [Math.PI / 2, 0, 0]); for (let k = 0; k < 9; k++) { const a = k * 0.7, o = q * 0.55; s.add(sph(1.6 + r(), 10, 8), "#3f7a42", [x + Math.cos(a) * o, 3.8, z + Math.sin(a) * o]).add(box(4, 3 + (k % 3) * 3, 4), "#d0c8c0", [x + Math.cos(a + 1) * o * 0.4, 3.5, z + Math.sin(a + 1) * o * 0.4]); } const gl = glow("#8ae8ff", q * 3.2, 0.16); gl.position.set(x, 8, z); this.scene.add(gl); this.solid({ x, z, hx: q + 0.5, hz: q + 0.5, y0: -5, y1: 3, round: true }); this.solid({ x, z, hx: q * 0.86, hz: q * 0.86, y0: 3, y1: 2 + q * 0.7, round: true }); if (i) s.add(cyl(2, 2, 40, 14), "#b8bcc6", [x * 0.45 - 12, 3.2, z * 0.45], 1, [Math.PI / 2, Math.atan2(x + 12, z), 0]); });
     this.add(s.mesh(this.m.rough)); this.scene.add(g.mesh(this.m.glow)); for (let i = 0; i < 12; i++) this.crowd.push(V((r() - 0.5) * 60, 2, 84 + (r() - 0.5) * 30));

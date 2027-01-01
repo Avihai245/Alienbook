@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { wallBox, worn } from "./city";
 import type { CityKey } from "./citymap";
 import { Metro } from "./metro";
+import { desertBase } from "./base";
 import { newYork, sanFrancisco } from "./landmarks";
 import { canvasTex } from "./signs";
 import { spaceport } from "./spaceport";
@@ -61,7 +62,7 @@ function vegas(s: Surface) {
     const wires: number[] = []; for (let i = 1; i < pp.length; i++) for (const o of [-1.4, 1.4]) for (let q = 0; q < 6; q++) for (const t of [q / 6, (q + 1) / 6]) { const a = pp[i - 1], b = pp[i]; wires.push(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + 8.3 - Math.sin(t * Math.PI) * 1.1, 20 + o); } s.scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(wires, 3)), new THREE.LineBasicMaterial({ color: "#1a1412" })));
     ([[420, -20, "YOU ARE NOT ALONE", "#d3f82b"], [620, 33, "alienbook.io", "#d3f82b"], [860, -20, "LAST GAS BEFORE MARS", "#ff7a3a"], [330, 33, "AREA 51 DOES NOT EXIST", "#ff3a5a"]] as const).forEach(([x, z, t, c]) => s.billboard(V(x, s.height(x, z), z), t, c)); s.highway(way);
   });
-  if (s.guarded) s.guarded = { x: W - 435, z: 400, hx: 125, hz: 100 };
+  if (s.guarded) { s.guarded = { x: W - 435, z: 400, hx: 125, hz: 100 }; desertBase(s, W - 435, 400); }
   road(s, -3490 - 110, 1590, 220, "x"); s.frame(190, 560, -3790, 1660, 1, 0, () => s.farm(190, 560)); road(s, 4500 + 112, 46, 224, "x"); s.frame(-321, 0, 4724, 46, 1, 2, () => s.pier(-321));
   const P2 = (k: string, l: string, top: number) => { const [x, z] = SIGHTS[k]; s.places[k] ??= V(x, 0, z); s.places["sky-" + k] = V(x, 0, z); s.tour.push({ key: "sky-" + k, label: l, top }); };
   P2("sphere", "The ball of light", 150); P2("wheel", "The big wheel", 165); P2("paris", "Little Paris", 190); P2("pyramid", "The pyramid", 150); P2("needle", "The needle", 392);
