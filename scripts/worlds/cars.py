@@ -335,7 +335,7 @@ def seg(P, a, b, r):
     return np.linalg.norm(P - a - t[..., None] * d, axis=-1) - r
 
 
-def car(name, L, W, H, axle, R, form, style, cuts, want=(15000, 4600, 1100), res=0.0165, size=1024, seat=0.5, rows=(0.0, -0.95), dash=(0.86, 0.9), mirror=(0.7, 1.03), bed=None, sporty=False, more=None, black_mirror=False, arch_color=(0.008, 0.008, 0.009)):
+def car(name, L, W, H, axle, R, form, style, cuts, want=(15000, 4600, 1100), res=0.0165, size=1536, seat=0.5, rows=(0.0, -0.95), dash=(0.86, 0.9), mirror=(0.7, 1.03), bed=None, sporty=False, more=None, black_mirror=False, arch_color=(0.008, 0.008, 0.009)):
     """form: the curves of the body. cuts: the glass, lamps and openings that are really cut out of it."""
     g = {k: (curve(v) if isinstance(v, list) else v) for k, v in form.items()}
     belt, yt = form["belt"], g["roof"]
@@ -469,9 +469,9 @@ def car(name, L, W, H, axle, R, form, style, cuts, want=(15000, 4600, 1100), res
         o[1600:1700, 1014:1030] = 0 if im is not p.hgt else 128      # a black spot for rubber
         return Image.fromarray(o)
     small = lambda i, s: i.resize((s, s), Image.LANCZOS)
-    h = np.asarray(small(take(p.hgt.filter(ImageFilter.GaussianBlur(1.3)), 128), size)) / 255.0
+    h = np.asarray(small(take(p.hgt.filter(ImageFilter.GaussianBlur(0.9)), 128), size)) / 255.0
     nm = Image.fromarray(np.round((bumps(h, 1.6) * 0.5 + 0.5) * 255).astype("u1"))
-    orm = small(Image.merge("RGB", [take(p.coat, 255), take(p.rgh, 60), take(p.met, 110)]), 1024)      # red: where the body colour goes
+    orm = small(Image.merge("RGB", [take(p.coat, 255), take(p.rgh, 60), take(p.met, 110)]), min(size, 1536))      # red: where the body colour goes
     base = small(take(p.map, 0), size); base.putalpha(small(Image.fromarray(np.where(hole, 0, 255).astype("u1")), size))      # alpha: where the panes and lamps are cut out
     # ——— edges: a rim round every opening, and the inside of every lamp ———
     self_miss = []
@@ -586,7 +586,7 @@ def car(name, L, W, H, axle, R, form, style, cuts, want=(15000, 4600, 1100), res
         q = onto(a_, [(0, y), (0, y + 0.03)]); words.append({"text": text, "at": [round(float(t), 4) for t in q[0]], "lean": round(float(np.arctan2(abs(q[1, 2]) - abs(q[0, 2]), 0.03)), 3), "high": high, "color": "#%02x%02x%02x" % color, "back": a_ == "rear"})
     shown = [merge([near, *liners, *extra]), merge(things), merge(panes), mid, far, driver(seat, rows[0])]
     spot = lambda c: [round(float(t), 3) for t in onto(c["on"], [np.mean([q for q in dense(c["p"], 0.05)], 0) * ([1, 1] if min(q[0] for q in c["p"]) > 0.05 else [1.3, 1])])[0]]
-    write(f"{OUT}/{name}.glb", shown, None, {"map": webp(base, 88), "normal": webp(nm, 88), "orm": webp(orm, 82), "light": webp(small(take(p.lit.filter(ImageFilter.GaussianBlur(2)), 0), 512), 82)}, ["body", "trim", "glass", "mid", "far", "driver"], {"lamp": spot(next(c for c in cuts if c["on"] == "front" and c["kind"] == "lamp")), "tail": spot(next(c for c in cuts if c["on"] == "rear")), "seat": [0.37, seat, rows[0]], "words": words, "wheel": [R, axle, W]})
+    write(f"{OUT}/{name}.glb", shown, None, {"map": webp(base, 88), "normal": webp(nm, 88), "orm": webp(orm, 82), "light": webp(small(take(p.lit.filter(ImageFilter.GaussianBlur(1)), 0), 1024), 84)}, ["body", "trim", "glass", "mid", "far", "driver"], {"lamp": spot(next(c for c in cuts if c["on"] == "front" and c["kind"] == "lamp")), "tail": spot(next(c for c in cuts if c["on"] == "rear")), "seat": [0.37, seat, rows[0]], "words": words, "wheel": [R, axle, W]})
 
 
 def cut(on, kind, q, **o):
@@ -722,7 +722,7 @@ def coupe():
           [[(0.78, b - 0.01), (0.80, 0.27), (-0.48, 0.27), (-0.62, 0.56), (-0.54, b + 0.03)]],
           [(0.25 * W, 0.535), (0.42 * W, 0.575), (0.435 * W, 0.655), (0.38 * W, 0.655), (0.26 * W, 0.575)], [(0.05 * W, 0.78), (0.46 * W, 0.775), (0.46 * W, 0.845), (0.05 * W, 0.842)], [(0, 0.19), (0.30 * W, 0.19), (0.26 * W, 0.40), (0, 0.42)],
           intake=[[(0.335 * W, 0.20), (0.44 * W, 0.25), (0.43 * W, 0.38), (0.325 * W, 0.36)]], drl=[[(0.28 * W, 0.57), (0.40 * W, 0.598), (0.405 * W, 0.62), (0.28 * W, 0.588)], [(0.30 * W, 0.60), (0.345 * W, 0.612), (0.345 * W, 0.638), (0.33 * W, 0.632)]],
-          hood=[(1.06, 0), (1.0, 0.62), (1.7, 0.66), (1.98, 0.54), (2.06, 0)], boot=[(-1.72, 0), (-1.7, 0.50), (-2.1, 0.62)], plate=(0.47, 0.60), name_y=0.725, flush=True, diffuser=0.42, pipes=[(0.50, 0.055), (0.64, 0.055)], side_vent=[(-0.66, 0.62), (-0.96, 0.66), (-0.92, 0.44), (-0.66, 0.46)], mirror=(0.48, 0.96), dash=(0.52, 0.80), seat=0.40, rows=(-0.25, -0.9), black_mirror=True, sporty=True, size=1536)
+          hood=[(1.06, 0), (1.0, 0.62), (1.7, 0.66), (1.98, 0.54), (2.06, 0)], boot=[(-1.72, 0), (-1.7, 0.50), (-2.1, 0.62)], plate=(0.47, 0.60), name_y=0.725, flush=True, diffuser=0.42, pipes=[(0.50, 0.055), (0.64, 0.055)], side_vent=[(-0.66, 0.62), (-0.96, 0.66), (-0.92, 0.44), (-0.66, 0.46)], mirror=(0.48, 0.96), dash=(0.52, 0.80), seat=0.40, rows=(-0.25, -0.9), black_mirror=True, sporty=True, size=2048)
 
 
 def hyper():
@@ -754,7 +754,7 @@ def hyper():
           [(0.22 * W, 0.385), (0.375 * W, 0.47), (0.40 * W, 0.56), (0.37 * W, 0.55), (0.23 * W, 0.425)], [(0.06 * W, 0.71), (0.465 * W, 0.715), (0.465 * W, 0.775), (0.06 * W, 0.765)], [(0, 0.15), (0.20 * W, 0.15), (0.17 * W, 0.28), (0, 0.29)],
           intake=[[(0.25 * W, 0.16), (0.44 * W, 0.18), (0.42 * W, 0.34), (0.29 * W, 0.31)]], drl=[[(0.24 * W, 0.405), (0.37 * W, 0.48), (0.38 * W, 0.505), (0.24 * W, 0.424)], [(0.32 * W, 0.47), (0.36 * W, 0.495), (0.375 * W, 0.54), (0.355 * W, 0.53)]],
           hood=[(1.22, 0), (1.12, 0.5), (1.65, 0.50), (1.9, 0.32), (1.95, 0)], plate=(0.10, 0.56), name_y=0.645, flush=True, handles=False, diffuser=0.44, pipes=[(0.10, 0.06)], side_vent=[(-0.52, 0.60), (-1.0, 0.70), (-0.92, 0.36), (-0.56, 0.34)], louvres=[[(-1.62 - k * 0.09, 0), (-1.62 - k * 0.09, 0.36), (-1.665 - k * 0.09, 0.36), (-1.665 - k * 0.09, 0)] for k in range(5)],
-          mirror=(0.60, 0.86), dash=(0.62, 0.70), seat=0.30, rows=(-0.18, -0.55), black_mirror=True, sporty=True, size=1536, more=wing)
+          mirror=(0.60, 0.86), dash=(0.62, 0.70), seat=0.30, rows=(-0.18, -0.55), black_mirror=True, sporty=True, size=2048, more=wing)
 
 
 def boxy(name, L, W, H, axle, R, b, top, deck, cab, **o):
@@ -908,7 +908,7 @@ def one():
         p.line("side", [(-2.44, 0.862), (-2.1, 0.866)], 0.024, (200, 12, 22), 160); p.glow("side", [(-2.44, 0.862), (-2.1, 0.866)], 0.024, (255, 26, 38))
     cut = lambda on, k, q, **o: {"on": on, "kind": k, "p": q, **o}
     cuts = [cut("side", "glass", w) for w in win] + [cut("top", "glass", screen), cut("top", "glass", back), cut("top", "glass", roof), cut("front", "lamp", bar, deep=0.03), cut("front", "lamp", beam, deep=0.06), cut("rear", "lamp", tail, deep=0.025), cut("front", "vent", low, deep=0.07)]
-    car("one", L, W, H, axle, R, form, style, cuts, size=1536, mirror=(0.80, 1.0), dash=(0.80, 0.88), seat=0.47, rows=(-0.05, -0.85), black_mirror=True)
+    car("one", L, W, H, axle, R, form, style, cuts, size=2048, mirror=(0.80, 1.0), dash=(0.80, 0.88), seat=0.47, rows=(-0.05, -0.85), black_mirror=True)
 
 
 ALL = {"sedan": sedan, "coupe": coupe, "pickup": pickup, "suv": agent, "one": one, "hyper": hyper, "mini": mini}

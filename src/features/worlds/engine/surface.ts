@@ -44,7 +44,7 @@ export class Surface {
     this.sky = makeSky(w, this.sunDir); this.scene.add(this.sky);
     this.scene.fog = this.fogBase = new THREE.FogExp2(new THREE.Color(w.horizon).lerp(new THREE.Color(w.zenith), CITY[key] ? 0.22 : 0.3), w.fog);
     this.soft = new THREE.HemisphereLight(w.soft, new THREE.Color(w.ground[0]).lerp(new THREE.Color(w.horizon), 0.35), w.softPower); this.scene.add(this.soft);
-    this.sun = new THREE.DirectionalLight(w.sun, w.sunPower); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(tier === "high" ? 2048 : 1024);
+    this.sun = new THREE.DirectionalLight(w.sun, w.sunPower); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(tier === "high" ? 4096 : 1536);
     const c = this.sun.shadow.camera, s = tier === "high" ? 95 : 60; c.left = -s; c.right = s; c.top = s; c.bottom = -s; c.near = 1; c.far = 620; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.35;
     this.scene.add(this.sun, this.sun.target);
     const fill = new THREE.DirectionalLight(new THREE.Color(w.soft).lerp(new THREE.Color(w.nebula[1]), 0.35), key === "moon" ? 0.15 : CITY[key] ? 0.45 : 1.15); fill.position.copy(this.sunDir).multiplyScalar(-100).setY(70); this.scene.add(fill);
