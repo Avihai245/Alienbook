@@ -61,6 +61,18 @@ const terms: LegalDoc = {
         "Deleting your account ends the membership at once.",
       ] },
     ] },
+    { id: "game-credits", h: "6b. Credits and items in Every World", blocks: [
+      { p: "Our game [Every World](/every-world) is free. You earn credits by playing. When credits are on sale, you can also buy them in packs; until then nothing is charged." },
+      { ul: [
+        "Credits, items and homes in the game are a permission to use them inside the game while your account and the game exist. They are not money, have no cash value, and cannot be sold, given to another person or turned into money.",
+        "The price in real money is shown before you pay. Each pack is a single payment and nothing renews. Payments are handled by Stripe. You must be 18 or older to buy credits, and there is a limit on what one person can spend in 30 days.",
+        "Bought credits are added right after payment. You can ask for a refund of bought credits you have not used within 14 days of buying them, through [support](/support). Your other rights under consumer law stay the same.",
+        "If a payment is refunded or taken back by your bank, we remove the credits it paid for, as far as they are still there.",
+        "What you buy changes how things look. It gives no advantage in races, and there are no random or hidden contents.",
+        "We may change prices, or stop selling an item; what you already have stays yours. If we close the game, we will say so at least 30 days before and refund bought credits you have not used.",
+        "Deleting your account deletes your credits, items and homes.",
+      ] },
+    ] },
     { id: "moderation", h: "7. Moderation, enforcement and appeals", blocks: [
       { p: "We may remove or limit content, restrict features, or suspend or terminate accounts that break these Terms or the Community Guidelines, or where required by law. Where we act on your content or account we will tell you what we did and why (a \"statement of reasons\"), unless the law prevents it or it would compromise safety or an investigation." },
       { p: "You can appeal decisions about your content or account from the [Safety](/safety) page. Appeals are reviewed by a person. If you are in the EU, you may also use an out-of-court dispute settlement body certified under the Digital Services Act, or go to court." },
@@ -95,6 +107,7 @@ const privacy: LegalDoc = {
         ["Account", "Email address, password (stored only as a salted hash by our authentication provider), year of birth (only to check the minimum age; never shown), sign-up and last sign-in times, two-factor authentication factors you enrol", "You"],
         ["Waitlist", "Email address, when you joined, the link or campaign that brought you, how many friends joined with your link, and a scrambled (salted and hashed) form of your IP address used only to stop fake sign-ups", "You; your device"],
         ["Profile", "Handle, display name, species/lineage, aura colour, bio, mission, links, location you choose to add, avatar and banner images", "You"],
+        ["Every World, the game", "Your progress, game credits and homes, whom you greeted, and which world you are in while you play. While you play with other people, the up to seven others in your room see your name, your being, what you wear and where you stand in the game. You can switch this off in the game, under People. A home you buy shows your name at its door to everybody. What you bought in the shop, and a record of payments for credits, which we keep without your name after your account is deleted", "You"],
         ["Content", "Transmissions, replies, quotes, polls and votes, photos and videos, link previews of URLs you attach", "You"],
         ["Activity", "Reactions (resonate, activate, repost, bookmark, dissonance), follows and follow requests, community memberships, view counts on transmissions, days on which you were active", "Your use of the service"],
         ["Direct messages and groups", "End-to-end encrypted message content (we store ciphertext only), your public encryption keys, conversation and group membership, group names, send times, read status, encrypted attachments", "You and the people you message"],
@@ -134,7 +147,7 @@ const privacy: LegalDoc = {
     { id: "processors", h: "5. Service providers (processors)", blocks: [
       { table: { head: ["Provider", "What they do for us", "Data involved"], rows: [
         ["Supabase, Inc.", "Database, authentication, file storage, realtime delivery and server functions (including fetching link previews)", "All categories above; hosted in [AWS region] on Amazon Web Services infrastructure"],
-        ["Stripe, Inc. and its affiliates", "Taking payment for memberships, invoices, preventing payment fraud (only if you buy a membership)", "Email address, handle, account id, payment details you give to Stripe, billing history"],
+        ["Stripe, Inc. and its affiliates", "Taking payment for memberships and game credits, invoices, preventing payment fraud (only if you buy something)", "Email address, handle, account id, payment details you give to Stripe, billing history"],
         ["Amazon Web Services (AWS Amplify Hosting, Amazon CloudFront)", "Hosting and delivering the Alienbook web app, TLS termination, content delivery", "IP address, user agent, requested URLs in access logs"],
         ["OpenAI", "Ali, the AI agent: answers, web search, pictures and turning your voice into text", "What you write to Ali, photos and voice recordings you send it, posts you ask about, and your display name, handle and lineage"],
         ["ElevenLabs", "Reading Ali's answers aloud when you ask for it", "The text of the answer"],

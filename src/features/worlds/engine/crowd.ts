@@ -46,9 +46,9 @@ vec3 un(float a){ vec2 e=vec2(floor(a/1024.),mod(a,1024.))/500.-1.; vec3 v=vec3(
     });
   }
   /** Draws them where they are now. `walked` is metres walked, which sets the feet. */
-  draw(list: { x: number; y: number; z: number; yaw: number; walked: number; kind: number; tint: THREE.Color; show: boolean }[]) {
+  draw(list: { x: number; y: number; z: number; yaw: number; walked: number; kind: number; tint: THREE.Color; show: boolean; far?: boolean }[]) {
     for (const k of this.kinds) if (k) k.n = 0; const o = this.o; let n = 0;
-    for (const p of list) { const k = this.kinds[p.kind]; if (!k || !p.show || n >= this.max) continue; o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.yaw, 0); o.updateMatrix(); k.mesh.setMatrixAt(k.n, o.matrix); k.mesh.setColorAt(k.n, p.tint); k.phase.setX(k.n, p.walked / 1.42); k.n++; o.position.y += 0.045; o.updateMatrix(); this.shade.setMatrixAt(n++, o.matrix); }
+    for (const p of list) { const k = this.kinds[p.kind]; if (!k || !p.show || p.far === false || n >= this.max) continue; o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.yaw, 0); o.updateMatrix(); k.mesh.setMatrixAt(k.n, o.matrix); k.mesh.setColorAt(k.n, p.tint); k.phase.setX(k.n, p.walked / 1.42); k.n++; o.position.y += 0.045; o.updateMatrix(); this.shade.setMatrixAt(n++, o.matrix); }
     this.shade.count = n; this.shade.instanceMatrix.needsUpdate = true; for (const k of this.kinds) if (k) { k.mesh.count = k.n; k.mesh.instanceMatrix.needsUpdate = true; k.phase.needsUpdate = true; if (k.mesh.instanceColor) k.mesh.instanceColor.needsUpdate = true; }
   }
   stop() { this.gone = true; }

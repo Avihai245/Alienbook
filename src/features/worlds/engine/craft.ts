@@ -4,9 +4,11 @@ import { canvasTex } from "./signs";
 import type { ShipKind } from "../data";
 import { CASE_KEYS, type CaseKey } from "../cases";
 import { caseShip } from "./caseships";
+import { finishOf, hullOf, underglow } from "./style";
 import { loadModel, Shape, box, cap, clamp, cone, cyl, glow, lerp, sph, type Mats } from "./util";
 
 import type { CarLook } from "../garage";
+import { WINGED, editionOf, type OwnCar } from "../estate";
 export type { CarLook };
 export type Mirror = { value: THREE.CubeTexture | null };
 export type CarMesh = { root: THREE.Group; body: THREE.Group; wheels: THREE.Object3D[]; siren?: THREE.Object3D[]; len: number; wide: number; top: number; r: number; /** Weight: leans on its springs. Called every frame while it is near. */ feel: (dt: number, go: number, yaw: number) => void; /** Fewer triangles far away. */ far: (metres: number) => void; brake: (on: boolean) => void; /** Whether somebody sits at the wheel. */ driven: (on: boolean, lights?: boolean) => void; /** Where the one at the wheel sits. */ seat: THREE.Vector3 | null; /** Its paint mirrors this picture of what is around it. */ mirror: (sky: Mirror | null) => void };
@@ -43,22 +45,32 @@ export function loadCar(look: CarLook): Promise<Body | null> {
 const HOUSE = "if(length(vec2(vAt.y-uHouse.x,abs(vAt.z)-uHouse.y))<uHouse.x+.05&&abs(vAt.x)>uHouse.z*.5-.36) discard;";
 const placed = (s: { vertexShader: string }) => { s.vertexShader = "varying vec3 vAt;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vAt=position;"); };
 /** Car paint: the red channel of the roughness picture says where the colour goes, and a clear coat lies over it. Near by, windows and lamps are cut out of it. */
-function paintOf(look: CarLook, color: string, b: Body, open = false, sky: Mirror | null = null) {
+function paintOf(look: CarLook, color: string, b: Body, finish?: string, open = false, sky: Mirror | null = null, edition?: string) {
   const law = look === "agent" || look === "pursuit", low = look === "pursuit";
-  const k = `${look}${color}${open}`, got = sky ? undefined : paints.get(k); if (got) return got; const c = new THREE.Color(color);
-  const m = new THREE.MeshPhysicalMaterial({ ...b.maps, roughness: 1, metalness: 1, metalnessMap: b.maps.roughnessMap, emissive: "#ffffff", emissiveIntensity: 1.5, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 });
+  const ed = editionOf(edition), fin = finishOf(finish), k = `${look}${color}${fin ? finish : ""}${open}${edition ?? ""}`, got = sky ? undefined : paints.get(k); if (got) return got; const c = new THREE.Color(fin?.color ?? color);
+  const m = new THREE.MeshPhysicalMaterial({ ...b.maps, roughness: 1, metalness: 1, metalnessMap: b.maps.roughnessMap, emissive: "#ffffff", emissiveIntensity: 1.5, vertexColors: true, clearcoat: fin?.coat ?? 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uPaint = { value: c }; s.uniforms.uHouse = { value: new THREE.Vector3(...b.info.wheel) }; if (sky) s.uniforms.uSky = sky; if (law) s.uniforms.uMark = { value: livery() }; placed(s);
-    s.fragmentShader = `uniform vec3 uPaint,uHouse; varying vec3 vAt; ${sky ? "uniform samplerCube uSky;" : ""} ${law ? "uniform sampler2D uMark;" : ""}\n` + s.fragmentShader.replace("#include <map_fragment>", `vec4 mt=texture2D(map,vMapUv); ${open ? "if(vColor.a>.5){ if(mt.a<.5) discard;" : "{"} ${HOUSE} } float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+uPaint*coat; ${law ? (low ? LOW : MARKS) : ""}`).replace("#include <metalnessmap_fragment>", `float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,.42,coat);`);
-    s.fragmentShader = s.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.clearcoat*=mix(.2,1.,coat)*smoothstep(.1,.8,vColor.r);");
-    if (sky) s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n ${LIVE}`);
-  }; m.customProgramCacheKey = () => `paint${open}${!!sky}${law}${low}`;
+    s.uniforms.uPaint = { value: c }; s.uniforms.uHouse = { value: new THREE.Vector3(...b.info.wheel) }; if (sky) s.uniforms.uSky = sky; if (law) s.uniforms.uMark = { value: livery() }; if (ed) s.uniforms.uTwo = { value: new THREE.Color(ed.second) }; placed(s);
+    s.fragmentShader = `uniform vec3 uPaint,uHouse; varying vec3 vAt; ${sky ? "uniform samplerCube uSky;" : ""} ${law ? "uniform sampler2D uMark;" : ""} ${ed ? "uniform vec3 uTwo;" : ""}\n` + s.fragmentShader.replace("#include <map_fragment>", `${fin?.pre ?? ""} vec4 mt=texture2D(map,vMapUv); ${open ? "if(vColor.a>.5){ if(mt.a<.5) discard;" : "{"} ${HOUSE} } float coat=texture2D(roughnessMap,vRoughnessMapUv).r; vec3 pc=uPaint; ${ed ? ART[ed.art] : ""} diffuseColor.rgb*=mt.rgb+${fin?.tint ?? "pc"}*coat; ${law ? (low ? LOW : MARKS) : ""}`).replace("#include <metalnessmap_fragment>", `float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,${(fin?.metal ?? 0.42).toFixed(2)},coat);`);
+    if (fin?.rough != null) s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,${fin.rough.toFixed(2)},coat);`);
+    s.fragmentShader = s.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n material.clearcoat*=mix(.2,1.,coat)*smoothstep(.1,.8,vColor.r);\n#endif");
+    if (sky) s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n#ifdef USE_CLEARCOAT\n ${LIVE}\n#endif`);
+  }; m.customProgramCacheKey = () => `paint${fin ? finish : ""}${open}${!!sky}${law}${low}${ed?.art ?? 0}`;
   if (!sky) paints.set(k, m); return m;
 }
 /** The Federation's colours on a car: words and stripes along both sides, and the emblem on the bonnet and the roof. */
 const MARKS = "{ vec3 fn=normalize(cross(dFdx(vAt),dFdy(vAt))); vec4 q=vec4(0.); float side=smoothstep(.45,.7,abs(fn.x)); vec2 a=vec2(.5-sign(vAt.x)*(vAt.z+.05)/5.1,(vAt.y-.42)/1.02); if(a.y>0.&&a.y<1.) q=texture2D(uMark,vec2(a.x,.5+a.y*.5))*side; float up=smoothstep(.6,.85,abs(fn.y)); vec2 h=(vec2(vAt.x,vAt.z)-vec2(0.,1.62))/vec2(.92,.92)+.5, f=(vec2(vAt.x,vAt.z)-vec2(0.,-.75))/vec2(1.1,1.1)+.5; if(vAt.y>.7&&h.x>0.&&h.x<1.&&h.y>0.&&h.y<1.) q=texture2D(uMark,vec2(.5-h.x*.5,h.y*.5))*up; if(vAt.y>1.4&&f.x>0.&&f.x<1.&&f.y>0.&&f.y<1.) q=texture2D(uMark,vec2(.5-f.x*.5,f.y*.5))*up; diffuseColor.rgb=mix(diffuseColor.rgb,q.rgb/max(q.a,.001),q.a*coat); }";
 /** The same on the low car. */
 const LOW = "{ vec3 fn=normalize(cross(dFdx(vAt),dFdy(vAt))); vec4 q=vec4(0.); float side=smoothstep(.45,.7,abs(fn.x)); vec2 a=vec2(.5-sign(vAt.x)*(vAt.z-.25)/2.36,(vAt.y-.26)/.62); if(a.y>0.&&a.y<1.) q=texture2D(uMark,vec2(a.x,.5+a.y*.5))*side; float up=smoothstep(.6,.85,abs(fn.y)); vec2 h=(vec2(vAt.x,vAt.z)-vec2(0.,1.5))/vec2(.8,.8)+.5, f=(vec2(vAt.x,vAt.z)-vec2(0.,-.2))/vec2(.7,.7)+.5; if(vAt.y>.5&&h.x>0.&&h.x<1.&&h.y>0.&&h.y<1.) q=texture2D(uMark,vec2(.5-h.x*.5,h.y*.5))*up; if(vAt.y>1.02&&f.x>0.&&f.x<1.&&f.y>0.&&f.y<1.) q=texture2D(uMark,vec2(.5-f.x*.5,f.y*.5))*up; diffuseColor.rgb=mix(diffuseColor.rgb,q.rgb/max(q.a,.001),q.a*coat); }";
+/** What is painted over a limited edition: stripes, two colours, a V of lights, beams, facets or waves. */
+const ART: Record<number, string> = {
+  1: "{ float a=abs(vAt.x-.3); pc=mix(pc,uTwo,smoothstep(.17,.16,a)*step(.5,vAt.y)); pc=mix(pc,uTwo,smoothstep(.03,.022,abs(vAt.x-.06))*step(.5,vAt.y)); }",
+  2: "{ float e=.62+.06*sin(vAt.z*1.1); pc=mix(pc,uTwo,smoothstep(e+.006,e-.006,vAt.y)); }",
+  3: "{ float d=abs(abs(vAt.x)*1.55-(1.95-vAt.z)*.62); float up=step(.55,vAt.y); pc=mix(pc,uTwo,smoothstep(.055,.035,d)*up*step(vAt.z,2.05)); float s=abs(fract(vAt.z*1.7+abs(vAt.x))-.5); pc=mix(pc,vec3(1.,.93,.75),smoothstep(.12,.06,s)*smoothstep(.055,.04,d)*up); }",
+  4: "{ float u=vAt.z*.55+vAt.y*1.5; float a=abs(fract(u+.2)-.5); float w=.05+.05*fract(floor(u+.2)*.37); pc=mix(pc,uTwo,smoothstep(w,w-.012,a)*smoothstep(-2.3,1.4,vAt.z)*.85); }",
+  5: "{ vec3 q=vAt*vec3(2.6,3.4,2.1); q.x=abs(q.x); vec2 g=vec2(q.z+q.y*.5+q.x*.5,q.z-q.y*.5-q.x*.5); vec2 c=floor(g); float h=fract(sin(dot(c,vec2(12.98,78.23)))*437.5); float h2=fract(h*17.3); pc=mix(pc,uTwo,step(.62,h)*.9); pc*=.82+.36*h2; }",
+  6: "{ float w=sin(vAt.z*2.1+sin(vAt.x*2.4)*.7)*.13+.66; float k=(vAt.y-w)*7.; pc=mix(uTwo,pc,smoothstep(-.06,.06,k)); pc=mix(pc,uTwo,smoothstep(.07,.04,abs(k-.55))); pc=mix(pc,uTwo,smoothstep(.05,.03,abs(k-.95))*.7); }",
+};
 /** What is really around the car, mirrored in its clear coat. */
 const LIVE = "{ vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); vec4 live=textureCube(uSky,vec3(-rv.x,rv.yz)); clearcoatRadiance=mix(clearcoatRadiance,live.rgb,live.a); }";
 /** Everything on a car that is not paint: every piece carries its own colour, roughness (u), metal (v) and light (1 - alpha). */
@@ -89,10 +101,18 @@ function word(w: Word) {
   const k = w.text + w.color; let q = signs.get(k); if (!q) { const W = 512, H = 64, t = canvasTex(W, H, (x) => { x.clearRect(0, 0, W, H); x.fillStyle = w.color; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "800 50px Figtree, Arial, sans-serif"; x.fillText(w.text, W / 2, H / 2 + 3, W - 8); }); q = { m: new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.35, roughness: 0.35, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -2 }), g: new THREE.PlaneGeometry(8, 1) }; signs.set(k, q); }
   const o = new THREE.Mesh(q.g, q.m), h = w.high * 1.28; o.scale.set(h, h, 1); o.position.set(w.at[0], w.at[1], w.at[2] + (w.back ? -0.007 : 0.007)); o.rotation.set(w.back ? w.lean : w.lean, w.back ? Math.PI : 0, 0, "YXZ"); o.userData.shared = true; return o;
 }
-export function makeCar(look: CarLook, color: string, m: Mats): CarMesh {
+/** What the owner of a car or a ship chose for it. */
+export type Trim = { finish?: string; glow?: string | null; /** From how near all of it is drawn. */ near?: number } & Partial<Pick<OwnCar, "rims" | "wing" | "light" | "edition">>;
+/** A wing for the back of a car, in metres from the edge of its tail. */
+function wingOf(k: NonNullable<Trim["wing"]>, w: number) {
+  const s = new Shape(), C = "#101216"; if (k === "lip") s.add(loft([[0.05, w * 0.35, 0.012, 0.01, 3], [-0.06, w * 0.35, 0.026, 0.03, 3], [-0.16, w * 0.335, 0.012, 0.085, 3]], 28, 12), C);
+  else { const up = k === "tall" ? 0.34 : 0.17, half = w * (k === "tall" ? 0.46 : 0.38); s.add(wing(half, (u) => ({ front: 0.16 - u * 0.05, back: -0.17, y: up + (k === "tall" ? 0 : -u * u * u * 0.09), thick: 0.05 }), 32, 12), C); for (const x of [-1, 1]) { s.add(box(0.03, up, 0.15), "#1c1e23", [x * half * 0.56, up / 2, 0.02], 1, [-0.12, 0, 0]); if (k === "tall") s.add(box(0.018, 0.2, 0.42), C, [x * half, up, -0.01]); } }
+  return s;
+}
+export function makeCar(look: CarLook, color: string, m: Mats, trim: Trim = {}): CarMesh {
   const b = SIZE[look], root = new THREE.Group(), body = new THREE.Group(), near = new THREE.Group(), mid = new THREE.Mesh(), far = new THREE.Mesh(), wheels: THREE.Object3D[] = []; let ready = !SIZE[look].file, who: THREE.Mesh | null = null, skin: (() => void) | null = null, sky: Mirror | null = null, level = -1, at = 0; root.add(body); body.add(near, mid, far); near.visible = mid.visible = far.visible = false; for (const q of [mid, far]) { q.userData.shared = true; q.castShadow = q.receiveShadow = true; }
-  let later = () => {}, driven = true, lights = true; const seat = b.file ? new THREE.Vector3(0.37, 0.5, 0) : null; const stop: THREE.Sprite[] = [], turning: THREE.Mesh[] = [], fast = 17;
-  const show = (d: number) => { at = d; const n = !ready ? -1 : d < fast ? 0 : d < 55 ? 1 : 2; if (n === level) return; level = n; if (b.file) { near.visible = n === 0; mid.visible = n === 1; far.visible = n === 2; } if (wheelSet && n >= 0) for (const w of turning) w.geometry = wheelSet[b.wheel + (n ? "-mid" : "")]; };
+  let later = () => {}, driven = true, lights = true; const seat = b.file ? new THREE.Vector3(0.37, 0.5, 0) : null; const stop: THREE.Sprite[] = [], turning: THREE.Mesh[] = [], fast = trim.near ?? 17;
+  const show = (d: number) => { at = d; const n = !ready ? -1 : d < fast ? 0 : d < 55 ? 1 : 2; if (n === level) return; level = n; if (b.file) { near.visible = n === 0; mid.visible = n === 1; far.visible = n === 2; } if (wheelSet && n >= 0) for (const w of turning) w.geometry = wheelSet[(trim.rims ?? b.wheel) + (n ? "-mid" : "")]; };
   if (look === "rover") {
     const f = new Shape(); f.add(box(1.7, 0.24, 3.9), "#2a2c31", [0, 0.86, 0]).add(box(1.5, 0.3, 1.1), color, [0, 1.12, 1.45]).add(box(1.6, 0.42, 1.3), color, [0, 1.16, -1.35]).add(box(0.62, 0.16, 0.6), "#1c1d21", [0.4, 1.08, 0.15]).add(box(0.62, 0.16, 0.6), "#1c1d21", [-0.4, 1.08, 0.15]).add(box(0.62, 0.7, 0.14), "#1c1d21", [0.4, 1.45, -0.2], 1, [-0.18, 0, 0]).add(box(0.62, 0.7, 0.14), "#1c1d21", [-0.4, 1.45, -0.2], 1, [-0.18, 0, 0]);
     for (const x of [-0.82, 0.82]) f.add(cap(0.045, 1.05, 8), "#c9ccd2", [x, 1.62, 0.72], 1, [-0.42, 0, 0]).add(cap(0.045, 1.05, 8), "#c9ccd2", [x, 1.62, -0.66], 1, [0.14, 0, 0]).add(cap(0.045, 1.1, 8), "#c9ccd2", [x, 2.14, -0.02], 1, [Math.PI / 2, 0, 0]); f.add(box(1.7, 0.06, 1.2), color, [0, 2.18, -0.02]).add(cyl(0.42, 0.06, 0.16, 20), "#d8dbe0", [0.45, 2.62, -1.3], 1, [0.7, 0, 0]).add(cyl(0.03, 0.03, 1.2, 6), "#c9ccd2", [0.45, 1.95, -1.35]);
@@ -103,16 +123,19 @@ export function makeCar(look: CarLook, color: string, m: Mats): CarMesh {
     body.add(q, new Shape().add(box(1.9, 0.12, 0.05), "#fff4d8", [0, 0.86, 5.5]).add(box(2, 0.12, 0.05), "#ff2036", [0, 0.9, -5.5]).add(box(1.7, 0.28, 0.05), "#ffb040", [0, 2.7, 5.5]).mesh(m.glow)); for (const x of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 0.55), side); p.position.set(x * 1.33, 2.7, 0); p.rotation.y = (x * Math.PI) / 2; body.add(p); }
   } else {
     const put = (q: Body) => {
-      ready = true; level = -1; seat!.fromArray(q.info.seat); mid.geometry = q.mid; far.geometry = q.far; mid.material = far.material = paintOf(look, color, q);
+      ready = true; level = -1; seat!.fromArray(q.info.seat); mid.geometry = q.mid; far.geometry = q.far; mid.material = far.material = paintOf(look, color, q, trim.finish, false, null, trim.edition);
       const add = (g: Geo, mat: THREE.Material, cast = false) => { const o = new THREE.Mesh(g, mat); o.userData.shared = true; o.castShadow = cast; o.receiveShadow = cast; near.add(o); return o; };
-      const shell = add(q.body, paintOf(look, color, q, true), true); let own: THREE.Material | null = null; skin = () => { shell.material = sky ? (own ??= paintOf(look, color, q, true, sky)) : paintOf(look, color, q, true); if (!sky) { own?.dispose(); own = null; } }; skin(); add(q.trim, trimOf()); who = add(q.driver, trimOf()); who.visible = driven; add(q.glass, glassOf()).renderOrder = 2; for (const w of q.info.words) if (look === "pursuit" ? false : look !== "taxi" || !w.text.includes(" ")) near.add(word(w));
+      const shell = add(q.body, paintOf(look, color, q, trim.finish, true, null, trim.edition), true); let own: THREE.Material | null = null; skin = () => { shell.material = sky ? (own ??= paintOf(look, color, q, trim.finish, true, sky, trim.edition)) : paintOf(look, color, q, trim.finish, true, null, trim.edition); if (!sky) { own?.dispose(); own = null; } }; skin(); add(q.trim, trimOf()); who = add(q.driver, trimOf()); who.visible = driven; add(q.glass, glassOf()).renderOrder = 2; for (const w of q.info.words) if (look === "pursuit" ? false : look !== "taxi" || !w.text.includes(" ")) near.add(word(trim.edition && w.text === "ALIENBOOK ONE" ? { ...w, text: `ONE  ${editionOf(trim.edition)!.name.toUpperCase()}` } : w));
+      if (trim.wing && !WINGED.includes(look)) { const p = q.mid.attributes.position, z0 = -b.len / 2 + (trim.wing === "lip" ? 0.26 : 0.34); let y = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < b.w * 0.3 && Math.abs(p.getZ(i) - z0) < 0.14) y = Math.max(y, p.getY(i)); const f = wingOf(trim.wing, b.w).mesh(m.gloss); f.position.set(0, (y || b.top * 0.7) - 0.012, z0); f.castShadow = true; body.add(f); }
       stop.forEach((g, n) => g.position.set((n ? 1 : -1) * Math.max(0.5, q.info.tail[0]), q.info.tail[1], q.info.tail[2] - 0.08)); show(at);
     };
     if (look === "taxi") { const s = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.17, 0.17), new THREE.MeshBasicMaterial({ map: taxiTex(), toneMapped: false })); s.position.set(0, 1.52, -0.15); body.add(s); }
     later = () => { const got = bodies.get(look === "limo" ? "limo" : b.file); if (got && wheelSet) put(got); else void loadCar(look).then((q) => { if (q) put(q); }).catch(() => {}); };
   }
+  if (trim.glow) root.add(underglow(trim.glow, b.w, b.len));
   // Light on the road in front.
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 11), new THREE.MeshBasicMaterial({ map: beamTex(), color: "#ffe9c4", transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.09, b.len / 2 + 5.3); root.add(beam);
+  if (trim.light) { const u = new THREE.Mesh(new THREE.PlaneGeometry(b.w * 2, b.len * 1.45), new THREE.MeshBasicMaterial({ map: underTex(), color: trim.light, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); u.rotation.x = -Math.PI / 2; u.position.y = 0.07; root.add(u); }
   stop.push(...[-1, 1].map((x) => { const g = glow("#ff1a26", 1.7, 0.7); g.position.set(x * b.w * 0.34, look === "rover" ? 1.2 : b.top * 0.6, -b.len / 2 - 0.12); g.visible = false; body.add(g); return g; }));
   for (const z of [b.axle, -b.axle]) for (const x of [-1, 1]) { const w = new THREE.Mesh(undefined, trimOf()); w.userData.shared = true; w.castShadow = true; w.scale.setScalar(b.r); w.rotation.y = x > 0 ? 0 : Math.PI; const g = new THREE.Group(); g.position.set(x * (b.w / 2 - 0.145 - (b.file === "hyper" ? (z > 0 ? 0.05 : 0.02) : 0)), b.r, z); g.add(w); root.add(g); wheels.push(g); turning.push(w); }
   later(); if (!b.file) { if (wheelSet) show(0); else void loadWheels().then(() => { level = -1; show(at); }).catch(() => {}); }
@@ -173,7 +196,8 @@ export function hull(scale: number, rough: number, metal: number) {
   hulls.set(k, m); return m;
 }
 export type ShipMesh = { root: THREE.Group; tick: (t: number, thrust: number) => void; /** Metres from the middle to the edge. */ size: number };
-export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
+export function makeShip(kind: ShipKind, color: string, m: Mats, trim: Trim = {}): ShipMesh {
+  color = trim.glow ?? color;
   const root = new THREE.Group(), spin = new THREE.Group(), fire: { g: THREE.Sprite; s: number }[] = [], rings: THREE.Object3D[] = []; root.add(spin); let size = 3.7, core: THREE.Sprite | null = null, turning: THREE.Object3D | null = null;
   const glass = new THREE.MeshPhysicalMaterial({ color: "#05080d", roughness: 0.03, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8, emissive: new THREE.Color(color), emissiveIntensity: 0.05 });
   const lathe = (p: [number, number][], n = 96) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), flat: [number, number, number] = [Math.PI / 2, 0, 0];
@@ -223,7 +247,7 @@ export function makeShip(kind: ShipKind, color: string, m: Mats): ShipMesh {
     put(h, 0.1, 0.36, 0.8); canopy(new THREE.SphereGeometry(1.95, 48, 24, 0, 6.3, 0, Math.PI / 2), [0, 2.3, 0], [1, 0.62, 1]); for (const [q, y, n] of [[5.27, 0.88, 90], [3.76, 1.48, 60], [7.52, 0.02, 48]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; if ((i * 7) % 11 > 2) l.add(box(0.16, 0.1, 0.05), q > 7 ? color : "#ffe6b8", [Math.cos(a) * q, y, Math.sin(a) * q], 1, [0, Math.PI / 2 - a, 0]); }
     const u = new Shape(); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; u.add(cyl(0.34, 0.34, 0.06, 24), color, [Math.cos(a) * 3.4, -0.98, Math.sin(a) * 3.4]); } shine(u, spin); l.add(cyl(1.3, 1.3, 0.06, 40), "#ffffff", [0, -1.51, 0]); shine(l); size = 7.6;
   }
-  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = (o as THREE.Mesh).material !== m.glow; });
+  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = (o as THREE.Mesh).material !== m.glow; if (o.userData.keepMaterial && finishOf(trim.finish)) (o as THREE.Mesh).material = hullOf(trim.finish!, color); } });
   const under = glow(color, size * 1.9, 0.3); under.position.y = -0.9; root.add(under);
   return { root, size, tick: (t, th) => { more?.(t, th); spin.rotation.y = t * (1 + th * 3); under.material.opacity = 0.2 + Math.sin(t * 5) * 0.05; if (core) core.material.opacity = 0.3 + th * 0.3 + Math.sin(t * 3) * 0.06; if (turning) turning.rotation.z = t * (1.4 + th * 5); rings.forEach((g, i) => g.rotation.set(t * (0.5 + i * 0.23) + th * i, t * (0.35 - i * 0.2), 0)); for (const q of fire) { q.g.material.opacity = 0.12 + th * 0.85; q.g.scale.setScalar(q.s * (0.7 + th * 0.75 + Math.sin(t * 43 + q.s) * 0.06)); } } };
 }

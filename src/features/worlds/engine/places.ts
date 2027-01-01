@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { ShipKind } from "../data";
 import { shipOf, type Home } from "../economy";
+import { CRAFTS } from "../cases";
 import { palmGeometry } from "./city";
 import { makeShip, type ShipMesh } from "./craft";
 import type { Surface } from "./surface";
@@ -12,11 +13,13 @@ export type Berth = { kind: ShipKind; pos: THREE.Vector3; mesh: ShipMesh; yaw: n
 const COLORS: Partial<Record<ShipKind, string>> = {};
 const paint = (k: ShipKind) => COLORS[k] ?? shipOf(k).color;
 
+/** What stands on the pads: some of the ships everybody flies, and others from real cases. Which ones changes every hour, and it is the same for everybody. */
+function port(all: ShipKind[], mine: ShipKind, r: () => number, n: number) { const mix = <T,>(l: T[], q: () => number) => l.map((v) => [q(), v] as const).sort((a, b) => a[0] - b[0]).map((v) => v[1]), h = rng(Math.floor(Date.now() / 3_600_000) + Math.floor(r() * 1e6)), old = mix(all.filter((k) => k !== mine), r), real = mix(CRAFTS.map((c) => c.key as ShipKind).filter((k) => k !== mine), h), out: ShipKind[] = []; for (let i = 0; i < n; i++) out.push(i % 2 ? real[i] : old[i]); return out; }
 /** A row of landing pads near where you arrive. Every ship on them can be taken. */
 export class Port {
   berths: Berth[] = []; at = V();
   constructor(private s: Surface, m: Mats, tier: "high" | "low", mine: ShipKind) {
-    const r = rng(s.world.seed * 31 + 5), all: ShipKind[] = ["saucer", "delta", "hauler", "arrow", "orb", "manta", "needle"], kinds = all.filter((k) => k !== mine).sort(() => r() - 0.5).slice(0, (tier === "high" ? 4 : 3) + (s.city ? 2 : 0)), spots: THREE.Vector3[] = [];
+    const r = rng(s.world.seed * 31 + 5), all: ShipKind[] = ["saucer", "delta", "hauler", "arrow", "orb", "manta", "needle"], kinds = port(all, mine, r, (tier === "high" ? 4 : 3) + (s.city ? 2 : 0)), spots: THREE.Vector3[] = [];
     if (s.city) spots.push(...s.pads.slice(0, kinds.length));
     else { let guard = 900; while (spots.length < kinds.length && guard-- > 0) { const a = r() * 6.283, d = 34 + r() * 80, x = s.spawn.x + Math.cos(a) * d, z = s.spawn.z + Math.sin(a) * d, y = s.height(x, z), p = V(x, y, z), q = p.clone(); if (y < -50 || (s.liquid && y < s.liquid.y + 1) || s.push(q, 9, 8) || spots.some((o) => o.distanceTo(p) < 22) || [0, 1, 2, 3].some((k) => Math.abs(s.height(x + Math.cos(k * 1.57) * 7, z + Math.sin(k * 1.57) * 7) - y) > 3) || Object.values(s.places).some((o) => o.distanceTo(p) < 24)) continue; spots.push(p); } }
     const st = new Shape(), li = new Shape(); spots.forEach((p, i) => {

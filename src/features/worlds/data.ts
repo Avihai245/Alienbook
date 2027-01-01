@@ -5,6 +5,8 @@ import { STATIONS } from "./radio";
 import { trackOf } from "./tracks";
 import { rankOf, readPass, type DutyKind, type Pass } from "./federation";
 import { CRAFTS, type CaseKey } from "./cases";
+import { freeCar, readCars, readRooms, readWork, type OwnCar, type RoomKey, type ShipWork } from "./estate";
+import { freshToday, readToday, type Today } from "./live";
 import { HOMES, PERKS, RENT_MAX, SHIPS, clampKarma, type Home, type PerkKey } from "./economy";
 
 export type BeingKey = SpeciesKey;
@@ -21,7 +23,7 @@ const POWERS: Record<PowerKey, { lasts: number; rest: number; line: string }> = 
   shift: { lasts: 20, rest: 25, line: "Look like somebody else for 20 seconds. Every officer loses you." },
   fly: { lasts: 14, rest: 10, line: "Fly with no ship at all for 14 seconds." },
   leap: { lasts: 0, rest: 4, line: "Jump over a building. The landing knocks everything back." },
-  blink: { lasts: 0, rest: 1.6, line: "Vanish and appear 30 metres ahead, through walls too." },
+  blink: { lasts: 0, rest: 1.6, line: "Vanish and appear 30 meters ahead, through walls too." },
   slow: { lasts: 7, rest: 12, line: "Slow the whole world down for 7 seconds. Not you." },
 };
 const one = (key: BeingKey, name: string, line: string, power: PowerKey, powerName: string, [run, jump, height]: [number, number, number]): Being => { const p = POWERS[power], c = CRAFTS.find((q) => q.people === key)!; return { key, name, line, power, powerName, powerLine: p.line, lasts: p.lasts, rest: p.rest, run, jump, height, ship: c.key, color: c.color }; };
@@ -61,7 +63,7 @@ export const beingOf = (k: string | null | undefined): Being => BEINGS.find((b) 
 /** The picture of a face, made from the same model that walks in the game. */
 export const faceOf = (k: BeingKey, woman = false) => `/games/worlds/faces/${k === "human" && woman ? "human_f" : k}.webp`;
 
-export type WorldKey = "earth" | "newyork" | "california" | "moon" | "mars" | "veya" | "nimbus" | "draxis";
+export type WorldKey = "earth" | "newyork" | "california" | "giza" | "roswell" | "moon" | "mars" | "veya" | "nimbus" | "draxis";
 export type World = {
   key: WorldKey; name: string; say: string; gravity: number; seed: number;
   zenith: string; horizon: string; ground: [string, string, string]; fog: number;
@@ -74,6 +76,8 @@ export const WORLDS: Record<WorldKey, World> = {
   earth: { key: "earth", name: "Las Vegas", say: "The whole city, the desert and Area 51", gravity: 20, seed: 47, zenith: "#2a3f86", horizon: "#f2b48a", ground: ["#94714f", "#b8946a", "#6d503c"], fog: 0.00017, sun: "#ffc48a", sunPower: 4, soft: "#b9b8d8", softPower: 0.95, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   newyork: { key: "newyork", name: "New York", say: "Manhattan, street by street", gravity: 20, seed: 52, zenith: "#2c4a94", horizon: "#e8c0a0", ground: ["#6f7a58", "#87906a", "#6a6458"], fog: 0.0002, sun: "#ffd2a0", sunPower: 3.8, soft: "#b8c0dc", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   california: { key: "california", name: "San Francisco", say: "California: the hills, the bay and the bridge", gravity: 20, seed: 73, zenith: "#2f5fae", horizon: "#f0cba8", ground: ["#8a8250", "#a69a62", "#7a6a50"], fog: 0.00021, sun: "#ffd8a8", sunPower: 3.9, soft: "#bcc6e0", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  giza: { key: "giza", name: "Giza", say: "The pyramids, the Sphinx and what was found in Egypt", gravity: 20, seed: 29, zenith: "#2f66b4", horizon: "#ecd0a4", ground: ["#c2a06c", "#d4b684", "#a08258"], fog: 0.00034, sun: "#ffe0b0", sunPower: 4, soft: "#c4c4d4", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
+  roswell: { key: "roswell", name: "Roswell, 1947", say: "The ranch, the air field and the front page", gravity: 20, seed: 47, zenith: "#2f5ca8", horizon: "#eec8a0", ground: ["#a08a5c", "#b39c6a", "#8a6f50"], fog: 0.00032, sun: "#ffd8a4", sunPower: 3.9, soft: "#bcc2da", softPower: 1, stars: 0, nebula: ["#2a2f7a", "#7a2a6a"], air: true },
   moon: { key: "moon", name: "The Moon", say: "One sixth of the weight", gravity: 4.2, seed: 11, zenith: "#000003", horizon: "#04050a", ground: ["#6d6d72", "#97979c", "#47474d"], fog: 0.00012, sun: "#fff4e2", sunPower: 3.6, soft: "#4a5a80", softPower: 0.5, stars: 1, nebula: ["#1a2050", "#30204a"], air: false },
   mars: { key: "mars", name: "Mars", say: "Red dust and a small colony", gravity: 9, seed: 23, zenith: "#2b1218", horizon: "#e08a58", ground: ["#a4492a", "#cf6f42", "#6b2b1d"], fog: 0.0013, sun: "#ffd9b0", sunPower: 2.6, soft: "#c07860", softPower: 1, stars: 0.45, nebula: ["#40203a", "#5a2a20"], air: true },
   veya: { key: "veya", name: "Veya", say: "The forest that glows", gravity: 14, seed: 88, zenith: "#0b0633", horizon: "#127a78", ground: ["#23403a", "#3a6a4c", "#3a3350"], fog: 0.0015, sun: "#bfe4ff", sunPower: 2, soft: "#9fc0b8", softPower: 1.2, stars: 1, nebula: ["#0a8a8a", "#a02ac0"], air: true },
@@ -81,8 +85,8 @@ export const WORLDS: Record<WorldKey, World> = {
   draxis: { key: "draxis", name: "Draxis", say: "Fire, glass and a throne", gravity: 22, seed: 5, zenith: "#120206", horizon: "#b8441e", ground: ["#4a3a3a", "#6a5048", "#2c2426"], fog: 0.0013, sun: "#ffb080", sunPower: 3, soft: "#b88078", softPower: 1.5, stars: 0.5, nebula: ["#6a1010", "#c05a10"], air: true },
 };
 export const WORLD_KEYS = Object.keys(WORLDS) as WorldKey[];
-/** The cities you can visit on Earth, and where each one is on its globe (degrees north and east). */
-export const CITIES: { key: WorldKey; at: [number, number] }[] = [{ key: "earth", at: [36.1, -115.2] }, { key: "newyork", at: [40.8, -74] }, { key: "california", at: [37.8, -122.4] }];
+/** The cities and sites you can visit on Earth, and where each one is on its globe (degrees north and east). */
+export const CITIES: { key: WorldKey; at: [number, number] }[] = [{ key: "earth", at: [36.1, -115.2] }, { key: "newyork", at: [40.8, -74] }, { key: "california", at: [37.8, -122.4] }, { key: "roswell", at: [33.4, -104.5] }, { key: "giza", at: [30, 31.1] }];
 /** The planet a world is on. */
 export const planetOf = (w: WorldKey): WorldKey => (CITIES.some((c) => c.key === w) ? "earth" : w);
 
@@ -140,7 +144,7 @@ export const MISSIONS: Mission[] = [
   { key: "islands", name: "Nothing underneath", goal: "Land on Nimbus and reach the highest island", say: "Do not look down. There is no down.", ask: { do: "reach", world: "nimbus", at: "crown", r: 10 }, pay: 1500 },
   { key: "throne", name: "The throne of glass", goal: "Cross the next black hole and climb the throne on Draxis", say: "One galaxy left. They say a king sits there. The chair is empty.", ask: { do: "reach", world: "draxis", at: "throne", r: 10 }, pay: 2500 },
   { key: "own", name: "Papers and all", goal: "Buy a ship of your own", say: "You have flown what you borrowed long enough. Buy one. The dealer is in your mind already.", ask: { do: "own" }, pay: 1500 },
-  { key: "nest", name: "Somewhere to land", goal: "Build a home on any world", say: "Every traveller needs a door to come back to. Pick a world, find some flat ground, and build.", ask: { do: "nest" }, pay: 2000 },
+  { key: "nest", name: "Somewhere to land", goal: "Build a home on another world, or a new room at your house", say: "Every traveller needs a door to come back to. Yours is in Las Vegas. Make it bigger, or build another one out here.", ask: { do: "nest" }, pay: 2000 },
   { key: "back", name: "Back where it started", goal: "Go back to Las Vegas and stand under the welcome sign", say: "You know three galaxies now. Go and read that sign again. It means something else this time.", ask: { do: "reach", world: "earth", at: "sign", r: 9 }, pay: 5000 },
   // Chapter two: the vote.
   { key: "deputy", name: "They asked for you", goal: "Finish any work for the Federation in space", say: "The ones who chased you have a question. They need a pilot who knows both sides. Fly up and take their work.", ask: { do: "duty" }, pay: 2500 },
@@ -159,11 +163,12 @@ export const PAY = { signal: 75, cow: 60, car: 90, person: 30, escape: 150, clos
 export type Save = {
   being: BeingKey; dust: number; credits: number; karma: number; mission: number; signals: Partial<Record<WorldKey, number[]>>; seen: WorldKey[]; world: WorldKey; beamed: number; jobs: number;
   ships: ShipKind[]; ship: ShipKind | null; perks: PerkKey[]; homes: Partial<Record<WorldKey, Home>>; safe: number;
-  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[]; /** The radio station, or "off". */ radio: string; /** Famous places you have stood in front of, as world/place. */ found: string[]; /** Your best time on each race track, in seconds. */ races: Record<string, number>; /** Your Federation tag, and the work you finished for them. */ pass: Pass | null; duty: number; /** A human player with the second body. */ woman: boolean; /** The player picked who to be. Until then it is the species on the profile. */ chosen: boolean;
+  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[]; /** The radio station, or "off". */ radio: string; /** Famous places you have stood in front of, as world/place. */ found: string[]; /** Your best time on each race track, in seconds. */ races: Record<string, number>; /** You play without other people. */ alone: boolean; /** The building you wake up in: its number and its door. */ lives: { lot: number; world: WorldKey; x: number; z: number } | null; /** Your Federation tag, and the work you finished for them. */ pass: Pass | null; duty: number; /** A human player with the second body. */ woman: boolean; /** The player picked who to be. Until then it is the species on the profile. */ chosen: boolean;
+  /** The house in Las Vegas: what was added to it, the cars in its garage, which one waits at the door, and the work done on ships. */ rooms: RoomKey[]; cars: OwnCar[]; car: number; work: Partial<Record<ShipKind, ShipWork>>; /** What you did for today's three, and the last hour you took part in. */ today: Today; live: number; /** Where you stopped. */ at: { w: WorldKey; x: number; y: number; z: number; yaw: number } | null;
 };
-export const TIPS = ["take", "fly", "drive", "space", "offer"] as const;
+export const TIPS = ["take", "fly", "drive", "space", "offer", "people", "homes"] as const;
 export type TipKey = (typeof TIPS)[number];
-export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 4, streak: 0, day: "", days: 0, tips: [], radio: "pulsar", found: [], races: {}, pass: null, duty: 0, woman: false, chosen: false });
+export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 4, streak: 0, day: "", days: 0, tips: [], radio: "pulsar", found: [], races: {}, alone: false, lives: null, pass: null, duty: 0, woman: false, chosen: false, rooms: [], cars: [freeCar()], car: 0, work: {}, today: freshToday(), live: 0, at: null });
 /** Who somebody is when the game starts: the species on the profile, until they pick another one here. */
 export const bornAs = (s: Save, species: string | null | undefined): Save => { const b = BEINGS.find((x) => x.key === species); return b && !s.chosen ? { ...s, being: b.key } : s; };
 /** Version 4 put the gate into the story, as its twelfth part. */
@@ -181,10 +186,10 @@ export function readSave(raw: string | null): Save {
       const s = v.signals?.[w]; if (Array.isArray(s)) signals[w] = [...new Set(s.filter((i) => Number.isInteger(i) && i >= 0 && i < SIGNALS_PER_WORLD))];
       const h = v.homes?.[w]; if (h && num(h.x) && num(h.z) && Math.hypot(h.x, h.z) < 11000 && num(h.level) && h.level >= 1) homes[w] = { ...(w === "earth" && (v.v ?? 1) < 3 ? moved(h.x, h.z) : { x: h.x, z: h.z }), level: Math.min(HOMES.length, Math.floor(h.level)) };
     }
-    const ships = some([...SHIPS, ...CRAFTS].map((s) => s.key as ShipKind), v.ships), being = beingOf(v.being).key;
+    const ships = some([...SHIPS, ...CRAFTS].map((s) => s.key as ShipKind), v.ships), being = beingOf(v.being).key, cars = readCars(v.cars);
     return {
       being, dust, credits: v.credits === undefined ? dust : int(v.credits, MAX_DUST), karma: num(v.karma) ? clampKarma(v.karma) : 0, mission: (v.v ?? 1) >= 4 ? int(v.mission, MISSIONS.length) : (v.v ?? 1) >= 2 ? afterGate(int(v.mission, 20)) : MISSIONS.findIndex((m) => m.key === STORY_1[int(v.mission, STORY_1.length - 1)]), signals, beamed: int(v.beamed, 1e6), jobs: int(v.jobs, 1e6),
-      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) || SHIPS.some((s) => s.key === v.ship && s.rank !== undefined && rankOf(int(v.duty, 1e6)) >= s.rank) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 4, pass: readPass(v.pass), woman: v.woman === true, chosen: v.chosen === true || int(v.dust, 1) > 0 || int(v.mission, 1) > 0, duty: int(v.duty, 1e6), streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips), radio: v.radio === "off" || STATIONS.some((q) => q.key === v.radio) ? v.radio! : "pulsar", found: Array.isArray(v.found) ? [...new Set(v.found.filter((q): q is string => typeof q === "string" && /^[a-z]{2,12}\/[A-Za-z-]{2,24}$/.test(q)))].slice(0, 200) : [], races: Object.fromEntries(Object.entries((v.races ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => !!trackOf(e[0]) && typeof e[1] === "number" && e[1] > 5 && e[1] < 3600)),
+      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, alone: v.alone === true, lives: v.lives && num(v.lives.lot) && num(v.lives.x) && num(v.lives.z) && WORLD_KEYS.includes(v.lives.world) ? { lot: v.lives.lot, world: v.lives.world, x: v.lives.x, z: v.lives.z } : null, ship: ships.includes(v.ship as ShipKind) || SHIPS.some((s) => s.key === v.ship && s.rank !== undefined && rankOf(int(v.duty, 1e6)) >= s.rank) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 4, pass: readPass(v.pass), today: readToday(v.today), live: int(v.live, 1e7), rooms: readRooms(v.rooms), cars, car: int(v.car, cars.length - 1), work: readWork(v.work, [...SHIPS, ...CRAFTS].map((q) => q.key as ShipKind)), at: v.at && WORLD_KEYS.includes(v.at.w) && [v.at.x, v.at.y, v.at.z, v.at.yaw].every((q) => num(q) && Math.abs(q) < 12000) ? { w: v.at.w, x: v.at.x, y: v.at.y, z: v.at.z, yaw: v.at.yaw } : null, woman: v.woman === true, chosen: v.chosen === true || int(v.dust, 1) > 0 || int(v.mission, 1) > 0, duty: int(v.duty, 1e6), streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips), radio: v.radio === "off" || STATIONS.some((q) => q.key === v.radio) ? v.radio! : "pulsar", found: Array.isArray(v.found) ? [...new Set(v.found.filter((q): q is string => typeof q === "string" && /^[a-z]{2,12}\/[A-Za-z-]{2,24}$/.test(q)))].slice(0, 200) : [], races: Object.fromEntries(Object.entries((v.races ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => !!trackOf(e[0]) && typeof e[1] === "number" && e[1] > 5 && e[1] < 3600)),
     };
   } catch { return freshSave(); }
 }
