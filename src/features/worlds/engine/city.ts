@@ -100,12 +100,12 @@ export function wallBox(w: number, h: number, d: number, kind: number, seed: num
 }
 
 /** Fine wear for the ground: grit, patches and small bumps that a picture this large could never hold. `kind` 0 street, 1 earth and rock. */
-export function worn(m: THREE.MeshStandardMaterial, kind: 0 | 1, wet = 0, vein?: THREE.ColorRepresentation) {
+export function worn(m: THREE.MeshStandardMaterial, /** 0: streets, 1: ground, 2: walls and carved stone. */ kind: 0 | 1 | 2, wet = 0, vein?: THREE.ColorRepresentation) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uWet = { value: wet }; s.uniforms.uVein = { value: new THREE.Color(vein ?? "#000") }; s.vertexShader = "varying vec3 vWP;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz;");
     s.fragmentShader = `varying vec3 vWP; uniform float uWet; uniform vec3 uVein; float grit,pool,hgt; ${HASH}
 void wear(){ vec2 p=vWP.xz; float d=length(cameraPosition-vWP), near=exp(-d*.035), mid=exp(-d*.008); float a=vn(p*9.), b=vn(p*31.), c=fn(p*.55), e=fn(p*.09+5.); pool=0.;
-  ${kind ? "vec2 q=p+vWP.y*vec2(.7,.4); float s1=fn(q*1.6), s2=vn(q*13.), s3=vn(q*47.)*.6+vn(q*113.)*.4, close=exp(-d*.12); hgt=(s1*.16+s2*.03*near+s3*.009*close)*mid; grit=1.+(s1-.45)*.55*mid+(s2-.5)*.4*near+(s3-.5)*.6*close+(e-.45)*.4;" : "hgt=(a*.004+b*.006)*near; grit=1.+(b-.5)*.42*near+(a-.5)*.2*mid+(c-.45)*.34+(e-.45)*.34; pool=uWet*smoothstep(.56,.68,c*.6+e*.5);"} }
+  ${kind ? (kind === 2 ? "vec3 fn3=abs(normalize(cross(dFdx(vWP),dFdy(vWP)))); vec2 q=mix(vec2(p.x+p.y,vWP.y),p,smoothstep(.45,.75,fn3.y));" : "vec2 q=p+vWP.y*vec2(.7,.4);") + " float s1=fn(q*1.6), s2=vn(q*13.), s3=vn(q*47.)*.6+vn(q*113.)*.4, close=exp(-d*.12); hgt=(s1*.16+s2*.03*near+s3*.009*close)*mid; grit=1.+(s1-.45)*.55*mid+(s2-.5)*.4*near+(s3-.5)*.6*close+(e-.45)*.4;" : "hgt=(a*.004+b*.006)*near; grit=1.+(b-.5)*.42*near+(a-.5)*.2*mid+(c-.45)*.34+(e-.45)*.34; pool=uWet*smoothstep(.56,.68,c*.6+e*.5);"} }
 ` + s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n wear(); diffuseColor.rgb*=grit*(1.-pool*.45);").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor=mix(clamp(roughnessFactor*(1.12-grit*.12),0.,1.),.06,pool);")
       .replace("#include <normal_fragment_maps>", "{ vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1); normal=normalize(abs(dt)*normal-sign(dt)*(dFdx(hgt)*r1+dFdy(hgt)*r2)*(1.-pool)); }")
       .replace("#include <emissivemap_fragment>", vein ? "#include <emissivemap_fragment>\n { vec2 v=vWP.xz*.075; v+=vec2(fn(v*1.7),fn(v*1.7+9.))*1.6; float ln=abs(fn(v)-.47), dd=length(cameraPosition-vWP), k=smoothstep(.03,.0,ln)*smoothstep(.42,.62,fn(vWP.xz*.018+3.))*exp(-dd*.0035); totalEmissiveRadiance+=uVein*(k*k*2.2+k*.12); }" : "#include <emissivemap_fragment>"); };
