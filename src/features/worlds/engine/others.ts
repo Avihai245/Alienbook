@@ -13,7 +13,7 @@ import { damp, turn, type Mats } from "./util";
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), FAR = { foot: 420, car: 900, ship: 2600 };
 type One = { p: Person; w: Where; heard: number; pos: THREE.Vector3; yaw: number; last: THREE.Vector3; go: number; made: string; root: THREE.Object3D | null; fig: Figure | null; car: CarMesh | null; ship: ShipMesh | null; tag: THREE.Sprite; act: { k: Gesture; t: number } | null };
 
-function nameTag(p: Person) {
+export function nameTag(p: Pick<Person, "name" | "friend">) {
   const font = "800 46px Figtree, Arial, sans-serif", probe = document.createElement("canvas").getContext("2d")!; probe.font = font; let name = p.name; while (name.length > 3 && probe.measureText(name).width > 420) name = name.slice(0, -2) + "…"; const w = Math.ceil(probe.measureText(name).width) + 56;
   const tex = canvasTex(w, 78, (x) => { x.fillStyle = "rgba(8,10,14,.78)"; x.beginPath(); x.roundRect(0, 0, w, 78, 39); x.fill(); x.font = font; x.textBaseline = "middle"; x.textAlign = "center"; x.fillStyle = p.friend ? "#d3f82b" : "#fff"; x.fillText(name, w / 2, 41); });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, sizeAttenuation: false })); s.scale.set((0.046 * w) / 78, 0.046, 1); s.renderOrder = 6; s.frustumCulled = false; return s;
@@ -54,6 +54,8 @@ export class Others {
   }
   /** What is drawn of them now. */
   get shown() { return [...this.all.values()].filter((o) => o.root?.visible).flatMap((o) => [{ root: o.root!, fig: o.fig ?? undefined, speed: o.go, wheels: o.car ? { list: o.car.wheels, r: o.car.r } : undefined }, { root: o.tag }]); }
+  /** Is this member here now? */
+  has(handle: string) { return [...this.all.values()].some((o) => o.p.handle === handle); }
   get list() { return [...this.all.values()].map((o) => ({ p: o.p, pos: o.pos, how: o.w.how })); }
   /** The closest person, and how far they are. */
   near(at: THREE.Vector3) { let b: { p: Person; d: number; pos: THREE.Vector3 } | null = null; for (const o of this.all.values()) { const d = o.pos.distanceTo(at); if (!b || d < b.d) b = { p: o.p, d, pos: o.pos }; } return b; }

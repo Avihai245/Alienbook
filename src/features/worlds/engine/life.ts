@@ -1,5 +1,7 @@
 // Who else is out there: traffic, people, cows, and the officers of the Galactic Federation who come when you are noticed. Nobody is ever killed:
 // whatever is hit or thrown lands, lies down for a moment and gets up again.
+import type { Member } from "../neighbors";
+import { nameTag } from "./others";
 import * as THREE from "three";
 import { BEINGS, type BeingKey } from "../data";
 import { AGENT, makeBeing, stranger, type Figure } from "./beings";
@@ -16,7 +18,7 @@ import { clamp, damp, glow, lerp, points, rng, turn, type Mats, under } from "./
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Base = { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; rad: number; tall: number; root: THREE.Object3D; /** In the air, or being carried. */ loose: boolean; held: boolean; spin: THREE.Vector3; gone: boolean };
 export type Car = Base & { kind: "car"; mesh: CarMesh; look: CarLook; color: string; paint: string; /** Which of your own cars it is. */ own?: number; /** It is on its way to you. */ come?: boolean; /** The nearest it has been on that way. */ best?: number; role: "traffic" | "parked" | "agent" | "yours"; /** The street it follows, which way, which lane, and the street after it. */ way: Way | null; /** Waits at a kerb until you come by. */ curb?: boolean; /** A patrol on its round. */ patrol?: boolean; go: number; steer: number; fire: number; out: boolean; stuck: number; airborne: boolean };
-export type Person = Base & { kind: "person"; fig: Figure; agent: boolean; still: boolean; aim: THREE.Vector3; fear: number; down: number; fire: number; pace: number; home?: THREE.Vector3; nap?: number; walk?: Walk; /** Which face this is, and who they are. */ face: string; soul?: Soul; /** Stands still for a moment, and looks at something. */ stop?: { t: number; at: THREE.Vector3; /** Walks up to it first. */ near?: number }; /** How fast they walk now. */ going?: number; /** What their hands do. */ act?: { k: Gesture; t: number } | null };
+export type Person = Base & { kind: "person"; fig: Figure; agent: boolean; still: boolean; aim: THREE.Vector3; fear: number; down: number; fire: number; pace: number; home?: THREE.Vector3; nap?: number; walk?: Walk; /** Somebody from Alienbook: nobody can hurt them, and they never tell on you. */ member?: Member; tag?: THREE.Sprite; /** Which face this is, and who they are. */ face: string; soul?: Soul; /** Stands still for a moment, and looks at something. */ stop?: { t: number; at: THREE.Vector3; /** Walks up to it first. */ near?: number }; /** How fast they walk now. */ going?: number; /** What their hands do. */ act?: { k: Gesture; t: number } | null };
 type Way = { e: number; back: boolean; pick: number; next: number };
 /** Along which pavement somebody walks. */
 type Walk = { e: number; side: number; back: boolean; s: number; /** Seconds at the kerb, waiting to walk over. */ wait?: number; /** Walking over now. */ over?: boolean; /** Came over just now, or round the corner. */ just?: "over" | "turn" | null };
@@ -101,7 +103,7 @@ export class Life {
   private send(w: Walker, near: THREE.Vector3, min: number, max: number) { w.show = this.place(w, near, min, max); w.x = w.pos.x; w.z = w.pos.z; w.y = w.show ? w.pos.y : -500; w.yaw = Math.atan2(w.aim.x - w.x, w.aim.z - w.z); }
   /** The crowd walks on, and whoever gets close becomes a whole person. */
   private stroll(dt: number, c: Ctx) {
-    if (!this.crowd) return; const me = c.me, low = me.y < this.s.height(me.x, me.z) + 95, spare = this.people.filter((p) => !p.agent && !p.still && !p.loose && !p.held && p.down <= 0 && p.fear <= 0 && Math.hypot(p.pos.x - me.x, p.pos.z - me.z) > 44), v = Math.hypot(c.meVel.x, c.meVel.z), ax = me.x + c.meVel.x * 0.7, az = me.z + c.meVel.z * 0.7;
+    if (!this.crowd) return; const me = c.me, low = me.y < this.s.height(me.x, me.z) + 95, spare = this.people.filter((p) => !p.agent && !p.member && !p.still && !p.loose && !p.held && p.down <= 0 && p.fear <= 0 && Math.hypot(p.pos.x - me.x, p.pos.z - me.z) > 44), v = Math.hypot(c.meVel.x, c.meVel.z), ax = me.x + c.meVel.x * 0.7, az = me.z + c.meVel.z * 0.7;
     const rush = this.s.wet > 0.4 ? 1.35 : 1; for (const w of this.walkers) {
       let dx = w.aim.x - w.x, dz = w.aim.z - w.z; if (Math.hypot(dx, dz) < 1.4) { this.corner(w); dx = w.aim.x - w.x; dz = w.aim.z - w.z; } w.yaw = turn(w.yaw, Math.atan2(dx, dz), 5, dt); w.pos.set(w.x, w.y, w.z); w.still = this.kerb(w.walk, w.pos, dt); if (!w.still) { const v = (w.walk?.over ? Math.max(1.55, w.pace) : w.pace) * rush; w.x += Math.sin(w.yaw) * v * dt; w.z += Math.cos(w.yaw) * v * dt; w.walked += v * dt; w.pos.set(w.x, w.y, w.z); } if (this.s.map!.key === "sf") w.y = this.s.map!.ground(w.x, w.z) + 0.29;
       const d = Math.hypot(w.x - me.x, w.z - me.z); if (d > 165 || !w.show) { this.send(w, me, 60, 150); continue; }
@@ -116,6 +118,10 @@ export class Life {
   }
   /** Who this is. The same face on the same block is always the same person. */
   who(p: Person): Soul { if (p.soul) return p.soul; const w = this.s.world.key, used = new Set(this.people.map((q) => q.soul?.id)); let n = 0, q = soulOf(w, p.pos.x, p.pos.z, p.face); while (used.has(q.id) && n < 9) q = soulOf(w, p.pos.x, p.pos.z, p.face, ++n); return (p.soul = q); }
+  /** A member walks the street near you, as the being they chose. */
+  member(m: Member, near: THREE.Vector3) { const p = this.person(m.being, { model: m.being === "human" && m.woman ? "human_f" : m.being }); p.face = "member"; p.member = m; p.tag = nameTag({ name: m.name, friend: false }); this.s.scene.add(p.tag); if (!this.place(p, near, 14, 70)) { p.gone = true; p.tag.removeFromParent(); return null; } return p; }
+  get members() { return this.people.filter((p) => p.member && !p.gone); }
+  private outing(c: Ctx) { for (const p of this.members) { const d = Math.hypot(p.pos.x - c.me.x, p.pos.z - c.me.z); if (d > 190 && !p.stop) this.place(p, c.me, 55, 130); p.tag!.visible = d < 45; p.tag!.position.set(p.pos.x, p.pos.y + p.tall + 0.35, p.pos.z); } }
   /** Everything that can be seen moving around a point, for a replay. */
   shown(at: THREE.Vector3, far: number) {
     const near = (p: THREE.Vector3, d = far) => Math.hypot(p.x - at.x, p.z - at.z) < d; return [...this.cars.filter((c) => !c.gone && near(c.pos)).map((c) => ({ root: c.root as THREE.Object3D, go: c.role === "yours" ? Math.hypot(c.vel.x, c.vel.z) : c.go, wheels: { list: c.mesh.wheels, r: c.mesh.r } })), ...this.people.filter((p) => !p.gone && near(p.pos, 70) && p.fig.root.visible).map((p) => ({ root: p.root, fig: p.fig, speed: p.going ?? 0, air: p.loose || p.held, down: p.down > 0.5 })), ...this.cows.filter((c) => !c.gone && near(c.pos)).map((c) => ({ root: c.root })), ...this.helis.map((h) => ({ root: h.mesh.root as THREE.Object3D }))];
@@ -124,7 +130,7 @@ export class Life {
   crowdNow(at: THREE.Vector3) { const d = new Float32Array(this.walkers.length * 6); this.walkers.forEach((w, i) => { d.set([w.x, w.y, w.z, w.yaw, w.walked, w.show && w.far !== false && Math.hypot(w.x - at.x, w.z - at.z) < 130 ? (w.still ? 2 : 1) : 0], i * 6); }); return d; }
   crowdAs(d: Float32Array, eye: THREE.Vector3) { this.crowd?.draw(this.walkers.map((w, i) => { const k = i * 6; return { x: d[k], y: d[k + 1], z: d[k + 2], yaw: d[k + 3], walked: d[k + 4], kind: w.kind, tint: w.tint, show: d[k + 5] > 0 && Math.hypot(d[k] - eye.x, d[k + 2] - eye.z) > 5, still: d[k + 5] > 1 }; })); }
   /** People who can talk, or see. */
-  awake() { return this.people.filter((p) => !p.agent && !p.gone && !p.held && !p.loose && p.down <= 0); }
+  awake() { return this.people.filter((p) => !p.agent && !p.member && !p.gone && !p.held && !p.loose && p.down <= 0); }
   /** The driver of a car you take stands in the street. */
   eject(c: Car, me: THREE.Vector3) {
     const far = this.people.filter((p) => !p.agent && !p.still && !p.held && !p.loose && p.face[0] === "p" && p.pos.distanceTo(me) > 38).sort((a, b) => b.pos.distanceTo(me) - a.pos.distanceTo(me))[0], p = far ?? (this.people.length < 40 ? this.person("human", stranger(this.r)) : null); if (!p) return null;
@@ -161,7 +167,7 @@ export class Life {
   /** Your car finds you: it starts on a street near by and drives to where you are. */
   summon(x: Car, me: THREE.Vector3) { x.vel.set(0, 0, 0); x.way = null; x.loose = false; const far = Math.hypot(x.pos.x - me.x, x.pos.z - me.z) > 230 || !this.s.map?.nearest(x.pos.x, x.pos.z, (e) => e.kind < 7, 14); if (far && !this.again(x, me, 60, 130, me)) return false; x.come = true; x.fire = 0; x.best = 999; return true; }
   leave() { this.crowd?.stop(); }
-  things(): Thing[] { return [...this.cars, ...this.people, ...this.cows].filter((x) => !x.gone); }
+  things(): Thing[] { return [...this.cars, ...this.people, ...this.cows].filter((x) => !x.gone && !(x.kind === "person" && x.member)); }
   remove(x: Thing) { x.gone = true; this.rules?.coming.delete(x); this.s.scene.remove(x.root); }
   /** Knocks everything near a point away from it. */
   blast(at: THREE.Vector3, rad: number, power: number, c: Ctx, skip?: Thing | null) {
@@ -175,7 +181,7 @@ export class Life {
     for (const h of this.helis) if (!h.falling && h.pos.distanceTo(at) < rad + 4) { if (--h.hp <= 0) { h.falling = true; c.noticed(0.6); } hit++; }
     return hit;
   }
-  fling(x: Thing, v: THREE.Vector3) { x.loose = true; x.held = false; x.vel.copy(v); x.spin.set((this.r() - 0.5) * v.length() * 0.35, (this.r() - 0.5) * 3, (this.r() - 0.5) * v.length() * 0.35); if (x.kind === "person") { if (x.down <= 0) this.onDown(x); x.down = 2.4 + this.r(); } if (x.kind === "car" && x.role === "traffic") x.role = "parked"; }
+  fling(x: Thing, v: THREE.Vector3) { if (x.kind === "person" && x.member) return; x.loose = true; x.held = false; x.vel.copy(v); x.spin.set((this.r() - 0.5) * v.length() * 0.35, (this.r() - 0.5) * 3, (this.r() - 0.5) * v.length() * 0.35); if (x.kind === "person") { if (x.down <= 0) this.onDown(x); x.down = 2.4 + this.r(); } if (x.kind === "car" && x.role === "traffic") x.role = "parked"; }
   shoot(from: THREE.Vector3, dir: THREE.Vector3, yours: boolean, color: string) { const g = new THREE.Group(); g.add(glow(color, yours ? 2.6 : 1.7), glow("#ffffff", yours ? 0.9 : 0.6)); g.position.copy(from); this.s.scene.add(g); this.bolts.push({ m: g, v: dir.clone().multiplyScalar(yours ? 115 : 62), life: 1.9, yours }); }
 
   /** Everything moves one step. `dt` is slowed when time is. */
@@ -186,10 +192,10 @@ export class Life {
     if (this.helis.length < wantHeli && this.spawnT <= 1) { this.spawnT = 3; const a = this.r() * 6.28, ship = this.helis.some((h) => !h.ship && !h.falling), mesh = (ship ? makePatrol : makeHeli)(this.m); s.scene.add(mesh.root); this.helis.push({ mesh, pos: V(me.x + Math.cos(a) * 230, me.y + 70, me.z + Math.sin(a) * 230), vel: V(), yaw: 0, fire: 2, hp: ship ? 5 : 3, falling: false, ship, scan: 2.5 }); }
     if (this.s.map && !this.calm_) this.patrol(me, c.heat); if (c.heat <= 0) this.known = null; else if (this.known === null) this.tip(me, c);
     for (const x of this.cars) if (!x.gone) this.moveCar(x, dt, c);
-    this.red = c.mode === "car" && c.car ? this.lawFor(c.car) : null; this.over = []; for (const p of this.people) if (!p.gone) this.movePerson(p, dt, c);
+    this.red = c.mode === "car" && c.car ? this.lawFor(c.car) : null; this.over = []; for (const p of this.people) if (!p.gone) this.movePerson(p, dt, c); this.outing(c);
     this.stroll(dt, c); for (const w of this.cows) if (!w.gone) this.moveCow(w, dt, c);
     this.moveHelis(dt, c); this.moveBolts(dt, c); this.bump(c);
-    for (const x of this.cars) if (x.gone || !x.way || x.loose || x.held || x.role === "parked" || (x.role === "yours" && x !== c.car)) this.rules?.coming.delete(x); this.cars = this.cars.filter((x) => !x.gone); this.people = this.people.filter((x) => { if (x.gone) x.fig.free(); return !x.gone; }); this.cows = this.cows.filter((x) => !x.gone);
+    for (const x of this.cars) if (x.gone || !x.way || x.loose || x.held || x.role === "parked" || (x.role === "yours" && x !== c.car)) this.rules?.coming.delete(x); this.cars = this.cars.filter((x) => !x.gone); this.people = this.people.filter((x) => { if (x.gone) { x.fig.free(); x.tag?.removeFromParent(); } return !x.gone; }); this.cows = this.cows.filter((x) => !x.gone);
   }
   private sendCar(me: THREE.Vector3) {
     const fast = this.hot > 2.4 && !this.cars.some((q) => q.look === "pursuit" && q.role === "agent" && !q.gone), x = this.car(fast ? "pursuit" : "agent", "#dfe5ec", "agent");
