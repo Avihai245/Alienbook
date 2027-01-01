@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useAsync, useFeatureFlag } from "@/features/extras/shared/api";
 import { ScreenHeader, TabBar } from "@/features/extras/shared/ui";
 import { Leaderboard } from "./Leaderboard";
+import { SignalCard } from "@/features/signal/SignalCard";
 import { CATEGORIES, WORLD_GAMES, worldGame, GAMES, GAME_BY_KEY, mindGameOfDay, type GameEntry } from "./catalog";
 import { GameArt, GameCard } from "./GameCard";
 import { GameStage } from "./GameStage";
@@ -146,7 +147,7 @@ function Menu({ log, recent, bests, skill, onSkill, onGoal, onPlay }: { log: Tra
   const count = (c: string) => GAMES.filter((g) => g.cat === c).length;
   return (
     <div className="pb-12">
-      {!query && !skill ? <><OpenWorld /><Hero g={mindGameOfDay()} onPlay={onPlay} /><GoalCards log={log} onGoal={onGoal} /><CipherCard className="mx-4 mt-6" /></> : null}
+      {!query && !skill ? <><OpenWorld /><Hero g={mindGameOfDay()} onPlay={onPlay} /><GoalCards log={log} onGoal={onGoal} /><SignalCard className="mx-4 mt-6" /><CipherCard className="mx-4 mt-3" /></> : null}
 
       <div ref={list} className="scroll-mt-[160px] px-4 pt-8 md:scroll-mt-[110px]">
         <div className="flex flex-wrap items-end justify-between gap-3">

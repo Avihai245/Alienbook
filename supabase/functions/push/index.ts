@@ -1,6 +1,7 @@
-// push — wakes the phones and browsers of the people a new chat message is for. The database calls it (trigger
-// messages_push) with the conversation and sender ids. The push itself is EMPTY: no text, no name, no id. Google,
-// Apple and Mozilla only learn that something arrived; the service worker shows one fixed line (public/sw.js).
+// push — wakes the phones and browsers of the people something is for. The database calls it: trigger messages_push with
+// the conversation and sender ids, trigger notifications_push and the daily reminder with user ids and a kind. The push
+// itself is EMPTY: no text, no name, no id. Google, Apple and Mozilla only learn that something arrived; the service
+// worker (public/sw.js) then asks us what kind it was and shows one fixed line.
 // The VAPID key pair is made here on first use and kept in private.push_keys (service_role only).
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -49,15 +50,19 @@ Deno.serve(async (req) => {
   await keys();
   if (b.init === true) return json({ ready: true });
   const uuid = /^[0-9a-f-]{36}$/;
-  if (!uuid.test(String(b.conversation)) || !uuid.test(String(b.sender))) return json({ error: "bad request" }, 400);
-  const targets = (await rpc("push_targets", { _conversation: b.conversation, _sender: b.sender })) as string[];
+  const people = Array.isArray(b.users) && (b.kind === "social" || b.kind === "daily");
+  if (people ? !b.users.length || b.users.length > 500 || !b.users.every((u: unknown) => uuid.test(String(u))) : !uuid.test(String(b.conversation)) || !uuid.test(String(b.sender))) return json({ error: "bad request" }, 400);
+  const targets = (people ? await rpc("push_targets_for", { _users: b.users, _kind: b.kind }) : await rpc("push_targets", { _conversation: b.conversation, _sender: b.sender })) as string[];
+  const topic = people ? b.kind : "chat";
+  // A reminder that arrives the next morning is noise; a message is not.
+  const ttl = topic === "daily" ? "10800" : "86400";
   const gone: string[] = [];
   let sent = 0;
   for (let i = 0; i < targets.length; i += 25) {
     await Promise.all(targets.slice(i, i + 25).map(async (endpoint) => {
       try {
         const r = await fetch(endpoint, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(6000),
-          headers: { Authorization: await vapid(new URL(endpoint).origin), TTL: "86400", Urgency: "high", Topic: "chat", "Content-Length": "0" } });
+          headers: { Authorization: await vapid(new URL(endpoint).origin), TTL: ttl, Urgency: topic === "chat" ? "high" : "normal", Topic: topic, "Content-Length": "0" } });
         if (r.status === 404 || r.status === 410) gone.push(endpoint); else if (r.ok) sent++;
         await r.body?.cancel();
       } catch { /* that device misses one push; the message itself is in the inbox */ }

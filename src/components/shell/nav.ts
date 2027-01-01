@@ -1,6 +1,6 @@
 import {
   Home, Search, Bell, Mail, GraduationCap, Users, Clapperboard, Newspaper, Landmark,
-  User, AudioLines, Gamepad2, BadgeCheck, CircleEllipsis, Bookmark, CalendarDays, ShieldCheck, type LucideIcon,
+  User, AudioLines, Gamepad2, BadgeCheck, CircleEllipsis, Bookmark, CalendarDays, ShieldCheck, RadioTower, type LucideIcon,
 } from "lucide-react";
 
 export type NavGroup = "main" | "practice" | "discover" | "create" | "grow";
@@ -35,6 +35,7 @@ export const NAV_V2: NavItem[] = [
   { to: "/learn", label: "Learn", icon: GraduationCap, also: ["/channels"], group: "discover" },
   { to: "/atlas", label: "The Record", icon: Landmark, group: "discover" },
   { to: "/sound", label: "Sound healing", say: "Meditate, rest, focus", icon: AudioLines, group: "practice" },
+  { to: "/signal", label: "Daily Signal", say: "Five events, one order", icon: RadioTower, offRail: true, group: "practice" },
   { to: "/games", label: "Games", say: "Train your mind", icon: Gamepad2, group: "practice" },
   { to: "/membership", label: "Membership", icon: BadgeCheck, group: "grow" },
     { to: "/bookmarks", label: "Saved", icon: Bookmark, member: true, also: ["/history"], group: "grow" },

@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner, CenterSpinner } from "@/components/ui/Spinner";
 import type { FeedKind, Post } from "@/lib/types";
 import { useFeed, useSentinel } from "./useFeed";
+import { SignalCard } from "@/features/signal/SignalCard";
 import { BurstRail } from "./BurstRail";
 import { JustPosted, useJustPosted } from "./JustPosted";
 import { FirstSteps } from "@/features/prompts/FirstSteps";
@@ -127,6 +128,7 @@ export function FeedView({ initial }: { initial?: Post[] }) {
             {mine.post ? <JustPosted key={mine.post.id} post={mine.post} onClose={mine.clear} /> : null}
             {tab === "news" ? null : <BurstRail />}
             {user && tab === "foryou" ? <FirstSteps /> : null}
+            {tab === "foryou" && !authLoading ? <SignalCard home className="mx-4 my-3" /> : null}
 
             {fresh > 0 ? (
               <div className="sticky top-[110px] z-10 flex justify-center md:top-[113px]">
