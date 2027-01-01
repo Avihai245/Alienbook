@@ -349,7 +349,7 @@ def alive(b, sex, hair, haircolor, brow, beard, loose):
     red = np.exp(-(((X_ - 0.42) / 0.24) ** 2 + ((Y + 0.42) / 0.26) ** 2)) * front + 0.9 * np.exp(-((X_ / 0.17) ** 2 + ((Y + 0.4) / 0.2) ** 2)) * front + 0.8 * STEP(0.72, 0.84, X_) * np.exp(-((Y + 0.15) / 0.4) ** 2) + 0.4 * np.exp(-((X_ / 0.25) ** 2 + ((Y + 1.05) / 0.16) ** 2)) * front
     blot = noise3(P * 5.5, 41) * 0.6 + noise3(P * 13, 42) * 0.4
     red = red * (0.55 + 0.9 * blot)
-    c = c * (1 + red[:, None] * (A(0.06, -0.14, -0.15) if not dark else A(0.03, -0.02, -0.03)))
+    c = c * (1 + red[:, None] * (A(0.03, -0.085, -0.09) if not dark else A(0.03, -0.02, -0.03)))
     c = c * (1 + 0.05 * STEP(0.3, 0.7, Y)[:, None] * A(0.3, 0.2, -1.2)) * (0.9 + 0.2 * blot)[:, None]
     under = np.exp(-(((X_ - 0.32) / 0.2) ** 2 + ((Y + 0.17) / 0.07) ** 2)) * front          # tired eyes, a little
     c = c * (1 - under[:, None] * A(0.1, 0.15, 0.1))

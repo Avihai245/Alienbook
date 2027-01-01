@@ -43,7 +43,7 @@ const RAD = Math.PI / 180;
 function flesh(m: THREE.MeshStandardMaterial) {
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n float skin=1.-smoothstep(.2,.6,texture2D(roughnessMap,vRoughnessMapUv).r);")
-      .replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n #if NUM_DIR_LIGHTS>0\n if(skin>.5){ float nl=dot(geometryNormal,directionalLights[0].direction); reflectedLight.directDiffuse+=directionalLights[0].color*BRDF_Lambert(material.diffuseColor)*vec3(.34,.1,.06)*smoothstep(-.5,.12,nl)*smoothstep(.75,.0,nl); }\n #endif`);
+      .replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n #if NUM_DIR_LIGHTS>0\n if(skin>.5){ float nl=dot(geometryNormal,directionalLights[0].direction); reflectedLight.directDiffuse+=directionalLights[0].color*BRDF_Lambert(material.diffuseColor)*vec3(.2,.07,.045)*smoothstep(-.5,.12,nl)*smoothstep(.75,.0,nl); }\n #endif`);
   }; m.customProgramCacheKey = () => "flesh";
 }
 export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
