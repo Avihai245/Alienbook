@@ -23,7 +23,7 @@ export function loadBody(name: string): Promise<Body> {
     p = loadModel(name).then((g) => {
       let mesh: THREE.SkinnedMesh | null = null; g.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh; });
       const m = mesh as THREE.SkinnedMesh | null; if (!m) throw new Error(`No body in ${name}`);
-      const material = m.material as THREE.MeshStandardMaterial; material.emissiveIntensity = 1.6; material.envMapIntensity = 0.9; for (const t of [material.map, material.normalMap]) if (t) t.anisotropy = 4;
+      const material = m.material as THREE.MeshStandardMaterial; material.emissiveIntensity = 1.6; material.envMapIntensity = 0.9; flesh(material); for (const t of [material.map, material.normalMap]) if (t) t.anisotropy = 4;
       const list = m.skeleton.bones, body = { geometry: m.geometry, material, bones: list.map((b) => ({ name: b.name, at: b.position.clone(), parent: list.indexOf(b.parent as THREE.Bone) })), inverse: m.skeleton.boneInverses };
       here.set(name, body); return body;
     });
@@ -39,6 +39,13 @@ const RUN = { hip: [38, 28, 8, -12, -24, -16, 10, 40, 58, 52], knee: [18, 38, 36
 const at = (c: Curve, x: number) => { const n = c.length, f = ((x % 1) + 1) % 1 * n, i = Math.floor(f), t = f - i, a = c[(i + n - 1) % n], b = c[i], d = c[(i + 1) % n], e = c[(i + 2) % n]; return b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))); };
 const RAD = Math.PI / 180;
 
+/** Light goes a little way into skin and comes out red, so the edge of a shadow on a face is soft and warm. The pictures mark skin with an empty red channel. */
+function flesh(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n float skin=1.-smoothstep(.2,.6,texture2D(roughnessMap,vRoughnessMapUv).r);")
+      .replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>\n #if NUM_DIR_LIGHTS>0\n if(skin>.5){ float nl=dot(geometryNormal,directionalLights[0].direction); reflectedLight.directDiffuse+=directionalLights[0].color*BRDF_Lambert(material.diffuseColor)*vec3(.34,.1,.06)*smoothstep(-.5,.12,nl)*smoothstep(.75,.0,nl); }\n #endif`);
+  }; m.customProgramCacheKey = () => "flesh";
+}
 export function makeBeing(k: BeingKey, _m: Mats, d: Dress = {}): Figure {
   const name = d.model ?? k, height = TALL[name] ?? 1.8, S = height / 1.8, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   let B: Record<string, THREE.Bone> | null = null, skel: THREE.Skeleton | null = null, hipY = 1, gone = false, cast = true;
