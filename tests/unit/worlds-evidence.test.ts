@@ -18,5 +18,5 @@ test("every piece of evidence says both sides, names a source and opens a page t
 });
 test("what you found is kept in the save, and the sites are on Earth", () => {
   const s = freshSave(); s.found = EXHIBITS.map(seenKey); assert.deepEqual(readSave(JSON.stringify(s)).found, s.found);
-  for (const w of ["giza", "roswell"] as const) { assert.equal(planetOf(w), "earth"); assert.ok(exhibitsOf(w).length >= 5); assert.ok(DROPS[w].place); }
+  for (const w of ["giza", "roswell", "antarctica"] as const) { assert.equal(planetOf(w), "earth"); assert.ok(exhibitsOf(w).length >= 5); assert.ok(DROPS[w].place); }
 });
