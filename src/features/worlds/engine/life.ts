@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { BEINGS, type BeingKey } from "../data";
 import { AGENT, makeBeing, stranger, type Figure } from "./beings";
-import { makeCar, makeCow, makeHeli, makePatrol, type CarLook, type CarMesh, type HeliMesh } from "./craft";
+import { makeCar, makeCow, makeHeli, makePatrol, type CarLook, type CarMesh, type HeliMesh, type Trim } from "./craft";
 import { Crowd } from "./crowd";
 import type { Edge, Spot } from "./citymap";
 import { EDGE, Surface } from "./surface";
@@ -11,7 +11,7 @@ import { clamp, damp, glow, lerp, points, rng, turn, type Mats } from "./util";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Base = { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; rad: number; tall: number; root: THREE.Object3D; /** In the air, or being carried. */ loose: boolean; held: boolean; spin: THREE.Vector3; gone: boolean };
-export type Car = Base & { kind: "car"; mesh: CarMesh; look: CarLook; role: "traffic" | "parked" | "agent" | "yours"; /** The street it follows, which way, which lane, and the street after it. */ way: Way | null; /** Waits at a kerb until you come by. */ curb?: boolean; go: number; steer: number; fire: number; out: boolean; stuck: number; airborne: boolean };
+export type Car = Base & { kind: "car"; mesh: CarMesh; look: CarLook; paint: string; /** Which of your own cars it is. */ own?: number; /** It is on its way to you. */ come?: boolean; /** The nearest it has been on that way. */ best?: number; role: "traffic" | "parked" | "agent" | "yours"; /** The street it follows, which way, which lane, and the street after it. */ way: Way | null; /** Waits at a kerb until you come by. */ curb?: boolean; go: number; steer: number; fire: number; out: boolean; stuck: number; airborne: boolean };
 export type Person = Base & { kind: "person"; fig: Figure; agent: boolean; still: boolean; aim: THREE.Vector3; fear: number; down: number; fire: number; pace: number; home?: THREE.Vector3; nap?: number; walk?: Walk };
 type Way = { e: number; back: boolean; pick: number; next: number };
 /** Along which pavement somebody walks. */
@@ -56,7 +56,7 @@ export class Life {
     s.crowd.slice(0, hi ? 24 : s.city ? 5 : 10).forEach((q, i) => { const p = this.person(all[i % 6], {}); p.still = true; p.home = q.clone(); p.pos.copy(q); p.pos.y = s.floor(q.x, q.z, q.y + 1); const o = s.places.lake ?? s.places.circle ?? s.places.throne ?? s.spawn; p.yaw = Math.atan2(o.x - q.x, o.z - q.z); });
   }
   private base(root: THREE.Object3D, rad: number, tall: number): Base { this.s.scene.add(root); return { root, pos: V(), vel: V(), yaw: 0, rad, tall, loose: false, held: false, spin: V(), gone: false }; }
-  private car(look: CarLook, color: string, role: Car["role"]) { const mesh = makeCar(look, color, this.m); mesh.root.add(blob(mesh.wide * 1.75, mesh.len * 1.4)); const c: Car = { ...this.base(mesh.root, 1.9, 1.5), kind: "car", mesh, look, role, way: null, go: 0, steer: 0, fire: 1 + this.r(), out: false, stuck: 0, airborne: false }; this.cars.push(c); return c; }
+  private car(look: CarLook, color: string, role: Car["role"], trim?: Trim) { const mesh = makeCar(look, color, this.m, trim); mesh.root.add(blob(mesh.wide * 1.75, mesh.len * 1.4)); const c: Car = { ...this.base(mesh.root, 1.9, 1.5), kind: "car", mesh, look, paint: color, role, way: null, go: 0, steer: 0, fire: 1 + this.r(), out: false, stuck: 0, airborne: false }; this.cars.push(c); return c; }
   private person(k: BeingKey, d: Parameters<typeof makeBeing>[2], agent = false) { const fig = makeBeing(k, this.m, d); fig.root.add(blob(1.1, 1.1)); if (this.tier === "low") fig.shadow(false); const p: Person = { ...this.base(fig.root, 0.42, fig.height), kind: "person", fig, agent, still: false, aim: V(), fear: 0, down: 0, fire: 1 + this.r(), pace: 1.25 + this.r() * 0.6 }; this.people.push(p); return p; }
   private q: Spot & { e?: Edge; s?: number } = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
   /** Puts somebody on a pavement, not too near and not too far. */
@@ -97,7 +97,9 @@ export class Life {
   /** Somebody who waits at a place. */
   guest(at: THREE.Vector3, look: { x: number; z: number }) { const p = this.person("human", stranger(this.r)); p.still = true; p.pos.copy(at); p.pos.y = this.s.floor(at.x, at.z, at.y + 1); p.home = p.pos.clone(); p.yaw = Math.atan2(look.x - at.x, look.z - at.z); this.sync(p); return p; }
   /** A car that is yours, right here. */
-  give(look: CarLook, color: string, at: THREE.Vector3, yaw: number) { const c = this.car(look, color, "yours"); c.pos.copy(at); c.yaw = yaw; c.root.position.copy(at); c.root.rotation.y = yaw; return c; }
+  give(look: CarLook, color: string, at: THREE.Vector3, yaw: number, trim?: Trim) { const c = this.car(look, color, "yours", trim); c.pos.copy(at); c.yaw = yaw; c.root.position.copy(at); c.root.rotation.y = yaw; return c; }
+  /** Your car finds you: it starts on a street near by and drives to where you are. */
+  summon(x: Car, me: THREE.Vector3) { x.vel.set(0, 0, 0); x.way = null; x.loose = false; const far = Math.hypot(x.pos.x - me.x, x.pos.z - me.z) > 230 || !this.s.map?.nearest(x.pos.x, x.pos.z, (e) => e.kind < 7, 14); if (far && !this.again(x, me, 60, 130, me)) return false; x.come = true; x.fire = 0; x.best = 999; return true; }
   leave() { this.crowd?.stop(); }
   things(): Thing[] { return [...this.cars, ...this.people, ...this.cows].filter((x) => !x.gone); }
   remove(x: Thing) { x.gone = true; this.s.scene.remove(x.root); }
@@ -155,6 +157,7 @@ export class Life {
       if (x.out && c.mode !== "foot" && mine === 0) x.out = false;
       x.fire -= dt; if (x.fire <= 0 && far < 52 && !c.hidden && c.heat >= 1 && direct && !x.out) { x.fire = 1.5 + this.r(); this.fire(V(x.pos.x, x.pos.y + 1.5, x.pos.z), c); }
       const on = Math.sin(this.t * 14) > 0; x.mesh.siren?.forEach((q, i) => (q.visible = c.heat > 0 && on === !i));
+    } else if (x.come) { x.fire += dt; x.best = Math.min(x.best ?? 999, far); if (far < 11 || (x.best < 34 && far > x.best + 1.5) || x.fire > 45) { x.go = damp(x.go, 0, 4, dt); this.roll(x, dt); if (x.go < 0.6) { x.come = false; x.go = 0; } } else if (this.blockedAhead(x, c)) { x.go = damp(x.go, 0, 5, dt); this.roll(x, dt); } else this.lane(x, dt, 0, c.me);
     } else if (x.role === "traffic") { const v = Math.hypot(c.meVel.x, c.meVel.z); if (far > 270 + v * 2) this.again(x, V(c.me.x + c.meVel.x * 2.5, c.me.y, c.me.z + c.meVel.z * 2.5), 130, 250); x.fire = Math.abs(x.go) < 0.6 ? x.fire + dt : 0; if (x.fire > 38 && far > 45) { x.fire = 0; this.again(x, c.me, 120, 250); } if (!this.blockedAhead(x, c)) this.lane(x, dt, 0); else { x.go = damp(x.go, 0, 5, dt); this.roll(x, dt); } }
     else { x.go = 0; if (x.curb && far > 190) this.dock(x, c.me, 110); }
     this.sync(x); x.mesh.root.visible = far < 420;

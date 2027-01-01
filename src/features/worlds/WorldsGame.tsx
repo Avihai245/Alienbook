@@ -2,7 +2,7 @@
 // Every World: the first screen, choosing who to be, and everything drawn over the game while it runs.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, ArrowDown, CornerUpLeft, CornerUpRight, Undo2, Flag, Smartphone, IdCard, Timer, Music2, Brain, BriefcaseBusiness, Camera, Car, Coins, ChevronsUp, Crosshair, DoorOpen, Gamepad2, HelpCircle, Pause, Play, Radio, RotateCw, Share2, Trophy, Volume2, VolumeX, X, Zap, LogOut } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, CornerUpLeft, CornerUpRight, Undo2, Flag, Smartphone, IdCard, Timer, Music2, Brain, BriefcaseBusiness, Camera, Car, Coins, ChevronsUp, Crosshair, DoorOpen, Gamepad2, HelpCircle, Pause, Play, Radio, RotateCw, Share2, Trophy, Volume2, VolumeX, X, Zap, LogOut, House } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Spinner } from "@/components/ui/Spinner";
 import { gameLeaderboard, submitGameScore, type Leaderboard } from "@/features/extras/games/api";
@@ -34,7 +34,7 @@ const btn = "flex items-center justify-center rounded-full transition-transform 
 
 export function WorldsGame() {
   const { user, profile } = useAuth(), species = profile?.species ?? null;
-  const [save, setSave] = useState<Save | null>(null), [run, setRun] = useState<{ id: number; tier: Tier } | null>(null), [board, setBoard] = useState<Leaderboard | null | "none">(null);
+  const [save, setSave] = useState<Save | null>(null), [run, setRun] = useState<{ id: number; tier: Tier; home?: boolean } | null>(null), [board, setBoard] = useState<Leaderboard | null | "none">(null);
   const sent = useRef(0), sentAt = useRef(0);
   useEffect(() => { setSave(loadSave()); }, []);
   useEffect(() => { if (run) return; let on = true; gameLeaderboard(GAME, 5).then((b) => { if (on) setBoard(b.entries.length ? b : "none"); }).catch(() => { if (on) setBoard("none"); }); return () => { on = false; }; }, [run]);
@@ -45,10 +45,10 @@ export function WorldsGame() {
     const was = sent.current; sent.current = s.dust; sentAt.current = Date.now(); submitGameScore(GAME, s.dust).catch(() => { sent.current = was; });
   }, [user]);
   // Playing is a step of its own in the browser's history: Back leaves the game and lands here, not on another site.
-  const begin = () => { if (!me) return; const s = { ...me, chosen: true }; store(s); setSave(s); history.pushState(null, "", location.href); setRun({ id: Date.now(), tier: guessTier() }); };
+  const begin = (home = false) => { if (!me) return; const s = { ...me, chosen: true }; store(s); setSave(s); history.pushState(null, "", location.href); setRun({ id: Date.now(), tier: guessTier(), home }); };
   const leave = useCallback(() => history.back(), []);
   useEffect(() => { const back = () => { setRun(null); setTimeout(() => setSave(loadSave()), 0); }; window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);
-  if (run && save) return <Stage key={run.id} being={being} save={save} tier={run.tier} signedIn={!!user} onSaved={saved} onLeave={leave} onTier={(t) => { setSave(loadSave()); setRun({ id: run.id + 1, tier: t }); }} />;
+  if (run && save) return <Stage key={run.id} being={being} save={save} tier={run.tier} home={run.home} signedIn={!!user} onSaved={saved} onLeave={leave} onTier={(t) => { setSave(loadSave()); setRun({ id: run.id + 1, tier: t }); }} />;
   const going = !!save && (save.mission > 0 || save.dust > 0);
   return (
     <main className="relative min-h-dvh overflow-x-clip bg-[#05050b] text-white">
@@ -56,13 +56,14 @@ export function WorldsGame() {
       <div aria-hidden className="absolute inset-x-0 top-0 h-[78dvh] min-h-[480px] bg-gradient-to-b from-[#05050b]/70 via-[#05050b]/25 to-[#05050b]" />
       <div className="relative mx-auto flex min-h-dvh max-w-[1180px] flex-col px-4 pb-10 sm:px-8">
         <nav aria-label="Alienbook" className="flex h-16 items-center justify-between gap-3"><Link href="/feed" className="flex h-11 items-center gap-2 rounded-full bg-black/55 pl-2.5 pr-4 text-[17px] font-extrabold tracking-[-0.02em] backdrop-blur hover:bg-black/80"><ArrowLeft aria-hidden className="h-5 w-5" /><AlienbookLogo size={26} />Alienbook</Link><div className="flex gap-2"><Link href="/games" className="flex h-11 items-center gap-2 rounded-full bg-black/55 px-4 text-[15px] font-bold backdrop-blur hover:bg-black/80"><Gamepad2 aria-hidden className="h-5 w-5 max-[430px]:hidden" />Games</Link>{user ? null : <Link href="/auth?next=/every-world" className="flex h-11 items-center whitespace-nowrap rounded-full bg-black/55 px-4 text-[15px] font-bold backdrop-blur hover:bg-black/80">Sign in</Link>}</div></nav>
-        <header className="mt-[14dvh] md:mt-[9dvh] [@media(max-height:500px)]:!mt-0"><h1 className="text-[clamp(54px,11vw,116px)] [@media(max-height:500px)]:!text-[44px] font-extrabold leading-[0.9] tracking-[-0.05em]">Every World</h1><p className="mt-4 max-w-[34ch] text-[19px] md:max-w-[52ch] font-semibold leading-7 text-white/90 sm:text-[22px] sm:leading-8">Land in Las Vegas. Take a car, take a ship, work for credits, find Area 51, and leave Earth through a black hole.</p></header>
+        <header className="mt-[14dvh] md:mt-[9dvh] [@media(max-height:500px)]:!mt-0"><h1 className="text-[clamp(54px,11vw,116px)] [@media(max-height:500px)]:!text-[44px] font-extrabold leading-[0.9] tracking-[-0.05em]">Every World</h1><p className="mt-4 max-w-[34ch] text-[19px] md:max-w-[52ch] font-semibold leading-7 text-white/90 sm:text-[22px] sm:leading-8">You have a house on the Strip in Las Vegas, and an Alienbook car at the door. Work for credits, collect ships from real cases, find Area 51, and leave Earth through a black hole.</p></header>
         <section aria-labelledby="who" className="mt-8">
           <h2 id="who" className="text-[24px] font-extrabold tracking-[-0.02em]">Who are you this time?</h2>
           <p className="mt-1 max-w-[62ch] text-[17px] leading-6 text-white/85">29 peoples. Each one has its own power, and its own ship from a real case.</p>
           <Chooser being={being} woman={me?.woman ?? false} mine={BEINGS.some((x) => x.key === species) ? (species as BeingKey) : null} onPick={(k, woman) => { if (!me) return; const s = { ...me, being: k, woman, chosen: true, ship: k === me.being ? me.ship : null }; store(s); setSave(s); }} />
           <div className="sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-3">
-            <button disabled={!save} onClick={begin} className={`${btn} h-16 gap-3 bg-[#d3f82b] px-9 text-[21px] font-extrabold text-[#0b0e0a] hover:scale-[1.03]`}><Play className="h-6 w-6" fill="currentColor" strokeWidth={0} />{going ? "Keep playing" : "Play"}</button>
+            <button disabled={!save} onClick={() => begin()} className={`${btn} h-16 gap-3 bg-[#d3f82b] px-9 text-[21px] font-extrabold text-[#0b0e0a] hover:scale-[1.03]`}><Play className="h-6 w-6" fill="currentColor" strokeWidth={0} />{going ? "Keep playing" : "Play"}</button>
+            {going && save!.at ? <button onClick={() => begin(true)} className={`${btn} h-16 gap-2.5 bg-white px-6 text-[18px] font-extrabold text-[#0b0e0a] hover:scale-[1.03]`}><House aria-hidden className="h-5 w-5" />Start at home</button> : null}
             {going ? <button onClick={() => { const s = { ...freshSave(being), woman: me!.woman, chosen: true }; store(s); setSave(s); }} className="h-12 rounded-full px-4 text-[16px] font-bold text-white/80 hover:text-white hover:underline">Start over</button> : null}
           </div>
           <p className="mt-3 text-[15px] text-white/75">{going ? `${save!.credits.toLocaleString("en-US")} credits, ${karmaName(save!.karma).toLowerCase()} karma, ${Math.min(save!.mission, MISSIONS.length)} of ${MISSIONS.length} missions, ${save!.seen.length || 1} of ${WORLD_KEYS.length} worlds.` : "Free, in the browser, nothing to install."}{user ? "" : " Your progress is kept on this device."}</p>
@@ -80,9 +81,9 @@ export function WorldsGame() {
   );
 }
 
-const WAYS: [string, string, string][] = [["saucer", "Call your own", "You have one from the start. Press T, or tap the signal button, and it comes to you anywhere."], ["arrow", "Take one", "One is parked in the square where you arrive, more at the port east of town. Walk up and press E."], ["crown", "Buy a better one", "Do jobs, save credits, press M and open Ships. The best ones ask for the right karma too."]];
+const WAYS: [string, string, string][] = [["saucer", "Call your own", "You have one from the start. Press T, or tap the signal button, and it comes to you anywhere."], ["arrow", "Take one", "One is parked down the Strip from your house, more at the port, and they change every hour. Land one at home and it stays yours."], ["crown", "Buy a better one", "Do jobs, save credits, press M and open Ships. The best ones ask for the right karma too."]];
 const K = ({ children }: { children: string }) => <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-white/15 px-2 font-sans text-[13px] font-bold text-white">{children}</kbd>;
-const KEYS: [string[], string][] = [[["W", "A", "S", "D"], "Walk, drive, fly"], [["Mouse"], "Look around, click to shoot"], [["Shift"], "Run, or go faster"], [["Space"], "Jump, handbrake, or rise"], [["C"], "Sink, when you fly"], [["E"], "Get in, get out"], [["Q"], "Use your power"], [["T"], "Call your ship"], [["F"], "Hold for the beam"], [["G"], "Light speed, in space"], [["Z"], "Stunts, when you fly: with A or D a roll, with S a flip turn, alone a loop"], [["V"], "Slow motion"], [["R"], "Change the radio station"], [["J"], "Take the job you are offered"], [["N"], "The city map"], [["M"], "Jobs, ships, home"], [["O"], "Your phone: take a picture, post it, see what is new"], [["Esc"], "Pause"]];
+const KEYS: [string[], string][] = [[["W", "A", "S", "D"], "Walk, drive, fly"], [["Mouse"], "Look around, click to shoot"], [["Shift"], "Run, or go faster"], [["Space"], "Jump, handbrake, or rise"], [["C"], "Sink, when you fly"], [["E"], "Get in, get out"], [["Q"], "Use your power"], [["T"], "Call your ship"], [["B"], "Call your car"], [["F"], "Hold for the beam"], [["G"], "Light speed, in space"], [["Z"], "Stunts, when you fly: with A or D a roll, with S a flip turn, alone a loop"], [["V"], "Slow motion"], [["R"], "Change the radio station"], [["J"], "Take the job you are offered"], [["N"], "The city map"], [["M"], "Jobs, cars, ships, home"], [["O"], "Your phone: take a picture, post it, see what is new"], [["Esc"], "Pause"]];
 function Controls() {
   return <section aria-labelledby="keys"><h2 id="keys" className="flex items-center gap-2 text-[20px] font-extrabold"><Gamepad2 className="h-5 w-5 text-[#d3f82b]" />How to play</h2><dl className="mt-3 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">{KEYS.map(([k, t]) => <div key={t} className="flex items-center gap-3"><dt className="flex shrink-0 gap-1">{k.map((x) => <K key={x}>{x}</K>)}</dt><dd className="text-[15px] text-white/85">{t}</dd></div>)}</dl><p className="mt-3 text-[15px] leading-6 text-white/75">On a phone, the left thumb moves and the right thumb looks around. Everything else is a button.</p></section>;
 }
@@ -98,15 +99,15 @@ const FAILS: Record<Fail["why"], { title: string; text: string; go: string }> = 
 };
 const words = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).slice(0, 180);
 
-type StageProps = { being: BeingKey; save: Save; tier: Tier; signedIn: boolean; onSaved: (s: Save, why: "auto" | "mission" | "leave") => void; onLeave: () => void; onTier: (t: Tier) => void; /** A race game: only this race. */ race?: Ride; onRaced?: (r: RaceResult) => void };
+type StageProps = { being: BeingKey; save: Save; tier: Tier; signedIn: boolean; onSaved: (s: Save, why: "auto" | "mission" | "leave") => void; onLeave: () => void; onTier: (t: Tier) => void; /** A race game: only this race. */ race?: Ride; onRaced?: (r: RaceResult) => void; /** Start at the house in Las Vegas. */ home?: boolean };
 
-export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, race, onRaced }: StageProps) {
+export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, race, onRaced, home }: StageProps) {
   const canvas = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null);
   const [hud, setHud] = useState<Hud>(EMPTY), [state, setState] = useState<"load" | "play" | "pause" | "link" | "phone" | "leave" | "fail" | "result" | "ask" | "tag">("load"), [touch, setTouch] = useState(false), [busy, setBusy] = useState<string | null>(trackOf(race?.key)?.name ?? "Earth"), [mute, setMute] = useState(false), [, again] = useState(0);
   const [fail, setFail] = useState<Fail | null>(null), [tab, setTab] = useState<"jobs" | "map" | "races">("jobs"), [res, setRes] = useState<{ r: RaceResult; best: number | null } | null>(null), [shots, setShots] = useState<Shots>({ world: null, self: null }), ride = useRef<Ride | null>(race ?? null), old = useRef<Record<string, number>>({}), [tuned, setTuned] = useState(0);
   const rid = hud.radio?.id ?? 0; useEffect(() => { if (!rid) return; setTuned(rid); const t = setTimeout(() => setTuned(0), 3800); return () => clearTimeout(t); }, [rid]);
   const [say, setSay] = useState<{ id: number; text: string } | null>(null), [big, setBig] = useState<{ id: number; text: string; sub?: string } | null>(null), [gains, setGains] = useState<{ id: number; text: string; warn: boolean }[]>([]);
-  const keep = useRef({ race, onRaced, onSaved, onTier, being, save, tier }), st = useRef(state); st.current = state; keep.current.onSaved = onSaved; keep.current.onTier = onTier; keep.current.onRaced = onRaced;
+  const keep = useRef({ race, onRaced, onSaved, onTier, being, save, tier, home }), st = useRef(state); st.current = state; keep.current.onSaved = onSaved; keep.current.onTier = onTier; keep.current.onRaced = onRaced;
 
   useEffect(() => {
     const kept = keep.current; let g: Game | null = null, off = false, n = 0; const timers = new Set<ReturnType<typeof setTimeout>>(), later = (f: () => void, ms: number) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
@@ -117,13 +118,13 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
     void headlines();   // asked for now, so they are on the screens when you arrive
     const engine = () => import("./engine/game"), wait = (ms: number) => new Promise<void>((f) => setTimeout(f, ms));
     later(() => { void engine().catch(() => wait(900).then(engine)).then(async ({ Game, warm }) => {
-      await warm(keep.current.being, keep.current.save.woman, keep.current.save.world, keep.current.race);
+      await warm(keep.current.being, keep.current.save.woman, keep.current.home ? "earth" : keep.current.save.world, keep.current.race);
       if (off) return; const k = keep.current;
       const got = await openGraphics(canvas.current!, () => off);
       if (off) { if (got.gl) closeGraphics(got.gl); return; }
       if (!got.gl) { stop("graphics", got.why); return; }
       const tier = got.full ? k.tier : "low";
-      try { g = new Game(canvas.current!, { gl: got.gl, lost: () => stop("stopped", tier), being: k.being, save: structuredClone(k.save), tier, marks: marks.current!, map: map.current!, hud: setHud, note, saved: (s, w) => k.onSaved({ ...s }, w), busy: (l) => { if (!off) setBusy(l); }, race: k.race, asked: () => { if (off) return; st.current = "ask"; setState("ask"); if (document.pointerLockElement) document.exitPointerLock(); }, raced: (r) => { if (off) return; if (!r) { setRes(null); return; } keep.current.onRaced?.(r); setRes({ r, best: old.current[r.key] ?? null }); setShots({ world: null, self: null }); void g?.photo().then((world) => { if (!off) setShots({ world, self: null }); }); st.current = "result"; setState("result"); if (document.pointerLockElement) document.exitPointerLock(); } }); old.current = { ...k.save.races }; }
+      try { g = new Game(canvas.current!, { gl: got.gl, lost: () => stop("stopped", tier), being: k.being, save: structuredClone(k.save), tier, marks: marks.current!, map: map.current!, hud: setHud, note, saved: (s, w) => k.onSaved({ ...s }, w), busy: (l) => { if (!off) setBusy(l); }, race: k.race, home: k.home, asked: () => { if (off) return; st.current = "ask"; setState("ask"); if (document.pointerLockElement) document.exitPointerLock(); }, raced: (r) => { if (off) return; if (!r) { setRes(null); return; } keep.current.onRaced?.(r); setRes({ r, best: old.current[r.key] ?? null }); setShots({ world: null, self: null }); void g?.photo().then((world) => { if (!off) setShots({ world, self: null }); }); st.current = "result"; setState("result"); if (document.pointerLockElement) document.exitPointerLock(); } }); old.current = { ...k.save.races }; }
       catch (e) { console.error(e); closeGraphics(got.gl); if (k.tier === "high") { void logClientEvent("error", "Every World: high graphics failed", undefined, words(e)); k.onTier("low"); } else stop("crash", words(e)); return; }
       game.current = g; const town = g; void headlines().then((l) => { if (!off && l.length) town.news(l.map((x) => x.title)); }); g.sound.wake(); g.start(); setBusy(null); st.current = "play"; setState("play"); window.addEventListener("resize", resize); if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: Game }).__world = g;
     }).catch((e: unknown) => { if (off || (isChunkError(e) && reloadForNewBuild())) return; stop(isChunkError(e) ? "files" : "crash", words(e)); }); }, 60);
@@ -147,9 +148,9 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
       if (st.current === "load" || st.current === "fail") return; if (e.code !== "Escape" && e.target instanceof HTMLElement && e.target.matches("textarea, input")) return;
       if (st.current === "result" || st.current === "ask") return; if (e.code === "KeyO" && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); if (e.repeat) return; if (st.current === "play") phone(); else if (st.current === "phone") pause(false); return; } if (e.code === "Escape" || e.code === "KeyP") { e.preventDefault(); if (e.repeat) return; pause(st.current === "play"); return; }
       if (e.code === "KeyM" || e.code === "Tab" || e.code === "KeyN") { if (e.code === "Tab" && st.current !== "play") return; e.preventDefault(); if (!e.repeat) { if (st.current === "play") { if (game.current?.race) return; setTab(e.code === "KeyN" ? "map" : "jobs"); pause(true, "link"); } else if (st.current === "link") pause(false); } return; } if (st.current !== "play" || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (/^(Arrow|Space|Key[WASDCEFGQTJRVZ]|Shift)/.test(e.code)) e.preventDefault(); const g = game.current; if (!g) return; g.sound.wake(); const first = !down.has(e.code); down.add(e.code); sync(); if (!first || e.repeat) return;
+      if (/^(Arrow|Space|Key[WASDCEFGQTJRVZB]|Shift)/.test(e.code)) e.preventDefault(); const g = game.current; if (!g) return; g.sound.wake(); const first = !down.has(e.code); down.add(e.code); sync(); if (!first || e.repeat) return;
       if (e.code === "KeyA" || e.code === "KeyD" || e.code === "ArrowLeft" || e.code === "ArrowRight") { const now = performance.now(); if (tapped.k === e.code && now - tapped.t < 300) { g.stunt(e.code === "KeyA" || e.code === "ArrowLeft" ? "left" : "right"); tapped.t = 0; } else { tapped.k = e.code; tapped.t = now; } return; }
-      if (e.code === "KeyE") g.act("enter"); else if (e.code === "KeyQ") g.act("power"); else if (e.code === "KeyT") g.act("call"); else if (e.code === "KeyJ") g.act("offer"); else if (e.code === "KeyG") g.act("light"); else if (e.code === "KeyV") g.act("slow"); else if (e.code === "KeyZ") g.act("stunt"); else if (e.code === "Space") g.act("jump"); else if (e.code === "KeyX") g.act("shoot"); else if (e.code === "KeyR" && g.mode !== "foot") g.sound.tune(1);
+      if (e.code === "KeyE") g.act("enter"); else if (e.code === "KeyQ") g.act("power"); else if (e.code === "KeyT") g.act("call"); else if (e.code === "KeyJ") g.act("offer"); else if (e.code === "KeyB") g.act("car"); else if (e.code === "KeyG") g.act("light"); else if (e.code === "KeyV") g.act("slow"); else if (e.code === "KeyZ") g.act("stunt"); else if (e.code === "Space") g.act("jump"); else if (e.code === "KeyX") g.act("shoot"); else if (e.code === "KeyR" && g.mode !== "foot") g.sound.tune(1);
     };
     const ku = (e: KeyboardEvent) => { down.delete(e.code); sync(); }, blur = () => { down.clear(); sync(); if (game.current) game.current.held.fire = false; };
     const hide = () => { if (document.visibilityState === "hidden" && st.current === "play") pause(true); };

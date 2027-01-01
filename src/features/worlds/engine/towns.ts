@@ -1,4 +1,5 @@
 // The cities of Earth: what stands in each besides its real streets and buildings, and what lies around it.
+import { PLOT } from "../estate";
 import * as THREE from "three";
 import { wallBox, worn } from "./city";
 import type { CityKey } from "./citymap";
@@ -26,7 +27,7 @@ const SIGHTS: Record<string, [number, number, number, number, number]> = {
 function vegas(s: Surface) {
   const M = s.map!, r = s.r, hi = s.tier === "high", m = s.m; for (const [x, z, , , q] of Object.values(SIGHTS)) if (q) M.clear(x, z, q);
   const P = { x: 1250, z: 2650 }, D = { x: -76, z: -178 }, E = { x: -92, z: -262 }; M.clear(P.x, P.z, 330); M.clear(D.x, D.z, 24); M.clear(E.x, E.z, 26);
-  s.metro = new Metro(M, s.scene, m, s.tier, s.shopSigns()); s.box = [-5250, -7480, 6100, 4730];
+  s.metro = new Metro(M, s.scene, m, s.tier, s.shopSigns()); s.box = [-5250, -7480, 6100, 4730]; s.metro.own.push(PLOT, { x: PLOT.x + 53, z: PLOT.z + 4, hx: 11, hz: 34 });
   // The desert around the city. West: Area 51 and the farm. East: the lake.
   const W = -3500, flat = (x: number, z: number) => Math.max(smooth(170, 60, off(s, x, z)), x < 0 ? Math.max(smooth(110, 40, Math.max(Math.abs(z + 30), Math.max(0, W - 1200 - x))), smooth(330, 230, Math.max(Math.abs(x + 3935) * 0.9, Math.abs(z - 390))), smooth(280, 190, Math.max(Math.abs(x + 3830), Math.abs(z - 1660)))) : Math.max(0, smooth(120, 60, Math.max(Math.abs(z - 46), x - 4760))));
   s.wide(19000, 500, -1400, hi ? 300 : 190);
