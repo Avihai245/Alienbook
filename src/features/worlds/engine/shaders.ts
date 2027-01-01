@@ -100,22 +100,24 @@ void main(){ vec3 V=normalize(cameraPosition-vP); float dist=length(cameraPositi
 export function makePlanet(b: Body, star: THREE.Vector3) {
   const g = new THREE.Group(), id = { earth: 0, rock: 1, red: 2, gas: 3, ringed: 3, forest: 4, cloud: 5, lava: 6 }[b.look];
   const u = { uA: { value: col(b.colors[0]) }, uB: { value: col(b.colors[1]) }, uC: { value: col(b.colors[2]) }, uL: { value: star.clone().sub(new THREE.Vector3(...b.at)).normalize() }, uT: { value: 0 } };
-  const surf = new THREE.Mesh(new THREE.SphereGeometry(b.r, 96, 64), new THREE.ShaderMaterial({
+  const surf = new THREE.Mesh(new THREE.SphereGeometry(b.r, 224, 144), new THREE.ShaderMaterial({
     uniforms: u, vertexShader: "varying vec3 vN,vO,vW; void main(){ vO=normalize(position); vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }",
     fragmentShader: `varying vec3 vN,vO,vW; uniform vec3 uA,uB,uC,uL; uniform float uT; ${NOISE}
 float H(vec3 p){ return ${id === 1 || id === 2 ? "fb(p*3.)*.6+fb(p*9.)*.4" : "fb(p*2.1+fb(p*3.)*.8)"}; }
-void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vW),p=vO; float l=dot(N,uL); vec3 c,em=vec3(0.); float spec=0.;
-  ${id === 3 ? `float y=p.y*7.+fb(p*3.+uT*.004)*1.3; float bnd=sin(y*2.4)*.5+.5, d=fb(vec3(p.xz*4.,p.y*18.)); c=mix(mix(uA,uB,bnd),uC,smoothstep(.45,.75,d)*.6);`
-    : id === 5 ? `float k=fb(p*3.+vec3(uT*.01,0,0)+fb(p*5.)*1.2); c=mix(uC,mix(uA,uB,smoothstep(.4,.7,k)),smoothstep(.2,.5,k));`
-    : `float h=H(p), b1=H(p+uL*.012); float bump=clamp((h-b1)*9.,-.6,.6); l=l+bump*step(-.1,l);
-    ${id === 0 ? `float land=smoothstep(.485,.505,h); float ice=smoothstep(.8,.9,abs(p.y)+h*.12); c=mix(uA*(.6+h*.5),mix(uB,uC,smoothstep(.52,.66,h+abs(p.y)*-.12+.03)),land); c=mix(c,vec3(.92),ice); spec=(1.-land)*(1.-ice);
-      float cl=smoothstep(.5,.74,fb(p*3.6+vec3(uT*.008,0,uT*.004)+fb(p*7.)*.7)); c=mix(c,vec3(1.),cl*.88); spec*=1.-cl;
-      float pop=smoothstep(.42,.72,n3(p*7.)*.6+n3(p*19.)*.4)*land, ci=pop*(smoothstep(.72,.9,n3(p*210.))*1.5+smoothstep(.78,.92,n3(p*92.))*.9+smoothstep(.5,.8,n3(p*40.))*.07); em=vec3(1.,.7,.38)*ci*1.5*(1.-cl*.85);`
+// The closer you come, the finer the ground: each layer fades in when it is wide enough to see.
+float px; float D(vec3 p,float f){ float k=clamp(1.3-px*f*2.,0.,1.); return k>0.?(fb(p*f)-.5)*k:0.; } float fineAt(vec3 p){ return D(p,24.)*.13+D(p,130.)*.06; }
+void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vW),p=normalize(vO); px=length(fwidth(p)); float l=dot(N,uL); vec3 c,em=vec3(0.); float spec=0.;
+  ${id === 3 ? `float y=p.y*7.+fb(p*3.+uT*.004)*1.3; float bnd=sin(y*2.4)*.5+.5, d=fb(vec3(p.xz*4.,p.y*18.))+D(vec3(p.xz*.35,p.y*2.6),34.)*.5; y+=D(p,30.)*.5; bnd=sin(y*2.4)*.5+.5; c=mix(mix(uA,uB,bnd),uC,smoothstep(.45,.75,d)*.6);`
+    : id === 5 ? `float k=fb(p*3.+vec3(uT*.01,0,0)+fb(p*5.)*1.2)+D(p,26.)*.3+D(p,120.)*.14; c=mix(uC,mix(uA,uB,smoothstep(.4,.7,k)),smoothstep(.2,.5,k));`
+    : `float f0=fineAt(p), h=H(p)+f0, b1=H(p+uL*.012); float bump=clamp((h-f0-b1)*9.+(f0-fineAt(p+uL*.0022))*7.,-.75,.75); l=l+bump*step(-.1,l);
+    ${id === 0 ? `float land=smoothstep(.485,.505,h); float ice=smoothstep(.8,.9,abs(p.y)+h*.12); float dry=smoothstep(.5,.66,h+abs(p.y)*-.12+.03), vg=fb(p*13.)+D(p,70.)*.6; vec3 grs=mix(uB*vec3(.2,.3,.22),uB*vec3(.62,.52,.5),smoothstep(.3,.68,vg)), ear=mix(uC*vec3(.52,.42,.32),uC*vec3(.92,.86,.76),smoothstep(.34,.66,vg+f0)); float sho=smoothstep(.44,.5,h); c=mix(uA*mix(.42,.72,h)+vec3(.0,.05,.06)*sho*sho,mix(grs,ear,dry),land); c=mix(c,vec3(.92),ice); spec=(1.-land)*(1.-ice);
+      float clf=fb(p*3.6+vec3(uT*.008,0,uT*.004)+fb(p*7.)*.7)+D(p,34.)*.22+D(p,160.)*.1, cl=smoothstep(.5,.74,clf); c*=1.-.35*smoothstep(.44,.6,clf); c=mix(c,vec3(.74,.78,.84)+.26*smoothstep(.52,.8,clf),cl*.94); spec*=1.-cl;
+      float pop=smoothstep(.42,.72,n3(p*7.)*.6+n3(p*19.)*.4)*land, ci=pop*(smoothstep(.72,.9,n3(p*210.))*1.5+smoothstep(.78,.92,n3(p*92.))*.9+smoothstep(.5,.8,n3(p*40.))*.07); float ng=clamp(1.4-px*520.,0.,1.); ci=mix(ci,pop*(smoothstep(.62,.86,n3(p*640.))*1.6+smoothstep(.74,.9,n3(p*1500.))*1.2*clamp(1.4-px*1500.,0.,1.))*(.12+smoothstep(.45,.85,n3(p*80.))*1.1+ci*.35),ng); em=vec3(1.,.7,.38)*ci*1.5*(1.-cl*.85);`
     : id === 4 ? `float land=smoothstep(.47,.5,h); c=mix(uA,mix(uB*.45,uC*.6,smoothstep(.5,.7,h)),land); spec=1.-land; em=(uB*1.2*smoothstep(.62,.8,n3(p*16.))+uC*smoothstep(.66,.8,n3(p*11.+5.)))*land*.9;`
     : id === 6 ? `float cr=1.-smoothstep(.0,.05,abs(fb(p*4.+fb(p*6.))-.5)); c=mix(uA,uC,h); em=uB*cr*2.2+vec3(1.,.8,.3)*pow(cr,6.)*1.4;`
-    : `float cr=0.; ${id === 1 ? "for(int i=0;i<3;i++){ float k=6.+float(i)*7.; vec3 q=p*k,ip=floor(q); vec3 o=vec3(hh(ip),hh(ip+3.),hh(ip+7.))*.5+.25; float s=length(fract(q)-o); cr+=smoothstep(.2,.27,s)*smoothstep(.36,.28,s)*.28-smoothstep(.25,.1,s)*.22; }" : ""} c=mix(uC,mix(uA,uB,smoothstep(.4,.65,h)),smoothstep(.25,.45,h))+cr*.5; ${id === 2 ? "c=mix(c,vec3(.95,.9,.86),smoothstep(.9,.95,abs(p.y)+h*.06));" : ""}`}`}
+    : `float cr=0.; ${id === 1 ? "for(int i=0;i<6;i++){ float k=6.+float(i)*7.+(i>2?float(i-2)*26.:0.), w=clamp(1.6-px*k*3.,0.,1.); if(w<=0.) break; vec3 q=p*k,ip=floor(q); vec3 o=vec3(hh(ip),hh(ip+3.),hh(ip+7.))*.5+.25; float s=length(fract(q)-o); cr+=smoothstep(.2,.27,s)*smoothstep(.36,.28,s)*.28*w-smoothstep(.25,.1,s)*.22*w; }" : ""} c=mix(uC,mix(uA,uB,smoothstep(.4,.65,h)),smoothstep(.25,.45,h))+cr*.5; ${id === 2 ? "c=mix(c,vec3(.95,.9,.86),smoothstep(.9,.95,abs(p.y)+h*.06));" : ""}`}`}
   float day=smoothstep(-.12,.32,l); vec3 o=c*(day*.95+.012)+em*(1.-day*.9);
-  vec3 R=reflect(-uL,N); o+=vec3(1.,.95,.85)*pow(max(dot(R,V),0.),42.)*spec*.9*day;
+  vec3 R=reflect(-uL,N); o+=vec3(1.,.95,.85)*(pow(max(dot(R,V),0.),24.)*.16+pow(max(dot(R,V),0.),220.)*.5)*spec*day;
   gl_FragColor=vec4(o,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -123,7 +125,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vW),p=vO; float l=d
   g.add(surf);
   if (b.look !== "rock") {
     const air = b.look === "earth" ? "#5aa8ff" : b.look === "red" ? "#e08a5a" : b.look === "lava" ? "#ff5a2a" : b.look === "forest" ? "#3af0d0" : b.colors[1];
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(b.r * 1.16, 64, 48), new THREE.ShaderMaterial({
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(b.r * 1.16, 128, 96), new THREE.ShaderMaterial({
       side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uC: { value: col(air) }, uL: u.uL, uR: { value: b.r }, uP: { value: new THREE.Vector3(...b.at) } },
       vertexShader: "varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }",
       fragmentShader: `varying vec3 vW; uniform vec3 uC,uL,uP; uniform float uR; void main(){ vec3 d=normalize(vW-cameraPosition), o=cameraPosition-uP; float t=-dot(o,d); vec3 c=o+d*max(t,0.); float h=(length(c)-uR)/(uR*.16); float a=exp(-max(h,0.)*4.6)*step(0.,1.-h); float l=smoothstep(-.35,.6,dot(normalize(c),uL)); gl_FragColor=vec4(uC*a*l*1.35,1.);
