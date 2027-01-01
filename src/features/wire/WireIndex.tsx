@@ -12,8 +12,20 @@ export { SECTION_SLUGS, type SectionSlug };
 type Row = { ref: string; title: string; summary: string | null; created_at: string };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-async function load() {
-  const sb = anonServerClient();
+// Read from the database at most once a minute on each server, and waited for, so nobody is shown an old page.
+let memo: { at: number; stories: Promise<NewsStory[]> } | null = null;
+function load() {
+  if (!memo || Date.now() - memo.at > 60_000) {
+    const mine = { at: Date.now(), stories: read() };
+    memo = mine;
+    // An empty or failed read is not kept.
+    mine.stories.then((s) => { if (!s.length && memo === mine) memo = null; }, () => { if (memo === mine) memo = null; });
+  }
+  return memo.stories;
+}
+
+async function read() {
+  const sb = anonServerClient({ fresh: true });
   if (!sb) return [] as NewsStory[];
   const { data } = await sb.from("briefs").select("ref,title,summary,created_at").eq("kind", "wire").eq("status", "done").order("created_at", { ascending: false }).limit(400);
   const rows = (data ?? []) as Row[];

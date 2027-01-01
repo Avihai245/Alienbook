@@ -5,7 +5,7 @@ import { DiscussButton } from "@/features/edition/Discuss";
 import { ShareButton } from "@/features/share/ShareButton";
 import { siteUrl } from "@/lib/site";
 
-export const revalidate = 900;
+export const dynamic = "force-dynamic";
 
 const fmt = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
