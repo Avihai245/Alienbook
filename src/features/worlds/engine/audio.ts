@@ -10,7 +10,7 @@ const LOOPS = { city: 30, drone: 6.6, engine: 3.6, motor: 2.8, rain: 6, rocket: 
 type Loop = { g: GainNode; f: BiquadFilterNode; src: AudioBufferSourceNode | null };
 
 export class Sound {
-  private ac: AC | null = null; private out!: GainNode; private fx!: GainNode; private muff!: BiquadFilterNode; private slow = 0; private noise!: AudioBuffer; private loops = {} as Record<keyof typeof LOOPS, Loop>; private shots: Partial<Record<(typeof SHOTS)[number], AudioBuffer>> = {};
+  private end: AudioNode | null = null; private dest: MediaStreamAudioDestinationNode | null = null; private ac: AC | null = null; private out!: GainNode; private fx!: GainNode; private muff!: BiquadFilterNode; private slow = 0; private noise!: AudioBuffer; private loops = {} as Record<keyof typeof LOOPS, Loop>; private shots: Partial<Record<(typeof SHOTS)[number], AudioBuffer>> = {};
   private ship?: { a: OscillatorNode; b: OscillatorNode; g: GainNode }; private wind?: { g: GainNode; f: BiquadFilterNode }; private road?: GainNode; private beam?: GainNode; private siren?: { o: OscillatorNode; g: GainNode };
   private el: HTMLAudioElement | null = null; private air!: GainNode; private tuned: string | null = null; private track = 0; private want = false; private gear = 0; private shift = 0; private held = false; on = true; private vol = 0.8;
   /** The station you chose, or null for off. */
@@ -19,7 +19,7 @@ export class Sound {
   wake() {
     if (this.ac) { if (this.ac.state !== "running" && !this.held) void this.ac.resume(); if (this.want && this.el?.paused && this.tuned && !this.held) void this.el.play().catch(() => {}); return; }
     const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!C) return;
-    const ac = (this.ac = new C()); this.out = ac.createGain(); this.out.gain.value = this.on ? this.vol : 0; const cp = ac.createDynamicsCompressor(); this.out.connect(cp); cp.connect(ac.destination);
+    const ac = (this.ac = new C()); this.out = ac.createGain(); this.out.gain.value = this.on ? this.vol : 0; const cp = ac.createDynamicsCompressor(); this.out.connect(cp); cp.connect(ac.destination); this.end = cp;
     this.fx = ac.createGain(); this.fx.gain.value = 0.55; this.muff = ac.createBiquadFilter(); this.muff.type = "lowpass"; this.muff.frequency.value = 20000; this.fx.connect(this.muff); this.muff.connect(this.out); this.air = ac.createGain(); this.air.gain.value = 0; this.air.connect(this.out);
     this.noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const b = this.noise.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1;
     const osc = (t: OscillatorType, q: number, to: AudioNode | AudioParam) => { const o = ac.createOscillator(); o.type = t; o.frequency.value = q; o.connect(to as AudioNode); o.start(); return o; };
@@ -32,6 +32,8 @@ export class Sound {
     for (const k of SHOTS) void get(k).then((q) => (this.shots[k] = q)).catch(() => {});
     this.el = new Audio(); this.el.preload = "none"; ac.createMediaElementSource(this.el).connect(this.air); this.el.addEventListener("ended", () => { const s = STATIONS.find((x) => x.key === this.tuned); if (s) this.play(s, this.track + 1, 0); });
   }
+  /** Everything you hear, for a film. */
+  tap(): MediaStream | null { if (!this.ac || !this.end) return null; this.dest ??= this.ac.createMediaStreamDestination(); this.end.connect(this.dest); return this.dest.stream; }
   mute(v: boolean) { this.on = !v; if (this.ac) this.out.gain.setTargetAtTime(v ? 0 : this.vol, this.ac.currentTime, 0.05); }
   pause(v: boolean) { this.held = v; if (!this.ac) return; void (v ? this.ac.suspend() : this.ac.resume()); if (v) this.el?.pause(); else if (this.want && this.tuned) void this.el?.play().catch(() => {}); }
   stop() { this.el?.pause(); this.el?.removeAttribute("src"); this.el = null; void this.ac?.close(); this.ac = null; }

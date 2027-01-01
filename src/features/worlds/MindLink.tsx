@@ -6,6 +6,7 @@ import type { Save, WorldKey } from "./data";
 import { WORLDS } from "./data";
 import { HOMES, PERKS, SHIPS, karmaName, karmaOk, priceFor, rent, streakPay } from "./economy";
 import { ROOMS, ROOM_RENT } from "./estate";
+import { LiveList, TodayList } from "./Today";
 import { Garage, Hangar } from "./Garage";
 import { CityMap } from "./CityMap";
 import { DUTIES, RANKS } from "./federation";
@@ -47,6 +48,8 @@ export function MindLink({ game, onClose, onRace, first = "jobs" }: { game: Game
         {tab === "map" ? <CityMap game={game} onClose={onClose} onGo={(w) => { const e = game.canTravel(); setWhy(e); if (!e) { onClose(); game.travel(w); } return e; }} /> : null}
         {tab === "races" ? <><p className="mb-4 max-w-[62ch] text-[16px] leading-6 text-white/85">Six on the grid. The winner takes 1,500 credits, and everybody who finishes is paid.</p><RacePick kinds={["car", "ship"]} races={s.races} go="Race" onGo={(r) => setWhy(onRace(r))} /></> : null}
         {tab === "jobs" ? <>
+          <div className="mb-7 grid gap-x-8 gap-y-6 border-b border-white/12 pb-5 md:grid-cols-2"><section><h3 className="text-[20px] font-extrabold">Today</h3><TodayList today={game.today()} /></section><section><h3 className="mb-2.5 text-[20px] font-extrabold">Every hour, over every city</h3><LiveList done={s.live} go={() => run(() => game.join(), true)} /></section></div>
+          <h3 className="mb-1.5 text-[20px] font-extrabold">Jobs</h3>
           {game.job ? <div className="mb-4 flex items-center gap-4 rounded-2xl bg-[#d3f82b] p-4 text-[#0b0e0a]"><p className="min-w-0 flex-1"><b className="block text-[18px]">{game.job.j.name}</b><span className="text-[15px] font-semibold">You are on this job now.</span></p><button onClick={() => run(() => { game.dropJob(); return null; })} className={`${pill} bg-black/15`}>Drop it</button></div> : null}
           {world ? null : <Duties game={game} s={s} run={run} />}
           {!world ? null : s.streak > 0 ? <p className="mb-4 text-[16px] font-bold text-[#d3f82b]">{s.streak} {s.streak === 1 ? "job" : "jobs"} in a row. The next one pays {Math.round((streakPay(s.streak) - 1) * 100)}% more.</p> : <p className="mb-4 text-[16px] leading-6 text-white/85">Every job you finish in a row pays 10% more, up to double.</p>}
