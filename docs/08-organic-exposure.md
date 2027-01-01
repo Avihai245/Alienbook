@@ -80,3 +80,9 @@ dissonance and report rates.
 - Reputation is a formula, not a graph algorithm, until the network is large enough for PageRank to be meaningful.
 - Affinity and social proof are computed per request with caps (400 reactions, 300 follows); beyond that they need
   a maintained table.
+
+## Astrology (`/astrology`)
+- **What it is:** a birth chart where the traditional sign stands next to the constellation the Sun was really in. Positions come from `astronomy-engine` (MIT); meanings are fixed texts in `src/features/astrology` and are labelled as tradition.
+- **How it spreads:** a tall picture for stories, a link (`/astrology/sky/{sun}-{moon}-{rising}-{real}`) that asks "How do our skies fit?", and a picture of the match. The friend enters a birthday, sees the match and can send their own sky on.
+- **Privacy:** date, time and city stay in the browser (`ab-birth` in localStorage). Shared links carry signs only and are `noindex`.
+- **Search:** `/astrology` and twelve sign pages are in the sitemap. City list: `node scripts/build-city-data.mjs` (npm `city-timezones`, MIT).

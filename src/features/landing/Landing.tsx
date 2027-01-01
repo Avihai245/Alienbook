@@ -1,6 +1,6 @@
 // What someone who has never heard of Alienbook sees first, from an ad, a search or a friend's link. It shows the
 // product by letting them use it. First a social network for everyone (a flight through the eye and our history, the feed, the
-// species, the world, communities), then its engine, karma, and its ground, truth (sources, the Record), then sound, games and the rest. No quizzes or forms to fill in. Always on black, whatever the app's theme. Every number is counted from real content.
+// species, the world, communities), then its engine, karma, and its ground, truth (sources, the Record), then sound, astrology, games and the rest. No quizzes or forms to fill in. Always on black, whatever the app's theme. Every number is counted from real content.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Eclipse } from "@/features/brand/Eclipse";
@@ -21,6 +21,7 @@ import { LifeFeed } from "./LifeFeed";
 import { Species } from "./Species";
 import { SideBySide } from "./SideBySide";
 import { SoundRoom } from "./SoundRoom";
+import { SkyRoom } from "./SkyRoom";
 import { GameRoom } from "./GameRoom";
 import { GuestTop, JoinLink } from "./chrome";
 import { MemberRedirect } from "./MemberRedirect";
@@ -116,6 +117,15 @@ export function Landing({ rooms, stories }: { rooms: LandingRoom[]; stories: Lan
 
         <section aria-labelledby="sound" className="border-t border-white/12 py-20 md:py-28">
           <div className={wrap}><H id="sound">Close two eyes. Open the third.</H><P>Sound for meditation, rest and focus, made live in your browser. Every session draws its own figure. Press play.</P><div className="mt-10"><SoundRoom /></div></div>
+        </section>
+
+        <section aria-labelledby="sky" className="overflow-hidden border-t border-white/12">
+          <div className={`${wrap} grid items-center gap-10 py-20 md:py-28 lg:grid-cols-[1fr_1.1fr] lg:gap-16`}>
+            <div><H id="sky">Your sign has moved.</H><P>The signs were fixed about 2,000 years ago, and the sky has shifted since. See the sign you were given, and where the Sun really was the day you were born.</P><P>Then find out your sign on Mars, and how your sky fits with a friend&apos;s.</P>
+              <Link href="/astrology" className="mt-8 inline-flex h-14 items-center rounded-full bg-[#d3f82b] px-8 text-[17px] font-bold text-black transition-colors hover:bg-[#c2e620] hover:text-black">See my real sky</Link>
+              <p className="mt-4 text-[15px] text-white/65">The chart shows the sky at this minute.</p></div>
+            <SkyRoom />
+          </div>
         </section>
 
         <section aria-labelledby="games" className="border-t border-white/12">

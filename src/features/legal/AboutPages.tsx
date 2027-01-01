@@ -37,6 +37,7 @@ export function AboutPage() {
           <li><Link href="/communities">Communities</Link>, posts and encrypted direct messages: join a room, or start your own.</li>
           <li><Link href="/karma">Karma</Link>: your level rises when you share, answer and support others.</li>
           <li><Link href="/sound">Sound</Link> and <Link href="/games">Games</Link>: for meditation, rest, memory and focus.</li>
+          <li><Link href="/astrology">Astrology</Link>: your birth chart with the real sky next to it, with what is measured and what is tradition kept apart.</li>
           <li><Link href="/wire">News</Link>: AI, business, blockchain, technology, space, disclosure, archaeology and everyday life, in plain words with the sources linked.</li>
           <li><Link href="/atlas/archive">The Record</Link>: the documented history and a timeline from 1947 to now, each entry with what is shown, what is claimed and what remains open.</li>
           <li><Link href="/learn">Learn</Link> and the <Link href="/channels">Academy</Link>: short courses and daily practices, with a question at the end of each lesson.</li>

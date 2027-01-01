@@ -3,7 +3,7 @@
 // with a shortcut to host a gathering on the next full moon.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarPlus, Sparkles } from "lucide-react";
+import { CalendarPlus, MoonStar, Sparkles } from "lucide-react";
 import { daysUntil, moonPhase, nextMoon, nextTurning } from "./sky";
 
 /** A moon drawn from its illuminated fraction (terminator as an ellipse). */
@@ -49,6 +49,7 @@ export function SkyNow({ compact = false }: { compact?: boolean }) {
           </div>
         ))}
       </dl>
+      {compact ? <Link href="/astrology" className="flex min-h-11 items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-[15px] font-bold text-white hover:bg-white/5 hover:text-white">See your real sky sign<MoonStar aria-hidden className="h-5 w-5 text-ab-accent" /></Link> : null}
       {!compact ? (
         <div className="flex flex-wrap gap-2 border-t border-white/10 p-3">
           <Link href={`/gatherings/new?title=${encodeURIComponent("Full Moon Circle")}&at=${encodeURIComponent(fullIso)}`} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ab-accent px-4 text-[13px] font-bold text-ab-onaccent"><CalendarPlus className="h-4 w-4" />Host a full-moon gathering</Link>

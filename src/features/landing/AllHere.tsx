@@ -2,7 +2,7 @@
 // Everything on Alienbook, in orbit around the mark. Point at a planet (or just wait) and the middle says what it is.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Gamepad2, GraduationCap, Home, Landmark, Mail, Newspaper, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { AudioLines, Gamepad2, GraduationCap, Home, Landmark, Mail, MoonStar, Newspaper, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { reducedMotion } from "@/features/brand/useCanvasLoop";
 
@@ -17,6 +17,7 @@ const PLACES: { name: string; say: string; href: string; icon: LucideIcon | "ali
   { name: "Ali", say: "An AI guide you can ask anything.", href: "/ali", icon: "ali" },
   { name: "Sound", say: "For meditation, rest and focus.", href: "/sound", icon: AudioLines },
   { name: "Games", say: "For memory, focus and reflexes.", href: "/games", icon: Gamepad2 },
+  { name: "Astrology", say: "Your sign, and your real sky.", href: "/astrology", icon: MoonStar },
 ];
 
 export function AllHere() {
