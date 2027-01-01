@@ -3,7 +3,7 @@ import * as THREE from "three";
 
 export const canvasTex = (w: number, h: number, draw: (x: CanvasRenderingContext2D) => void, repeat = false) => {
   const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")!);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 };
 export function neon(text: string, color: string, o: { font?: string; box?: boolean; h?: number } = {}) {
   const probe = document.createElement("canvas").getContext("2d")!, f = `800 120px ${o.font ?? "Figtree, Arial, sans-serif"}`; probe.font = f;
