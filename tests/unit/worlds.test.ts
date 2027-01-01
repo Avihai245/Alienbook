@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as THREE from "three";
+import { Flight, stuntPay } from "@/features/worlds/engine/stunts";
 import { GALAXIES, MAX_DUST, CITIES, MISSIONS, WORLDS, WORLD_KEYS, dailyGift, freshSave, nextGalaxy, planetOf, readSave, type WorldKey } from "@/features/worlds/data";
 import { DROPS, RENT_MAX, SHIPS, clampKarma, jobPay, karmaName, karmaOk, makeJobs, priceFor, rent, streakPay, type Site } from "@/features/worlds/economy";
+import { DUTIES, RANKS, fineFor, newPass, rankOf, readPass, scanTime } from "@/features/worlds/federation";
 
 test("a broken or foreign save starts a new game", () => {
   for (const raw of [null, "", "{", "7", "[]", '"x"', "null"]) assert.deepEqual(readSave(raw), freshSave(), String(raw));
@@ -17,7 +20,8 @@ test("the first version of the story maps onto the longer one", () => {
   const was = ["town", "wheels", "pier", "noticed", "call", "field", "hangar", "leave", "step", "light", "hole", "home", "islands", "throne"];
   was.forEach((k, i) => assert.equal(MISSIONS[readSave(JSON.stringify({ mission: i })).mission].key, k));
   assert.equal(MISSIONS[readSave(JSON.stringify({ mission: 14 })).mission].key, "own"); // finished then, so only the new end is left
-  assert.equal(readSave(JSON.stringify({ v: 2, mission: 5 })).mission, 5); assert.equal(new Set(MISSIONS.map((m) => m.key)).size, MISSIONS.length);
+  assert.equal(readSave(JSON.stringify({ v: 2, mission: 5 })).mission, 5); assert.equal(MISSIONS[readSave(JSON.stringify({ v: 3, mission: 10 })).mission].key, "leave"); assert.equal(MISSIONS[readSave(JSON.stringify({ v: 3, mission: 11 })).mission].key, "step"); assert.equal(MISSIONS[readSave(JSON.stringify({ v: 3, mission: 20 })).mission].key, "deputy"); // the story goes on for those who had finished it
+  assert.equal(new Set(MISSIONS.map((m) => m.key)).size, MISSIONS.length);
 });
 
 test("coming back every day pays more, up to a week, and once a day", () => {
@@ -27,13 +31,13 @@ test("coming back every day pays more, up to a week, and once a day", () => {
 });
 
 test("values out of range are cut, unknown ships and far homes are dropped", () => {
-  const s = readSave(JSON.stringify({ v: 2, dust: 9e12, credits: -5, karma: 900, mission: 99, ships: ["orb", "tank"], ship: "crown", perks: ["mind", "god"], homes: { mars: { x: 5, z: 5, level: 9 }, moon: { x: 1e9, z: 0, level: 1 } }, safe: 1e9 }));
+  const s = readSave(JSON.stringify({ v: 4, dust: 9e12, credits: -5, karma: 900, mission: 99, ships: ["orb", "tank"], ship: "crown", perks: ["mind", "god"], homes: { mars: { x: 5, z: 5, level: 9 }, moon: { x: 1e9, z: 0, level: 1 } }, safe: 1e9 }));
   assert.equal(s.dust, MAX_DUST); assert.equal(s.credits, 0); assert.equal(s.karma, 100); assert.equal(s.mission, MISSIONS.length);
   assert.deepEqual(s.ships, ["orb"]); assert.equal(s.ship, null); assert.deepEqual(s.perks, ["mind"]); assert.equal(s.homes.mars?.level, 3); assert.equal(s.homes.moon, undefined); assert.equal(s.safe, RENT_MAX);
 });
 
 test("a save survives being written and read", () => {
-  const s = { ...freshSave("nordic"), dust: 5000, credits: 120, karma: -40, ships: ["needle" as const], ship: "needle" as const, homes: { earth: { x: 1, z: 2, level: 2 } } };
+  const s = { ...freshSave("nordic"), dust: 5000, credits: 120, karma: -40, ships: ["needle" as const], ship: "needle" as const, homes: { earth: { x: 1, z: 2, level: 2 } }, pass: newPass("truth", new Date("2027-01-01T10:00:00Z"), () => 0.5), duty: 7, woman: true, chosen: true };
   assert.deepEqual(readSave(JSON.stringify(s)), s);
 });
 
@@ -68,4 +72,34 @@ test("time left is a tip, never more than half", () => {
   const j = makeJobs(site("earth", dice(3)), dice(5)).find((x) => x.kind === "streets")!;
   assert.equal(jobPay(j, 0, 1), j.pay); assert.ok(jobPay(j, j.within!, 1) <= j.pay * 1.5 + 10); assert.ok(jobPay(j, 0, 1.5) > j.pay);
   assert.equal(streakPay(0), 1); assert.equal(streakPay(99), 2); assert.ok(jobPay(j, 0, 1, 3) > jobPay(j, 0, 1, 2)); assert.equal(jobPay(j, 0, 1, 50), j.pay * 2);
+});
+
+test("the Federation: a tag is real or it is nothing, and work makes the check shorter", () => {
+  const p = newPass("look", new Date("2027-01-01T10:00:00Z"), Math.random); assert.deepEqual(readPass(JSON.parse(JSON.stringify(p))), p); assert.match(p.no, /^GF-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  for (const bad of [null, 7, {}, { ...p, no: "GF-1" }, { ...p, day: "soon" }, { ...p, why: "war" }]) assert.equal(readPass(bad), null);
+  const t = [scanTime(null, 0), ...RANKS.map((r) => scanTime(p, r.at))]; for (let i = 1; i < t.length; i++) assert.ok(t[i] <= t[i - 1]); assert.equal(scanTime(p, RANKS[2].at), 0);
+  assert.equal(rankOf(0), 0); assert.equal(rankOf(999), RANKS.length - 1); assert.equal(fineFor(5, 100), 10); assert.equal(fineFor(5, 0), 0); assert.equal(fineFor(1.2, 90000), 120);
+  for (const m of MISSIONS) if (m.ask.do === "duty" && m.ask.kind) { const k = m.ask.kind; assert.ok(DUTIES.some((d) => d.kind === k)); }
+});
+
+test("stunts pay for something new, and never for the same one again", () => {
+  assert.equal(stuntPay("loop", null, 1, false), 30);
+  assert.equal(stuntPay("loop", null, 1, true), 60);
+  assert.equal(stuntPay("turn", "loop", 2, false), 50);
+  assert.equal(stuntPay("right", "left", 2, false), 0);
+  assert.equal(stuntPay("left", "loop", 40, false), 75);
+});
+
+test("a loop ends where it began, and a flip turn flies back the way it came", () => {
+  const fly = (k: "loop" | "turn") => { const f = new Flight(k, 0.7, 0.1, 0, 90), at = new THREE.Vector3(); while (!f.done) { f.step(1 / 240); at.addScaledVector(f.vel, 1 / 240); } return { f, at }; };
+  const loop = fly("loop"), turn = fly("turn"), nose = new THREE.Vector3(0, 0, 1).applyQuaternion(turn.f.q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn.f.q);
+  assert.ok(loop.at.length() < 1.5, `${loop.at.length()} m away`);
+  assert.ok(nose.dot(new THREE.Vector3(Math.sin(0.7), 0, Math.cos(0.7))) < -0.98);
+  assert.ok(up.y > 0.98 && turn.at.y > 20);
+});
+
+test("only a Marshal flies the Sentinel, and it is never for sale", () => {
+  const s = SHIPS.find((x) => x.key === "sentinel")!; assert.equal(s.price, 0); assert.equal(s.rank, 3);
+  assert.equal(readSave(JSON.stringify({ ...freshSave(), ship: "sentinel", duty: 13 })).ship, null);
+  assert.equal(readSave(JSON.stringify({ ...freshSave(), ship: "sentinel", duty: 14 })).ship, "sentinel");
 });

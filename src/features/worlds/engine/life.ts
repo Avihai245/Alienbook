@@ -1,9 +1,9 @@
-// Who else is out there: traffic, people, cows, and the agents who come when you are noticed. Nobody is ever killed:
+// Who else is out there: traffic, people, cows, and the officers of the Galactic Federation who come when you are noticed. Nobody is ever killed:
 // whatever is hit or thrown lands, lies down for a moment and gets up again.
 import * as THREE from "three";
-import type { BeingKey } from "../data";
+import { BEINGS, type BeingKey } from "../data";
 import { AGENT, makeBeing, stranger, type Figure } from "./beings";
-import { makeCar, makeCow, makeHeli, type CarLook, type CarMesh, type HeliMesh } from "./craft";
+import { makeCar, makeCow, makeHeli, makePatrol, type CarLook, type CarMesh, type HeliMesh } from "./craft";
 import { Crowd } from "./crowd";
 import type { Edge, Spot } from "./citymap";
 import { EDGE, Surface } from "./surface";
@@ -17,7 +17,7 @@ type Way = { e: number; back: boolean; pick: number; next: number };
 /** Along which pavement somebody walks. */
 type Walk = { e: number; side: number; back: boolean; s: number };
 export type Cow = Base & { kind: "cow"; turnT: number };
-export type Heli = { mesh: HeliMesh; pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; fire: number; hp: number; falling: boolean };
+export type Heli = { mesh: HeliMesh; pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; fire: number; hp: number; falling: boolean; /** A patrol ship, not a helicopter. */ ship: boolean };
 export type Thing = Car | Person | Cow;
 type Walker = { x: number; y: number; z: number; yaw: number; walked: number; kind: number; tint: THREE.Color; show: boolean; pos: THREE.Vector3; aim: THREE.Vector3; side: number; pace: number; walk?: Walk };
 type Bolt = { m: THREE.Object3D; v: THREE.Vector3; life: number; yours: boolean };
@@ -37,20 +37,22 @@ const STREET: CarLook[] = ["taxi", "one", "sedan", "suv", "mini", "taxi", "coupe
 const PACE = [24, 17, 14.5, 13, 11.5, 9, 7, 5];
 const COLORS = ["#c8203a", "#e8e0d0", "#2f6a8a", "#d8a22a", "#3a3f4a", "#7a3a9a", "#2a8a6a", "#d86a2a", "#9aa4b0"];
 
+/** Who came to town this time: some of the 29 peoples, different ones on every visit. */
+const visitors = (n: number, r: () => number): BeingKey[] => { const all = BEINGS.map((b) => b.key).filter((k) => k !== "human"), out: BeingKey[] = []; while (out.length < n) out.push(...all.splice(Math.floor(r() * all.length), 1)); return out; };
 export class Life {
-  cars: Car[] = []; people: Person[] = []; cows: Cow[] = []; helis: Heli[] = []; bolts: Bolt[] = []; seen = 0; walkers: Walker[] = []; private crowd: Crowd | null = null; onDown: (p: Person) => void = () => {}; private r = rng(7); private t = 0; private spawnT = 0;
+  cars: Car[] = []; people: Person[] = []; cows: Cow[] = []; helis: Heli[] = []; bolts: Bolt[] = []; seen = 0; walkers: Walker[] = []; private crowd: Crowd | null = null; onDown: (p: Person) => void = () => {}; private r = rng(7); private t = 0; private spawnT = 0; private hot = 0;
   constructor(private s: Surface, private m: Mats, private tier: "high" | "low", /** A race is on: no traffic and nobody parked at the kerb. */ race = false) {
     const hi = tier === "high", M = s.map;
     if (M) {
       for (let i = 0; i < (race ? 0 : hi ? 46 : 22); i++) { const look = STREET[i % STREET.length], c = this.car(look, look === "taxi" ? "#f2b61a" : look === "limo" ? ["#0c0c10", "#ece8e0", "#e85a9a"][i % 3] : COLORS[Math.floor(this.r() * COLORS.length)], "traffic"); this.again(c, s.spawn, 14, 240); }
       for (let i = 0; i < (race ? 0 : hi ? 22 : 9); i++) { const c = this.car((["one", "suv", "sedan", "mini", "coupe", "pickup", "hyper"] as const)[i % 7], COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.curb = true; if (!this.dock(c, s.spawn, 10)) c.pos.set(0, -500, 0); }
-      const kinds: (BeingKey | null)[] = [null, null, null, null, "grey", null, null, "nordic", null, null, "reptilian"];
+      const [a, b, c] = visitors(3, Math.random), kinds: (BeingKey | null)[] = [null, null, null, null, a, null, null, b, null, null, c];
       for (let i = 0; i < (hi ? 28 : 13); i++) { const p = this.person(kinds[i % kinds.length] ?? "human", kinds[i % kinds.length] ? {} : stranger(this.r)); this.place(p, s.spawn, 8, 90); }
       this.crowd = new Crowd(s.scene, m, hi ? 240 : 130, blob(1, 1)); for (let i = 0; i < (hi ? 240 : 130); i++) { const k = 0.72 + this.r() * 0.4, w: Walker = { x: 0, y: 0, z: 0, yaw: 0, walked: this.r() * 9, kind: Math.floor(this.r() * 8), tint: new THREE.Color(k * (0.9 + this.r() * 0.2), k, k * (0.88 + this.r() * 0.24)), show: true, pos: V(), aim: V(), side: 0.9 + this.r() * 1.9, pace: 1.1 + this.r() * 0.6 }; this.walkers.push(w); this.send(w, s.spawn, 26, 150); }
     }
     for (const p of s.parked) { const c = this.car(p.look, p.look === "rover" ? "#e8e4dc" : COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.pos.copy(p.at); c.pos.y = s.floor(p.at.x, p.at.z, s.city ? s.height(p.at.x, p.at.z) + 3 : 999, 0); c.yaw = p.yaw; }
     for (const q of s.cows) { const root = makeCow(m, this.r); root.add(blob(1.7, 2.8)); s.scene.add(root); this.cows.push({ kind: "cow", root, pos: q.clone(), vel: V(), yaw: this.r() * 6, rad: 0.9, tall: 1.7, loose: false, held: false, spin: V(), gone: false, turnT: this.r() * 5 }); }
-    const all: BeingKey[] = ["grey", "mantis", "nordic", "blue_avian", "reptilian", "human"];
+    const all = visitors(6, Math.random);
     s.crowd.slice(0, hi ? 24 : s.city ? 5 : 10).forEach((q, i) => { const p = this.person(all[i % 6], {}); p.still = true; p.home = q.clone(); p.pos.copy(q); p.pos.y = s.floor(q.x, q.z, q.y + 1); const o = s.places.lake ?? s.places.circle ?? s.places.throne ?? s.spawn; p.yaw = Math.atan2(o.x - q.x, o.z - q.z); });
   }
   private base(root: THREE.Object3D, rad: number, tall: number): Base { this.s.scene.add(root); return { root, pos: V(), vel: V(), yaw: 0, rad, tall, loose: false, held: false, spin: V(), gone: false }; }
@@ -116,10 +118,10 @@ export class Life {
 
   /** Everything moves one step. `dt` is slowed when time is. */
   step(dt: number, c: Ctx) {
-    this.t += dt; const s = this.s, me = c.me, wantCars = s.city ? Math.min(5, Math.ceil(c.heat)) : 0, wantHeli = s.city ? (c.heat > 4.2 ? 2 : c.heat > 2.4 ? 1 : 0) : 0; this.seen = 0;
+    this.t += dt; const s = this.s, me = c.me, wantCars = s.city ? Math.min(5, Math.ceil(c.heat)) : 0, wantHeli = s.city ? (c.heat > 4.2 ? 3 : c.heat > 3.2 ? 2 : c.heat > 1.9 ? 1 : 0) : 0; this.seen = 0; this.hot = c.heat;
     const agents = this.cars.filter((x) => x.role === "agent" && !x.gone); this.spawnT -= dt;
     if (agents.length < wantCars && this.spawnT <= 0) { this.spawnT = 2.2; this.sendCar(me); }
-    if (this.helis.length < wantHeli && this.spawnT <= 1) { this.spawnT = 3; const a = this.r() * 6.28, mesh = makeHeli(this.m); s.scene.add(mesh.root); this.helis.push({ mesh, pos: V(me.x + Math.cos(a) * 230, me.y + 70, me.z + Math.sin(a) * 230), vel: V(), yaw: 0, fire: 2, hp: 3, falling: false }); }
+    if (this.helis.length < wantHeli && this.spawnT <= 1) { this.spawnT = 3; const a = this.r() * 6.28, ship = this.helis.some((h) => !h.ship && !h.falling), mesh = (ship ? makePatrol : makeHeli)(this.m); s.scene.add(mesh.root); this.helis.push({ mesh, pos: V(me.x + Math.cos(a) * 230, me.y + 70, me.z + Math.sin(a) * 230), vel: V(), yaw: 0, fire: 2, hp: ship ? 5 : 3, falling: false, ship }); }
     for (const x of this.cars) if (!x.gone) this.moveCar(x, dt, c);
     for (const p of this.people) if (!p.gone) this.movePerson(p, dt, c);
     this.stroll(dt, c); for (const w of this.cows) if (!w.gone) this.moveCow(w, dt, c);
@@ -127,7 +129,7 @@ export class Life {
     this.cars = this.cars.filter((x) => !x.gone); this.people = this.people.filter((x) => { if (x.gone) x.fig.free(); return !x.gone; }); this.cows = this.cows.filter((x) => !x.gone);
   }
   private sendCar(me: THREE.Vector3) {
-    const x = this.car("agent", "#08080b", "agent");
+    const fast = this.hot > 2.4 && !this.cars.some((q) => q.look === "pursuit" && q.role === "agent" && !q.gone), x = this.car(fast ? "pursuit" : "agent", "#dfe5ec", "agent");
     if (this.again(x, me, 85, 220, me)) return;
     { let a = 0; for (let i = 0; i < 14; i++) { a = this.r() * 6.28; const px = me.x + Math.cos(a) * 120, pz = me.z + Math.sin(a) * 120; if (Math.hypot(px, pz) < EDGE && this.s.height(px, pz) > -1 && this.s.height(px, pz) < 30) break; } x.pos.set(me.x + Math.cos(a) * 120, 0, me.z + Math.sin(a) * 120); x.pos.y = Math.max(0, this.s.height(x.pos.x, x.pos.z)); x.yaw = Math.atan2(me.x - x.pos.x, me.z - x.pos.z); }
   }
@@ -148,7 +150,7 @@ export class Life {
       if ((c.heat <= 0 && far > 60) || far > 420) { this.remove(x); return; }
       const direct = far < 48 && !this.s.blocked(V(x.pos.x, x.pos.y + 1.2, x.pos.z), V(c.me.x, c.me.y + 1.2, c.me.z)), town = !!x.way || !!this.s.map?.nearest(x.pos.x, x.pos.z, (e) => e.kind < 7, 26);
       if (far < 85 && !c.hidden && (direct || !this.s.blocked(V(x.pos.x, x.pos.y + 1.4, x.pos.z), V(c.me.x, c.me.y + 1.2, c.me.z)))) this.seen = Math.max(this.seen, 1);
-      if ((c.hidden || c.heat <= 0) && town) this.lane(x, dt, 9); else if (direct || !town) { const stop = c.mode === "car" ? 0 : 15; this.steer(x, c.me, far > stop ? Math.min(33, 13 + far * 0.4 + (c.mode === "car" ? c.meVel.length() * 0.55 : 0)) : 0, dt, 2.7); x.way = null; } else this.lane(x, dt, 23, c.me);
+      if ((c.hidden || c.heat <= 0) && town) this.lane(x, dt, 9); else if (direct || !town) { const stop = c.mode === "car" ? 0 : 15; this.steer(x, c.me, far > stop ? Math.min(x.look === "pursuit" ? 46 : 33, 13 + far * 0.4 + (c.mode === "car" ? c.meVel.length() * 0.55 : 0)) : 0, dt, 2.7); x.way = null; } else this.lane(x, dt, x.look === "pursuit" ? 36 : 26, c.me);
       if (direct && c.mode === "foot" && far < 24 && !x.out && Math.abs(x.go) < 6) { x.out = true; for (const o of [-1, 1]) { const p = this.person("human", AGENT, true); p.pos.set(x.pos.x + Math.cos(x.yaw) * o * 1.9, x.pos.y, x.pos.z - Math.sin(x.yaw) * o * 1.9); p.home = x.pos; } }
       if (x.out && c.mode !== "foot" && mine === 0) x.out = false;
       x.fire -= dt; if (x.fire <= 0 && far < 52 && !c.hidden && c.heat >= 1 && direct && !x.out) { x.fire = 1.5 + this.r(); this.fire(V(x.pos.x, x.pos.y + 1.5, x.pos.z), c); }
@@ -219,7 +221,7 @@ export class Life {
     }
     if (v) { p.pos.x += Math.sin(p.yaw) * v * dt; p.pos.z += Math.cos(p.yaw) * v * dt; if (this.s.push(p.pos, p.rad, p.tall) && !p.agent && !p.still && p.fear <= 0 && this.r() < dt * 2) this.corner(p); }
     const f = this.s.floor(p.pos.x, p.pos.z, p.pos.y); p.pos.y = f < p.pos.y - 0.6 ? Math.max(f, p.pos.y - 12 * dt) : f;
-    p.fig.root.visible = far < (this.tier === "low" && this.crowd ? 80 : 150); p.nap = (p.nap ?? 0) + dt; if (far < 45 || (far < 150 && p.nap > (far < 90 ? 0.05 : 0.12))) { p.fig.pose(Math.min(p.nap, 0.12), { speed: v, air: false, reach: p.agent && c.heat > 0 && far < 34 }); p.nap = 0; } this.sync(p);
+    p.fig.root.visible = far < (this.tier === "low" && this.crowd ? 80 : 150); p.nap = (p.nap ?? 0) + dt; if (far < 60 || (far < 150 && p.nap > (far < 95 ? 0.03 : 0.07))) { p.fig.pose(Math.min(p.nap, 0.12), { speed: v, air: false, reach: p.agent && c.heat > 0 && far < 34 }); p.nap = 0; } this.sync(p);
   }
   private moveCow(w: Cow, dt: number, c: Ctx) {
     if (w.held) { this.sync(w); return; } if (w.loose) { this.free(w, dt, c); if (!w.gone) this.sync(w); return; }
@@ -232,12 +234,12 @@ export class Life {
       const far = h.pos.distanceTo(c.me);
       if (h.falling) { h.vel.y -= 14 * dt; h.yaw += dt * 5; h.pos.addScaledVector(h.vel, dt); const f = this.s.floor(h.pos.x, h.pos.z, h.pos.y); if (h.pos.y < f + 1) { c.boom(h.pos.clone(), 16, "#ff9a4a"); c.sound("hit", h.pos); h.hp = -9; } }
       else {
-        const leave = c.heat <= 0, a = this.t * 0.35 + this.helis.indexOf(h) * 3, to = leave ? V(h.pos.x * 1.5, 320, h.pos.z * 1.5 + 300) : V(c.me.x + Math.cos(a) * 34, c.me.y + (c.mode === "ship" ? 9 : 27), c.me.z + Math.sin(a) * 34); to.y = Math.max(to.y, this.s.floor(h.pos.x, h.pos.z, 999) + 12);
-        to.sub(h.pos); const sp = Math.min(c.mode === "ship" ? 52 : 36, to.length() * 0.8); to.normalize().multiplyScalar(sp); h.vel.x = damp(h.vel.x, to.x, 1.4, dt); h.vel.y = damp(h.vel.y, to.y, 1.8, dt); h.vel.z = damp(h.vel.z, to.z, 1.4, dt); h.pos.addScaledVector(h.vel, dt); h.yaw = turn(h.yaw, Math.atan2(c.me.x - h.pos.x, c.me.z - h.pos.z), 2.4, dt);
+        const leave = c.heat <= 0, a = this.t * 0.35 + this.helis.indexOf(h) * 3, to = leave ? V(h.pos.x * 1.5, 320, h.pos.z * 1.5 + 300) : V(c.me.x + Math.cos(a) * (h.ship ? 46 : 34), c.me.y + (c.mode === "ship" ? 9 : h.ship ? 36 : 27), c.me.z + Math.sin(a) * (h.ship ? 46 : 34)); to.y = Math.max(to.y, this.s.floor(h.pos.x, h.pos.z, 999) + 12);
+        to.sub(h.pos); const sp = Math.min(h.ship ? (c.mode === "ship" ? 84 : 48) : c.mode === "ship" ? 52 : 36, to.length() * 0.8); to.normalize().multiplyScalar(sp); h.vel.x = damp(h.vel.x, to.x, 1.4, dt); h.vel.y = damp(h.vel.y, to.y, 1.8, dt); h.vel.z = damp(h.vel.z, to.z, 1.4, dt); h.pos.addScaledVector(h.vel, dt); h.yaw = turn(h.yaw, Math.atan2(c.me.x - h.pos.x, c.me.z - h.pos.z), 2.4, dt);
         if (far < 125 && !c.hidden) { const see = !this.s.blocked(h.pos, V(c.me.x, c.me.y + 1.5, c.me.z)); if (see) { this.seen = 1; h.fire -= dt; if (h.fire <= 0 && far < 80) { h.fire = h.fire < -0.2 ? 1.6 : 0.28; if (this.r() < 0.3) h.fire = 1.9; this.fire(V(h.pos.x + Math.sin(h.yaw) * 2, h.pos.y - 0.9, h.pos.z + Math.cos(h.yaw) * 2), c); } } }
         if (leave && (far > 330 || h.pos.y > 260)) h.hp = -9; if (far > 600) h.hp = -9;
       }
-      h.mesh.root.position.copy(h.pos); h.mesh.root.rotation.set(h.falling ? 0.5 : 0.16, h.yaw, 0, "YXZ"); h.mesh.rotor.rotation.y += dt * 38; h.mesh.tailRotor.rotation.x += dt * 44; h.mesh.light.rotation.x = clamp(-Math.atan2(Math.hypot(c.me.x - h.pos.x, c.me.z - h.pos.z), h.pos.y - c.me.y) - 0.16, -1.5, 0.4);
+      h.mesh.root.position.copy(h.pos); h.mesh.root.rotation.set(h.falling ? 0.5 : h.ship ? 0.06 : 0.16, h.yaw, 0, "YXZ"); { const on = Math.sin(this.t * 13 + (h.ship ? 2 : 0)) > 0; h.mesh.lamps.forEach((l, i) => (l.visible = c.heat > 0 && on === !i)); } h.mesh.tick?.(this.t, clamp(h.vel.length() / 40, 0.25, 1)); h.mesh.rotor.rotation.y += dt * 38; h.mesh.tailRotor.rotation.x += dt * 44; h.mesh.light.rotation.x = clamp(-Math.atan2(Math.hypot(c.me.x - h.pos.x, c.me.z - h.pos.z), h.pos.y - c.me.y) - (h.ship ? 0.06 : 0.16), -1.5, 0.4);
     }
     this.helis = this.helis.filter((h) => { if (h.hp <= -9) this.s.scene.remove(h.mesh.root); return h.hp > -9; });
   }
@@ -247,7 +249,7 @@ export class Life {
       for (let i = 0; i < n && b.life > 0; i++) {
         const p = b.m.position; p.addScaledVector(b.v, dt / n);
         if (!b.yours) { const r = c.mode === "ship" ? 3.4 : c.mode === "car" ? 2 : 0.75, y = c.me.y + (c.mode === "foot" ? 0.9 : 0.8); if (Math.hypot(p.x - c.me.x, p.y - y, p.z - c.me.z) < r) { b.life = 0; c.hurt(c.mode === "foot" ? 9 : 5); c.boom(p.clone(), 2.4, "#ff4a5a"); } }
-        else { let hit = false; for (const x of this.things()) if (!(x.kind === "car" && x.role === "yours") && !x.held && Math.hypot(p.x - x.pos.x, p.z - x.pos.z) < x.rad + 0.5 && p.y > x.pos.y - 0.3 && p.y < x.pos.y + x.tall + 0.5) { hit = true; break; } if (!hit) for (const h of this.helis) if (h.pos.distanceTo(p) < 3.4) hit = true; if (hit) { b.life = 0; this.blast(p.clone().add(V(0, -0.5, 0)), 3.2, 15, c); c.boom(p.clone(), 6, "#b8f0ff"); c.sound("hit", p); } }
+        else { let hit = false; for (const x of this.things()) if (!(x.kind === "car" && x.role === "yours") && !x.held && Math.hypot(p.x - x.pos.x, p.z - x.pos.z) < x.rad + 0.5 && p.y > x.pos.y - 0.3 && p.y < x.pos.y + x.tall + 0.5) { hit = true; break; } if (!hit) for (const h of this.helis) if (h.pos.distanceTo(p) < h.mesh.size * 0.65) hit = true; if (hit) { b.life = 0; this.blast(p.clone().add(V(0, -0.5, 0)), 3.2, 15, c); c.boom(p.clone(), 6, "#b8f0ff"); c.sound("hit", p); } }
         if (b.life > 0 && this.s.blocked(V(p.x - b.v.x * 0.012, p.y - b.v.y * 0.012, p.z - b.v.z * 0.012), p.clone().addScaledVector(b.v, 0.004))) { b.life = 0; if (b.yours) this.blast(p.clone(), 2.4, 11, c); c.boom(p.clone(), b.yours ? 4 : 1.6, b.yours ? "#b8f0ff" : "#ff4a5a"); }
       }
     }

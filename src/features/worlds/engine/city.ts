@@ -16,23 +16,31 @@ export function facades(signs: THREE.Texture, night: { value: number }, packed =
     s.fragmentShader = `varying vec4 vB; varying vec2 vM; varying vec3 vWN,vWP; uniform sampler2D uSigns; uniform float uNight; ${HASH}
 float bx(vec2 p, vec2 lo, vec2 hi, vec2 w){ vec2 a=smoothstep(lo-w,lo+w,p)*(1.-smoothstep(hi-w,hi+w,p)); return a.x*a.y; }
 vec3 wallC,glow; float wRough,wMetal,wTilt;
+/** Looks taken from towers that really stand: colour of the wall, colour of the glass, size of a window with its wall, where the glass lies in it, and whether it is mostly glass. */
+const vec3 LW[16]=vec3[16](vec3(.5,.37,.16),vec3(.1,.27,.19),vec3(.62,.49,.36),vec3(.74,.76,.77),vec3(.74,.64,.49),vec3(.82,.79,.72),vec3(.74,.5,.42),vec3(.06,.062,.07),vec3(.78,.77,.73),vec3(.34,.4,.46),vec3(.68,.63,.54),vec3(.33,.21,.15),vec3(.36,.12,.08),vec3(.62,.64,.66),vec3(.3,.2,.36),vec3(.55,.56,.57));
+const vec3 LG[16]=vec3[16](vec3(.66,.43,.13),vec3(.04,.36,.22),vec3(.3,.15,.08),vec3(.2,.33,.42),vec3(.05,.055,.06),vec3(.6,.4,.14),vec3(.06,.05,.05),vec3(.045,.05,.06),vec3(.05,.06,.07),vec3(.08,.26,.44),vec3(.05,.05,.05),vec3(.07,.05,.045),vec3(.42,.12,.06),vec3(.16,.2,.24),vec3(.34,.07,.24),vec3(.1,.16,.18));
+const vec2 LC[16]=vec2[16](vec2(1.7,3.5),vec2(1.9,3.3),vec2(4.4,3.4),vec2(1.6,3.7),vec2(3.7,3.35),vec2(4.2,3.3),vec2(3.5,3.2),vec2(1.55,3.8),vec2(4.72,4.72),vec2(1.6,3.9),vec2(2.3,3.7),vec2(1.9,3.8),vec2(3.8,3.4),vec2(2.6,3.2),vec2(2.1,3.4),vec2(3.2,3.6));
+const vec4 LR[16]=vec4[16](vec4(.03,.03,.97,.97),vec4(.04,.12,.96,.97),vec4(.0,.36,1.,.98),vec4(.02,.28,.98,.99),vec4(.25,.22,.75,.8),vec4(.0,.34,1.,.86),vec4(.2,.24,.8,.78),vec4(.03,.02,.97,.98),vec4(.17,.17,.83,.83),vec4(.03,.1,.97,.98),vec4(.27,.3,.73,.98),vec4(.24,.26,.76,.94),vec4(.03,.18,.97,.98),vec4(.1,.26,.9,.84),vec4(.03,.24,.97,.96),vec4(.0,.4,1.,.84));
+const float LM[16]=float[16](1.,1.,1.,1.,0.,1.,0.,1.,0.,1.,0.,0.,1.,0.,1.,0.);
 /** A room: the ray goes on behind the glass until it meets a wall, the floor or the ceiling. */
 vec3 room(vec2 p, vec2 cell, vec3 v, float deep, vec2 id, float shop, out float lit){
   float a=h1(id+vB.y*7.), b=h1(id*1.7+3.+vB.y), k=h1(id*2.3+9.+vB.y);
   vec3 t=vec3(((v.x>0.?1.:0.)-p.x)*cell.x/(abs(v.x)<1e-4?1e-4:v.x), ((v.y>0.?1.:0.)-p.y)*cell.y/(abs(v.y)<1e-4?1e-4:v.y), deep/max(v.z,.02));
   float d=min(t.x,min(t.y,t.z)); vec3 q=vec3(p*cell,0.)+v*d; vec3 paint=mix(mix(vec3(.62,.56,.48),vec3(.42,.5,.58),b),vec3(.7,.45,.36),step(.8,k)); vec3 c;
   if(d==t.y) c=v.y>0.?vec3(.82):mix(vec3(.3,.2,.13),vec3(.34,.35,.38),step(.5,k)); else c=paint*(d==t.x?.72:1.);
-  if(d==t.z){ vec2 w=q.xy/cell; if(shop>.5){ vec2 g=vec2(q.x*3.,q.y*2.4), gi=floor(g), gf=fract(g); vec3 it=.35+.6*vec3(h1(gi+a),h1(gi+3.1),h1(gi+7.7)); c=mix(c*.5,it,step(.1,gf.y)*step(gf.x,.78)*step(.18,w.y)*step(w.y,.66)); }
+  if(d==t.z){ vec2 w=q.xy/cell; if(shop>.5){ vec2 g=vec2(q.x*3.,q.y*2.4), gi=floor(g), gf=fract(g); vec3 it=mix(vec3(.5,.42,.32),vec3(h1(gi+a),h1(gi+3.1),h1(gi+7.7)),.45)*(.35+.75*h1(gi+1.3)); float hh=.45+.5*h1(gi+5.); c=mix(c*.55,vec3(.16,.11,.07),step(.06,w.x)*step(w.x,.94)*step(.16,w.y)*step(w.y,.72)); c=mix(c,it,step(.1,gf.y)*step(gf.y,.1+hh*.8)*step(.08,gf.x)*step(gf.x,.3+.62*h1(gi+2.))*step(.06,w.x)*step(w.x,.94)*step(.18,w.y)*step(w.y,.7)); float n=step(abs(w.x-.5-.3*(b-.5)),.2); c=mix(c,mix(vec3(.2,.13,.09),vec3(.3,.3,.32),step(.5,a))*(w.y>.265?1.9:1.),n*step(w.y,.28)); for(float i=0.;i<3.;i++){ float x0=.2+.3*i+.1*h1(id+i); c+=vec3(1.,.85,.6)*.5*smoothstep(.07,.0,length((w-vec2(x0,.86))*vec2(1.,.9))); } }
     else { float pic=step(abs(w.x-.3-b*.4),.13)*step(abs(w.y-.58),.12); c=mix(c,vec3(b,k,a)*.7,pic); float sofa=step(abs(w.x-.5),.24+.1*b)*step(w.y,.27); c=mix(c,vec3(.16,.14,.16)+.2*vec3(k,b,a),sofa); } }
   lit=shop>.5?step(.12,a):step(a,mix(.2,.5,uNight)); float lamp=.5+.5*smoothstep(deep,0.,q.z); vec3 warm=mix(vec3(1.,.72,.42),vec3(.86,.93,1.),step(.62,b));
   return c*mix(vec3(.05,.06,.075)*lamp,warm*(.5+.5*q.y/cell.y)*(shop>.5?1.05:.95),lit); }
 void facade(){
-  vec3 N=vWN; float kind=vB.x, seed=vB.y; vec2 m=vM; wallC=vec3(.4); glow=vec3(0.); wRough=.85; wMetal=0.; wTilt=0.;
+  vec3 N=vWN; float kind=vB.x, seed=vB.y; int look=-1; if(kind>39.5){ look=int(kind-39.5); kind=LM[look]; } vec2 m=vM; wallC=vec3(.4); glow=vec3(0.); wRough=.85; wMetal=0.; wTilt=0.;
+  if(kind>10.5&&kind<11.5){ float st=step(.5,fract(m.x*1.7)); vec3 a=.5+.5*cos(6.283*(vec3(0.,.33,.67)+h1(vec2(seed*97.,4.)))); a=mix(a*vec3(.55,.42,.4),vec3(.09,.16,.12),step(.55,h1(vec2(seed*31.,2.)))); wallC=mix(a,mix(a,vec3(.74,.72,.66),step(.45,h1(vec2(seed*53.,7.)))),st)*(.8+.3*fn(m*3.)); wRough=.95; return; }   // awnings
+  if(kind>9.5){ vec3 c=kind>13.5?vec3(.74,.72,.67):kind>12.5?mix(vec3(.5,.44,.36),vec3(.3,.18,.14),step(.5,h1(vec2(seed,8.)))):kind>11.5?vec3(.6,.57,.5):vec3(.3,.31,.33); wallC=c*vB.z*(.7+.5*fn(vWP.xz*.9+vWP.y)); wRough=.88; return; }   // ledges and the backs of parapets
   if(kind>8.5){ float g=fn(m*2.); wallC=vec3(.5,.51,.52)*(.7+.4*g)*vB.z*(1.-.35*step(.5,fract(m.y*5.))*step(abs(N.y),.5)); wRough=.5; wMetal=.4; return; }
   if(kind>7.5){ float r=fract(m.y*3.2), c=fract(m.x*4.4); float fade=1.-smoothstep(.15,.6,fwidth(m.y*3.2)); vec3 t=mix(mix(vec3(.5,.25,.15),vec3(.42,.3,.22),step(.4,seed)),vec3(.34,.31,.29),step(.72,seed)); wallC=t*(.75+.5*fn(vWP.xz*1.7))*mix(.9,(.62+.5*r)*(.75+.35*sin(c*3.14)),fade); wRough=.85; return; }
-  if(abs(N.y)>.5){ float g=fn(vWP.xz*1.3), w=step(.45,fract(seed*7.3)); vec2 s=abs(fract(vWP.xz/9.+seed)-.5); wallC=mix(mix(vec3(.23),vec3(.36,.35,.33),g),mix(vec3(.5,.49,.47),vec3(.62,.61,.58),g),w)*(.75+.5*fn(vWP.xz*.17))*(1.-.25*smoothstep(.492,.498,max(s.x,s.y))); return; }
+  if(abs(N.y)>.5){ float g=fn(vWP.xz*1.3), w=step(.45,fract(seed*7.3)); vec2 s=abs(fract(vWP.xz/9.+seed)-.5); wallC=mix(mix(vec3(.23),vec3(.36,.35,.33),g),mix(vec3(.5,.49,.47),vec3(.62,.61,.58),g),w)*(.75+.5*fn(vWP.xz*.17))*(1.-.25*smoothstep(.492,.498,max(s.x,s.y)))*vec3(1.1,1.,.85); return; }
   vec3 T=vec3(N.z,0.,-N.x), V=normalize(vWP-cameraPosition); vec3 v=vec3(dot(V,T),V.y,max(.03,-dot(V,N)));
-  float shop=step(3.5,kind)*step(kind,4.5), stucco=step(4.5,kind)*step(kind,5.5), blank=step(5.5,kind)*step(kind,6.5), wood=step(6.5,kind); float cw=shop>.5?4.6:stucco>.5?3.6:blank>.5?6.:wood>.5?2.3:kind<.5?2.5:kind<1.5?1.65:kind<2.5?3.2:2.2, fh=blank>.5?5.:stucco>.5?3.05:wood>.5?3.5:shop>.5?4.2:kind>.5&&kind<1.5?3.9:3.45; vec2 cell=vec2(vB.w/max(1.,floor(vB.w/cw+.5)),fh);
+  float shop=step(3.5,kind)*step(kind,4.5), stucco=step(4.5,kind)*step(kind,5.5), blank=step(5.5,kind)*step(kind,6.5), wood=step(6.5,kind); float cw=shop>.5?4.6:stucco>.5?3.6:blank>.5?6.:wood>.5?2.3:kind<.5?2.5:kind<1.5?1.65:kind<2.5?3.2:2.2, fh=blank>.5?5.:stucco>.5?3.05:wood>.5?3.5:shop>.5?4.2:kind>.5&&kind<1.5?3.9:3.45; if(look>=0){ cw=LC[look].x; fh=LC[look].y; } vec2 cell=vec2(vB.w/max(1.,floor(vB.w/cw+.5)),fh);
   vec2 g=m/cell, id=floor(g), f=fract(g), px=clamp(fwidth(m)/cell,0.,.5)*.7; id.x+=dot(N.xz,vec2(31.,67.));
   vec2 lo,hi; float deep; vec3 base; float grain=fn(m*vec2(1.1,.5)+seed*9.), fine=vn(m*21.+seed);
   if(shop>.5){ lo=vec2(.035,.11); hi=vec2(.965,.735); deep=.22; base=mix(vec3(.16,.17,.19),mix(vec3(.3,.16,.12),vec3(.12,.24,.22),h1(id)),.6); }
@@ -42,8 +50,9 @@ void facade(){
   else if(kind<.5){ lo=vec2(.24,.27); hi=vec2(.76,.82); deep=.28; base=mix(vec3(.56,.52,.46),vec3(.5,.5,.5),h1(vec2(seed,2.))); }
   else if(kind<1.5){ lo=vec2(.035,.16); hi=vec2(.965,.985); deep=.07; float hb=h1(vec2(seed,3.)); base=hb<.3?vec3(.13,.145,.16):hb<.5?vec3(.62,.61,.58):hb<.68?vec3(.4,.33,.22):hb<.84?vec3(.36,.24,.17):vec3(.7,.68,.63); if(hb>.3) lo.y=.3; }
   else if(kind<2.5){ lo=vec2(.12,.1); hi=vec2(.88,.8); deep=.9; base=mix(vec3(.72,.62,.5),vec3(.66,.44,.34),h1(vec2(seed,5.))); }
-  else { lo=vec2(.2,.2); hi=vec2(.8,.84); deep=.3; base=mix(vec3(.36,.17,.12),vec3(.42,.25,.17),h1(vec2(seed,8.)));
+  else { lo=vec2(.2,.2); hi=vec2(.8,.84); deep=.3; float bh=h1(vec2(seed,8.)); base=bh<.34?vec3(.29,.145,.11):bh<.6?vec3(.36,.23,.165):bh<.78?vec3(.46,.38,.28):bh<.9?vec3(.2,.13,.11):vec3(.52,.5,.45);
     vec2 br=vec2(m.x/.42,m.y/.13); br.x+=.5*mod(floor(br.y),2.); vec2 bf=fract(br); float fade=1.-smoothstep(.12,.5,fwidth(br.y)); float mortar=1.-bx(bf,vec2(.03,.08),vec2(.97,.92),fwidth(br)*.5); base=mix(base*(.8+.4*h1(floor(br))),vec3(.42,.38,.34),mortar*.75*fade+(1.-fade)*.12); }
+  if(look>=0){ lo=LR[look].xy; hi=LR[look].zw; base=LW[look]; deep=LM[look]>.5?.06:.3; if(look==10) base*=mix(1.,.62,step(.27,f.x)*step(f.x,.73)); if(look==13) base*=.82+.3*sin(m.x*.35+sin(m.y*.045)*3.+seed*20.); if(look==8) deep=.5; }
   base*=vB.z*(.72+.5*grain)*(.95+.1*fine); base*=1.-.2*smoothstep(.5,.85,vn(vec2(m.x*2.3,m.y*.16)+seed)); // rain marks
   float open=bx(f,lo,hi,px); vec2 q=f+deep*v.xy/v.z/cell; float pane=open*bx(q,lo,hi,px); if(hi.x<=lo.x+.001){ open=0.; pane=0.; }   // the hole in the wall, and the glass at the back of it
   float ledge=smoothstep(lo.y-.05,lo.y-.045,f.y)*step(f.y,lo.y)*step(lo.x-.03,f.x)*step(f.x,hi.x+.03); vec3 wall=base*(1.+ledge*.35*(1.-shop)); wall*=1.-.38*bx(f,vec2(lo.x,lo.y-.2),vec2(hi.x,lo.y-.05),px+.03)*step(shop,.5)*step(kind,.5);
@@ -51,14 +60,14 @@ void facade(){
   vec2 w=(q-lo)/max(hi-lo,vec2(.01)); float bars; if(shop>.5) bars=max(bx(w,vec2(.7,-1.),vec2(.716,2.),px*1.4),max(bx(w,vec2(-1.,.79),vec2(2.,.806),px*1.4),step(w.x,.012)+step(.988,w.x)+step(w.y,.02))); else if(kind>.5&&kind<1.5) bars=0.; else bars=max(bx(w,vec2(.485,-1.),vec2(.515,2.),px*1.3),max(step(w.x,.04)+step(.96,w.x)+step(w.y,.035)+step(.965,w.y),kind>2.5&&kind<3.5||wood>.5?bx(w,vec2(-1.,.47),vec2(2.,.51),px*1.3):0.)); bars=clamp(bars,0.,1.);
   float lit; float far=smoothstep(.16,.45,max(px.x,px.y)); vec3 in_=room(clamp(q,0.,1.),cell,v,shop>.5?6.:4.2,id,shop,lit);
   float cur=h1(id*3.1+seed); if(shop<.5&&cur>.45){ float side=smoothstep(.0,.02,abs(w.x-.5)-(.5-(cur-.45)*.8)); float bl=cur>.85?step(1.-(cur-.85)*5.,w.y):side; vec3 cloth=mix(vec3(.72,.68,.6),vec3(.5,.42,.4),h1(id+4.))*(.75+.25*sin(w.x*70.)); in_=mix(in_,cloth*(lit>.5?vec3(.75,.55,.36):vec3(.16,.17,.19)),bl*.92); }
-  float hu=h1(vec2(seed,3.)); vec3 tint=kind>.5&&kind<1.5?(hu<.3?vec3(.1,.2,.25):hu<.5?vec3(.15,.17,.23):hu<.68?vec3(.3,.23,.13):hu<.84?vec3(.27,.15,.09):vec3(.2,.27,.28)):vec3(.03,.036,.042); float mir=kind>.5&&kind<1.5?.8:.32;
+  float hu=h1(vec2(seed,3.)); vec3 tint=kind>.5&&kind<1.5?(hu<.3?vec3(.1,.2,.25):hu<.5?vec3(.15,.17,.23):hu<.68?vec3(.3,.23,.13):hu<.84?vec3(.27,.15,.09):vec3(.2,.27,.28)):vec3(.03,.036,.042); float mir=kind>.5&&kind<1.5?.8:.32; if(look>=0) tint=LG[look];
   in_=mix(in_,vec3(.045)+vec3(.8,.55,.3)*lit*.5,far); float glass=pane*(1.-bars);
   wallC=mix(wall,reveal,open*(1.-pane)); wallC=mix(wallC,shop>.5?vec3(.05):kind>2.5&&kind<3.5?vec3(.09,.1,.1):vec3(.62,.61,.58)*vB.z,pane*bars); wallC=mix(wallC,tint,glass);
   glow=in_*glass*(kind>.5&&kind<1.5?.42:.8)*mix(shop>.5?.5:.22,1.15,uNight); wRough=mix(.86,kind>.5&&kind<1.5?.045:.07,glass); wMetal=mix(0.,mir,glass); wTilt=glass*(1.-far)*(h1(id+seed)-.5);
-  if(kind>.5&&kind<1.5){ wMetal=mix(.55,mir,glass); wRough=mix(.38,wRough,glass); }
+  if(kind>.5&&kind<1.5){ float st=look==2||look==5||look==3?0.:.55; wMetal=mix(st,mir,glass); wRough=mix(.38+.4*step(st,.1),wRough,glass); } if(look==13){ wMetal=mix(.7,mir,glass); wRough=mix(.34,wRough,glass); }
   if(kind>1.5&&kind<2.5){ float rail=step(f.y,.36)*step(.06,f.x)*step(f.x,.94)*(1.-far); float bar=max(step(.335,f.y),step(.62,fract(f.x*26.))); vec3 r=vec3(.07); float a=rail*bar*step(.03,f.y); wallC=mix(wallC,r,a); glow*=1.-a; wRough=mix(wRough,.5,a); wMetal*=1.-a; }
   { vec2 sz=max(hi-lo,vec2(0.)); float cv=sz.x*sz.y*(1.-shop), aw=smoothstep(.13,.4,max(px.x,px.y))*(1.-shop); wallC=mix(wallC,mix(base,tint,cv),aw*.8); wMetal=mix(wMetal,cv*mir,aw*.7); wRough=mix(wRough,mix(.8,.22,cv),aw*.7); }
-  if(shop>.5){ float band=step(3.18,m.y); vec2 su=vec2(vB.w>0.?(m.x+seed*40.)/40.:0.,clamp((m.y-3.14)/1.06*.26+.74,0.,1.)); vec3 sg=texture2D(uSigns,su).rgb; wallC=mix(wallC,mix(vec3(.05),vec3(.16,.14,.13),h1(floor(vec2(m.x/5.,seed*50.)))),band); glow=mix(glow,sg*mix(.7,1.5,uNight),band); wRough=mix(wRough,.5,band); }
+  if(shop>.5){ float band=step(3.18,m.y); vec2 su=vec2(vB.w>0.?(m.x+seed*40.)/40.:0.,clamp((m.y-3.14)/1.06*.26+.74,0.,1.)); vec3 sg=texture2D(uSigns,su).rgb; float hs=h1(vec2(seed*71.,3.)), ink=smoothstep(.18,.55,max(sg.r,max(sg.g,sg.b))); vec3 pc=.5+.5*cos(6.283*(vec3(0.,.33,.67)+h1(vec2(seed*29.,6.)))); vec3 face=hs<.3?mix(vec3(.05),vec3(.16,.14,.13),h1(vec2(seed*50.,1.))):hs<.65?mix(vec3(.1),pc*vec3(.4,.32,.3),.75):vec3(.68,.65,.58); vec3 let_=hs<.65?vec3(.85,.8,.68):mix(vec3(.06),pc*.2,.6); wallC=mix(wallC,hs<.3?face:mix(face,let_,ink),band); wallC*=1.-.5*band*(step(m.y,3.24)+step(4.12,m.y)); glow=mix(glow,hs<.3?sg*mix(.7,1.5,uNight):mix(face,let_,ink)*uNight*.5,band); wRough=mix(wRough,.5,band); }
   wallC*=mix(.55,1.,smoothstep(0.,2.4,m.y)); }
 ` + s.fragmentShader.replace("#include <map_fragment>", "facade(); diffuseColor.rgb=wallC;").replace("#include <roughnessmap_fragment>", "float roughnessFactor=wRough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=wMetal;")
       .replace("#include <normal_fragment_maps>", "normal=normalize(normal+(viewMatrix*vec4(vWN.z*wTilt*.03,wTilt*.02+.0,-vWN.x*wTilt*.03,0.)).xyz);").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=glow;");
@@ -104,13 +113,21 @@ export function blossomTrunk() {
 }
 /** Its petals: many small leaves that all take the light of the cloud they belong to. */
 export function blossomLeaves(n: number, from = "#e88ab0", to = "#ffe0ea", size = 1) {
-  const p: number[] = [], nn: number[] = [], c: number[] = [], C = new THREE.Color(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), tot = PUFFS.reduce((t, x) => t + x[3] ** 2, 0); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, k = Math.sqrt(900 / n) * 0.2 * size;
+  const p: number[] = [], nn: number[] = [], c: number[] = [], uv: number[] = [], C = new THREE.Color(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), tot = PUFFS.reduce((t, x) => t + x[3] ** 2, 0); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, k = Math.sqrt(900 / n) * 0.2 * size;
   for (const [x, y, z, q] of PUFFS) for (let i = 0; i < (n * q * q) / tot; i++) {
     d.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).normalize(); const o = q * (0.72 + r() * 0.36), e = [x + d.x * o, y + d.y * o * 0.8, z + d.z * o]; a.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).cross(d).normalize().multiplyScalar(k * (0.7 + r() * 0.7)); b.crossVectors(d, a).addScaledVector(d, (r() - 0.5) * k);
     C.set(from).lerp(new THREE.Color(to), r() * 0.9).multiplyScalar(0.62 + 0.38 * Math.max(0, d.y * 0.6 + 0.4));
-    for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(e[0] + a.x * u + b.x * w, e[1] + a.y * u + b.y * w, e[2] + a.z * u + b.z * w); nn.push(d.x, d.y, d.z); c.push(C.r, C.g, C.b); }
+    for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(e[0] + a.x * u + b.x * w, e[1] + a.y * u + b.y * w, e[2] + a.z * u + b.z * w); nn.push(d.x, d.y, d.z); c.push(C.r, C.g, C.b); uv.push((u + 1) / 2, (w + 1) / 2); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); return g;
+}
+let twig: THREE.Texture | null = null;
+/** A twig with its leaves, seen from the side: what every card in a tree shows. */
+export function leafTexture() {
+  if (twig) return twig; const S = 256, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d")!; let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const leaf = (a: number, b: number, t: number, l: number, g: number) => { x.save(); x.translate(a, b); x.rotate(t); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(l * 0.5, -l * 0.42, l, 0); x.quadraticCurveTo(l * 0.5, l * 0.42, 0, 0); x.fill(); x.strokeStyle = "rgba(0,0,0,.28)"; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, 0); x.lineTo(l * 0.9, 0); x.stroke(); x.restore(); };
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + r() * 0.6, L = 62 + r() * 44; for (let k = 0; k < 11; k++) { const f = 0.15 + (k / 11) * 0.9, px = 128 + Math.cos(a + f * 0.3) * L * f, py = 128 + Math.sin(a + f * 0.3) * L * f; leaf(px, py, a + (k % 2 ? 0.85 : -0.85) + (r() - 0.5) * 0.5, 22 + r() * 16, 150 + Math.floor(r() * 105)); } }
+  twig = new THREE.CanvasTexture(c); twig.colorSpace = THREE.SRGBColorSpace; twig.anisotropy = 8; return twig;
 }
 /** A palm: a ringed trunk that leans, and fronds with a row of narrow leaves on each side. */
 export function palmGeometry(rich: boolean) {

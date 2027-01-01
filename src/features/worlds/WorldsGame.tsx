@@ -2,11 +2,12 @@
 // Every World: the first screen, choosing who to be, and everything drawn over the game while it runs.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, ArrowDown, CornerUpLeft, CornerUpRight, Undo2, Flag, Smartphone, Music2, Brain, BriefcaseBusiness, Camera, Car, Coins, ChevronsUp, Crosshair, DoorOpen, Gamepad2, HelpCircle, Pause, Play, Radio, Share2, Trophy, Volume2, VolumeX, X, Zap, LogOut } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, CornerUpLeft, CornerUpRight, Undo2, Flag, Smartphone, IdCard, Timer, Music2, Brain, BriefcaseBusiness, Camera, Car, Coins, ChevronsUp, Crosshair, DoorOpen, Gamepad2, HelpCircle, Pause, Play, Radio, RotateCw, Share2, Trophy, Volume2, VolumeX, X, Zap, LogOut } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Spinner } from "@/components/ui/Spinner";
 import { gameLeaderboard, submitGameScore, type Leaderboard } from "@/features/extras/games/api";
-import { BEINGS, MISSIONS, WORLD_KEYS, beingOf, freshSave, readSave, type BeingKey, type Save } from "./data";
+import { Chooser } from "./Chooser";
+import { BEINGS, MISSIONS, WORLD_KEYS, bornAs, freshSave, readSave, type BeingKey, type Save } from "./data";
 import { karmaName } from "./economy";
 import { STATIONS } from "./radio";
 import { MindLink } from "./MindLink";
@@ -14,6 +15,7 @@ import { RaceBoost, RaceCall, RacePlace } from "./RaceHud";
 import type { RaceResult } from "./engine/race";
 import { TRACKS, clock, racePay, trackOf, type Ride } from "./tracks";
 import { Onward } from "./Onward";
+import { Check } from "./Check";
 import { Phone, PostIt, type Shots } from "./Phone";
 import { headlines } from "./news";
 import { AlienbookLogo } from "@/components/brand/AlienbookLogo";
@@ -31,24 +33,25 @@ export const guessTier = (): Tier => (matchMedia("(pointer: coarse)").matches ||
 const btn = "flex items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70";
 
 export function WorldsGame() {
-  const { user } = useAuth();
-  const [save, setSave] = useState<Save | null>(null), [being, setBeing] = useState<BeingKey>("grey"), [run, setRun] = useState<{ id: number; tier: Tier } | null>(null), [board, setBoard] = useState<Leaderboard | null | "none">(null);
+  const { user, profile } = useAuth(), species = profile?.species ?? null;
+  const [save, setSave] = useState<Save | null>(null), [run, setRun] = useState<{ id: number; tier: Tier } | null>(null), [board, setBoard] = useState<Leaderboard | null | "none">(null);
   const sent = useRef(0), sentAt = useRef(0);
-  useEffect(() => { const s = loadSave(); setSave(s); setBeing(s.being); }, []);
+  useEffect(() => { setSave(loadSave()); }, []);
   useEffect(() => { if (run) return; let on = true; gameLeaderboard(GAME, 5).then((b) => { if (on) setBoard(b.entries.length ? b : "none"); }).catch(() => { if (on) setBoard("none"); }); return () => { on = false; }; }, [run]);
+  const me = save && bornAs(save, species), being: BeingKey = me?.being ?? "grey";
   /** The leaderboard keeps the best score. Sent at most every three minutes, and when a mission ends or you stop. */
   const saved = useCallback((s: Save, why: "auto" | "mission" | "leave") => {
     store(s); if (!user || s.dust < 1 || s.dust <= sent.current || (why === "auto" && Date.now() - sentAt.current < 180_000)) return;
     const was = sent.current; sent.current = s.dust; sentAt.current = Date.now(); submitGameScore(GAME, s.dust).catch(() => { sent.current = was; });
   }, [user]);
   // Playing is a step of its own in the browser's history: Back leaves the game and lands here, not on another site.
-  const begin = () => { history.pushState(null, "", location.href); setRun({ id: Date.now(), tier: guessTier() }); };
+  const begin = () => { if (!me) return; const s = { ...me, chosen: true }; store(s); setSave(s); history.pushState(null, "", location.href); setRun({ id: Date.now(), tier: guessTier() }); };
   const leave = useCallback(() => history.back(), []);
   useEffect(() => { const back = () => { setRun(null); setTimeout(() => setSave(loadSave()), 0); }; window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);
   if (run && save) return <Stage key={run.id} being={being} save={save} tier={run.tier} signedIn={!!user} onSaved={saved} onLeave={leave} onTier={(t) => { setSave(loadSave()); setRun({ id: run.id + 1, tier: t }); }} />;
-  const b = beingOf(being), going = !!save && (save.mission > 0 || save.dust > 0);
+  const going = !!save && (save.mission > 0 || save.dust > 0);
   return (
-    <main className="relative min-h-dvh overflow-x-hidden bg-[#05050b] text-white">
+    <main className="relative min-h-dvh overflow-x-clip bg-[#05050b] text-white">
       <img src="/games/every-world.webp" alt="" className="absolute inset-x-0 top-0 h-[78dvh] min-h-[480px] w-full object-cover object-[50%_40%]" fetchPriority="high" />
       <div aria-hidden className="absolute inset-x-0 top-0 h-[78dvh] min-h-[480px] bg-gradient-to-b from-[#05050b]/70 via-[#05050b]/25 to-[#05050b]" />
       <div className="relative mx-auto flex min-h-dvh max-w-[1180px] flex-col px-4 pb-10 sm:px-8">
@@ -56,13 +59,11 @@ export function WorldsGame() {
         <header className="mt-[14dvh] md:mt-[9dvh] [@media(max-height:500px)]:!mt-0"><h1 className="text-[clamp(54px,11vw,116px)] [@media(max-height:500px)]:!text-[44px] font-extrabold leading-[0.9] tracking-[-0.05em]">Every World</h1><p className="mt-4 max-w-[34ch] text-[19px] md:max-w-[52ch] font-semibold leading-7 text-white/90 sm:text-[22px] sm:leading-8">Land in Las Vegas. Take a car, take a ship, work for credits, find Area 51, and leave Earth through a black hole.</p></header>
         <section aria-labelledby="who" className="mt-8">
           <h2 id="who" className="text-[24px] font-extrabold tracking-[-0.02em]">Who are you this time?</h2>
-          <div role="radiogroup" aria-labelledby="who" className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3 md:grid-cols-6">
-            {BEINGS.map((x) => <button key={x.key} role="radio" aria-checked={x.key === being} onClick={() => setBeing(x.key)} className={`relative aspect-[3/4] overflow-hidden rounded-2xl bg-black text-left transition-[transform,opacity] duration-200 ${x.key === being ? "ring-4 ring-[#d3f82b]" : "opacity-75 hover:opacity-100"}`}><img src={`/species/${x.key}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover" /><span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black to-transparent" /><span className="absolute inset-x-0 bottom-0 p-2.5 text-[15px] font-extrabold leading-[18px] sm:p-3 sm:text-[17px]">{x.name}<span className="mt-0.5 block text-[12px] font-bold leading-4 text-[#d3f82b] sm:text-[13px]">{x.powerName}</span></span></button>)}
-          </div>
-          <p className="mt-4 min-h-[48px] max-w-[62ch] text-[17px] leading-6 text-white/85" aria-live="polite"><b className="text-white">{b.line}</b> {b.powerLine}</p>
+          <p className="mt-1 max-w-[62ch] text-[17px] leading-6 text-white/85">29 peoples. Each one has its own power, and its own ship from a real case.</p>
+          <Chooser being={being} woman={me?.woman ?? false} mine={BEINGS.some((x) => x.key === species) ? (species as BeingKey) : null} onPick={(k, woman) => { if (!me) return; const s = { ...me, being: k, woman, chosen: true, ship: k === me.being ? me.ship : null }; store(s); setSave(s); }} />
           <div className="sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-3">
             <button disabled={!save} onClick={begin} className={`${btn} h-16 gap-3 bg-[#d3f82b] px-9 text-[21px] font-extrabold text-[#0b0e0a] hover:scale-[1.03]`}><Play className="h-6 w-6" fill="currentColor" strokeWidth={0} />{going ? "Keep playing" : "Play"}</button>
-            {going ? <button onClick={() => { const s = freshSave(being); store(s); setSave(s); }} className="h-12 rounded-full px-4 text-[16px] font-bold text-white/80 hover:text-white hover:underline">Start over</button> : null}
+            {going ? <button onClick={() => { const s = { ...freshSave(being), woman: me!.woman, chosen: true }; store(s); setSave(s); }} className="h-12 rounded-full px-4 text-[16px] font-bold text-white/80 hover:text-white hover:underline">Start over</button> : null}
           </div>
           <p className="mt-3 text-[15px] text-white/75">{going ? `${save!.credits.toLocaleString("en-US")} credits, ${karmaName(save!.karma).toLowerCase()} karma, ${Math.min(save!.mission, MISSIONS.length)} of ${MISSIONS.length} missions, ${save!.seen.length || 1} of ${WORLD_KEYS.length} worlds.` : "Free, in the browser, nothing to install."}{user ? "" : " Your progress is kept on this device."}</p>
         </section>
@@ -81,12 +82,12 @@ export function WorldsGame() {
 
 const WAYS: [string, string, string][] = [["saucer", "Call your own", "You have one from the start. Press T, or tap the signal button, and it comes to you anywhere."], ["arrow", "Take one", "One is parked in the square where you arrive, more at the port east of town. Walk up and press E."], ["crown", "Buy a better one", "Do jobs, save credits, press M and open Ships. The best ones ask for the right karma too."]];
 const K = ({ children }: { children: string }) => <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-white/15 px-2 font-sans text-[13px] font-bold text-white">{children}</kbd>;
-const KEYS: [string[], string][] = [[["W", "A", "S", "D"], "Walk, drive, fly"], [["Mouse"], "Look around, click to shoot"], [["Shift"], "Run, or go faster"], [["Space"], "Jump, handbrake, or rise"], [["C"], "Sink, when you fly"], [["E"], "Get in, get out"], [["Q"], "Use your power"], [["T"], "Call your ship"], [["F"], "Hold for the beam"], [["G"], "Light speed, in space"], [["R"], "Change the radio station"], [["J"], "Take the job you are offered"], [["N"], "The city map"], [["M"], "Jobs, ships, home"], [["O"], "Your phone: take a picture, post it, see what is new"], [["Esc"], "Pause"]];
+const KEYS: [string[], string][] = [[["W", "A", "S", "D"], "Walk, drive, fly"], [["Mouse"], "Look around, click to shoot"], [["Shift"], "Run, or go faster"], [["Space"], "Jump, handbrake, or rise"], [["C"], "Sink, when you fly"], [["E"], "Get in, get out"], [["Q"], "Use your power"], [["T"], "Call your ship"], [["F"], "Hold for the beam"], [["G"], "Light speed, in space"], [["Z"], "Stunts, when you fly: with A or D a roll, with S a flip turn, alone a loop"], [["V"], "Slow motion"], [["R"], "Change the radio station"], [["J"], "Take the job you are offered"], [["N"], "The city map"], [["M"], "Jobs, ships, home"], [["O"], "Your phone: take a picture, post it, see what is new"], [["Esc"], "Pause"]];
 function Controls() {
   return <section aria-labelledby="keys"><h2 id="keys" className="flex items-center gap-2 text-[20px] font-extrabold"><Gamepad2 className="h-5 w-5 text-[#d3f82b]" />How to play</h2><dl className="mt-3 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">{KEYS.map(([k, t]) => <div key={t} className="flex items-center gap-3"><dt className="flex shrink-0 gap-1">{k.map((x) => <K key={x}>{x}</K>)}</dt><dd className="text-[15px] text-white/85">{t}</dd></div>)}</dl><p className="mt-3 text-[15px] leading-6 text-white/75">On a phone, the left thumb moves and the right thumb looks around. Everything else is a button.</p></section>;
 }
 
-const EMPTY: Hud = { mode: "foot", place: "Earth", credits: 0, karma: 0, dust: 0, heat: 0, health: 100, speed: 0, alt: 0, prompt: null, power: { name: "", ready: 1, on: 0 }, race: null, offer: null, goal: null, street: "", ride: "", turn: null, radio: null, signals: [0, 12], light: false, nearShip: false, shipHere: false, flying: false, carrying: false };
+const EMPTY: Hud = { mode: "foot", place: "Earth", credits: 0, karma: 0, dust: 0, heat: 0, health: 100, speed: 0, alt: 0, prompt: null, power: { name: "", ready: 1, on: 0 }, race: null, offer: null, goal: null, street: "", ride: "", turn: null, radio: null, signals: [0, 12], light: false, nearShip: false, shipHere: false, flying: false, carrying: false, slow: { left: 1, on: false }, hold: 0, gate: false };
 /** Why the game is not running: no 3D graphics, graphics that stopped, files that did not arrive, or our own mistake. */
 type Fail = { why: "graphics" | "stopped" | "files" | "crash"; detail: string };
 const FAILS: Record<Fail["why"], { title: string; text: string; go: string }> = {
@@ -101,7 +102,7 @@ type StageProps = { being: BeingKey; save: Save; tier: Tier; signedIn: boolean; 
 
 export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, race, onRaced }: StageProps) {
   const canvas = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null);
-  const [hud, setHud] = useState<Hud>(EMPTY), [state, setState] = useState<"load" | "play" | "pause" | "link" | "phone" | "leave" | "fail" | "result">("load"), [touch, setTouch] = useState(false), [busy, setBusy] = useState<string | null>(trackOf(race?.key)?.name ?? "Earth"), [mute, setMute] = useState(false), [, again] = useState(0);
+  const [hud, setHud] = useState<Hud>(EMPTY), [state, setState] = useState<"load" | "play" | "pause" | "link" | "phone" | "leave" | "fail" | "result" | "ask" | "tag">("load"), [touch, setTouch] = useState(false), [busy, setBusy] = useState<string | null>(trackOf(race?.key)?.name ?? "Earth"), [mute, setMute] = useState(false), [, again] = useState(0);
   const [fail, setFail] = useState<Fail | null>(null), [tab, setTab] = useState<"jobs" | "map" | "races">("jobs"), [res, setRes] = useState<{ r: RaceResult; best: number | null } | null>(null), [shots, setShots] = useState<Shots>({ world: null, self: null }), ride = useRef<Ride | null>(race ?? null), old = useRef<Record<string, number>>({}), [tuned, setTuned] = useState(0);
   const rid = hud.radio?.id ?? 0; useEffect(() => { if (!rid) return; setTuned(rid); const t = setTimeout(() => setTuned(0), 3800); return () => clearTimeout(t); }, [rid]);
   const [say, setSay] = useState<{ id: number; text: string } | null>(null), [big, setBig] = useState<{ id: number; text: string; sub?: string } | null>(null), [gains, setGains] = useState<{ id: number; text: string; warn: boolean }[]>([]);
@@ -116,13 +117,13 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
     void headlines();   // asked for now, so they are on the screens when you arrive
     const engine = () => import("./engine/game"), wait = (ms: number) => new Promise<void>((f) => setTimeout(f, ms));
     later(() => { void engine().catch(() => wait(900).then(engine)).then(async ({ Game, warm }) => {
-      await warm(keep.current.being, keep.current.save.world, keep.current.race);
+      await warm(keep.current.being, keep.current.save.woman, keep.current.save.world, keep.current.race);
       if (off) return; const k = keep.current;
       const got = await openGraphics(canvas.current!, () => off);
       if (off) { if (got.gl) closeGraphics(got.gl); return; }
       if (!got.gl) { stop("graphics", got.why); return; }
       const tier = got.full ? k.tier : "low";
-      try { g = new Game(canvas.current!, { gl: got.gl, lost: () => stop("stopped", tier), being: k.being, save: structuredClone(k.save), tier, marks: marks.current!, map: map.current!, hud: setHud, note, saved: (s, w) => k.onSaved({ ...s }, w), busy: (l) => { if (!off) setBusy(l); }, race: k.race, raced: (r) => { if (off) return; if (!r) { setRes(null); return; } keep.current.onRaced?.(r); setRes({ r, best: old.current[r.key] ?? null }); setShots({ world: null, self: null }); void g?.photo().then((world) => { if (!off) setShots({ world, self: null }); }); st.current = "result"; setState("result"); if (document.pointerLockElement) document.exitPointerLock(); } }); old.current = { ...k.save.races }; }
+      try { g = new Game(canvas.current!, { gl: got.gl, lost: () => stop("stopped", tier), being: k.being, save: structuredClone(k.save), tier, marks: marks.current!, map: map.current!, hud: setHud, note, saved: (s, w) => k.onSaved({ ...s }, w), busy: (l) => { if (!off) setBusy(l); }, race: k.race, asked: () => { if (off) return; st.current = "ask"; setState("ask"); if (document.pointerLockElement) document.exitPointerLock(); }, raced: (r) => { if (off) return; if (!r) { setRes(null); return; } keep.current.onRaced?.(r); setRes({ r, best: old.current[r.key] ?? null }); setShots({ world: null, self: null }); void g?.photo().then((world) => { if (!off) setShots({ world, self: null }); }); st.current = "result"; setState("result"); if (document.pointerLockElement) document.exitPointerLock(); } }); old.current = { ...k.save.races }; }
       catch (e) { console.error(e); closeGraphics(got.gl); if (k.tier === "high") { void logClientEvent("error", "Every World: high graphics failed", undefined, words(e)); k.onTier("low"); } else stop("crash", words(e)); return; }
       game.current = g; const town = g; void headlines().then((l) => { if (!off && l.length) town.news(l.map((x) => x.title)); }); g.sound.wake(); g.start(); setBusy(null); st.current = "play"; setState("play"); window.addEventListener("resize", resize); if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: Game }).__world = g;
     }).catch((e: unknown) => { if (off || (isChunkError(e) && reloadForNewBuild())) return; stop(isChunkError(e) ? "files" : "crash", words(e)); }); }, 60);
@@ -140,14 +141,15 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
 
   // Keyboard and mouse.
   useEffect(() => {
-    const down = new Set<string>();
+    const down = new Set<string>(), tapped = { k: "", t: 0 };
     const sync = () => { const h = game.current?.held; if (!h) return; const k = (...c: string[]) => c.some((x) => down.has(x)); h.x = (k("KeyD", "ArrowRight") ? 1 : 0) - (k("KeyA", "ArrowLeft") ? 1 : 0); h.y = (k("KeyW", "ArrowUp") ? 1 : 0) - (k("KeyS", "ArrowDown") ? 1 : 0); h.run = k("ShiftLeft", "ShiftRight"); h.up = k("Space"); h.down = k("KeyC"); h.beam = k("KeyF"); };
     const kd = (e: KeyboardEvent) => {
       if (st.current === "load" || st.current === "fail") return; if (e.code !== "Escape" && e.target instanceof HTMLElement && e.target.matches("textarea, input")) return;
-      if (st.current === "result") return; if (e.code === "KeyO" && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); if (e.repeat) return; if (st.current === "play") phone(); else if (st.current === "phone") pause(false); return; } if (e.code === "Escape" || e.code === "KeyP") { e.preventDefault(); if (e.repeat) return; pause(st.current === "play"); return; }
+      if (st.current === "result" || st.current === "ask") return; if (e.code === "KeyO" && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); if (e.repeat) return; if (st.current === "play") phone(); else if (st.current === "phone") pause(false); return; } if (e.code === "Escape" || e.code === "KeyP") { e.preventDefault(); if (e.repeat) return; pause(st.current === "play"); return; }
       if (e.code === "KeyM" || e.code === "Tab" || e.code === "KeyN") { if (e.code === "Tab" && st.current !== "play") return; e.preventDefault(); if (!e.repeat) { if (st.current === "play") { if (game.current?.race) return; setTab(e.code === "KeyN" ? "map" : "jobs"); pause(true, "link"); } else if (st.current === "link") pause(false); } return; } if (st.current !== "play" || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (/^(Arrow|Space|Key[WASDCEFGQTJR]|Shift)/.test(e.code)) e.preventDefault(); const g = game.current; if (!g) return; g.sound.wake(); const first = !down.has(e.code); down.add(e.code); sync(); if (!first || e.repeat) return;
-      if (e.code === "KeyE") g.act("enter"); else if (e.code === "KeyQ") g.act("power"); else if (e.code === "KeyT") g.act("call"); else if (e.code === "KeyJ") g.act("offer"); else if (e.code === "KeyG") g.act("light"); else if (e.code === "Space") g.act("jump"); else if (e.code === "KeyX") g.act("shoot"); else if (e.code === "KeyR" && g.mode !== "foot") g.sound.tune(1);
+      if (/^(Arrow|Space|Key[WASDCEFGQTJRVZ]|Shift)/.test(e.code)) e.preventDefault(); const g = game.current; if (!g) return; g.sound.wake(); const first = !down.has(e.code); down.add(e.code); sync(); if (!first || e.repeat) return;
+      if (e.code === "KeyA" || e.code === "KeyD" || e.code === "ArrowLeft" || e.code === "ArrowRight") { const now = performance.now(); if (tapped.k === e.code && now - tapped.t < 300) { g.stunt(e.code === "KeyA" || e.code === "ArrowLeft" ? "left" : "right"); tapped.t = 0; } else { tapped.k = e.code; tapped.t = now; } return; }
+      if (e.code === "KeyE") g.act("enter"); else if (e.code === "KeyQ") g.act("power"); else if (e.code === "KeyT") g.act("call"); else if (e.code === "KeyJ") g.act("offer"); else if (e.code === "KeyG") g.act("light"); else if (e.code === "KeyV") g.act("slow"); else if (e.code === "KeyZ") g.act("stunt"); else if (e.code === "Space") g.act("jump"); else if (e.code === "KeyX") g.act("shoot"); else if (e.code === "KeyR" && g.mode !== "foot") g.sound.tune(1);
     };
     const ku = (e: KeyboardEvent) => { down.delete(e.code); sync(); }, blur = () => { down.clear(); sync(); if (game.current) game.current.held.fire = false; };
     const hide = () => { if (document.visibilityState === "hidden" && st.current === "play") pause(true); };
@@ -168,7 +170,7 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
     <div ref={box} className="ew fixed inset-0 z-[90] select-none overflow-hidden bg-black text-white" style={{ touchAction: "none", WebkitTouchCallout: "none" }} onContextMenu={(e) => e.preventDefault()}>
       <canvas ref={canvas} tabIndex={-1} aria-label="Every World, the game" onPointerDown={press} className="absolute inset-0 h-full w-full outline-none" />
       <div ref={marks} aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${play ? "" : "opacity-0"}`} />
-      {touch && play ? <TouchPad game={game} hud={h} /> : null}
+      {touch && play && !h.gate ? <TouchPad game={game} hud={h} /> : null}
 
       <div className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${play ? "" : "opacity-0"}`}>
         {/* Where you are and what is next */}
@@ -182,7 +184,8 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
         <div className="absolute right-[calc(12px+env(safe-area-inset-right))] top-[calc(12px+env(safe-area-inset-top))] flex flex-col items-end gap-1.5">
           <div className="flex items-center gap-2">{touch ? null : <>{h.race ? null : credits}{exit}</>}{h.race ? touch ? stop : null : <><button onClick={phone} aria-label="Your Alienbook phone" className={`${btn} pointer-events-auto h-11 w-11 bg-black/45 hover:bg-black/70`}><Smartphone className="h-5 w-5" /></button><button onClick={() => { setTab("jobs"); pause(true, "link"); }} aria-label="Jobs, ships and home" className={`${btn} pointer-events-auto h-11 w-11 bg-[#d3f82b] text-[#0b0e0a]`}><BriefcaseBusiness className="h-5 w-5" /></button></>}{touch ? exit : stop}</div>
           {touch && !h.race ? <div className="flex items-center gap-2">{credits}{stop}</div> : null}
-          {h.race ? null : h.heat > 0 ? <p className="flex gap-1" aria-label={`Watched, level ${Math.ceil(h.heat)} of 5`}>{[0, 1, 2, 3, 4].map((i) => <Eye key={i} on={h.heat > i} />)}</p> : <p className={`ew-text text-[13px] font-bold text-white/85 ${touch ? "portrait:hidden" : ""}`}>{h.mode === "tunnel" ? "Between galaxies" : h.mode === "space" ? h.place : touch && h.street ? h.street : `${h.place}, ${h.signals[0]} of ${h.signals[1]} signals`}</p>}
+          {h.race ? null : h.heat > 0 ? <p className="flex gap-0.5" aria-label={`Wanted by the Federation, level ${Math.ceil(h.heat)} of 5`}>{[0, 1, 2, 3, 4].map((i) => <Badge key={i} on={h.heat > i} />)}</p> : <p className={`ew-text text-[13px] font-bold text-white/85 ${touch ? "portrait:hidden" : ""}`}>{h.mode === "tunnel" ? "Between galaxies" : h.mode === "space" ? h.place : touch && h.street ? h.street : `${h.place}, ${h.signals[0]} of ${h.signals[1]} signals`}</p>}
+          {h.hold > 0.02 ? <p className="w-[138px] sm:w-[170px]"><span className="ew-text block text-right text-[13px] font-extrabold">They are holding you</span><span aria-hidden className="mt-1 block h-2 overflow-hidden rounded-full bg-black/60"><span className="block h-full bg-[#ff3a4a]" style={{ width: `${h.hold * 100}%` }} /></span></p> : null}
           {h.race ? null : <p className={`ew-text text-[13px] font-bold ${h.karma >= 30 ? "text-[#d3f82b]" : h.karma <= -30 ? "text-[#ff8a94]" : "text-white/85"}`}>{karmaName(h.karma)}, karma {h.karma}</p>}
           <ul className="mt-1 flex max-w-[46vw] flex-col items-end gap-1 text-right" aria-live="polite">{gains.map((g) => <li key={g.id} className={`ab-in rounded-full px-3 py-1 text-[15px] font-extrabold ${g.warn ? "bg-black/70 text-white" : "bg-[#d3f82b] text-[#0b0e0a]"}`}>{g.text}</li>)}</ul>
         </div>
@@ -197,7 +200,7 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
         {/* What you can press now */}
         {!touch ? <div className="absolute inset-x-0 bottom-6 flex flex-col items-center gap-3">
           {h.prompt ? <p className="ab-in flex items-center gap-2.5 rounded-full bg-black/70 py-2 pl-2.5 pr-5 text-[18px] font-extrabold"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#d3f82b] text-[17px] text-[#0b0e0a]">E</span>{h.prompt}</p> : null}
-          <div className="flex items-end gap-2">{h.mode === "foot" ? <><Chip k="Q" t={h.carrying ? "Throw it" : h.power.name} fill={h.power.on > 0 ? h.power.on : h.power.ready} hot={h.power.on > 0} />{h.shipHere ? null : <Chip k="T" t="Call your ship" />}<Chip k="M" t="Jobs and ships" /><Chip k="O" t="Phone" /></> : null}{h.race && h.mode === "ship" ? <><Chip k="A D" t="Turn" /><Chip k="Mouse" t="Aim" /><Chip k="Space" t="Rise" /><Chip k="C" t="Sink" /></> : h.mode === "ship" ? <><Chip k="F" t="Beam" /><Chip k="Shift" t="Faster" /><Chip k="Space" t="Rise" /><Chip k="C" t="Sink" /></> : null}{h.mode === "space" ? <Chip k="G" t={h.light ? "Slow down" : "Light speed"} hot={h.light} /> : null}{h.mode === "car" ? <>{h.race ? null : <Chip k="Shift" t="Faster" />}<Chip k="Space" t={h.race ? "Drift" : "Handbrake"} /><Chip k="R" t="Radio" /></> : null}<Chip k="Esc" t="Menu, exit" /></div>
+          <div className="flex items-end gap-2">{h.mode === "foot" ? <><Chip k="Q" t={h.carrying ? "Throw it" : h.power.name} fill={h.power.on > 0 ? h.power.on : h.power.ready} hot={h.power.on > 0} />{h.shipHere ? null : <Chip k="T" t="Call your ship" />}<Chip k="M" t="Jobs and ships" /><Chip k="O" t="Phone" /></> : null}{h.race && h.mode === "ship" ? <><Chip k="A D" t="Turn" /><Chip k="Mouse" t="Aim" /><Chip k="Space" t="Rise" /><span className="hidden xl:contents"><Chip k="C" t="Sink" /></span></> : h.mode === "ship" ? <><Chip k="Z" t="Stunt" /><Chip k="F" t="Beam" /><Chip k="Shift" t="Faster" /><Chip k="Space" t="Rise" /><span className="hidden xl:contents"><Chip k="C" t="Sink" /></span></> : null}{h.race || h.gate || h.mode === "tunnel" ? null : <Chip k="V" t="Slow motion" fill={h.slow.left} hot={h.slow.on} />}{h.mode === "space" && !h.gate ? <Chip k="Z" t="Stunt" /> : null}{h.mode === "space" ? <Chip k="G" t={h.light ? "Slow down" : "Light speed"} hot={h.light} /> : null}{h.mode === "car" ? <>{h.race ? null : <Chip k="Shift" t="Faster" />}<Chip k="Space" t={h.race ? "Drift" : "Handbrake"} /><Chip k="R" t="Radio" /></> : null}<Chip k="Esc" t="Menu, exit" /></div>
         </div> : null}
         {say ? <p key={say.id} role="status" className={`ab-in ew-text absolute inset-x-0 z-10 mx-auto w-fit max-w-[min(92vw,640px)] rounded-2xl bg-black/60 px-4 py-2 text-center text-[17px] font-semibold italic leading-6 ${touch ? "top-[calc(160px+env(safe-area-inset-top))] landscape:top-auto landscape:bottom-6 landscape:max-w-[44vw]" : "bottom-[150px] text-[21px] !leading-7"}`}>{say.text}</p> : null}
         {big ? <div key={big.id} role="status" className="ab-in ew-text absolute inset-x-4 top-[24%] text-center"><p className="text-[clamp(38px,8vw,88px)] font-extrabold leading-[0.95] tracking-[-0.04em]">{big.text}</p>{big.sub ? <p className="mt-3 text-[17px] font-bold sm:text-[22px]">{big.sub}</p> : null}</div> : null}
@@ -209,6 +212,7 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
       {state === "link" && game.current ? <div role="dialog" aria-modal="true" aria-label="Jobs, ships and home" className="ab-in absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"><MindLink game={game.current} first={tab} onRace={racing} onClose={() => pause(false)} /></div> : null}
       {state === "phone" ? <Phone shots={shots} place={h.street ? `${h.street}, ${h.place}` : h.place} onClose={() => pause(false)} /> : null}
       {state === "result" && res ? <Result key={`${res.r.key} ${res.r.time}`} shot={shots.world} res={res} standalone={!!race} signedIn={signedIn} onAgain={() => racing({ ...ride.current! })} onNext={() => { const k = trackOf(res.r.key)!.kind, l = TRACKS.filter((t) => t.kind === k), i = l.findIndex((t) => t.key === res.r.key); racing({ ...ride.current!, key: l[(i + 1) % l.length].key }); }} onLeave={unrace} /> : null}
+      {(state === "ask" || state === "tag") && game.current ? <Check key={state} pass={state === "tag" ? game.current.save.pass : null} being={being} woman={game.current.save.woman} duty={game.current.save.duty} onWhy={(w) => game.current!.stamp(w)} onClose={() => { if (state === "ask") game.current?.enterEarth(); pause(false); }} /> : null}
       {state === "leave" ? <Panel title="Where to?" onClose={() => pause(false)}><p className="mb-4 mt-1.5 text-[16px] leading-6 text-white/80">Your progress is saved. {signedIn ? "Come back any time." : <><Link replace href="/auth?next=/every-world" className="font-bold text-[#d3f82b] underline">Join Alienbook</Link> to {h.dust ? `put your ${h.dust.toLocaleString("en-US")} credits on the leaderboard` : "keep a score on the leaderboard"}.</>}</p><Onward replace /><button autoFocus onClick={() => pause(false)} className={`${btn} mt-4 h-14 w-full gap-2 bg-[#d3f82b] text-[18px] font-extrabold text-[#0b0e0a]`}><Play className="h-5 w-5" fill="currentColor" strokeWidth={0} />Keep playing</button></Panel> : null}
       {state === "pause" ? <Panel title="Paused" onClose={() => pause(false)}>
         <button autoFocus onClick={() => pause(false)} className={`${btn} mt-5 h-14 w-full gap-2 bg-[#d3f82b] text-[19px] font-extrabold text-[#0b0e0a]`}><Play className="h-5 w-5" fill="currentColor" strokeWidth={0} />Keep playing</button>
@@ -217,7 +221,7 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
           <button onClick={() => { setMute(!mute); game.current?.sound.mute(!mute); }} aria-pressed={!mute} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}>{mute ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}{mute ? "Sound off" : "Sound on"}</button>
           <button onClick={() => onTier(tier === "high" ? "low" : "high")} className={`${btn} h-12 bg-white/12 hover:bg-white/20`}>{tier === "high" ? "Lighter graphics" : "Richer graphics"}</button>
           <button onClick={phone} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}><Camera className="h-5 w-5" />Photo, post</button>{h.race ? null : <button onClick={() => { setTab("jobs"); setState("link"); }} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}><BriefcaseBusiness className="h-5 w-5" />Jobs, ships</button>}
-          <button onClick={() => void share()} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}><Share2 className="h-5 w-5" />Share</button>{h.race ? null : <button onClick={onLeave} className={`${btn} h-12 bg-white/12 hover:bg-white/20`}>Change being</button>}
+          {game.current?.save.pass && !h.race ? <button onClick={() => setState("tag")} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}><IdCard className="h-5 w-5" />Federation tag</button> : null}<button onClick={() => void share()} className={`${btn} h-12 gap-2 bg-white/12 hover:bg-white/20`}><Share2 className="h-5 w-5" />Share</button>{h.race ? null : <button onClick={onLeave} className={`${btn} h-12 bg-white/12 hover:bg-white/20`}>Change being</button>}
         </div>
         <fieldset className="mt-4"><legend className="flex items-center gap-2 text-[15px] font-bold"><Music2 aria-hidden className="h-4 w-4" />Radio, in cars and ships</legend><div className="mt-2 flex flex-wrap gap-2">{[...STATIONS, null].map((q) => { const on = (game.current?.sound.station ?? null) === (q?.key ?? null); return <button key={q?.key ?? "off"} aria-pressed={on} onClick={() => { game.current?.sound.tune(q?.key ?? null); again((n) => n + 1); }} className={`${btn} h-10 px-3.5 text-[14px] font-bold ${on ? "bg-white text-black" : "bg-white/12 hover:bg-white/20"}`}>{q?.name ?? "Off"}</button>; })}</div></fieldset>
         <div className="mt-5 border-t border-white/15 pt-5"><Onward replace short /></div>
@@ -245,7 +249,8 @@ function Panel({ title, children, onClose }: { title: string; children: React.Re
 }
 /** The next corner, as a road sign says it. */
 function Way({ turn: t }: { turn: NonNullable<Hud["turn"]> }) { const I = t.way === "left" ? CornerUpLeft : t.way === "right" ? CornerUpRight : t.way === "back" ? Undo2 : t.way === "there" ? Flag : ArrowUp, d = t.dist > 950 ? `${(t.dist / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(t.dist / 10) * 10)} m`; return <p className="mt-1.5 flex items-center gap-2 text-[15px] font-extrabold leading-5 sm:text-[17px]"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#d3f82b] text-[#0b0e0a]"><I aria-label={{ left: "Turn left", right: "Turn right", back: "Turn around", there: "Straight on", ahead: "Straight on" }[t.way]} className="h-5 w-5" strokeWidth={2.6} /></span><span>{d}{t.street ? `, ${t.street}` : ""}</span></p>; }
-function Eye({ on }: { on: boolean }) { return <svg viewBox="0 0 32 20" className={`h-4 w-[22px] sm:h-5 sm:w-8 ${on ? "" : "opacity-35"}`} aria-hidden><path d="M1 10C6 2 12 .8 16 .8S26 2 31 10C26 18 20 19.2 16 19.2S6 18 1 10Z" fill={on ? "#ff3a4a" : "#000"} stroke="#fff" strokeWidth="1.4" /><circle cx="16" cy="10" r="5" fill={on ? "#fff" : "#555"} /><circle cx="16" cy="10" r="2.2" fill="#000" /></svg>; }
+/** One badge of the Federation for every level they want you. */
+function Badge({ on }: { on: boolean }) { return <svg viewBox="0 0 24 28" className={`h-6 w-5 sm:h-8 sm:w-7 ${on ? "ew-badge" : "opacity-40"}`} aria-hidden><path d="M12 1 23 5v9c0 7-5 11-11 13C6 25 1 21 1 14V5Z" fill={on ? "#1b46ac" : "#000"} stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /><path d="m12 6 1.5 5.5L19 13l-5.500 1.500L12 20l-1.500-5.500L5 13l5.500-1.500Z" fill={on ? "#fff" : "#777"} /></svg>; }
 /** Health, as the rim of the map. */
 function Ring({ value }: { value: number }) { const c = 2 * Math.PI * 48.6; return <svg viewBox="0 0 100 100" className="absolute -inset-[3px] h-[calc(100%+6px)] w-[calc(100%+6px)] -rotate-90" aria-hidden><circle cx="50" cy="50" r="48.6" fill="none" stroke={value < 0.35 ? "#ff3a4a" : LIME} strokeWidth="2.6" strokeDasharray={`${c * value} ${c}`} strokeLinecap="round" className="transition-[stroke-dasharray] duration-300" /></svg>; }
 function Chip({ k, t, fill, hot }: { k: string; t: string; fill?: number; hot?: boolean }) { return <p className={`relative flex items-center gap-2 overflow-hidden rounded-xl bg-black/55 py-1.5 pl-1.5 pr-3 text-[15px] font-bold ${hot ? "text-[#d3f82b]" : ""} ${fill !== undefined && fill < 1 && !hot ? "text-white/60" : ""}`}><span className="flex h-7 min-w-7 items-center justify-center rounded-md bg-white/20 px-1.5 text-[13px] text-white">{k}</span>{t}{fill !== undefined && fill < 1 ? <span aria-hidden className="absolute bottom-0 left-0 h-[3px] bg-[#d3f82b]" style={{ width: `${fill * 100}%` }} /> : null}</p>; }
@@ -260,19 +265,23 @@ function TouchPad({ game, hud: h }: { game: React.RefObject<Game | null>; hud: H
   const hold = (k: "up" | "down" | "beam" | "fire") => ({ onPointerDown: (e: React.PointerEvent) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const g = G(); if (!g) return; g.sound.wake(); g.held[k] = true; if (k === "up") g.act("jump"); }, onPointerUp: () => { const g = G(); if (g) g.held[k] = false; }, onPointerCancel: () => { const g = G(); if (g) g.held[k] = false; } });
   const tap = (f: (g: Game) => void) => ({ onPointerDown: (e: React.PointerEvent) => { e.stopPropagation(); const g = G(); if (g) f(g); } }), B = `${btn} pointer-events-auto bg-black/45 ring-1 ring-white/30 backdrop-blur-sm`, sm = "h-[52px] w-[52px]", lg = "h-[68px] w-[68px]";
   const slow = () => { fast.current = false; const g = G(); if (g) g.held.run = false; }; const go = { ...tap((g) => { fast.current = !fast.current; setBoost(fast.current); g.held.run = fast.current; }) }, foot = h.mode === "foot", ship = h.mode === "ship", space = h.mode === "space";
+  const radioBtn = <button {...tap((g) => g.sound.tune(1))} aria-label="Change the radio station" className={`${B} ${sm}`}><Music2 className="h-6 w-6" /></button>;
+  const slowBtn = h.race || h.gate ? null : <button {...tap((g) => g.act("slow"))} aria-label="Slow motion" aria-pressed={h.slow.on} className={`${B} ${sm} relative overflow-hidden ${h.slow.on ? "!ring-2 !ring-[#d3f82b] text-[#d3f82b]" : ""}`}><span aria-hidden className="absolute inset-x-0 bottom-0 bg-[#d3f82b]/40" style={{ height: `${h.slow.left < 1 ? h.slow.left * 100 : 0}%` }} /><Timer className="relative h-6 w-6" /></button>;
   return (
     <div className="absolute inset-0" style={{ touchAction: "none" }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <div aria-hidden className="pointer-events-none absolute h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/25 ring-2 ring-white/35" style={stick ? { left: stick.x, top: stick.y } : { left: "calc(84px + env(safe-area-inset-left))", bottom: "-2px", top: "auto", marginBottom: 40}}><span className="absolute left-1/2 top-1/2 h-12 w-12 rounded-full bg-white/75" style={{ transform: `translate(calc(-50% + ${stick?.dx ?? 0}px), calc(-50% + ${stick?.dy ?? 0}px))` }} /></div>
       <div className="pointer-events-none absolute bottom-[calc(18px+env(safe-area-inset-bottom))] right-[calc(14px+env(safe-area-inset-right))] flex flex-col items-end gap-3">
         {h.prompt ? <button {...tap((g) => g.act("enter"))} className={`${btn} pointer-events-auto h-[52px] gap-2 bg-[#d3f82b] px-5 text-[17px] font-extrabold text-[#0b0e0a]`}>{h.mode === "foot" && !h.nearShip ? <Car className="h-5 w-5" /> : <DoorOpen className="h-5 w-5" />}{h.prompt}</button> : null}
+        {(ship || space) && !h.race && !h.gate ? <div className="flex items-end gap-3">{radioBtn}{slowBtn}<button {...tap((g) => g.act("stunt"))} aria-label="Stunt: a loop, or a roll with the stick to the side" className={`${B} ${sm}`}><RotateCw className="h-6 w-6" /></button></div> : null}
         <div className="flex items-end gap-3">
           {foot && !h.shipHere ? <button {...tap((g) => g.act("call"))} aria-label="Call your ship" className={`${B} ${sm}`}><Radio className="h-6 w-6" /></button> : null}
           {foot ? <button {...tap((g) => g.act("power"))} aria-label={h.power.name} className={`${B} ${sm} relative overflow-hidden ${h.power.on > 0 ? "text-[#d3f82b]" : ""}`}><span aria-hidden className="absolute inset-x-0 bottom-0 bg-[#d3f82b]/45" style={{ height: `${(h.power.on || (h.power.ready < 1 ? h.power.ready : 0)) * 100}%` }} /><Brain className="relative h-6 w-6" /></button> : null}
           {ship || (foot && h.flying) || space ? <button {...hold("down")} aria-label="Sink" className={`${B} ${sm}`}><ArrowDown className="h-6 w-6" /></button> : null}
           {h.race && ship ? <button {...hold("up")} aria-label="Rise" className={`${B} ${sm}`}><ArrowUp className="h-6 w-6" /></button> : null}
-          {h.mode === "car" || ship || space ? <button {...tap((g) => g.sound.tune(1))} aria-label="Change the radio station" className={`${B} ${sm}`}><Music2 className="h-6 w-6" /></button> : null}
+          {h.mode === "car" || (h.race && ship) ? radioBtn : null}
           {ship && !h.race ? <button {...hold("beam")} aria-label="Hold for the beam" className={`${B} ${sm}`}><Zap className="h-6 w-6" /></button> : null}
-          {space ? <button {...tap((g) => g.act("light"))} className={`${btn} pointer-events-auto h-[52px] gap-2 px-5 text-[16px] font-extrabold ${h.light ? "bg-white text-black" : "bg-[#d3f82b] text-[#0b0e0a]"}`}><ChevronsUp className="h-5 w-5" />{h.light ? "Slow down" : "Light speed"}</button> : null}
+          {h.mode === "car" || foot ? slowBtn : null}
+          {space ? <button {...tap((g) => g.act("light"))} aria-label={h.light ? "Slow down" : "Light speed"} className={`${btn} pointer-events-auto h-[52px] gap-2 px-5 text-[16px] font-extrabold ${h.light ? "bg-white text-black" : "bg-[#d3f82b] text-[#0b0e0a]"}`}><ChevronsUp className="h-5 w-5" />{h.light ? "Stop" : "Light"}</button> : null}
         </div>
         <div className="flex items-end gap-3">
           {!foot && !h.race ? <button {...go} aria-pressed={boost} aria-label="Go faster" className={`${B} ${sm} ${boost ? "!bg-[#d3f82b] text-[#0b0e0a]" : ""}`}><ChevronsUp className="h-6 w-6" /></button> : null}
