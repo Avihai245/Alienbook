@@ -16,7 +16,9 @@ export const SHIPS: Ship[] = [
   { key: "crown", name: "Crown", line: "A mothership of your own. Officers think twice.", price: 40000, color: "#d3f82b", speed: 1.2, turn: 0.8, hull: 3, pay: 1.4 },
   { key: "sentinel", name: "Sentinel", line: "What the Federation flies. Two blades, four engines, and nothing outruns it.", price: 0, rank: 3, color: "#6fc4ff", speed: 1.95, turn: 1.6, hull: 2.2, pay: 1.3 },
 ];
-export const shipOf = (k: ShipKind): Ship => SHIPS.find((s) => s.key === k) ?? CRAFTS.find((s) => s.key === k) ?? SHIPS[0];
+/** Ships nobody sells. */
+export const LOANS: Ship[] = [{ key: "jet", name: "Night Heron", line: "The Federation built it to catch the others.", price: 0, color: "#ffb060", speed: 1.5, turn: 1.3, hull: 1.3, pay: 1 }];
+export const shipOf = (k: ShipKind): Ship => SHIPS.find((s) => s.key === k) ?? LOANS.find((s) => s.key === k) ?? CRAFTS.find((s) => s.key === k) ?? SHIPS[0];
 
 export type PerkKey = "heart" | "mind" | "twin" | "trail" | "spring" | "grace" | "dread";
 export type Perk = { key: PerkKey; name: string; line: string; price: number; karma?: number };

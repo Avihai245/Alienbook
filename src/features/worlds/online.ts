@@ -2,7 +2,8 @@
 import { joinMinds } from "./minds";
 import { BEINGS, freshSave, type BeingKey, type Save, type ShipKind } from "./data";
 import { CRAFTS } from "./cases";
-import { SHIPS } from "./economy";
+import { LOANS, SHIPS } from "./economy";
+import { readLoot } from "./raids";
 import { GARAGE, type CarLook } from "./garage";
 import { trackOf } from "./tracks";
 
@@ -30,7 +31,7 @@ export const pack = (w: Where): unknown[] => [HOW.indexOf(w.how), one(w.x), one(
 export function unpack(v: unknown): Where | null {
   if (!Array.isArray(v) || v.length !== 11) return null; const how = HOW[v[0] as number], n = v.slice(1, 8) as unknown[], look = v[8], color = v[9], f = v[10];
   if (!how || !n.every((q): q is number => typeof q === "number" && Number.isFinite(q) && Math.abs(q) < 20000) || typeof look !== "string" || typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color) || typeof f !== "number") return null;
-  if (how === "foot" ? !BEINGS.some((b) => b.key === look) : how === "car" ? !Object.hasOwn(GARAGE, look) : ![...SHIPS, ...CRAFTS].some((s) => s.key === look)) return null;
+  if (how === "foot" ? !BEINGS.some((b) => b.key === look) : how === "car" ? !Object.hasOwn(GARAGE, look) : ![...SHIPS, ...LOANS, ...CRAFTS].some((s) => s.key === look)) return null;
   const [x, y, z, yaw, vx, vy, vz] = n; if (Math.hypot(vx, vy, vz) > 400) return null; return { how, x, y, z, yaw, vx, vy, vz, look, color, air: !!(f & 1), fly: !!(f & 2), ...(f & 4 ? { woman: true } : {}) };
 }
 export type Look = { being: BeingKey } | { car: CarLook } | { ship: ShipKind };
@@ -55,5 +56,5 @@ export function raceWord(v: unknown): RaceWord | null { if (!Array.isArray(v)) r
 /** One game out of two: the one on this device and the one kept with your account. The one that got further wins; a game that belongs to somebody else never does. */
 export function joinSaves(here: Save, kept: Save | null, mine: boolean): Save {
   if (!mine) return kept ?? freshSave(); if (!kept) return here; const won = here.dust >= kept.dust ? here : kept, other = won === here ? kept : here;
-  return { ...won, kept: [...new Set([...won.kept, ...other.kept])], found: [...new Set([...won.found, ...other.found])].slice(0, 200), minds: joinMinds(won.minds, other.minds), word: { ...other.word, ...won.word }, races: Object.fromEntries([...new Set([...Object.keys(won.races), ...Object.keys(other.races)])].map((k) => [k, Math.min(won.races[k] ?? 1e9, other.races[k] ?? 1e9)])) };
+  return { ...won, kept: [...new Set([...won.kept, ...other.kept])], loot: readLoot([...won.loot, ...other.loot]), raid: won.raid.day >= other.raid.day ? won.raid : other.raid, found: [...new Set([...won.found, ...other.found])].slice(0, 200), minds: joinMinds(won.minds, other.minds), word: { ...other.word, ...won.word }, races: Object.fromEntries([...new Set([...Object.keys(won.races), ...Object.keys(other.races)])].map((k) => [k, Math.min(won.races[k] ?? 1e9, other.races[k] ?? 1e9)])) };
 }
