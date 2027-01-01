@@ -5,6 +5,8 @@ import { AudioLines, Bell, CloudRain, Music, Waves, Wind, type LucideIcon } from
 import { trackArt, type Track } from "./sound-engine";
 
 export const soundCover = (id: string) => `/sound/art/${id}.webp`;
+/** The same picture, large enough to fill a screen. */
+export const soundPlace = (id: string) => `/sound/full/${id}.webp`;
 
 /** What someone will hear, in one or two words. */
 export function kindOf(t: Track): { label: string; icon: LucideIcon } {

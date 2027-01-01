@@ -48,7 +48,7 @@ export function SoundRoom() {
           })}
         </ul>
         <p aria-live="polite" className="mt-4 text-[15px] text-white/65">{failed ? "Audio couldn't start in this browser." : "Best with headphones."}</p>
-        <Link href="/sound" className="mt-3 inline-flex min-h-11 items-center text-[17px] font-bold text-[#d3f82b] hover:text-[#d3f82b] hover:underline">All {TRACKS.length} sound sessions</Link>
+        <div className="mt-3 flex flex-wrap items-center gap-x-6"><Link href="/my-sound" className="inline-flex min-h-11 items-center text-[17px] font-bold text-[#d3f82b] hover:text-[#d3f82b] hover:underline">Hear the sound of your name</Link><Link href="/sound" className="inline-flex min-h-11 items-center text-[17px] font-bold text-white hover:text-white hover:underline">All {TRACKS.length} sounds</Link></div>
       </div>
     </div>
   );

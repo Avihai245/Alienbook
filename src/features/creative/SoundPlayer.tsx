@@ -3,7 +3,10 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import { usePathname } from "next/navigation";
 import { Play, Pause, AudioLines, Heart, Shuffle, SkipBack, SkipForward, Repeat, Volume2, ChevronDown, Clapperboard, Headphones, Maximize2, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { ShareButton } from "@/features/share/ShareButton";
+import { siteUrl } from "@/lib/site";
 import { LivingScene } from "./LivingScene";
+import { Place } from "./Place";
 import { SCENES } from "./scenes";
 import { SoundArt, kindOf, soundCover } from "./SoundArt";
 import { LAYERS, VIDEOS, trackArt, trackColor, trackScene } from "./sound-engine";
@@ -59,7 +62,7 @@ export default function SoundPlayer() {
 
   if (!track) return null;
   const art = { background: trackArt(track) };
-  const pic = scene ?? trackScene(track);
+  const pic = scene ?? trackScene(track), place = !scene && !pacing; // its own place, unless a moving scene was picked or there is a breath to follow
   const title = VIDEOS.find((v) => v.track === track.id)?.title ?? track.title;
   const pct = Math.min(100, (elapsed / track.dur) * 100);
   const like = liked.includes(track.id);
@@ -94,20 +97,22 @@ export default function SoundPlayer() {
       {open ? (
         <div ref={dialog} className="ab-fade fixed inset-0 z-[90] overflow-y-auto overflow-x-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Now playing">
           <div aria-hidden className="ab-stage-bg fixed inset-[-10%] opacity-70" style={{ backgroundImage: `url(${soundCover(track.id)})` }} /><div aria-hidden className="absolute inset-0 bg-black/60" />
-          <div className="relative mx-auto flex min-h-full w-full max-w-[1100px] flex-col gap-8 px-5 py-5 lg:flex-row lg:items-center lg:gap-14 lg:px-10">
-            <div className="flex w-full flex-col lg:max-w-[520px]">
+          <div className="relative mx-auto flex min-h-full w-full max-w-[1100px] flex-col gap-8 px-5 py-5 lg:flex-row lg:items-start lg:gap-14 lg:px-10">
+            <div className="flex w-full flex-col lg:sticky lg:top-5 lg:max-w-[520px]">
               <div className="flex items-center justify-between"><button autoFocus onClick={() => setOpen(false)} aria-label="Close player" className={`${round} h-11 w-11`}><ChevronDown className="h-6 w-6" strokeWidth={2} /></button><p className="text-[14px] font-bold text-white/75">{pacing ? "Breathe with the picture" : "Now playing"}</p><span className="w-11" /></div>
-              {watch ? <div className="mt-4 aspect-square w-full max-w-[420px]" /> : (
-                <button onClick={() => setWatch(true)} aria-label="Watch full screen" className="group relative mx-auto mt-4 block aspect-square w-full max-w-[420px] overflow-hidden rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
-                  <LivingScene scene={pic} color={trackColor(track)} playing={playing} level={level} breath={breath} breathe className="h-full w-full" />
+              {watch ? <div className="mt-4 aspect-square w-full max-w-[420px] lg:max-w-[min(420px,44svh)]" /> : (
+                <button onClick={() => setWatch(true)} aria-label="Watch full screen" className="group relative mx-auto mt-4 block aspect-square w-full max-w-[420px] lg:max-w-[min(420px,44svh)] overflow-hidden rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+                  {place ? <Place track={track} playing={playing} level={level} className="h-full w-full" /> : <LivingScene scene={pic} color={trackColor(track)} playing={playing} level={level} breath={breath} breathe className="h-full w-full" />}
                   <span className="absolute right-3 top-3 flex h-10 items-center gap-1.5 rounded-full bg-black/60 px-3.5 text-[13px] font-bold backdrop-blur group-hover:bg-black/80"><Clapperboard className="h-4 w-4" strokeWidth={2} />Watch</span>
                 </button>
               )}
               <div className="ab-noscroll mt-3 flex gap-1.5 overflow-x-auto" role="group" aria-label="Picture">
-                {SCENES.map((x) => <button key={x.key} aria-pressed={pic === x.key} onClick={() => setScene(x.key)} className={`h-10 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${pic === x.key ? "bg-white text-black" : "bg-white/10 text-white/80 hover:bg-white/20"}`}>{x.label}</button>)}
+                {pacing ? null : <button aria-pressed={place} onClick={() => setScene(null)} className={`h-10 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${place ? "bg-white text-black" : "bg-white/10 text-white/80 hover:bg-white/20"}`}>Its place</button>}
+                {SCENES.map((x) => <button key={x.key} aria-pressed={!place && pic === x.key} onClick={() => setScene(x.key)} className={`h-10 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${!place && pic === x.key ? "bg-white text-black" : "bg-white/10 text-white/80 hover:bg-white/20"}`}>{x.label}</button>)}
               </div>
               <div className="mt-6 flex items-start gap-3">
                 <div className="min-w-0 flex-1"><p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">{track.title}</p><p className="mt-1 text-[15px] text-white/75">{track.desc}</p><p className="mt-1 text-[14px] text-white/70">{kindOf(track).label} · {track.hzLabel}{track.song ? " · By Alienbook" : ""}</p></div>
+                <ShareButton compact direct url={`${siteUrl()}/sound/${track.id}`} text={`Listen to ${track.title} with me`} className="[&>button]:h-11 [&>button]:w-11 [&>button]:border-0 [&>button]:text-white/80 [&>button]:hover:bg-white/10" />
                 <button onClick={toggleLike} aria-label={like ? "Unlike" : "Like"} aria-pressed={like} className={`${round} h-11 w-11 ${like ? "text-ab-accent" : "text-white/80"}`}><Heart className="h-6 w-6" strokeWidth={2} fill={like ? "currentColor" : "none"} /></button>
               </div>
               <div className="mt-5">
@@ -153,7 +158,7 @@ export default function SoundPlayer() {
 
       {watch ? (
         <div id="ab-watch" role="dialog" aria-modal="true" aria-label={`Watching ${title}`} className={`fixed inset-0 z-[95] bg-black text-white ${idle && playing ? "cursor-none" : ""}`}>
-          <LivingScene scene={pic} color={trackColor(track)} playing={playing} level={level} breath={breath} breathe={pacing} className="absolute inset-0 h-full w-full" />
+          {place ? <Place track={track} playing={playing} level={level} className="absolute inset-0 h-full w-full" /> : <LivingScene scene={pic} color={trackColor(track)} playing={playing} level={level} breath={breath} breathe={pacing} className="absolute inset-0 h-full w-full" />}
           <div className={`absolute inset-0 transition-opacity duration-700 focus-within:opacity-100 ${idle && playing ? "opacity-0" : "opacity-100"}`}>
             <div className="absolute inset-x-0 top-0 flex items-start gap-3 bg-gradient-to-b from-black/70 to-transparent p-4 pb-14 sm:p-6 sm:pb-16">
               <div className="min-w-0 flex-1"><p className="truncate text-[20px] font-extrabold tracking-[-0.02em] sm:text-[26px]">{title}</p><p className="truncate text-[13px] text-white/75">{track.hzLabel}{track.song ? " · Music by Alienbook" : ""}</p></div>

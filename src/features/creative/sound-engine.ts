@@ -13,7 +13,7 @@ export type Track = {
   /** Seconds to breathe in, hold and breathe out. The sound itself swells and falls on this rhythm. */
   breath?: [number, number, number];
   /** A slow melody the engine improvises on a five-note scale built from the track's own tone. */
-  melody?: { voice: "piano" | "harp" | "kalimba" | "flute"; bpm: number };
+  melody?: { voice: "piano" | "harp" | "kalimba" | "flute"; bpm: number; /** Fixed steps of the scale, played in order with a rest after them. */ motif?: number[] };
   /** A composed piece. `loop` is the exact loop length in seconds; without it the file plays once through. */
   song?: { src: string; loop?: number };
   /** What to watch while it plays. */
@@ -133,6 +133,8 @@ export const VIDEOS: { track: string; title: string; sub: string }[] = [
 export class SoundEngine {
   /** Called when a composed piece can't be loaded or played. */
   onerror?: () => void;
+  /** Called as each note of a motif sounds, with its place in the motif. */
+  onnote?: (i: number) => void;
   private el: HTMLAudioElement | null = null; private noteT: ReturnType<typeof setTimeout> | null = null;
   ac?: AudioContext; master?: GainNode; an?: AnalyserNode;
   private rv?: ConvolverNode; private nodes: AudioNode[] | null = null; private bowlT: ReturnType<typeof setTimeout> | null = null;
@@ -180,7 +182,7 @@ export class SoundEngine {
   }
   private build(t: Track) {
     const c = this.ctx(), now = c.currentTime, out = c.createGain();
-    out.gain.setValueAtTime(0, now); out.gain.linearRampToValueAtTime(1, now + 4);
+    out.gain.setValueAtTime(0, now); out.gain.linearRampToValueAtTime(1, now + (t.melody?.motif ? 0.8 : 4));
     const tone = c.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 3200; tone.Q.value = 0.3; tone.connect(this.master!); tone.connect(this.reverb());
     const nodes: AudioNode[] = [out, tone]; const add = <N extends AudioNode>(n: N) => (nodes.push(n), n);
     this.breath = null;
@@ -234,6 +236,21 @@ export class SoundEngine {
       let root = car; while (root > 330) root /= 2; while (root < 165) root *= 2;
       const scale = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2, 3]; let at = 3, step = 0;
       const VOICE = { piano: [[1, 1], [2, 0.35], [3, 0.12]], harp: [[1, 1], [2, 0.5], [3, 0.25], [4, 0.1]], kalimba: [[2, 1], [5.4, 0.18]], flute: [[1, 1], [2, 0.18]] }[voice];
+      const pluck = (n: number, octave: number, gain: number, tt: number) => {
+        const dur = voice === "piano" ? 5 : 3.2, pn = c.createStereoPanner(); pn.pan.value = (n / 8 - 0.5) * 0.7; pn.connect(out);
+        VOICE.forEach(([p, a]) => {
+          const o = c.createOscillator(), g = c.createGain(); o.type = voice === "harp" ? "triangle" : "sine"; o.frequency.value = root * scale[n] * p * octave;
+          g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.1 * a * gain, tt + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, tt + dur / Math.sqrt(p));
+          o.connect(g).connect(pn); o.start(tt); o.stop(tt + dur + 0.1);
+        });
+      };
+      const motif = t.melody.motif;
+      const phrase = () => { // the same notes every time, answered an octave up on every second pass
+        if (!this.live || this.curId !== t.id || !motif?.length) return;
+        const span = motif.length + 2, i = step % span, again = Math.floor(step / span) % 2 === 1; step++;
+        if (i < motif.length) { const tt = c.currentTime + 0.03; pluck(motif[i], 1, 1, tt); if (again) pluck(motif[i], 2, 0.3, tt + beat / 2); if (i === 0) pluck(0, 0.5, 0.8, tt); this.onnote?.(i); }
+        this.noteT = setTimeout(phrase, beat * 1000);
+      };
       const note = () => {
         if (!this.live || this.curId !== t.id) return;
         // Small steps, a rest now and then, and a return home every eight beats: a tune, not a random scatter.
@@ -250,7 +267,8 @@ export class SoundEngine {
         }
         this.noteT = setTimeout(note, beat * 1000 * (long ? 2 : 1));
       };
-      this.noteT = setTimeout(note, 2000); this.restart.push(() => { if (this.noteT) clearTimeout(this.noteT); note(); });
+      const go = motif ? phrase : note;
+      this.noteT = setTimeout(go, motif ? 500 : 2000); this.restart.push(() => { if (this.noteT) clearTimeout(this.noteT); go(); });
     }
     if (t.bowls) {
       const strike = () => {
@@ -327,6 +345,11 @@ export class SoundEngine {
   }
   /** Moves inside a composed piece. Generated sessions have no fixed position, so for them this does nothing. */
   seek(sec: number) { if (this.el && Number.isFinite(this.el.duration)) this.el.currentTime = sec % this.el.duration; }
+  /** What is playing, as a stream that can be recorded. Call the returned function when done. */
+  tap(): { stream: MediaStream; done: () => void } | null {
+    if (!this.ac || !this.an) return null; const an = this.an, d = this.ac.createMediaStreamDestination(); an.connect(d);
+    return { stream: d.stream, done: () => { try { an.disconnect(d); } catch { /* closed */ } } };
+  }
   setVolume(vol: number) { if (this.ac && this.master && this.live) this.master.gain.setTargetAtTime((vol / 100) * 0.9, this.ac.currentTime, 0.1); }
   /** 0.15 idle … ~1.85 loud — drives the visualizer. */
   level() {

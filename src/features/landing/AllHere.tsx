@@ -15,7 +15,7 @@ const PLACES: { name: string; say: string; href: string; icon: LucideIcon | "ali
   { name: "The Record", say: "What is documented, told and handed down.", href: "/atlas", icon: Landmark },
   { name: "Learn", say: "Short lessons on our history and our sky.", href: "/learn", icon: GraduationCap },
   { name: "Ali", say: "An AI guide you can ask anything.", href: "/ali", icon: "ali" },
-  { name: "Sound", say: "For meditation, rest and focus.", href: "/sound", icon: AudioLines },
+  { name: "Sound healing", say: "For meditation, rest and focus.", href: "/sound", icon: AudioLines },
   { name: "Games", say: "For memory, focus and reflexes.", href: "/games", icon: Gamepad2 },
 ];
 

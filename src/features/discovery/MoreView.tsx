@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BadgeCheck, UserPlus, ShieldCheck, KeyRound, Languages, LifeBuoy, Landmark, Telescope, BookOpen, Bookmark, CalendarClock, Hash, Send, Search,
+  AudioLines, BadgeCheck, UserPlus, ShieldCheck, KeyRound, Languages, LifeBuoy, Landmark, Telescope, BookOpen, Bookmark, CalendarClock, Hash, Send, Search,
   History, Settings, ChevronRight, LogOut, LogIn, FileText, BarChart3, type LucideIcon, List, ScrollText, Star } from "lucide-react";
 import { AliGlyph } from "@/components/brand/AliGlyph";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -14,7 +14,7 @@ import { LEGAL_DOCS } from "@/features/legal/docs";
 // rest is grouped the way people look for things. Every destination can be reached from here, and found by typing.
 type Row = { label: string; href: string; icon: LucideIcon | "ali"; member?: boolean; say?: string };
 const PLACES: { label: string; href: string; say: string; art: string; tone: string; ink?: string }[] = [
-  { label: "Sound", href: "/sound", say: "Relax, sleep and focus", art: "sound", tone: "#6B3DF0", ink: "#fff" },
+  { label: "Sound healing", href: "/sound", say: "Relax, sleep and focus", art: "sound", tone: "#6B3DF0", ink: "#fff" },
   { label: "Games", href: "/games", say: "65 games for your mind", art: "play", tone: "#FF4F2B" },
   { label: "Learn", href: "/learn", say: "Short lessons, step by step", art: "learn", tone: "#2743F0", ink: "#fff" },
   { label: "The Record", href: "/atlas", say: "What is known, with sources", art: "record", tone: "#EDE6D3" },
@@ -37,7 +37,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   ] },
   { title: "You and friends", rows: [
     { label: "Membership", href: "/membership", icon: BadgeCheck, say: "The verified check and more room" },
-    { label: "Find your star", href: "/star", icon: Star, say: "The star whose light set out on your day" }, { label: "Your arrival file", href: "/arrival", icon: Telescope, say: "The sky on the day you were born" }, { label: "Who to follow", href: "/follow", icon: UserPlus, say: "People you may like" },
+    { label: "The sound of your name", href: "/my-sound", icon: AudioLines, say: "Hear it and send it as a video" }, { label: "Find your star", href: "/star", icon: Star, say: "The star whose light set out on your day" }, { label: "Your arrival file", href: "/arrival", icon: Telescope, say: "The sky on the day you were born" }, { label: "Who to follow", href: "/follow", icon: UserPlus, say: "People you may like" },
     { label: "Reading history", href: "/history", icon: History, say: "What you opened" }, { label: "Saved", href: "/bookmarks", icon: Bookmark, member: true, say: "Posts you kept" },
     { label: "Lists", href: "/lists", icon: List, member: true, say: "Your own small feeds" }, { label: "Insights", href: "/insights", icon: BarChart3, member: true, say: "How your posts do" },
     { label: "Scheduled", href: "/scheduled", icon: CalendarClock, member: true, say: "Posts waiting to go out" }, { label: "Invite a friend", href: "/invite", icon: Send, member: true, say: "Share your link" },

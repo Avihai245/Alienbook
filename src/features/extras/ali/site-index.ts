@@ -32,7 +32,8 @@ const PAGES: [href: string, title: string, text: string][] = [
   ["/learn", "Learn", "Lessons, quizzes and reading. Learning streak and points."],
   ["/channels", "Courses", "Academy courses with lessons and narration."],
   ["/species", "Lineages", "All the lineages and species: Pleiadian, Sirian, Arcturian and more. Portraits."],
-  ["/sound", "Sound", "Meditation, healing music, sleep, focus and frequencies. Relax and calm down."],
+  ["/my-sound", "The sound of your name", "Type a name and hear its melody, one note for every letter, then send it as a video."],
+  ["/sound", "Sound healing", "Meditation, healing music, sleep, focus and frequencies. Relax and calm down."],
   ["/every-world", "Every World", "A free open world game in the browser. Land in Las Vegas, take a car or a ship, do jobs for credits, find Area 51 and fly to other galaxies."],
   ["/street-race", "Street Race", "A free 3D car race in the browser on the real streets of Las Vegas, New York and San Francisco."],
   ["/star-race", "Star Race", "A free 3D spaceship race in the browser, over three cities and across Mars."],
@@ -78,7 +79,7 @@ export function siteIndex(): IndexItem[] {
     ...READINGS.map((r): IndexItem => ({ kind: "page", title: r.title, sub: `Reading Room · ${r.year}`, href: `/atlas/readings/${r.id}`, text: `${r.place}. ${r.lede} ${r.story[0] ?? ""}`.slice(0, 900) })),
     { kind: "page", title: "2027: what is scheduled", sub: "The Record · 2027 Watch", href: "/atlas/2027", text: JSON.stringify(HORIZON_SCHEDULED).replace(/["{}[\]]/g, " ").slice(0, 900) },
     ...GAMES.map((g): IndexItem => ({ kind: "game", title: g.name, sub: `Game · ${g.cat}`, href: `/games?game=${g.key}`, text: g.desc })),
-    ...TRACKS.map((t): IndexItem => ({ kind: "sound", title: t.title, sub: `Sound · ${t.durLabel}`, href: `/sound?cat=${t.cat}`, text: `${t.desc} (${t.cat})` })),
+    ...TRACKS.map((t): IndexItem => ({ kind: "sound", title: t.title, sub: `Sound · ${t.durLabel}`, href: `/sound/${t.id}`, text: `${t.desc} (${t.cat})` })),
     ...PAGES.filter(([href]) => isLaunched(href)).map(([href, title, text]): IndexItem => ({ kind: "page", title, sub: "On Alienbook", href, text })),
   ];
 }
