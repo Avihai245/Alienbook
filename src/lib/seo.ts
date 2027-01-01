@@ -9,6 +9,17 @@ export async function publicThread(id: string): Promise<Post | null> {
   const { data } = await sb.rpc("get_thread", { _id: id });
   return (data as { post: Post | null } | null)?.post ?? null;
 }
+/** A post with what it answers and its first replies, as a signed-out visitor sees them. Null for anything not public. */
+export async function publicDiscussion(id: string): Promise<{ post: Post; ancestors: Post[]; replies: Post[] } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const sb = anonServerClient(); if (!sb) return null;
+  const [t, r] = await Promise.all([sb.rpc("get_thread", { _id: id }), sb.rpc("get_post_replies", { _parent: id, _sort: "top", _offset: 0, _hidden: false })]);
+  const thread = t.data as { post: Post | null; ancestors: Post[] } | null, post = thread?.post;
+  if (!thread || !post || post.visibility !== "public" || post.author?.is_protected) return null;
+  return { post, ancestors: thread.ancestors ?? [], replies: (r.data as { items?: Post[] } | null)?.items ?? [] };
+}
+/** An official page's own post stays out of search engines, until people have turned it into a discussion. */
+export const worthFinding = (p: Post) => !p.author?.is_demo || (!!p.title && p.counts.replies > 0);
 export async function publicProfile(handle: string): Promise<ProfileView | null> {
   if (!/^[A-Za-z0-9_]{1,30}$/.test(handle)) return null;
   const sb = anonServerClient(); if (!sb) return null;

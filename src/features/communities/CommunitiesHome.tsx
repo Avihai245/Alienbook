@@ -14,6 +14,7 @@ import type { AppError } from "@/lib/errors";
 import { listCommunities } from "./api";
 import { CommunityCover } from "./art";
 import { CreateCommunityModal } from "./CreateCommunityModal";
+import { SUBJECTS, subjectOf } from "@/features/subjects/subjects";
 import { joinLabel, joinStateOf, useJoin } from "./useJoin";
 import type { CommunityCard, CommunityTab } from "./types";
 
@@ -25,8 +26,8 @@ export function CommunitiesHome() {
   const [tab, setTab] = useState<CommunityTab>("trending");
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [topic, setTopic] = useState<string | null>(null);
-  const [topics, setTopics] = useState<string[]>([]);
+  const [subject, setSubject] = useState<string | null>(null);
+  const [startIn, setStartIn] = useState<string | null>(null);      // the subject a link asked to start a community in
   const [items, setItems] = useState<CommunityCard[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,20 +37,20 @@ export function CommunitiesHome() {
 
   useEffect(() => { const t = setTimeout(() => setDebounced(q), 250); return () => clearTimeout(t); }, [q]);
   useEffect(() => {
-    try { const s = new URLSearchParams(location.search); if (s.get("create") === "1") setCreating(true); } catch { /* ignore */ }
+    try { const s = new URLSearchParams(location.search); if (s.get("create") === "1") { setStartIn(subjectOf(s.get("subject"))?.slug ?? null); setCreating(true); } } catch { /* ignore */ }
   }, []);
 
   const load = useCallback(async (offset: number) => {
     const my = offset === 0 ? ++gen.current : gen.current;
     setLoading(true); setError(null);
     try {
-      const r = await listCommunities(tab, { q: debounced, topic, offset });
+      const r = await listCommunities(tab, { q: debounced, subject, offset });
       if (my !== gen.current) return;
       setItems((xs) => (offset === 0 ? r.items : [...xs, ...r.items.filter((x) => !xs.some((y) => y.id === x.id))]));
-      setNext(r.next); setTopics(r.topics);
+      setNext(r.next);
     } catch (e) { if (my === gen.current) setError(e as AppError); }
     finally { if (my === gen.current) setLoading(false); }
-  }, [tab, debounced, topic]);
+  }, [tab, debounced, subject]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -59,7 +60,7 @@ export function CommunitiesHome() {
 
   const more = useCallback(() => { if (next != null && !loading) void load(next); }, [next, loading, load]);
   const sentinel = useSentinel(more, next != null && !loading);
-  const openCreate = () => { if (!user) { toast("Sign in to create a community"); router.push("/auth?next=" + encodeURIComponent("/communities?create=1")); return; } setCreating(true); };
+  const openCreate = () => { if (!user) { toast("Sign in to create a community"); router.push("/auth?next=" + encodeURIComponent(`/communities?create=1${subject ? `&subject=${subject}` : ""}`)); return; } setStartIn(subject); setCreating(true); };
   const tabCls = (on: boolean) => `relative flex h-[53px] flex-1 items-center justify-center text-[15px] transition-colors hover:bg-ab-text/[0.06] ${on ? "font-bold text-ab-text" : "font-medium text-ab-muted"}`;
   const chip = (on: boolean) => `h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? "border-ab-text bg-ab-text text-ab-bg" : "border-ab-line2 text-ab-text2 hover:text-ab-text"}`;
 
@@ -67,7 +68,7 @@ export function CommunitiesHome() {
     <main className="ab-page @container min-h-screen border-ab-line md:border-x">
       <div className="sticky top-[53px] z-20 border-b border-ab-line bg-ab-bg/80 backdrop-blur-xl md:top-0">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-          <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Communities</h1><p className="text-[13px] text-ab-muted">Find your people, or start a place for them.</p></div>
+          <div className="min-w-0"><h1 className="text-[20px] font-bold leading-6 text-ab-text">Communities</h1><p className="truncate text-[13px] text-ab-muted">For every topic. <Link href="/topics" className="font-semibold text-ab-ink hover:underline">See all topics</Link></p></div>
           <button onClick={openCreate} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ab-accent px-5 text-[14px] font-bold text-ab-onaccent hover:bg-ab-accent-hover"><Plus className="h-4 w-4" strokeWidth={2.5} />Create</button>
         </div>
         <div role="tablist" aria-label="Communities" className="flex">
@@ -87,10 +88,10 @@ export function CommunitiesHome() {
           {q ? <button onClick={() => setQ("")} aria-label="Clear search" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ab-accent text-ab-onaccent"><X className="h-3 w-3" strokeWidth={2.5} /></button> : null}
         </div>
       </div>
-      {topics.length > 0 && tab !== "mine" ? (
+      {tab !== "mine" ? (
         <div className="ab-noscroll flex gap-2 overflow-x-auto px-4 pt-3" aria-label="Topics">
-          <button onClick={() => setTopic(null)} aria-pressed={topic === null} className={chip(topic === null)}>All topics</button>
-          {topics.map((t) => <button key={t} onClick={() => setTopic(topic === t ? null : t)} aria-pressed={topic === t} className={chip(topic === t)}>{t}</button>)}
+          <button onClick={() => setSubject(null)} aria-pressed={subject === null} className={chip(subject === null)}>All topics</button>
+          {SUBJECTS.map((s) => <button key={s.slug} onClick={() => setSubject(subject === s.slug ? null : s.slug)} aria-pressed={subject === s.slug} className={chip(subject === s.slug)}>{s.name}</button>)}
         </div>
       ) : null}
 
@@ -99,8 +100,8 @@ export function CommunitiesHome() {
       ) : null}
       {error && items.length === 0 ? <EmptyState tone="error" title="The signal dropped" body={error.message} action="Try again" onAction={() => load(0)} /> : null}
       {!loading && !error && items.length === 0 && !(tab === "mine" && !user) ? (
-        debounced || topic ? (
-          <EmptyState title="No communities match" body={debounced ? `Nothing matches “${debounced}”${topic ? ` in ${topic}` : ""}. Try another word, or start it yourself.` : `No communities in ${topic} yet.`} action="Create a community" onAction={openCreate} />
+        debounced || subject ? (
+          <EmptyState title={debounced ? "No communities match" : `Start the first community in ${subjectOf(subject)?.name}`} body={debounced ? `Nothing matches “${debounced}”${subject ? ` in ${subjectOf(subject)?.name}` : ""}. Try another word, or start it yourself.` : "Nobody has opened one yet. Whoever does runs it."} action="Create a community" onAction={openCreate} />
         ) : tab === "mine" ? (
           <EmptyState title="You haven't joined any communities yet" body="Find your tribe in Trending, or start your own. Every community begins with one voice." action="Create a community" onAction={openCreate} />
         ) : (
@@ -113,7 +114,7 @@ export function CommunitiesHome() {
         {loading && items.length === 0 ? Array.from({ length: 4 }).map((_, i) => <TileSkeleton key={i} />) : null}
       </div>
       {next != null ? <div ref={sentinel} className="flex justify-center py-6">{loading ? <Spinner size={5} /> : null}</div> : null}
-      <CreateCommunityModal open={creating} onClose={() => setCreating(false)} />
+      <CreateCommunityModal open={creating} subject={startIn} onClose={() => setCreating(false)} />
     </main>
   );
 }
@@ -151,7 +152,7 @@ function CommunityTile({ c, onChange }: { c: CommunityCard; onChange: (p: Partia
         <p className="line-clamp-2 flex-1 text-[15px] leading-[21px] text-ab-text2">{c.description || "No description yet."}</p>
         <div className="mt-3 flex items-center gap-2">
           {c.faces.length ? <div className="flex -space-x-2" aria-hidden>{c.faces.slice(0, 4).map((p) => <div key={p.id} className="h-7 w-7 overflow-hidden rounded-full ring-2 ring-ab-surf"><BeingAvatar being={p} /></div>)}</div> : null}
-          <span className="text-[13px] text-ab-muted">{pluralize(c.post_count, "post")}{c.topic ? ` · ${c.topic}` : ""}</span>
+          <span className="text-[13px] text-ab-muted">{pluralize(c.post_count, "post")}{subjectOf(c.subject) ? ` · ${subjectOf(c.subject)?.name}` : ""}</span>
         </div>
         <div className="mt-3 flex items-center justify-between gap-2">
           <span className="text-[13px] text-ab-text2">{compact(c.member_count) || "0"} {c.member_count === 1 ? "member" : "members"}{c.joins_7d > 0 ? <span className="ml-2 font-semibold text-ab-ink">+{c.joins_7d} this week</span> : null}</span>

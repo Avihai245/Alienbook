@@ -30,17 +30,18 @@ insert into t_results select 'the four news pages take turns before one posts ag
 insert into t_results select 'the same story in other words is not posted twice',
   (select count(*) = 1 from public.guide_shares g join t_story s on 'wire:' || s.id = g.ref where s.n in (1, 2));
 
-create temp table t_ask as select private.official_post('question') id from generate_series(1, 30);
+create temp table t_ask as select private.official_post('question') id from generate_series(1, 60);
 insert into t_results select 'questions come from the Alienbook page, once each, and votes have their options',
-  (select count(distinct g.ref) = (select count(*) from private.official_notes where kind = 'question') from public.guide_shares g join private.official_notes n on 'note:' || n.ref = g.ref where n.kind = 'question')
+  (select count(distinct g.ref) = (select count(*) from private.official_notes where kind = 'question' and room is null) from public.guide_shares g join private.official_notes n on 'note:' || n.ref = g.ref where n.kind = 'question' and n.room is null)
   and not exists (select 1 from public.guide_shares g join private.official_notes n on 'note:' || n.ref = g.ref join public.transmissions t on t.id = g.transmission_id join public.profiles p on p.id = t.author_id
                    where n.kind = 'question' and (p.handle <> 'alienbook' or cardinality(n.options) is distinct from
                          (select nullif(count(*), 0)::integer from public.polls l join public.poll_options x on x.poll_id = l.id where l.transmission_id = t.id)));
 create temp table t_doc as select private.official_post('document') id;
 insert into t_results select 'documents come from Alien Research with their picture',
   (select p.handle = 'alienresearch' and l.image_url is not null from t_doc d join public.transmissions t on t.id = d.id join public.profiles p on p.id = t.author_id join public.link_previews l on l.url = t.link_url);
-insert into t_results select 'a question stays in the open, not inside a community',
-  not exists (select 1 from t_ask a join public.transmissions t on t.id = a.id where t.community_id is not null);
+insert into t_results select 'a question for everyone stays in the open, a community question goes to its community',
+  not exists (select 1 from t_ask a join public.transmissions t on t.id = a.id join public.guide_shares g on g.transmission_id = t.id
+                join private.official_notes n on 'note:' || n.ref = g.ref where (n.room is null) <> (t.community_id is null));
 insert into t_results select 'members can neither read the notes nor run the desk',
   not has_table_privilege('authenticated', 'private.official_notes', 'select') and not has_table_privilege('anon', 'private.official_pages', 'select')
   and not has_function_privilege('authenticated', 'private.official_post(text)', 'execute') and not has_function_privilege('anon', 'private.guide_desk_post()', 'execute');

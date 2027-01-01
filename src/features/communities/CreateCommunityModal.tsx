@@ -12,21 +12,9 @@ import { addRule, createCommunity, isSlugTaken, postWelcome } from "./api";
 import { ACCENTS, COVER_PRESETS, CommunityBadge, CommunityCover, coverBackground } from "./art";
 import { roomPicFor } from "./rooms";
 import type { CoverPreset, Visibility } from "./types";
+import { SUBJECTS, subjectOf } from "@/features/subjects/subjects";
 
-// Categories, name ideas, rule presets and copy from the design's Community studio (script L5076-5081).
-const CATS: Record<string, [string, string, string[]]> = {
-  Awakening: ["Awakening", "A calm place to share awakening experiences, questions and the practices that help.", ["First Light", "The Awakening Table", "Soft Awakening"]],
-  Healing: ["Healing", "A supportive circle for healing practices, sound, breath and rest.", ["The Healing Hearth", "Slow Healing", "Resonance Room"]],
-  Sound: ["Sound", "Singing bowls, tuning and listening practices for anyone curious about sound.", ["Low Hum", "The Sound Garden", "Tone Circle"]],
-  Dreams: ["Dreams", "Share dreams, decode symbols and compare notes on lucid practice.", ["Dreamwalkers", "Night Letters", "The Dream Journal"]],
-  Astrology: ["Astrology", "Charts, cycles and cosmic weather explained in plain language.", ["Star Charts", "The Moon Room", "Sky Notes"]],
-  Nature: ["Nature", "Walks, plants, seasons and the grounding that comes from being outside.", ["Rooted", "The Green Hour", "Wild Quiet"]],
-  Learning: ["Learning", "A study group for people who like to learn together and share what works.", ["The Study Circle", "Deep Notes", "Curious Minds"]],
-  "Love and dating": ["Love and dating", "Real talk about connection, dating and building loving relationships.", ["Open Hearts", "The Love Lounge", "Soul Meets"]],
-  Business: ["Business", "Creators and founders sharing wins, lessons and honest numbers.", ["Builders Circle", "The Founder Room", "Make It Real"]],
-  Humor: ["Humor", "Memes and good laughs for people who take the path lightly.", ["Cosmic Comedy", "Light Relief", "The Laugh Track"]],
-  Local: ["Local", "Meet people nearby. Plan walks, circles and gatherings.", ["Nearby People", "The Local Circle", "City Lights"]],
-};
+// Subjects, name ideas and descriptions come from features/subjects.
 const RULES = ["Be kind and respectful", "No spam or self-promotion without context", "Share from your own experience", "No medical or financial advice",
   "Stay on topic", "Keep personal stories private", "Credit the source", "No hate or harassment"];
 const VIS: { key: Visibility; label: string; sub: string }[] = [
@@ -40,17 +28,17 @@ export const slugify = (n: string) => n.toLowerCase().normalize("NFKD").replace(
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,40}$/;
 
 type Form = {
-  step: number; cat: string; name: string; slug: string; slugEdited: boolean; desc: string; topic: string;
+  step: number; cat: string; name: string; slug: string; slugEdited: boolean; desc: string;
   cover: CoverPreset; color: string; coverFile: File | null; avatarFile: File | null;
   rules: string[]; welcome: string; vis: Visibility; wpost: boolean; announce: boolean;
 };
-const blank = (): Form => ({ step: 1, cat: "", name: "", slug: "", slugEdited: false, desc: "", topic: "", cover: "aurora", color: "#d3f82b", coverFile: null, avatarFile: null,
+const blank = (): Form => ({ step: 1, cat: "", name: "", slug: "", slugEdited: false, desc: "", cover: "aurora", color: "#d3f82b", coverFile: null, avatarFile: null,
   rules: ["Be kind and respectful", "Share from your own experience"], welcome: "", vis: "public", wpost: true, announce: true });
 
 const input = "h-11 w-full rounded-xl border border-ab-line2 bg-transparent px-3 text-[16px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent";
 const label = "mb-1.5 block text-[13px] font-semibold text-ab-text";
 
-export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CreateCommunityModal({ open, subject = null, onClose }: { open: boolean; subject?: string | null; onClose: () => void }) {
   const { user } = useAuth();
   const router = useRouter();
   const [f, setF] = useState<Form>(blank);
@@ -60,6 +48,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
   const ref = useRef<HTMLDivElement>(null);
   const set = (p: Partial<Form>) => setF((x) => ({ ...x, ...p }));
 
+  useEffect(() => { if (open && subject) pickSubject(subject); }, [open, subject]);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
@@ -69,6 +58,10 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
     return () => { document.removeEventListener("keydown", k); document.body.style.overflow = ""; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // The suggested description follows the subject until the person writes their own.
+  function pickSubject(slug: string) { setF((x) => ({ ...x, cat: slug, desc: !x.desc || x.desc === subjectOf(x.cat)?.desc ? subjectOf(slug)?.desc ?? "" : x.desc })); }
+  const chosen = subjectOf(f.cat);
 
   const coverPreview = useMemo(() => (f.coverFile ? URL.createObjectURL(f.coverFile) : null), [f.coverFile]);
   const avatarPreview = useMemo(() => (f.avatarFile ? URL.createObjectURL(f.avatarFile) : null), [f.avatarFile]);
@@ -80,7 +73,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
 
   const st = done ? 5 : f.step;
   const nameOk = f.name.trim().length >= 3 && f.name.trim().length <= 60;
-  const v1 = nameOk && f.desc.trim().length >= 10 && SLUG_RE.test(f.slug);
+  const v1 = !!chosen && nameOk && f.desc.trim().length >= 10 && SLUG_RE.test(f.slug);
   const welcomeFor = () => `Welcome to ${f.name.trim() || "the community"}. This is a space for ${(f.cat || "sharing").toLowerCase()}. Introduce yourself below: who you are and what brought you here.`;
   const welcome = f.welcome || welcomeFor();
   const link = done ? `${siteUrl()}/communities/${done.slug}` : "";
@@ -112,7 +105,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
       const cover_url = f.coverFile ? await uploadMedia(user.id, f.coverFile, "post-media") : null;
       const avatar_url = f.avatarFile ? await uploadMedia(user.id, f.avatarFile, "post-media") : null;
       const c = await createCommunity(user.id, {
-        slug: f.slug, name: f.name.trim(), description: f.desc.trim() || null, topic: (f.topic || f.cat).trim() || null,
+        slug: f.slug, name: f.name.trim(), description: f.desc.trim() || null, topic: chosen?.name ?? null, subject: f.cat,
         visibility: f.vis, accent: f.color, cover_preset: f.cover, cover_url, avatar_url,
       });
       // Follow-ups are real writes; a failure here must not hide that the community exists.
@@ -139,7 +132,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
   };
 
   const prev = { name: f.name.trim() || "Your community", desc: f.desc.trim() || "Say what it is about." };
-  const room = roomPicFor({ slug: f.slug, name: f.name, topic: f.topic });
+  const room = roomPicFor({ slug: f.slug, name: f.name, topic: chosen?.name });
   const toggle = (on: boolean) => (
     <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-ab-accent" : "bg-ab-line2"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></span>
   );
@@ -160,18 +153,18 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
           {st === 1 ? (
             <>
               <h3 className="text-[26px] font-extrabold leading-8 text-ab-text">What will it be about?</h3>
-              <p className="mt-1 text-[14px] text-ab-muted">Pick a topic and we will start the details for you. You can create up to 3 communities a day.</p>
+              <p className="mt-1 text-[14px] text-ab-muted">Anything goes. Pick the closest topic so people can find it. You can create up to 3 communities a day.</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                {Object.keys(CATS).map((k) => (
-                  <button key={k} type="button" aria-pressed={f.cat === k} onClick={() => set({ cat: k, topic: f.topic || CATS[k][0], desc: f.desc || CATS[k][1] })}
-                    className={`h-9 rounded-full border px-3.5 text-[13px] font-semibold ${f.cat === k ? "border-ab-accent bg-ab-accent/15 text-ab-ink" : "border-ab-line2 text-ab-text hover:bg-ab-text/[0.06]"}`}>{k}</button>
+                {SUBJECTS.map((s) => (
+                  <button key={s.slug} type="button" aria-pressed={f.cat === s.slug} onClick={() => pickSubject(s.slug)}
+                    className={`h-9 rounded-full border px-3.5 text-[13px] font-semibold ${f.cat === s.slug ? "border-ab-accent bg-ab-accent/15 text-ab-ink" : "border-ab-line2 text-ab-text hover:bg-ab-text/[0.06]"}`}>{s.name}</button>
                 ))}
               </div>
               <div className="mt-5">
                 <label className={label} htmlFor="cc-name">Name</label>
-                <input id="cc-name" value={f.name} maxLength={60} placeholder="Dreamwalkers" className={input}
+                <input id="cc-name" value={f.name} maxLength={60} placeholder={chosen?.names[0] ?? "Sunday Runners"} className={input}
                   onChange={(e) => set({ name: e.target.value, slug: f.slugEdited ? f.slug : slugify(e.target.value) })} />
-                {f.cat ? <div className="mt-2 flex flex-wrap gap-1.5">{CATS[f.cat][2].map((n) => (
+                {chosen ? <div className="mt-2 flex flex-wrap gap-1.5">{chosen.names.map((n) => (
                   <button key={n} type="button" onClick={() => set({ name: n, slug: f.slugEdited ? f.slug : slugify(n) })} className="rounded-full bg-ab-surf2 px-3 py-1 text-[13px] text-ab-text2 hover:bg-ab-text/[0.1]">{n}</button>
                 ))}</div> : null}
               </div>
@@ -190,10 +183,6 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
                   className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none placeholder:text-ab-muted focus:border-ab-accent" />
                 <p className="text-right text-[12px] text-ab-muted">{f.desc.trim().length < 10 ? "At least 10 characters · " : ""}{f.desc.length}/500</p>
               </div>
-              <div className="mt-2">
-                <label className={label} htmlFor="cc-topic">Topic</label>
-                <input id="cc-topic" value={f.topic} maxLength={40} onChange={(e) => set({ topic: e.target.value })} placeholder="Dreams" className={input} />
-              </div>
             </>
           ) : null}
 
@@ -202,9 +191,9 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
               <h3 className="text-[26px] font-extrabold leading-8 text-ab-text">Make it look official</h3>
               <p className="mt-1 text-[14px] text-ab-muted">Pick a cover and a color. This is what people see first.</p>
               <div className="mt-4 overflow-hidden rounded-2xl border border-ab-line bg-ab-surf">
-                <CommunityCover slug={f.slug || "preview"} name={f.name} topic={f.topic} accent={f.color} preset={f.cover} coverUrl={coverPreview} className="h-36" />
+                <CommunityCover slug={f.slug || "preview"} name={f.name} topic={chosen?.name} accent={f.color} preset={f.cover} coverUrl={coverPreview} className="h-36" />
                 <div className="flex items-center gap-3 p-4">
-                  <CommunityBadge name={f.name || "Y"} slug={f.slug} topic={f.topic} accent={f.color} avatarUrl={avatarPreview} size={56} />
+                  <CommunityBadge name={f.name || "Y"} slug={f.slug} topic={chosen?.name} accent={f.color} avatarUrl={avatarPreview} size={56} />
                   <div className="min-w-0"><p className="truncate text-[20px] font-extrabold leading-6 text-ab-text">{prev.name}</p><p className="line-clamp-1 text-[14px] text-ab-muted">{prev.desc}</p></div>
                 </div>
               </div>
@@ -272,7 +261,7 @@ export function CreateCommunityModal({ open, onClose }: { open: boolean; onClose
               <h3 className="text-[26px] font-extrabold leading-8 text-ab-text">Ready to launch</h3>
               <p className="mt-1 text-[14px] text-ab-muted">Here is how it will look in Communities.</p>
               <div className="mt-4 overflow-hidden rounded-2xl border border-ab-line bg-ab-surf">
-                <CommunityCover slug={f.slug || "preview"} name={f.name} topic={f.topic} accent={f.color} preset={f.cover} coverUrl={coverPreview} className="h-32" />
+                <CommunityCover slug={f.slug || "preview"} name={f.name} topic={chosen?.name} accent={f.color} preset={f.cover} coverUrl={coverPreview} className="h-32" />
                 <div className="p-4">
                   <p className="flex items-center gap-2 text-[18px] font-extrabold text-ab-text"><span className="h-2.5 w-2.5 rounded-full" style={{ background: f.color }} />{prev.name}</p>
                   <p className="mt-1 text-[14px] leading-5 text-ab-muted">{prev.desc}</p>

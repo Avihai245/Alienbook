@@ -21,6 +21,8 @@ export type ThreadPart = { id: string; content: string; media_urls?: string[]; m
 export type PublishOptions = {
   frequency_tag?: FrequencyTag; visibility?: Visibility; community_id?: string | null; quote_of?: string | null; is_burst?: boolean;
   poll_options?: string[] | null; poll_closes_at?: string | null; reply_scope?: ReplyScope; flair_id?: string | null;
+  /** A discussion in a community only. It cannot be changed later. */
+  title?: string | null;
 };
 /** One post or a thread, all or nothing. Sending the same ids again never publishes twice. */
 export const publishPosts = (posts: ThreadPart[], opts: PublishOptions) => rpc<{ id: string; ids: string[] }>("publish_posts", { _posts: posts, _opts: opts });
@@ -45,6 +47,8 @@ export const getRevisions = (id: string) => rpc<{ content: string; replaced_at: 
 
 // ── communities ──────────────────────────────────────────────────────
 export type CommunitySort = "hot" | "new" | "top";
+/** Discussions of one broad subject (features/subjects), or of every subject. */
+export const subjectFeed = (subject: string | null, offset: number, limit: number) => rpc<Page<Post>>("subject_feed", { _subject: subject, _sort: "hot", _offset: offset, _limit: limit });
 export type TopWindow = "day" | "week" | "month" | "year" | "all";
 export async function getCommunityFeed(c: { id: string; slug: string }, sort: CommunitySort, window: TopWindow, flair: string | null, cursor: Cursor): Promise<Page<Post>> {
   if (!cursor || "offset" in cursor) {

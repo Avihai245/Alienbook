@@ -1,4 +1,5 @@
 "use client";
+import { SUBJECTS } from "@/features/subjects/subjects";
 import { Portal } from "./Portal";
 import { useCallback, useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -193,7 +194,7 @@ const VIS: { key: Visibility; label: string; sub: string }[] = [
 function SettingsForm({ c, onChanged }: { c: CommunityDetail; onChanged: () => void }) {
   const { user } = useAuth();
   const router = useRouter();
-  const [f, setF] = useState({ name: c.name, description: c.description ?? "", topic: c.topic ?? "", visibility: c.visibility, accent: c.accent ?? ACCENTS[0], cover_preset: presetFor(c.slug, c.cover_preset) });
+  const [f, setF] = useState({ name: c.name, description: c.description ?? "", topic: c.topic ?? "", subject: c.subject ?? "", visibility: c.visibility, accent: c.accent ?? ACCENTS[0], cover_preset: presetFor(c.slug, c.cover_preset) });
   const [cover, setCover] = useState<string | null>(c.cover_url);
   const [avatar, setAvatar] = useState<string | null>(c.avatar_url);
   const [busy, setBusy] = useState(false);
@@ -205,7 +206,7 @@ function SettingsForm({ c, onChanged }: { c: CommunityDetail; onChanged: () => v
     if (!file || !user) return;
     try { set(await uploadMedia(user.id, file, "post-media")); } catch (err) { toast.error("Upload failed", (err as AppError).message); }
   };
-  const dirty = f.name !== c.name || f.description !== (c.description ?? "") || f.topic !== (c.topic ?? "") || f.visibility !== c.visibility
+  const dirty = f.name !== c.name || f.description !== (c.description ?? "") || f.topic !== (c.topic ?? "") || f.subject !== (c.subject ?? "") || f.visibility !== c.visibility
     || f.accent !== (c.accent ?? ACCENTS[0]) || f.cover_preset !== presetFor(c.slug, c.cover_preset) || cover !== c.cover_url || avatar !== c.avatar_url;
 
   const save = async () => {
@@ -213,6 +214,7 @@ function SettingsForm({ c, onChanged }: { c: CommunityDetail; onChanged: () => v
     const patch: CommunityPatch = {};
     if (f.name !== c.name) patch.name = f.name.trim();
     if (f.description !== (c.description ?? "")) patch.description = f.description.trim() || null;
+    if (f.subject !== (c.subject ?? "")) patch.subject = f.subject || null;
     if (f.topic !== (c.topic ?? "")) patch.topic = f.topic.trim() || null;
     if (f.visibility !== c.visibility) patch.visibility = f.visibility;
     if (f.accent !== (c.accent ?? ACCENTS[0])) patch.accent = f.accent;
@@ -232,7 +234,9 @@ function SettingsForm({ c, onChanged }: { c: CommunityDetail; onChanged: () => v
         <div><label className="mb-1.5 block text-[13px] font-semibold text-ab-text" htmlFor="cs-desc">Description</label>
           <textarea dir="auto" id="cs-desc" value={f.description} maxLength={1000} rows={3} onChange={(e) => setF({ ...f, description: e.target.value })}
             className="w-full resize-none rounded-xl border border-ab-line2 bg-transparent p-3 text-[15px] text-ab-text outline-none focus:border-ab-accent" /></div>
-        <div><label className="mb-1.5 block text-[13px] font-semibold text-ab-text" htmlFor="cs-topic">Topic</label>
+        <div><label className="mb-1.5 block text-[13px] font-semibold text-ab-text" htmlFor="cs-subject">Listed under</label>
+          <select id="cs-subject" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} className={input}>{f.subject ? null : <option value="">Choose a topic</option>}{SUBJECTS.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}</select></div>
+        <div><label className="mb-1.5 block text-[13px] font-semibold text-ab-text" htmlFor="cs-topic">Topic in one or two words</label>
           <input id="cs-topic" value={f.topic} maxLength={40} onChange={(e) => setF({ ...f, topic: e.target.value })} className={input} /></div>
         <div>
           <p className="mb-1.5 text-[13px] font-semibold text-ab-text">Who can join</p>

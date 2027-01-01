@@ -20,7 +20,7 @@ export function QuotedPost({ post }: { post: Post | { unavailable: true } }) {
         <NameMark being={p.author} size={14} />
         <span className="min-w-0 shrink-[4] truncate text-ab-muted">@{p.author?.handle ?? "unknown"} · <Ago iso={p.created_at} /></span>
       </div>
-      {p.deleted ? <p className="mt-1 text-[15px] text-ab-muted">This post was deleted.</p> : <p dir="auto" className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">{p.content}</p>}
+      {p.deleted ? <p className="mt-1 text-[15px] text-ab-muted">This post was deleted.</p> : <>{p.title ? <p dir="auto" className="mt-1 line-clamp-2 break-words text-[16px] font-extrabold leading-5 text-ab-text">{p.title}</p> : null}<p dir="auto" className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-[15px] leading-5 text-ab-text">{p.content}</p></>}
       {p.media_urls?.[0] && !p.deleted ? (
         isVideoUrl(p.media_urls[0])
           ? <div className="relative mt-2 aspect-[16/9] w-full overflow-hidden rounded-xl bg-black">

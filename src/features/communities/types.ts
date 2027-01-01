@@ -10,6 +10,8 @@ type CommunityBase = {
   name: string;
   description: string | null;
   topic: string | null;
+  /** One of features/subjects. Null for communities made before subjects. */
+  subject?: string | null;
   visibility: Visibility;
   cover_url: string | null;
   avatar_url: string | null;
