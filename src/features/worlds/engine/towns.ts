@@ -5,6 +5,7 @@ import { wallBox, worn } from "./city";
 import type { CityKey } from "./citymap";
 import { Metro } from "./metro";
 import { desertBase } from "./base";
+import { LIBRARY, library } from "./library";
 import { newYork, sanFrancisco } from "./landmarks";
 import { canvasTex } from "./signs";
 import { spaceport } from "./spaceport";
@@ -27,8 +28,8 @@ const SIGHTS: Record<string, [number, number, number, number, number]> = {
 };
 function vegas(s: Surface) {
   const M = s.map!, r = s.r, hi = s.tier === "high", m = s.m; for (const [x, z, , , q] of Object.values(SIGHTS)) if (q) M.clear(x, z, q);
-  const P = { x: 1250, z: 2650 }, D = { x: -76, z: -178 }, E = { x: -92, z: -262 }; M.clear(P.x, P.z, 330); M.clear(D.x, D.z, 24); M.clear(E.x, E.z, 26);
-  s.metro = new Metro(M, s.scene, m, s.tier, s.shopSigns()); s.box = [-5250, -7480, 6100, 4730]; s.metro.own.push(PLOT, { x: PLOT.x + 53, z: PLOT.z + 4, hx: 11, hz: 34 });
+  const P = { x: 1250, z: 2650 }, D = { x: -76, z: -178 }, E = { x: -92, z: -262 }; M.clear(P.x, P.z, 330); M.clear(D.x, D.z, 24); M.clear(LIBRARY.x - 8, LIBRARY.z, 16); M.clear(LIBRARY.x + 12, LIBRARY.z, 14); M.clear(E.x, E.z, 26);
+  s.metro = new Metro(M, s.scene, m, s.tier, s.shopSigns()); s.box = [-5250, -7480, 6100, 4730]; s.metro.own.push(PLOT, LIBRARY, { x: PLOT.x + 53, z: PLOT.z + 4, hx: 11, hz: 34 });
   // The desert around the city. West: Area 51 and the farm. East: the lake.
   const W = -3500, flat = (x: number, z: number) => Math.max(smooth(170, 60, off(s, x, z)), x < 0 ? Math.max(smooth(110, 40, Math.max(Math.abs(z + 30), Math.max(0, W - 1200 - x))), smooth(330, 230, Math.max(Math.abs(x + 3935) * 0.9, Math.abs(z - 390))), smooth(280, 190, Math.max(Math.abs(x + 3830), Math.abs(z - 1660)))) : Math.max(0, smooth(120, 60, Math.max(Math.abs(z - 46), x - 4760))));
   s.wide(19000, 500, -1400, hi ? 300 : 190);
@@ -67,7 +68,7 @@ function vegas(s: Surface) {
   const P2 = (k: string, l: string, top: number) => { const [x, z] = SIGHTS[k]; s.places[k] ??= V(x, 0, z); s.places["sky-" + k] = V(x, 0, z); s.tour.push({ key: "sky-" + k, label: l, top }); };
   P2("sphere", "The ball of light", 150); P2("wheel", "The big wheel", 165); P2("paris", "Little Paris", 190); P2("pyramid", "The pyramid", 150); P2("needle", "The needle", 392);
   for (const [k, l] of [["lake", "The dancing water"], ["paris", "Little Paris"], ["pyramid", "The pyramid"], ["sign", "The old sign"]] as const) { const [x, z] = SIGHTS[k], e = M.nearest(x, z, (q) => M.hasFoot(q), 260); if (!e) continue; const o = M.on(e, x, z), q = M.point(e, clamp(o.s, 5, Math.max(5, e.len - 5)), (o.off > 0 ? 1 : -1) * (e.w / 2 + 1.4), { x: 0, y: 0, z: 0, dx: 0, dz: 0 }); s.places[k + "Card"] = V(q.x, q.y, q.z); s.cards.push({ key: k + "Card", label: l }); }
-  s.places.port = V(P.x - 60, 0, P.z - 40); s.spawn.set(-37, 0, -300); s.face = 0.12; s.spawn.y = s.floor(s.spawn.x, s.spawn.z, 3); s.parked.push({ at: V(-60, 0, -232), yaw: 0.3, look: "one" }, { at: V(-52, 0, -120), yaw: 2.9, look: "hyper" });
+  s.library = library(s); s.places.port = V(P.x - 60, 0, P.z - 40); s.spawn.set(-37, 0, -300); s.face = 0.12; s.spawn.y = s.floor(s.spawn.x, s.spawn.z, 3); s.parked.push({ at: V(-60, 0, -232), yaw: 0.3, look: "one" }, { at: V(-52, 0, -120), yaw: 2.9, look: "hyper" });
 }
 
 /** The sea, and low land on the far shores. */

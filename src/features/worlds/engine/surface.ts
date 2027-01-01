@@ -1,5 +1,6 @@
 // The ground of a world: its shape, what stands on it, what you bump into, and where things are.
 import * as THREE from "three";
+import type { Library } from "./library";
 import { SIGNALS_PER_WORLD, WORLDS, planetOf, type World, type WorldKey } from "../data";
 import { blades, blossomLeaves, blossomTrunk, facades, palmGeometry, worn } from "./city";
 import { CityMap, cityReady, type CityKey } from "./citymap";
@@ -34,6 +35,7 @@ export class Surface {
   spawn = V(0, 0, 0); face = 0; sunDir: THREE.Vector3; sun: THREE.DirectionalLight; sky: THREE.Mesh; env: THREE.WebGLRenderTarget | null = null;
   /** Below this there is no ground to stand on: water, lava or nothing. */
   liquid: { y: number; kind: Liquid; mesh: THREE.Mesh } | null = null;
+  /** The house in Las Vegas where you can read. */ library: Library | null = null;
   /** Which way the evidence faces, and the doors you go through. */ turns: Record<string, number> = {}; doors: { at: THREE.Vector3; to: THREE.Vector3; yaw: number; label: string }[] = [];
   /** Has a day and a night: every place on Earth. */ earthly = false; /** How deep under the ice a point is, 0 to 1, and how deep you are now. */ deep: ((p: THREE.Vector3) => number) | null = null; under = 0; private fill!: THREE.DirectionalLight; city = false; map: CityMap | null = null; metro: Metro | null = null; /** How far you can go, when it is not a circle: west, north, east, south. */ box: [number, number, number, number] | null = null; pads: THREE.Vector3[] = []; tour: { key: string; label: string; top: number }[] = []; cards: { key: string; label: string }[] = []; night = 0; wet = 0; /** Something very loud, and where it is. */ rumble: { at: THREE.Vector3; power: number } | null = null;
   cows: THREE.Vector3[] = []; crowd: THREE.Vector3[] = []; parked: { at: THREE.Vector3; yaw: number; look: "coupe" | "pickup" | "sedan" | "rover" | "one" | "hyper" }[] = []; guarded: { x: number; z: number; hx: number; hz: number } | null = null; /** Bases you can break into. */ holds: Hold[] = [];
