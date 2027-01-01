@@ -6,7 +6,8 @@ import { ArrowLeft, ArrowUp, ArrowDown, CornerUpLeft, CornerUpRight, Undo2, Flag
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Spinner } from "@/components/ui/Spinner";
 import { gameLeaderboard, submitGameScore, type Leaderboard } from "@/features/extras/games/api";
-import { BEINGS, MISSIONS, WORLD_KEYS, beingOf, freshSave, readSave, type BeingKey, type Save } from "./data";
+import { Chooser } from "./Chooser";
+import { BEINGS, MISSIONS, WORLD_KEYS, bornAs, freshSave, readSave, type BeingKey, type Save } from "./data";
 import { karmaName } from "./economy";
 import { STATIONS } from "./radio";
 import { MindLink } from "./MindLink";
@@ -32,24 +33,25 @@ export const guessTier = (): Tier => (matchMedia("(pointer: coarse)").matches ||
 const btn = "flex items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70";
 
 export function WorldsGame() {
-  const { user } = useAuth();
-  const [save, setSave] = useState<Save | null>(null), [being, setBeing] = useState<BeingKey>("grey"), [run, setRun] = useState<{ id: number; tier: Tier } | null>(null), [board, setBoard] = useState<Leaderboard | null | "none">(null);
+  const { user, profile } = useAuth(), species = profile?.species ?? null;
+  const [save, setSave] = useState<Save | null>(null), [run, setRun] = useState<{ id: number; tier: Tier } | null>(null), [board, setBoard] = useState<Leaderboard | null | "none">(null);
   const sent = useRef(0), sentAt = useRef(0);
-  useEffect(() => { const s = loadSave(); setSave(s); setBeing(s.being); }, []);
+  useEffect(() => { setSave(loadSave()); }, []);
   useEffect(() => { if (run) return; let on = true; gameLeaderboard(GAME, 5).then((b) => { if (on) setBoard(b.entries.length ? b : "none"); }).catch(() => { if (on) setBoard("none"); }); return () => { on = false; }; }, [run]);
+  const me = save && bornAs(save, species), being: BeingKey = me?.being ?? "grey";
   /** The leaderboard keeps the best score. Sent at most every three minutes, and when a mission ends or you stop. */
   const saved = useCallback((s: Save, why: "auto" | "mission" | "leave") => {
     store(s); if (!user || s.dust < 1 || s.dust <= sent.current || (why === "auto" && Date.now() - sentAt.current < 180_000)) return;
     const was = sent.current; sent.current = s.dust; sentAt.current = Date.now(); submitGameScore(GAME, s.dust).catch(() => { sent.current = was; });
   }, [user]);
   // Playing is a step of its own in the browser's history: Back leaves the game and lands here, not on another site.
-  const begin = () => { history.pushState(null, "", location.href); setRun({ id: Date.now(), tier: guessTier() }); };
+  const begin = () => { if (!me) return; const s = { ...me, chosen: true }; store(s); setSave(s); history.pushState(null, "", location.href); setRun({ id: Date.now(), tier: guessTier() }); };
   const leave = useCallback(() => history.back(), []);
   useEffect(() => { const back = () => { setRun(null); setTimeout(() => setSave(loadSave()), 0); }; window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);
   if (run && save) return <Stage key={run.id} being={being} save={save} tier={run.tier} signedIn={!!user} onSaved={saved} onLeave={leave} onTier={(t) => { setSave(loadSave()); setRun({ id: run.id + 1, tier: t }); }} />;
-  const b = beingOf(being), going = !!save && (save.mission > 0 || save.dust > 0);
+  const going = !!save && (save.mission > 0 || save.dust > 0);
   return (
-    <main className="relative min-h-dvh overflow-x-hidden bg-[#05050b] text-white">
+    <main className="relative min-h-dvh overflow-x-clip bg-[#05050b] text-white">
       <img src="/games/every-world.webp" alt="" className="absolute inset-x-0 top-0 h-[78dvh] min-h-[480px] w-full object-cover object-[50%_40%]" fetchPriority="high" />
       <div aria-hidden className="absolute inset-x-0 top-0 h-[78dvh] min-h-[480px] bg-gradient-to-b from-[#05050b]/70 via-[#05050b]/25 to-[#05050b]" />
       <div className="relative mx-auto flex min-h-dvh max-w-[1180px] flex-col px-4 pb-10 sm:px-8">
@@ -57,13 +59,11 @@ export function WorldsGame() {
         <header className="mt-[14dvh] md:mt-[9dvh] [@media(max-height:500px)]:!mt-0"><h1 className="text-[clamp(54px,11vw,116px)] [@media(max-height:500px)]:!text-[44px] font-extrabold leading-[0.9] tracking-[-0.05em]">Every World</h1><p className="mt-4 max-w-[34ch] text-[19px] md:max-w-[52ch] font-semibold leading-7 text-white/90 sm:text-[22px] sm:leading-8">Land in Las Vegas. Take a car, take a ship, work for credits, find Area 51, and leave Earth through a black hole.</p></header>
         <section aria-labelledby="who" className="mt-8">
           <h2 id="who" className="text-[24px] font-extrabold tracking-[-0.02em]">Who are you this time?</h2>
-          <div role="radiogroup" aria-labelledby="who" className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3 md:grid-cols-6">
-            {BEINGS.map((x) => <button key={x.key} role="radio" aria-checked={x.key === being} onClick={() => setBeing(x.key)} className={`relative aspect-[3/4] overflow-hidden rounded-2xl bg-black text-left transition-[transform,opacity] duration-200 ${x.key === being ? "ring-4 ring-[#d3f82b]" : "opacity-75 hover:opacity-100"}`}><img src={`/species/${x.key}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover" /><span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black to-transparent" /><span className="absolute inset-x-0 bottom-0 p-2.5 text-[15px] font-extrabold leading-[18px] sm:p-3 sm:text-[17px]">{x.name}<span className="mt-0.5 block text-[12px] font-bold leading-4 text-[#d3f82b] sm:text-[13px]">{x.powerName}</span></span></button>)}
-          </div>
-          <p className="mt-4 min-h-[48px] max-w-[62ch] text-[17px] leading-6 text-white/85" aria-live="polite"><b className="text-white">{b.line}</b> {b.powerLine}</p>
+          <p className="mt-1 max-w-[62ch] text-[17px] leading-6 text-white/85">29 peoples. Each one has its own power, and its own ship from a real case.</p>
+          <Chooser being={being} woman={me?.woman ?? false} mine={BEINGS.some((x) => x.key === species) ? (species as BeingKey) : null} onPick={(k, woman) => { if (!me) return; const s = { ...me, being: k, woman, chosen: true, ship: k === me.being ? me.ship : null }; store(s); setSave(s); }} />
           <div className="sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-3">
             <button disabled={!save} onClick={begin} className={`${btn} h-16 gap-3 bg-[#d3f82b] px-9 text-[21px] font-extrabold text-[#0b0e0a] hover:scale-[1.03]`}><Play className="h-6 w-6" fill="currentColor" strokeWidth={0} />{going ? "Keep playing" : "Play"}</button>
-            {going ? <button onClick={() => { const s = freshSave(being); store(s); setSave(s); }} className="h-12 rounded-full px-4 text-[16px] font-bold text-white/80 hover:text-white hover:underline">Start over</button> : null}
+            {going ? <button onClick={() => { const s = { ...freshSave(being), woman: me!.woman, chosen: true }; store(s); setSave(s); }} className="h-12 rounded-full px-4 text-[16px] font-bold text-white/80 hover:text-white hover:underline">Start over</button> : null}
           </div>
           <p className="mt-3 text-[15px] text-white/75">{going ? `${save!.credits.toLocaleString("en-US")} credits, ${karmaName(save!.karma).toLowerCase()} karma, ${Math.min(save!.mission, MISSIONS.length)} of ${MISSIONS.length} missions, ${save!.seen.length || 1} of ${WORLD_KEYS.length} worlds.` : "Free, in the browser, nothing to install."}{user ? "" : " Your progress is kept on this device."}</p>
         </section>
@@ -117,7 +117,7 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
     void headlines();   // asked for now, so they are on the screens when you arrive
     const engine = () => import("./engine/game"), wait = (ms: number) => new Promise<void>((f) => setTimeout(f, ms));
     later(() => { void engine().catch(() => wait(900).then(engine)).then(async ({ Game, warm }) => {
-      await warm(keep.current.being, keep.current.save.world, keep.current.race);
+      await warm(keep.current.being, keep.current.save.woman, keep.current.save.world, keep.current.race);
       if (off) return; const k = keep.current;
       const got = await openGraphics(canvas.current!, () => off);
       if (off) { if (got.gl) closeGraphics(got.gl); return; }
@@ -212,7 +212,7 @@ export function Stage({ being, save, tier, signedIn, onSaved, onLeave, onTier, r
       {state === "link" && game.current ? <div role="dialog" aria-modal="true" aria-label="Jobs, ships and home" className="ab-in absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"><MindLink game={game.current} first={tab} onRace={racing} onClose={() => pause(false)} /></div> : null}
       {state === "phone" ? <Phone shots={shots} place={h.street ? `${h.street}, ${h.place}` : h.place} onClose={() => pause(false)} /> : null}
       {state === "result" && res ? <Result key={`${res.r.key} ${res.r.time}`} shot={shots.world} res={res} standalone={!!race} signedIn={signedIn} onAgain={() => racing({ ...ride.current! })} onNext={() => { const k = trackOf(res.r.key)!.kind, l = TRACKS.filter((t) => t.kind === k), i = l.findIndex((t) => t.key === res.r.key); racing({ ...ride.current!, key: l[(i + 1) % l.length].key }); }} onLeave={unrace} /> : null}
-      {(state === "ask" || state === "tag") && game.current ? <Check key={state} pass={state === "tag" ? game.current.save.pass : null} being={being} duty={game.current.save.duty} onWhy={(w) => game.current!.stamp(w)} onClose={() => { if (state === "ask") game.current?.enterEarth(); pause(false); }} /> : null}
+      {(state === "ask" || state === "tag") && game.current ? <Check key={state} pass={state === "tag" ? game.current.save.pass : null} being={being} woman={game.current.save.woman} duty={game.current.save.duty} onWhy={(w) => game.current!.stamp(w)} onClose={() => { if (state === "ask") game.current?.enterEarth(); pause(false); }} /> : null}
       {state === "leave" ? <Panel title="Where to?" onClose={() => pause(false)}><p className="mb-4 mt-1.5 text-[16px] leading-6 text-white/80">Your progress is saved. {signedIn ? "Come back any time." : <><Link replace href="/auth?next=/every-world" className="font-bold text-[#d3f82b] underline">Join Alienbook</Link> to {h.dust ? `put your ${h.dust.toLocaleString("en-US")} credits on the leaderboard` : "keep a score on the leaderboard"}.</>}</p><Onward replace /><button autoFocus onClick={() => pause(false)} className={`${btn} mt-4 h-14 w-full gap-2 bg-[#d3f82b] text-[18px] font-extrabold text-[#0b0e0a]`}><Play className="h-5 w-5" fill="currentColor" strokeWidth={0} />Keep playing</button></Panel> : null}
       {state === "pause" ? <Panel title="Paused" onClose={() => pause(false)}>
         <button autoFocus onClick={() => pause(false)} className={`${btn} mt-5 h-14 w-full gap-2 bg-[#d3f82b] text-[19px] font-extrabold text-[#0b0e0a]`}><Play className="h-5 w-5" fill="currentColor" strokeWidth={0} />Keep playing</button>

@@ -4,25 +4,62 @@ import type { SpeciesKey } from "@/features/species/species";
 import { STATIONS } from "./radio";
 import { trackOf } from "./tracks";
 import { rankOf, readPass, type DutyKind, type Pass } from "./federation";
+import { CRAFTS, type CaseKey } from "./cases";
 import { HOMES, PERKS, RENT_MAX, SHIPS, clampKarma, type Home, type PerkKey } from "./economy";
 
-export type BeingKey = Extract<SpeciesKey, "human" | "grey" | "reptilian" | "nordic" | "mantis" | "blue_avian">;
+export type BeingKey = SpeciesKey;
 export type PowerKey = "slow" | "lift" | "shift" | "fly" | "leap" | "blink";
-export type ShipKind = "saucer" | "delta" | "arrow" | "orb" | "manta" | "hauler" | "needle" | "crown" | "sentinel";
+export type ShipKind = "saucer" | "delta" | "arrow" | "orb" | "manta" | "hauler" | "needle" | "crown" | "sentinel" | CaseKey;
 export type Being = {
   key: BeingKey; name: string; line: string; power: PowerKey; powerName: string; powerLine: string;
   /** Seconds the power lasts (0: at once) and seconds before it can be used again. */
   lasts: number; rest: number; run: number; jump: number; height: number; ship: ShipKind; color: string;
 };
+/** What a power does. Every people has its own name for the one it was born with. */
+const POWERS: Record<PowerKey, { lasts: number; rest: number; line: string }> = {
+  lift: { lasts: 12, rest: 3, line: "Lift the nearest car, cow or officer with your mind. Press again to throw it." },
+  shift: { lasts: 20, rest: 25, line: "Look like somebody else for 20 seconds. Every officer loses you." },
+  fly: { lasts: 14, rest: 10, line: "Fly with no ship at all for 14 seconds." },
+  leap: { lasts: 0, rest: 4, line: "Jump over a building. The landing knocks everything back." },
+  blink: { lasts: 0, rest: 1.6, line: "Vanish and appear 30 metres ahead, through walls too." },
+  slow: { lasts: 7, rest: 12, line: "Slow the whole world down for 7 seconds. Not you." },
+};
+const one = (key: BeingKey, name: string, line: string, power: PowerKey, powerName: string, [run, jump, height]: [number, number, number]): Being => { const p = POWERS[power], c = CRAFTS.find((q) => q.people === key)!; return { key, name, line, power, powerName, powerLine: p.line, lasts: p.lasts, rest: p.rest, run, jump, height, ship: c.key, color: c.color }; };
 export const BEINGS: Being[] = [
-  { key: "grey", name: "Zeta Grey", line: "Small, quiet, and heavier things obey.", power: "lift", powerName: "Telekinesis", powerLine: "Lift the nearest car, cow or officer with your mind. Press again to throw it.", lasts: 12, rest: 3, run: 9.5, jump: 7, height: 1.4, ship: "saucer", color: "#a0d8ff" },
-  { key: "reptilian", name: "Reptilian", line: "Strong, fast, and never who you think.", power: "shift", powerName: "Shapeshift", powerLine: "Look human for 20 seconds. Every officer loses you.", lasts: 20, rest: 25, run: 12, jump: 9, height: 2.1, ship: "delta", color: "#6fdc6a" },
-  { key: "nordic", name: "Nordic", line: "Tall, calm, and not bound to the ground.", power: "fly", powerName: "Lightbody", powerLine: "Fly with no ship at all for 14 seconds.", lasts: 14, rest: 10, run: 10, jump: 7.5, height: 1.98, ship: "arrow", color: "#ffd76a" },
-  { key: "mantis", name: "Mantis", line: "Ancient, patient, and it can leap a tower.", power: "leap", powerName: "Great leap", powerLine: "Jump over a building. The landing knocks everything back.", lasts: 0, rest: 4, run: 11, jump: 10, height: 2.25, ship: "saucer", color: "#d3f82b" },
-  { key: "blue_avian", name: "Blue Avian", line: "Here, and then suddenly over there.", power: "blink", powerName: "Blink", powerLine: "Vanish and appear 30 metres ahead, through walls too.", lasts: 0, rest: 1.6, run: 10.5, jump: 9, height: 2.05, ship: "arrow", color: "#5aa8ff" },
-  { key: "human", name: "Human", line: "No powers from the stars. Only nerve.", power: "slow", powerName: "Adrenaline", powerLine: "Slow the whole world down for 7 seconds. Not you.", lasts: 7, rest: 12, run: 10, jump: 7, height: 1.8, ship: "delta", color: "#ff9a5a" },
+  one("grey", "Zeta Grey", "Small, quiet, and heavier things obey.", "lift", "Telekinesis", [9.5, 7, 1.5]),
+  one("human", "Human", "No powers from the stars. Only nerve.", "slow", "Adrenaline", [10, 7, 1.84]),
+  one("reptilian", "Reptilian", "Strong, fast, and never who you think.", "shift", "Shapeshift", [12, 9, 2.15]),
+  one("nordic", "Nordic", "Tall, calm, and not bound to the ground.", "fly", "Lightbody", [10, 7.5, 2]),
+  one("pleiadian", "Pleiadian", "Light on the feet, and lighter off them.", "fly", "Starlight", [10, 7.5, 1.89]),
+  one("blue_avian", "Blue Avian", "Here, and then suddenly over there.", "blink", "Blink", [10.5, 9, 2.05]),
+  one("mantis", "Mantis", "Ancient, patient, and it can leap a tower.", "leap", "Great leap", [11, 10, 2.2]),
+  one("tall_white", "Tall White", "Says little. Moves cars without touching them.", "lift", "Silent hand", [9.8, 7, 2.28]),
+  one("arcturian", "Arcturian", "Sees how things are built, and takes them apart.", "lift", "Architect's hand", [9.5, 7, 2.03]),
+  one("sirian", "Sirian", "Patient as the sea, and as hard to stop.", "leap", "Tidal leap", [10.5, 9, 1.88]),
+  one("andromedan", "Andromedan", "Never in one place for long.", "blink", "Drift", [10, 7.5, 1.99]),
+  one("lyran", "Lyran", "First in, last out, and proud of it.", "leap", "Pounce", [12, 10, 2.03]),
+  one("felinoid", "Felinoid", "Quick, curious, and always on its feet.", "leap", "Cat's leap", [12.2, 10.5, 1.83]),
+  one("orion", "Orion", "Calm in the middle of anything.", "slow", "Battle calm", [11, 8, 2.02]),
+  one("draconian", "Draconian", "Old blood, and wings that remember.", "fly", "Wings of Draco", [11.5, 9, 2.3]),
+  one("insectoid", "Insectoid", "One body. Many minds behind it.", "lift", "Hive mind", [11, 9.5, 2.05]),
+  one("yahyel", "Yahyel", "Could be your neighbour. Might be.", "shift", "Familiar face", [10, 7.5, 1.78]),
+  one("essassani", "Essassani", "Takes nothing seriously except joy.", "fly", "Play", [10, 8, 1.76]),
+  one("hybrid", "Hybrid", "Half from here. That half can hide.", "shift", "Human side", [10, 7.5, 1.75]),
+  one("aquatic", "Aquatic", "Moves as if the air were water.", "slow", "Still water", [10, 8, 1.82]),
+  one("time_traveler", "Time Traveler", "Has seen how today ends.", "slow", "Stop the clock", [10, 7, 1.83]),
+  one("interdimensional", "Interdimensional", "Doors are only a suggestion.", "blink", "Fold", [10, 7.5, 1.93]),
+  one("anunnaki", "Anunnaki", "Remembers the first city, and who built it.", "lift", "Heavy hand", [10.8, 8, 2.33]),
+  one("hathor", "Hathor", "One note from her, and the world holds its breath.", "slow", "Long note", [10, 7.5, 1.92]),
+  one("venusian", "Venusian", "Everybody looks. Nobody can say at whom.", "shift", "Dazzle", [10, 7.5, 1.86]),
+  one("agarthan", "Agarthan", "Knows the ground from the other side.", "leap", "Crystal spring", [10.5, 9, 1.84]),
+  one("lemurian", "Lemurian", "Gentle with everything, trucks too.", "lift", "Gentle hand", [9.8, 7.5, 1.84]),
+  one("atlantean", "Atlantean", "Lost a continent. Kept the science.", "blink", "Crystal gate", [10.2, 7.5, 1.94]),
+  one("starseed", "Starseed", "Still remembering. It is coming back fast.", "fly", "Remembering", [10, 7.5, 1.73]),
 ];
 export const beingOf = (k: string | null | undefined): Being => BEINGS.find((b) => b.key === k) ?? BEINGS[0];
+
+/** The picture of a face, made from the same model that walks in the game. */
+export const faceOf = (k: BeingKey, woman = false) => `/games/worlds/faces/${k === "human" && woman ? "human_f" : k}.webp`;
 
 export type WorldKey = "earth" | "newyork" | "california" | "moon" | "mars" | "veya" | "nimbus" | "draxis";
 export type World = {
@@ -122,11 +159,13 @@ export const PAY = { signal: 75, cow: 60, car: 90, person: 30, escape: 150, clos
 export type Save = {
   being: BeingKey; dust: number; credits: number; karma: number; mission: number; signals: Partial<Record<WorldKey, number[]>>; seen: WorldKey[]; world: WorldKey; beamed: number; jobs: number;
   ships: ShipKind[]; ship: ShipKind | null; perks: PerkKey[]; homes: Partial<Record<WorldKey, Home>>; safe: number;
-  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[]; /** The radio station, or "off". */ radio: string; /** Famous places you have stood in front of, as world/place. */ found: string[]; /** Your best time on each race track, in seconds. */ races: Record<string, number>; /** Your Federation tag, and the work you finished for them. */ pass: Pass | null; duty: number;
+  /** Which version of the story `mission` counts in. */ v: number; /** Jobs finished in a row. */ streak: number; /** The last day played, and how many days in a row. */ day: string; days: number; /** Things the game has already explained. */ tips: TipKey[]; /** The radio station, or "off". */ radio: string; /** Famous places you have stood in front of, as world/place. */ found: string[]; /** Your best time on each race track, in seconds. */ races: Record<string, number>; /** Your Federation tag, and the work you finished for them. */ pass: Pass | null; duty: number; /** A human player with the second body. */ woman: boolean; /** The player picked who to be. Until then it is the species on the profile. */ chosen: boolean;
 };
 export const TIPS = ["take", "fly", "drive", "space", "offer"] as const;
 export type TipKey = (typeof TIPS)[number];
-export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 4, streak: 0, day: "", days: 0, tips: [], radio: "pulsar", found: [], races: {}, pass: null, duty: 0 });
+export const freshSave = (being: BeingKey = "grey"): Save => ({ being, dust: 0, credits: 0, karma: 0, mission: 0, signals: {}, seen: [], world: "earth", beamed: 0, jobs: 0, ships: [], ship: null, perks: [], homes: {}, safe: 0, v: 4, streak: 0, day: "", days: 0, tips: [], radio: "pulsar", found: [], races: {}, pass: null, duty: 0, woman: false, chosen: false });
+/** Who somebody is when the game starts: the species on the profile, until they pick another one here. */
+export const bornAs = (s: Save, species: string | null | undefined): Save => { const b = BEINGS.find((x) => x.key === species); return b && !s.chosen ? { ...s, being: b.key } : s; };
 /** Version 4 put the gate into the story, as its twelfth part. */
 const afterGate = (m: number) => (m >= 11 ? m + 1 : m);
 /** Las Vegas grew to its real size: a home that stood in the old desert stands in the same place in the new one. */
@@ -142,10 +181,10 @@ export function readSave(raw: string | null): Save {
       const s = v.signals?.[w]; if (Array.isArray(s)) signals[w] = [...new Set(s.filter((i) => Number.isInteger(i) && i >= 0 && i < SIGNALS_PER_WORLD))];
       const h = v.homes?.[w]; if (h && num(h.x) && num(h.z) && Math.hypot(h.x, h.z) < 11000 && num(h.level) && h.level >= 1) homes[w] = { ...(w === "earth" && (v.v ?? 1) < 3 ? moved(h.x, h.z) : { x: h.x, z: h.z }), level: Math.min(HOMES.length, Math.floor(h.level)) };
     }
-    const ships = some(SHIPS.map((s) => s.key), v.ships), being = beingOf(v.being).key;
+    const ships = some([...SHIPS, ...CRAFTS].map((s) => s.key as ShipKind), v.ships), being = beingOf(v.being).key;
     return {
       being, dust, credits: v.credits === undefined ? dust : int(v.credits, MAX_DUST), karma: num(v.karma) ? clampKarma(v.karma) : 0, mission: (v.v ?? 1) >= 4 ? int(v.mission, MISSIONS.length) : (v.v ?? 1) >= 2 ? afterGate(int(v.mission, 20)) : MISSIONS.findIndex((m) => m.key === STORY_1[int(v.mission, STORY_1.length - 1)]), signals, beamed: int(v.beamed, 1e6), jobs: int(v.jobs, 1e6),
-      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) || SHIPS.some((s) => s.key === v.ship && s.rank !== undefined && rankOf(int(v.duty, 1e6)) >= s.rank) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 4, pass: readPass(v.pass), duty: int(v.duty, 1e6), streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips), radio: v.radio === "off" || STATIONS.some((q) => q.key === v.radio) ? v.radio! : "pulsar", found: Array.isArray(v.found) ? [...new Set(v.found.filter((q): q is string => typeof q === "string" && /^[a-z]{2,12}\/[A-Za-z-]{2,24}$/.test(q)))].slice(0, 200) : [], races: Object.fromEntries(Object.entries((v.races ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => !!trackOf(e[0]) && typeof e[1] === "number" && e[1] > 5 && e[1] < 3600)),
+      seen: some(WORLD_KEYS, v.seen), world: WORLD_KEYS.includes(v.world as WorldKey) ? v.world as WorldKey : "earth", ships, ship: ships.includes(v.ship as ShipKind) || SHIPS.some((s) => s.key === v.ship && s.rank !== undefined && rankOf(int(v.duty, 1e6)) >= s.rank) ? v.ship as ShipKind : null, perks: some(PERKS.map((p) => p.key), v.perks), homes, safe: int(v.safe, RENT_MAX), v: 4, pass: readPass(v.pass), woman: v.woman === true, chosen: v.chosen === true || int(v.dust, 1) > 0 || int(v.mission, 1) > 0, duty: int(v.duty, 1e6), streak: int(v.streak, 1e6), day: typeof v.day === "string" && /^\d{4}-\d\d-\d\d$/.test(v.day) ? v.day : "", days: int(v.days, 1e5), tips: some([...TIPS], v.tips), radio: v.radio === "off" || STATIONS.some((q) => q.key === v.radio) ? v.radio! : "pulsar", found: Array.isArray(v.found) ? [...new Set(v.found.filter((q): q is string => typeof q === "string" && /^[a-z]{2,12}\/[A-Za-z-]{2,24}$/.test(q)))].slice(0, 200) : [], races: Object.fromEntries(Object.entries((v.races ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => !!trackOf(e[0]) && typeof e[1] === "number" && e[1] > 5 && e[1] < 3600)),
     };
   } catch { return freshSave(); }
 }

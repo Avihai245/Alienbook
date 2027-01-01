@@ -1,7 +1,7 @@
 // Who else is out there: traffic, people, cows, and the officers of the Galactic Federation who come when you are noticed. Nobody is ever killed:
 // whatever is hit or thrown lands, lies down for a moment and gets up again.
 import * as THREE from "three";
-import type { BeingKey } from "../data";
+import { BEINGS, type BeingKey } from "../data";
 import { AGENT, makeBeing, stranger, type Figure } from "./beings";
 import { makeCar, makeCow, makeHeli, makePatrol, type CarLook, type CarMesh, type HeliMesh } from "./craft";
 import { Crowd } from "./crowd";
@@ -37,6 +37,8 @@ const STREET: CarLook[] = ["taxi", "one", "sedan", "suv", "mini", "taxi", "coupe
 const PACE = [24, 17, 14.5, 13, 11.5, 9, 7, 5];
 const COLORS = ["#c8203a", "#e8e0d0", "#2f6a8a", "#d8a22a", "#3a3f4a", "#7a3a9a", "#2a8a6a", "#d86a2a", "#9aa4b0"];
 
+/** Who came to town this time: some of the 29 peoples, different ones on every visit. */
+const visitors = (n: number, r: () => number): BeingKey[] => { const all = BEINGS.map((b) => b.key).filter((k) => k !== "human"), out: BeingKey[] = []; while (out.length < n) out.push(...all.splice(Math.floor(r() * all.length), 1)); return out; };
 export class Life {
   cars: Car[] = []; people: Person[] = []; cows: Cow[] = []; helis: Heli[] = []; bolts: Bolt[] = []; seen = 0; walkers: Walker[] = []; private crowd: Crowd | null = null; onDown: (p: Person) => void = () => {}; private r = rng(7); private t = 0; private spawnT = 0; private hot = 0;
   constructor(private s: Surface, private m: Mats, private tier: "high" | "low", /** A race is on: no traffic and nobody parked at the kerb. */ race = false) {
@@ -44,13 +46,13 @@ export class Life {
     if (M) {
       for (let i = 0; i < (race ? 0 : hi ? 46 : 22); i++) { const look = STREET[i % STREET.length], c = this.car(look, look === "taxi" ? "#f2b61a" : look === "limo" ? ["#0c0c10", "#ece8e0", "#e85a9a"][i % 3] : COLORS[Math.floor(this.r() * COLORS.length)], "traffic"); this.again(c, s.spawn, 14, 240); }
       for (let i = 0; i < (race ? 0 : hi ? 22 : 9); i++) { const c = this.car((["one", "suv", "sedan", "mini", "coupe", "pickup", "hyper"] as const)[i % 7], COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.curb = true; if (!this.dock(c, s.spawn, 10)) c.pos.set(0, -500, 0); }
-      const kinds: (BeingKey | null)[] = [null, null, null, null, "grey", null, null, "nordic", null, null, "reptilian"];
+      const [a, b, c] = visitors(3, Math.random), kinds: (BeingKey | null)[] = [null, null, null, null, a, null, null, b, null, null, c];
       for (let i = 0; i < (hi ? 28 : 13); i++) { const p = this.person(kinds[i % kinds.length] ?? "human", kinds[i % kinds.length] ? {} : stranger(this.r)); this.place(p, s.spawn, 8, 90); }
       this.crowd = new Crowd(s.scene, m, hi ? 240 : 130, blob(1, 1)); for (let i = 0; i < (hi ? 240 : 130); i++) { const k = 0.72 + this.r() * 0.4, w: Walker = { x: 0, y: 0, z: 0, yaw: 0, walked: this.r() * 9, kind: Math.floor(this.r() * 8), tint: new THREE.Color(k * (0.9 + this.r() * 0.2), k, k * (0.88 + this.r() * 0.24)), show: true, pos: V(), aim: V(), side: 0.9 + this.r() * 1.9, pace: 1.1 + this.r() * 0.6 }; this.walkers.push(w); this.send(w, s.spawn, 26, 150); }
     }
     for (const p of s.parked) { const c = this.car(p.look, p.look === "rover" ? "#e8e4dc" : COLORS[Math.floor(this.r() * COLORS.length)], "parked"); c.pos.copy(p.at); c.pos.y = s.floor(p.at.x, p.at.z, s.city ? s.height(p.at.x, p.at.z) + 3 : 999, 0); c.yaw = p.yaw; }
     for (const q of s.cows) { const root = makeCow(m, this.r); root.add(blob(1.7, 2.8)); s.scene.add(root); this.cows.push({ kind: "cow", root, pos: q.clone(), vel: V(), yaw: this.r() * 6, rad: 0.9, tall: 1.7, loose: false, held: false, spin: V(), gone: false, turnT: this.r() * 5 }); }
-    const all: BeingKey[] = ["grey", "mantis", "nordic", "blue_avian", "reptilian", "human"];
+    const all = visitors(6, Math.random);
     s.crowd.slice(0, hi ? 24 : s.city ? 5 : 10).forEach((q, i) => { const p = this.person(all[i % 6], {}); p.still = true; p.home = q.clone(); p.pos.copy(q); p.pos.y = s.floor(q.x, q.z, q.y + 1); const o = s.places.lake ?? s.places.circle ?? s.places.throne ?? s.spawn; p.yaw = Math.atan2(o.x - q.x, o.z - q.z); });
   }
   private base(root: THREE.Object3D, rad: number, tall: number): Base { this.s.scene.add(root); return { root, pos: V(), vel: V(), yaw: 0, rad, tall, loose: false, held: false, spin: V(), gone: false }; }

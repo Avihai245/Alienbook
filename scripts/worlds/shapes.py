@@ -24,7 +24,7 @@ def rot(x=0, y=0, z=0):
     return np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]) @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
 
 
-def tube(path, radii, n=10):
+def tube(path, radii, n=10, over=None):
     """A bent tapering pipe: horns, feelers, tails, beaks."""
     path, radii = np.asarray(path, float), np.asarray(radii, float)
     if radii.ndim == 1:
@@ -32,6 +32,8 @@ def tube(path, radii, n=10):
     d = np.gradient(path, axis=0)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     up = np.where(np.abs(d[:, 1:2]) > 0.95, [[0, 0, 1.0]], [[0, 1.0, 0]])
+    if over is not None:                # the same side stays up all the way, for pipes that turn a lot
+        up = np.array([over], float)
     a = np.cross(up, d)
     a /= np.linalg.norm(a, axis=1, keepdims=True)
     c = np.cross(d, a)

@@ -37,7 +37,7 @@ test("values out of range are cut, unknown ships and far homes are dropped", () 
 });
 
 test("a save survives being written and read", () => {
-  const s = { ...freshSave("nordic"), dust: 5000, credits: 120, karma: -40, ships: ["needle" as const], ship: "needle" as const, homes: { earth: { x: 1, z: 2, level: 2 } }, pass: newPass("truth", new Date("2027-01-01T10:00:00Z"), () => 0.5), duty: 7 };
+  const s = { ...freshSave("nordic"), dust: 5000, credits: 120, karma: -40, ships: ["needle" as const], ship: "needle" as const, homes: { earth: { x: 1, z: 2, level: 2 } }, pass: newPass("truth", new Date("2027-01-01T10:00:00Z"), () => 0.5), duty: 7, woman: true, chosen: true };
   assert.deepEqual(readSave(JSON.stringify(s)), s);
 });
 
