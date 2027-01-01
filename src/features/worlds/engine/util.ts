@@ -31,6 +31,7 @@ export class Shape {
     out.setIndex(g.index ? g.index.clone() : Array.from({ length: n }, (_, i) => i));
     out.applyMatrix4(m); this.list.push(out); g.dispose(); return this;
   }
+  get size() { return this.list.length; }
   geometry() { const g = mergeGeometries(this.list, false); for (const x of this.list) x.dispose(); this.list = []; return g; }
   mesh(mat: THREE.Material) { return new THREE.Mesh(this.geometry(), mat); }
 }

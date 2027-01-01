@@ -7,6 +7,7 @@ import { palmGeometry } from "./city";
 import { makeShip, type ShipMesh } from "./craft";
 import { canvasTex } from "./signs";
 import type { Surface } from "./surface";
+import { Gallery } from "./pieces";
 import { Shape, box, clamp, cyl, freeScene, glow, glowTexture, rng, sph, type Mats } from "./util";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -66,6 +67,9 @@ export class Estate {
   inDeck(p: THREE.Vector3) { const q = this.local(p); return q.x > DECK.x0 - 2 && q.x < DECK.x1 + 3 && q.z > DECK.z0 - 2 && q.z < DECK.z1 + 3 && q.y > -2 && q.y < 30; }
   near(p: THREE.Vector3) { return this.ships.find((b) => Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < 6 && Math.abs(b.pos.y - p.y) < 7) ?? null; }
 
+  /** Your collection: ten lit cases along two walls of the big room. */
+  gallery(kept: readonly string[]) { this.shown ??= new Gallery(this.m, [...Array.from({ length: 5 }, (_, i) => ({ x: -7.4, y: Y.house, z: -13.95 - i * 1.74, ry: Math.PI / 2 })), ...Array.from({ length: 5 }, (_, i) => ({ x: -6.25 + i * 1.74, y: Y.house, z: -22.02, ry: 0 }))]); this.g.add(this.shown.root); this.shown.show(kept, (o) => freeScene(o, new Set(Object.values(this.m)))); }
+  private shown: Gallery | null = null;
   /** Puts your ships on their places. Nothing happens when they are there already. */
   show(list: OnPad[]) {
     const l = list.slice(0, this.pads), key = l.map((q) => q.kind + q.color).join(); if (key === this.key) return; this.key = key; for (const q of this.ships) q.mesh.root.removeFromParent(); this.ships = []; this.signs.removeFromParent(); freeScene(this.signs, new Set()); this.signs = new THREE.Group(); this.g.add(this.signs);
@@ -78,7 +82,7 @@ export class Estate {
   /** Builds all of it, or builds it again with a new room. */
   build(rooms: readonly RoomKey[]) {
     const s = this.s, m = this.m, hi = this.tier === "high", has = (k: RoomKey) => rooms.includes(k), bits = new Map<Stuff, THREE.BufferGeometry[]>(), trim = new Shape(), room = new Shape(), sun = new Shape(), lamp = new Shape(), glass: THREE.BufferGeometry[] = [], soft: [number, number, number, number, number, string][] = [], sol = new Map<string, [number, number, number, number, number, number]>();
-    this.g.removeFromParent(); freeScene(this.g, new Set([...Object.values(m)])); this.g = new THREE.Group(); this.g.position.copy(this.at); this.glow = []; this.lit = []; this.pools = []; this.sprites = []; this.beam = null; this.bays = baysOf(rooms); this.pads = padsOf(rooms); this.signs = new THREE.Group(); this.g.add(this.signs); this.key = "-";
+    this.g.removeFromParent(); this.shown?.root.removeFromParent(); freeScene(this.g, new Set([...Object.values(m)])); this.g = new THREE.Group(); this.g.position.copy(this.at); this.glow = []; this.lit = []; this.pools = []; this.sprites = []; this.beam = null; this.bays = baysOf(rooms); this.pads = padsOf(rooms); this.signs = new THREE.Group(); this.g.add(this.signs); this.key = "-";
     const put = (k: Stuff, w: number, h: number, d: number, x: number, y: number, z: number, hard = false, ry = 0) => { const l = bits.get(k) ?? []; l.push(slab(w, h, d, k, x, y, z, ry)); bits.set(k, l); if (hard) wall(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y - h / 2, y + h / 2); };
     const wall = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number) => void sol.set([x0, x1, z0, z1, y0, y1].map((v) => v.toFixed(2)).join(), [x0, x1, z0, z1, y0, y1]);
     const light = (x: number, y: number, z: number, size: number, o = 0.35, c = "#ffdcae") => { const q = glow(c, size, 0); q.position.set(x, y, z); this.g.add(q); this.sprites.push({ s: q, o }); };
@@ -114,7 +118,7 @@ export class Estate {
       f.add(box(3.4, 0.07, 1.3), "#8a5a34", [14.6, F + 0.75, -25.2]); for (const a of [-1, 1]) { f.add(box(0.07, 0.74, 1.1), "#16171a", [14.6 + a * 1.35, F + 0.37, -25.2]); for (let i = 0; i < 3; i++) f.add(box(0.5, 0.05, 0.48), "#3a3c40", [13.5 + i * 1.1, F + 0.46, -25.2 + a * 1]).add(box(0.5, 0.5, 0.05), "#3a3c40", [13.5 + i * 1.1, F + 0.75, -25.2 + a * 1.23]); }
       f.add(box(3.1, 0.34, 2.2), "#7a5636", [-5.2, F + 0.2, -27]).add(plump(2.9, 0.3, 2.05), "#f2eee6", [-5.1, F + 0.5, -27]).add(plump(1.9, 0.1, 2.15), "#39424a", [-4.5, F + 0.66, -27]).add(plump(0.12, 1.2, 2.6), "#4a4f55", [-6.9, F + 0.6, -27]); for (const z of [-27.5, -26.5]) f.add(plump(0.5, 0.16, 0.8), "#ffffff", [-6.3, F + 0.72, z], 1, [0, 0, 0.12]); for (const z of [-25.2, -28.8]) { f.add(box(0.5, 0.45, 0.5), "#7a5636", [-6.6, F + 0.23, z]); lamp.add(cyl(0.12, 0.17, 0.26, 20), "#ffdca8", [-6.6, F + 0.75, z]); }
       for (const [x, z, k] of [[18.6, -11.4, 1], [-6.8, -11.6, 1.15], [18.8, -29.6, 1.2]]) { f.add(cyl(0.28 * k, 0.2 * k, 0.5 * k, 20), "#efece5", [x, F + 0.25 * k, z]); for (let i = 0; i < 11; i++) { const a = i * 2.4, l = 0.9 + (i % 4) * 0.22; f.add(new THREE.ConeGeometry(0.11, l, 5), i % 2 ? "#3d5c30" : "#56773c", [x + Math.sin(a) * 0.25 * k, F + (0.5 + l * 0.42) * k, z + Math.cos(a) * 0.25 * k], [k, k, 0.4 * k], [Math.cos(a) * 0.5, a, -Math.sin(a) * 0.5]); } }
-      wall(10.9, 15.5, -13.8, -12.5, F - 0.1, F + 0.9); wall(9.7, 10.9, -16.4, -12.5, F - 0.1, F + 0.9); wall(3, 7.4, -22.7, -21.3, F - 0.1, F + 1); wall(2.9, 7.5, -26.1, -25.2, F - 0.1, F + 1); wall(12.9, 16.3, -25.9, -24.5, F - 0.1, F + 0.8); wall(-7, -3.6, -28.1, -25.9, F - 0.1, F + 0.66);
+      wall(-7.75, -7.1, -21.8, -13.05, F - 0.1, F + 3); wall(-7.15, 1.35, -22.3, -21.72, F - 0.1, F + 3); wall(10.9, 15.5, -13.8, -12.5, F - 0.1, F + 0.9); wall(9.7, 10.9, -16.4, -12.5, F - 0.1, F + 0.9); wall(3, 7.4, -22.7, -21.3, F - 0.1, F + 1); wall(2.9, 7.5, -26.1, -25.2, F - 0.1, F + 1); wall(12.9, 16.3, -25.9, -24.5, F - 0.1, F + 0.8); wall(-7, -3.6, -28.1, -25.9, F - 0.1, F + 0.66);
       // The wall screen: a planet with a ring, and where it is.
       const scr = canvasTex(1024, 512, (x) => { const r = rng(7); x.fillStyle = "#05060d"; x.fillRect(0, 0, 1024, 512); for (let i = 0; i < 420; i++) { x.fillStyle = `rgba(255,255,255,${r() * 0.8})`; x.fillRect(r() * 1024, r() * 512, 1.6, 1.6); } const g = x.createRadialGradient(560, 190, 10, 640, 270, 190); g.addColorStop(0, "#ffd9a0"); g.addColorStop(0.5, "#c4683a"); g.addColorStop(1, "#1a0d16"); x.fillStyle = g; x.beginPath(); x.arc(640, 270, 170, 0, 7); x.fill(); x.strokeStyle = "rgba(255,226,180,.75)"; x.lineWidth = 12; x.beginPath(); x.ellipse(640, 270, 290, 62, -0.3, -0.25, Math.PI + 0.25); x.stroke(); x.fillStyle = "#d3f82b"; x.font = "800 54px Figtree, Arial, sans-serif"; x.fillText("Alienbook", 56, 92); }), q = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), new THREE.MeshBasicMaterial({ map: scr, toneMapped: false, color: "#d0d0d0" })); q.position.set(11.6, F + 1.9, H.z0 + 0.3); this.g.add(q); trim.add(box(5.12, 2.62, 0.04), "#0c0d10", [11.6, F + 1.9, H.z0 + 0.27]); soft.push([11.6, F + 0.02, H.z0 + 2, 5, 0.25, "#ffb080"]); }
     for (const [x, z, q] of [[13, -16, 9], [5, -22, 7], [14.6, -25, 6], [-4.5, -26, 6], [-3, -15, 8]]) soft.push([x, Y.house + 0.03, z, q, 0.5, "#ffcf98"]); soft.push([hx, 0.115, -6.5, 26, 0.42, "#ffcf98"]); light(6, 2.4, -14, 12, 0.18); light(14, 2.4, -20, 12, 0.18);
@@ -174,6 +178,7 @@ export class Estate {
   private water: THREE.MeshPhysicalMaterial | null = null;
   private night(n: number) { for (const q of this.glow) q.color.setScalar(0.72 + n * 0.75); for (const q of this.lit) q.emissiveIntensity = 0.1 + n * 0.34; for (const q of this.pools) { q.opacity = (0.04 + n * 0.96) * (q.userData.o as number); } for (const q of this.sprites) q.s.material.opacity = q.o * n; if (this.water) this.water.emissiveIntensity = 0.06 + n * 0.5; if (this.beam) { (this.beam.material as THREE.ShaderMaterial).uniforms.uN.value = n; this.beam.visible = n > 0.05; } }
   tick(t: number, eye: THREE.Vector3) {
+    this.shown?.tick(t, this.inside(eye, 6));
     const d = Math.hypot(eye.x - this.at.x, eye.z - this.at.z); this.g.visible = d < 1400; this.wave.value = t; for (const q of this.ships) { const near = d < 330; q.mesh.root.visible = near; if (near) { q.mesh.tick(t, 0); q.mesh.root.position.y = q.pos.y + Math.sin(t * 1.1 + q.pos.z) * 0.07; } } if (this.beam) this.beam.rotation.y = 0.16 * Math.sin(t * 0.14); this.night(clamp(this.s.night, 0, 1));
   }
 }

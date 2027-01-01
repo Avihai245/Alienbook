@@ -54,5 +54,5 @@ export function raceWord(v: unknown): RaceWord | null { if (!Array.isArray(v)) r
 /** One game out of two: the one on this device and the one kept with your account. The one that got further wins; a game that belongs to somebody else never does. */
 export function joinSaves(here: Save, kept: Save | null, mine: boolean): Save {
   if (!mine) return kept ?? freshSave(); if (!kept) return here; const won = here.dust >= kept.dust ? here : kept, other = won === here ? kept : here;
-  return { ...won, found: [...new Set([...won.found, ...other.found])].slice(0, 200), races: Object.fromEntries([...new Set([...Object.keys(won.races), ...Object.keys(other.races)])].map((k) => [k, Math.min(won.races[k] ?? 1e9, other.races[k] ?? 1e9)])) };
+  return { ...won, kept: [...new Set([...won.kept, ...other.kept])], found: [...new Set([...won.found, ...other.found])].slice(0, 200), races: Object.fromEntries([...new Set([...Object.keys(won.races), ...Object.keys(other.races)])].map((k) => [k, Math.min(won.races[k] ?? 1e9, other.races[k] ?? 1e9)])) };
 }
