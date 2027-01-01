@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useAsync, useFeatureFlag } from "@/features/extras/shared/api";
 import { ScreenHeader, TabBar } from "@/features/extras/shared/ui";
 import { Leaderboard } from "./Leaderboard";
-import { CATEGORIES, EVERY_WORLD, GAMES, GAME_BY_KEY, mindGameOfDay, type GameEntry } from "./catalog";
+import { CATEGORIES, WORLD_GAMES, worldGame, GAMES, GAME_BY_KEY, mindGameOfDay, type GameEntry } from "./catalog";
 import { GameArt, GameCard } from "./GameCard";
 import { GameStage } from "./GameStage";
 import { HOW, SKILLS, inkOn } from "./howto";
@@ -65,7 +65,7 @@ export function GamesScreen() {
           tabs={[{ key: "play", label: "Play" }, { key: "board", label: "Leaderboard" }]} />
       </ScreenHeader>
       {!enabled ? <EmptyState title="Games are switched off" body="The team has paused games for now. Your scores are kept." />
-        : tab === "board" ? <Leaderboard game={boardGame} onGame={(k) => setParams({ board: k })} onPlay={(k) => (k === EVERY_WORLD.key ? router.push("/every-world") : setParams({ tab: null, game: k }, true))} />
+        : tab === "board" ? <Leaderboard game={boardGame} onGame={(k) => setParams({ board: k })} onPlay={(k) => (worldGame(k) ? router.push(worldGame(k)!.path) : setParams({ tab: null, game: k }, true))} />
         : goal ? <GoalPanel goal={goal} log={log} bests={bests.data ?? {}} onPlay={(k) => setParams({ game: k }, true)} onBack={() => setParams({ goal: null })} />
         : <Menu log={log} recent={recent} bests={bests.data ?? {}} skill={skill} onSkill={(k) => setParams({ skill: k }, !skill)} onGoal={(k) => { setParams({ goal: k }, true); window.scrollTo({ top: 0 }); }} onPlay={(k) => setParams({ game: k }, true)} />}
       {enabled && playing ? <GameStage game={playing} goal={goal} log={log} best={bests.data?.[playing.key]?.best} onFinished={onFinished} onNext={(k) => setParams({ game: k })}
@@ -74,20 +74,21 @@ export function GamesScreen() {
   );
 }
 
-/** The open world game, first on the page. The training games below stay as they are. */
+/** The 3D games, first on the page. The training games below stay as they are. */
 function OpenWorld() {
   return (
-    <section aria-label="Every World" className="px-4 pt-4">
+    <section aria-label="3D games" className="px-4 pt-4">
       <Link href="/every-world" className="ab-in group relative block h-[380px] w-full overflow-hidden rounded-3xl bg-[#10131c] text-white sm:h-[340px]">
         <img src="/games/every-world.webp" alt="" width={1600} height={900} className="absolute inset-0 h-full w-full object-cover object-[46%_40%] transition-transform duration-700 ease-out group-hover:scale-[1.03]" />
         <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
         <span className="absolute inset-x-0 bottom-0 flex flex-col p-5 sm:p-7">
           <span className="text-[14px] font-extrabold text-[#d3f82b]">New open world game</span>
           <span className="mt-1 text-[38px] font-extrabold leading-none tracking-[-0.03em] sm:text-[50px]">Every World</span>
-          <span className="mt-2 max-w-[520px] text-[16px] font-semibold leading-6 text-white/90">Las Vegas, Area 51 and three galaxies. Take a car, take a ship, and leave Earth through a black hole.</span>
+          <span className="mt-2 max-w-[520px] text-[16px] font-semibold leading-6 text-white/90">Las Vegas, New York and San Francisco by their real streets. Take a car, take a ship, and leave Earth through a black hole.</span>
           <span className="mt-4 inline-flex h-12 w-fit items-center gap-2 rounded-full bg-[#d3f82b] px-6 text-[16px] font-extrabold text-black transition-transform group-hover:scale-105"><Play className="h-4 w-4" fill="currentColor" strokeWidth={0} />Play free</span>
         </span>
       </Link>
+      <div className="mt-3 grid grid-cols-2 gap-3">{WORLD_GAMES.slice(1).map((g) => <Link key={g.key} href={g.path} className="group relative block h-[210px] overflow-hidden rounded-3xl bg-[#10131c] text-white"><img src={g.img} alt="" width={1600} height={900} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]" /><span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" /><span className="absolute inset-x-0 bottom-0 p-4"><b className="block text-[24px] font-extrabold leading-none tracking-[-0.02em] sm:text-[28px]">{g.name}</b><span className="mt-1.5 block text-[14px] font-semibold leading-[19px] text-white/90">{g.desc}</span></span></Link>)}</div>
     </section>
   );
 }

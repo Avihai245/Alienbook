@@ -1,0 +1,33 @@
+"use client";
+// The city map: move it with a finger or the mouse, touch a place and the game shows the way. And the road to the other cities.
+import { useEffect, useRef, useState } from "react";
+import { Minus, Plus, Navigation, X } from "lucide-react";
+import { CITIES, WORLDS, type WorldKey } from "./data";
+import type { Game } from "./engine/game";
+import type { View } from "./engine/guide";
+
+const round = "flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70";
+const km = (d: number) => (d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`);
+const pill = "flex h-10 shrink-0 items-center justify-center rounded-full px-4 text-[14px] font-extrabold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70";
+
+export function CityMap({ game, onGo, onClose }: { game: Game; onGo: (w: WorldKey) => string | null; onClose: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null), view = useRef<View | null>(null), drag = useRef<Map<number, { x: number; y: number }>>(new Map()), moved = useRef(0), [turn, setTurn] = useState(0);
+  const m = game.cityMap(), here = game.world;
+  const paint = () => {
+    const c = canvas.current, q = game.cityMap(); if (!c || !q) return; const w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+    view.current = q.sheet.hold(view.current ?? { x: q.me.x, z: q.me.z, k: Math.max(q.sheet.fit(w, h).k * 1.6, 0.11) }, w, h); const x = c.getContext("2d")!; x.setTransform(r, 0, 0, r, 0, 0); q.sheet.draw(x, w, h, view.current, q.pins, q.way, q.me);
+  };
+  useEffect(() => { paint(); const c = canvas.current; if (!c) return; const wheel = (e: WheelEvent) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0014), e.offsetX, e.offsetY); }, size = new ResizeObserver(() => paint()); c.addEventListener("wheel", wheel, { passive: false }); size.observe(c); return () => { c.removeEventListener("wheel", wheel); size.disconnect(); }; }); // draws again with every change
+  const zoom = (f: number, px?: number, py?: number) => { const c = canvas.current, v = view.current, q = game.cityMap(); if (!c || !v || !q) return; const w = c.clientWidth, h = c.clientHeight, a = px ?? w / 2, b = py ?? h / 2, p = q.sheet.at(a, b, w, h, v), k = q.sheet.hold({ ...v, k: v.k * f }, w, h).k; view.current = { k, x: p.x - (a - w / 2) / k, z: p.z - (b - h / 2) / k }; paint(); };
+  const at = (e: React.PointerEvent) => { const b = e.currentTarget.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  const move = (e: React.PointerEvent) => { const d = drag.current, was = d.get(e.pointerId), v = view.current; if (!was || !v) return; const p = at(e); if (d.size === 1) { view.current = { ...v, x: v.x - (p.x - was.x) / v.k, z: v.z - (p.y - was.y) / v.k }; moved.current += Math.hypot(p.x - was.x, p.y - was.y); d.set(e.pointerId, p); paint(); } else { const o = [...d.entries()].find(([i]) => i !== e.pointerId)![1], f = Math.hypot(p.x - o.x, p.y - o.y) / Math.max(20, Math.hypot(was.x - o.x, was.y - o.y)); moved.current = 99; d.set(e.pointerId, p); zoom(f, (p.x + o.x) / 2, (p.y + o.y) / 2); } };
+  const up = (e: React.PointerEvent) => { const one = drag.current.size === 1; drag.current.delete(e.pointerId); if (!one || moved.current > 8 || !m || !view.current || !canvas.current) return; const p = at(e), c = canvas.current; game.goThere(m.sheet.at(p.x, p.y, c.clientWidth, c.clientHeight, view.current)); setTurn(turn + 1); };
+  return <>
+    {m ? <><div className="relative overflow-hidden rounded-2xl"><canvas ref={canvas} role="img" aria-label={`Map of ${here ? WORLDS[here].name : ""}. The places are listed below.`} className="block h-[min(46dvh,400px)] w-full cursor-crosshair touch-none" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); if (!drag.current.size) moved.current = 0; drag.current.set(e.pointerId, at(e)); }} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => drag.current.delete(e.pointerId)} />
+      <div className="absolute right-3 top-3 flex flex-col gap-2"><button onClick={() => zoom(1.5)} aria-label="Closer" className={round}><Plus className="h-5 w-5" /></button><button onClick={() => zoom(1 / 1.5)} aria-label="Further out" className={round}><Minus className="h-5 w-5" /></button><button onClick={() => { view.current = { ...view.current!, x: m.me.x, z: m.me.z }; paint(); }} aria-label="Where you are" className={round}><Navigation className="h-5 w-5" /></button></div>
+      {game.way ? <p className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-black/80 py-1.5 pl-4 pr-1.5 text-[15px] font-bold"><span>To {game.way.label}</span><button onClick={() => { game.goThere(null); setTurn(turn + 1); }} aria-label="Take it off the map" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"><X className="h-4 w-4" /></button></p> : null}</div>
+      <p className="mt-2 text-[13px] leading-5 text-white/65">Touch any place and the lime line shows the way. Streets and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a>, Overture Maps Foundation.</p>
+      <h3 className="mt-5 text-[19px] font-extrabold">Famous places</h3><ul className="mt-1 grid gap-x-8 sm:grid-cols-2">{m.places.map((p) => <li key={p.key} className="flex items-center gap-3 border-b border-white/12 py-2.5"><span className="min-w-0 flex-1"><b className="block text-[16px] leading-5">{p.label}</b><span className="text-[14px] text-white/70">{km(p.dist)}{p.key === "port" ? "" : p.seen ? ", you have been there" : ", +150 credits"}</span></span><button onClick={() => { game.goThere(p.key); onClose(); }} className={`${pill} bg-white/12 hover:bg-white/20`}>Show the way</button></li>)}</ul></> : <p className="text-[16px] leading-6 text-white/80">There are no streets here. Land in a city on Earth to see its map.</p>}
+    {m ? <><h3 className="mt-6 text-[19px] font-extrabold">Other cities</h3><ul className="mt-1">{CITIES.filter((c) => c.key !== here).map((c) => <li key={c.key} className="flex items-center gap-3 border-b border-white/12 py-2.5"><span className="min-w-0 flex-1"><b className="block text-[16px] leading-5">{WORLDS[c.key].name}</b><span className="text-[14px] text-white/70">{WORLDS[c.key].say}</span></span><button onClick={() => onGo(c.key)} className={`${pill} bg-[#d3f82b] text-[#0b0e0a]`}>Go there</button></li>)}</ul></> : null}
+  </>;
+}

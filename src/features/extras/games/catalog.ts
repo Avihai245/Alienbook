@@ -38,8 +38,14 @@ export const GAMES: GameEntry[] = [
   ...INNER.map((c) => ({ ...c, kind: "arcade" as const, icon: CAT_ICON[c.cat] ?? "Eye", unit: c.unit ?? "pts" })),
   ...ARCADE_CATALOG.map((c) => ({ ...c, kind: "arcade" as const, icon: CAT_ICON[c.cat] ?? "Zap", unit: "pts" })),
 ];
-/** The open world game. It has a page of its own and is not one of the quick games, but it shares the leaderboard. */
-export const EVERY_WORLD: GameEntry = { key: "every_world", kind: "arcade", icon: "Rocket", name: "Every World", desc: "Las Vegas, Area 51 and three galaxies. Drive, take ships, work for credits and fly through a black hole.", cat: "Open world", help: "Play it on its own page.", unit: "credits earned" };
+/** The 3D games. Each has a page of its own and is not one of the quick games, but they share the leaderboard. */
+export type WorldGame = GameEntry & { path: string; img: string };
+export const EVERY_WORLD: WorldGame = { key: "every_world", kind: "arcade", icon: "Rocket", name: "Every World", desc: "Las Vegas, New York and San Francisco by their real streets, Area 51 and three galaxies. Drive, take ships, work for credits and fly through a black hole.", cat: "Open world", help: "Play it on its own page.", unit: "credits earned", path: "/every-world", img: "/games/every-world.webp" };
+export const WORLD_GAMES: WorldGame[] = [EVERY_WORLD,
+  { key: "street_race", kind: "arcade", icon: "Zap", name: "Street Race", desc: "Six cars on the real streets of Las Vegas, New York and San Francisco.", cat: "Racing", help: "Play it on its own page.", unit: "pts", path: "/street-race", img: "/games/street-race.webp" },
+  { key: "star_race", kind: "arcade", icon: "Rocket", name: "Star Race", desc: "Six ships through the rings, over three cities and across Mars.", cat: "Racing", help: "Play it on its own page.", unit: "pts", path: "/star-race", img: "/games/star-race.webp" },
+];
+export const worldGame = (key: string) => WORLD_GAMES.find((g) => g.key === key);
 export const GAME_BY_KEY = new Map(GAMES.map((g) => [g.key, g]));
 export const CATEGORIES = Array.from(new Set(GAMES.map((g) => g.cat)));
 /** Arcade games render a live bot demo on their card; the rest use the animated cover. */
