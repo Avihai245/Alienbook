@@ -1,6 +1,6 @@
 import {
   Home, Search, Bell, Mail, GraduationCap, Users, Clapperboard, Newspaper, Landmark,
-  User, AudioLines, Gamepad2, BadgeCheck, CircleEllipsis, Bookmark, CalendarDays, ShieldCheck, type LucideIcon,
+  User, AudioLines, Gamepad2, BadgeCheck, CircleEllipsis, MoonStar, Bookmark, CalendarDays, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 
 export type NavGroup = "main" | "practice" | "discover" | "create" | "grow";
@@ -21,7 +21,7 @@ export type NavItem = {
 export const NAV_GROUP_LABEL: Record<NavGroup, string> = { main: "", practice: "Practice", discover: "Discover", create: "Create", grow: "Yours" };
 
 // Primary navigation: a social network first, as on X. Home, Explore, the inbox, Ali, Communities; then what is ours
-// to learn from and practise with (Learn, the Record, Sound, Games). News (the Wire) is also a tab on Home and in Explore. The rail shows
+// to learn from and practise with (Learn, the Record, Sound, Games, Astrology). News (the Wire) is also a tab on Home and in Explore. The rail shows
 // the first entries always and the rest by screen height (AppShell); the mobile drawer shows them grouped; /more lists
 // every destination.
 export const NAV_V2: NavItem[] = [
@@ -36,6 +36,7 @@ export const NAV_V2: NavItem[] = [
   { to: "/atlas", label: "The Record", icon: Landmark, group: "discover" },
   { to: "/sound", label: "Sound", say: "Meditate, rest, focus", icon: AudioLines, group: "practice" },
   { to: "/games", label: "Games", say: "Train your mind", icon: Gamepad2, group: "practice" },
+  { to: "/astrology", label: "Astrology", say: "Your real sky, and your day", icon: MoonStar, group: "practice" },
   { to: "/membership", label: "Membership", icon: BadgeCheck, group: "grow" },
     { to: "/bookmarks", label: "Saved", icon: Bookmark, member: true, also: ["/history"], group: "grow" },
   { to: "/channels", label: "Courses", icon: GraduationCap, offRail: true, group: "discover" },

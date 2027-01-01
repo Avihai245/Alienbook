@@ -8,6 +8,7 @@
 - Learn: /learn and /channels/{course}/{lesson} — short lessons with questions.
 - How we work: /about/editorial. About: /about.
 - Arrival file: /arrival — enter a birth date to see that day's Moon, the star whose light is as old, and the nearest entry on the Record.
+- Astrology: /astrology and /astrology/{sign} — a birth chart from computed positions of the Sun, Moon and planets, the traditional sign next to the constellation the Sun was really in, and compatibility. Positions are astronomy; meanings are labelled as tradition.
 
 ## Public social content
 - Posts: /post/{id} — public posts and their public replies.

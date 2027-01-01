@@ -33,6 +33,7 @@ const PAGES: [href: string, title: string, text: string][] = [
   ["/channels", "Courses", "Academy courses with lessons and narration."],
   ["/species", "Lineages", "All the lineages and species: Pleiadian, Sirian, Arcturian and more. Portraits."],
   ["/sound", "Sound", "Meditation, healing music, sleep, focus and frequencies. Relax and calm down."],
+  ["/astrology", "Astrology", "Birth chart, zodiac signs, horoscope today, Moon and rising sign, Mercury retrograde, compatibility between two people, and the constellation the Sun was really in."],
   ["/every-world", "Every World", "A free open world game in the browser. Land in Las Vegas, take a car or a ship, do jobs for credits, find Area 51 and fly to other galaxies."],
   ["/street-race", "Street Race", "A free 3D car race in the browser on the real streets of Las Vegas, New York and San Francisco."],
   ["/star-race", "Star Race", "A free 3D spaceship race in the browser, over three cities and across Mars."],

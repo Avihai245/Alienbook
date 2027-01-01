@@ -16,6 +16,7 @@ type Row = { label: string; href: string; icon: LucideIcon | "ali"; member?: boo
 const PLACES: { label: string; href: string; say: string; art: string; tone: string; ink?: string }[] = [
   { label: "Sound", href: "/sound", say: "Relax, sleep and focus", art: "sound", tone: "#6B3DF0", ink: "#fff" },
   { label: "Games", href: "/games", say: "65 games for your mind", art: "play", tone: "#FF4F2B" },
+  { label: "Astrology", href: "/astrology", say: "Your real sky, and your day", art: "astrology", tone: "#3D1EBD", ink: "#fff" },
   { label: "Learn", href: "/learn", say: "Short lessons, step by step", art: "learn", tone: "#2743F0", ink: "#fff" },
   { label: "The Record", href: "/atlas", say: "What is known, with sources", art: "record", tone: "#EDE6D3" },
   { label: "Ask Ali", href: "/ali", say: "Your AI guide. Ask anything", art: "ali", tone: "#B9E417" },

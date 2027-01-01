@@ -1,16 +1,24 @@
 import "server-only";
 import { ImageResponse } from "next/og";
 import { Mark, OG_SIZE, loadFonts } from "@/features/share/og";
-import { SKY, projector, tint } from "./draw";
+import { SKY, projector, tint, type View } from "./draw";
 import type { Found } from "./star";
+
+/** The stars and constellation lines of a view, as shapes for a link preview. */
+export function skyArt(v: View, con: string, w: number, h: number) {
+  const at = projector(v, w, h);
+  const dots: { x: number; y: number; r: number; c: string; o: number }[] = [];
+  for (let i = 0; i < SKY.stars.length; i += 4) { const m = SKY.stars[i + 2], q = m < 5 ? at(SKY.stars[i], SKY.stars[i + 1]) : null; if (q && q[0] > -5 && q[0] < w + 5 && q[1] > -5 && q[1] < h + 5) dots.push({ x: Math.round(q[0]), y: Math.round(q[1]), r: +Math.max(0.8, 4.6 - 0.8 * m).toFixed(1), c: tint(SKY.stars[i + 3]), o: +Math.min(1, 1.1 - 0.14 * m).toFixed(2) }); }
+  const lines = SKY.lines.map(([n, ...parts]) => ({ own: n === con, d: parts.map((p) => { let out = "", pen = false; for (let i = 0; i < p.length; i += 2) { const q = at(p[i], p[i + 1]); if (!q || Math.abs(q[0]) > 3000 || Math.abs(q[1]) > 3000) { pen = false; continue; } out += `${pen ? "L" : "M"}${Math.round(q[0])} ${Math.round(q[1])}`; pen = true; } return out; }).join("") })).filter((l) => l.d);
+  const own = SKY.lines.find(([n]) => n === con)?.slice(1) as number[][] | undefined;
+  const knots = (own ?? []).flatMap((p) => Array.from({ length: p.length / 2 }, (_, i) => at(p[i * 2], p[i * 2 + 1]))).filter((q): q is [number, number] => !!q).map(([x, y]) => [Math.round(x), Math.round(y)] as const);
+  return { dots, lines, knots };
+}
 
 /** The link preview: the star in its real sky, and what its light has to do with the day. */
 export async function starCard(f: Found | null): Promise<ImageResponse> {
   const { width: w, height: h } = OG_SIZE, lime = "#D3F82B";
-  const s = f?.star ?? { name: "", ra: 84, dec: 2, con: "Orion", ly: 0 }, at = projector({ ra: s.ra, dec: s.dec, fov: f ? 58 : 84, cx: 0.73, cy: 0.5 }, w, h);
-  const dots: { x: number; y: number; r: number; c: string; o: number }[] = [];
-  for (let i = 0; i < SKY.stars.length; i += 4) { const m = SKY.stars[i + 2], q = m < 5 ? at(SKY.stars[i], SKY.stars[i + 1]) : null; if (q && q[0] > -5 && q[0] < w + 5 && q[1] > -5 && q[1] < h + 5) dots.push({ x: Math.round(q[0]), y: Math.round(q[1]), r: +Math.max(0.8, 4.6 - 0.8 * m).toFixed(1), c: tint(SKY.stars[i + 3]), o: +Math.min(1, 1.1 - 0.14 * m).toFixed(2) }); }
-  const d = SKY.lines.map(([n, ...parts]) => ({ own: n === s.con, d: parts.map((p) => { let out = "", pen = false; for (let i = 0; i < p.length; i += 2) { const q = at(p[i], p[i + 1]); if (!q || Math.abs(q[0]) > 3000 || Math.abs(q[1]) > 3000) { pen = false; continue; } out += `${pen ? "L" : "M"}${Math.round(q[0])} ${Math.round(q[1])}`; pen = true; } return out; }).join("") })).filter((l) => l.d);
+  const s = f?.star ?? { name: "", ra: 84, dec: 2, con: "Orion", ly: 0 }, { dots, lines: d } = skyArt({ ra: s.ra, dec: s.dec, fov: f ? 58 : 84, cx: 0.73, cy: 0.5 }, s.con, w, h);
   const X = w * 0.73, Y = h * 0.5;
   return new ImageResponse(
     (
