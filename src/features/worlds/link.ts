@@ -8,6 +8,7 @@ import { openCredits } from "@/features/membership/api";
 import { readWear, type Pack, type Shop, type Wear } from "./shop";
 import type { BeingKey, Save, WorldKey } from "./data";
 import { gestureOf, lotOf, raceWord, unpack, pack, type Gesture, type Life, type Lot, type LotRow, type LotView, type Owned, type Person, type RaceWord, type Room, type Where } from "./online";
+import { readWeek, type HoodKey } from "./turf";
 
 export const worldLife = () => rpc<Life>("world_life");
 export const keepWorld = (s: Save) => rpc<{ credits: number }>("world_keep", { _save: s });
@@ -22,6 +23,9 @@ export const worldCard = (handle: string) => rpc<{ hidden: boolean; save: unknow
 export const worldNow = () => rpc<Partial<Record<WorldKey, number>>>("world_now");
 export type Said = { id: string; text: string; at: string; handle: string; name: string; avatar: string | null; replies: number };
 export const talkAbout = (link: string) => rpc<{ count: number; posts: Said[] }>("world_talk", { _link: link });
+/** The week of everybody. Null when the server does not know it. */
+export const worldWeek = async () => readWeek(await rpc<unknown>("world_week"));
+export const pushWeek = async (b: BeingKey, p: Partial<Record<HoodKey, number>>) => readWeek(await rpc<unknown>("world_push", { _being: b, _points: p }));
 export const meet = (tag: string) => rpc<boolean>("world_meet", { _tag: tag });
 
 export type Heard = { at: (p: Person, w: Where) => void; did: (p: Person, g: Gesture) => void; race: (p: Person, w: RaceWord) => void; people: (l: Person[]) => void };
