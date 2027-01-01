@@ -22,6 +22,7 @@ import { formatRelative, useNow } from "@/lib/format";
 import { siteUrl, timeUntil } from "@/lib/site";
 import type { Post, Profile } from "@/lib/types";
 import { isVideo, markStorySeen } from "./api";
+import { PlayChip } from "@/features/challenge/PlayChip";
 import { StoryViewersSheet } from "./StoryViewersSheet";
 
 export type StoryGroup = { author: Profile; posts: Post[] };
@@ -310,6 +311,7 @@ export function StoryViewer({ groups: initial, startGroup, startPostId, onClose,
           {/* caption + actions */}
           <div className="relative z-10 mt-auto px-3 pb-3">
             {slide.media && post.content ? <p dir="auto" className="mb-3 line-clamp-4 whitespace-pre-wrap break-words px-1 text-[15px] leading-5 text-white [text-shadow:0_1px_8px_rgba(0,0,0,.9)]">{post.content}</p> : null}
+            <PlayChip post={post} over className="mb-3" onOpen={close} />
             {mine ? (
               <div className="flex items-center gap-2">
                 <button onClick={() => setOverlay("viewers")} aria-haspopup="dialog" className="flex h-11 min-w-0 items-center gap-2 rounded-full bg-white/15 px-4 text-[14px] font-bold text-white hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" data-testid="story-seen-by">

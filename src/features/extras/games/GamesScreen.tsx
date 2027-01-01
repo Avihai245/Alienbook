@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Play, Search, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -12,6 +13,9 @@ import { Leaderboard } from "./Leaderboard";
 import { CATEGORIES, WORLD_GAMES, worldGame, GAMES, GAME_BY_KEY, mindGameOfDay, type GameEntry } from "./catalog";
 import { GameArt, GameCard } from "./GameCard";
 import { GameStage } from "./GameStage";
+import { dropKeptRound, takeKeptRound } from "@/features/replay/keep";
+import { ShareRound } from "@/features/replay/ShareRound";
+import type { Round } from "@/features/replay/round";
 import { HOW, SKILLS, inkOn } from "./howto";
 import { TONE } from "./tones";
 import { CipherCard } from "@/features/readings/ScriptsHome";
@@ -38,6 +42,9 @@ export function GamesScreen() {
   const [log, setLog] = useState<TrainingLog>({});
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => { setLog(loadLog()); setRecent(readRecent()); }, []);
+  // Back from signing up with a film that was made before: it is still here, ready to post.
+  const back = sp.get("share") === "1", [kept, setKept] = useState<Round | null>(null);
+  useEffect(() => { if (back && user) void takeKeptRound().then((r) => { if (r && GAME_BY_KEY.has(r.game)) setKept(r); }); }, [back, user]);
   const [rounds, setRounds] = useState(0);
   const bests = useAsync<Bests>(() => (user ? myGameBests() : Promise.resolve({})), [user?.id, rounds]);
 
@@ -70,6 +77,7 @@ export function GamesScreen() {
         : <Menu log={log} recent={recent} bests={bests.data ?? {}} skill={skill} onSkill={(k) => setParams({ skill: k }, !skill)} onGoal={(k) => { setParams({ goal: k }, true); window.scrollTo({ top: 0 }); }} onPlay={(k) => setParams({ game: k }, true)} />}
       {enabled && playing ? <GameStage game={playing} goal={goal} log={log} best={bests.data?.[playing.key]?.best} onFinished={onFinished} onNext={(k) => setParams({ game: k })}
         onExit={() => { setParams({ game: null }); setRounds((n) => n + 1); }} onBoard={() => setParams({ tab: "board", game: null, board: playing.key })} /> : null}
+      {kept ? createPortal(<div role="dialog" aria-modal="true" aria-label="Share your round" className="fixed inset-0 z-[80]"><ShareRound round={kept} onClose={() => { setKept(null); void dropKeptRound(); setParams({ share: null }); }} /></div>, document.body) : null}
     </main>
   );
 }
