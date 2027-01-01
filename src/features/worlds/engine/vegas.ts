@@ -42,7 +42,10 @@ function ad(x: CanvasRenderingContext2D, [a, b, bg, ink]: (typeof ADS)[number]) 
   x.globalAlpha = 1; x.textAlign = "center"; x.textBaseline = "middle"; let f = 150; do { type(x, f); f -= 4; } while (x.measureText(a).width > 452); x.fillText(a, 256, 300); f = 60; do { type(x, f); f -= 2; } while (x.measureText(b).width > 440); x.fillText(b, 256, 404);
   alien(x, bg);   // the one who is behind it all
 }
-const drawAds = (x: CanvasRenderingContext2D) => ADS.forEach((a, i) => { const n = news[NEWS_AT.indexOf(i)]; x.save(); x.translate((i % 2) * 512, (i >> 1) * 512); x.beginPath(); x.rect(0, 0, 512, 512); x.clip(); if (n && NEWS_AT.includes(i)) headline(x, n); else ad(x, a); x.restore(); });
+/** These two change when the story ends. */
+const END_AT = [0, 6]; let end: [string, string][] = [];
+export function putEnd(l: [string, string][]) { end = l; putNews(news); }
+const drawAds = (x: CanvasRenderingContext2D) => ADS.forEach((was, i) => { const e = end[END_AT.indexOf(i)], a: (typeof ADS)[number] = e ? [e[0], e[1], i ? "#0b0e0a" : "#d3f82b", i ? "#d3f82b" : "#0b0e0a"] : was; const n = news[NEWS_AT.indexOf(i)]; x.save(); x.translate((i % 2) * 512, (i >> 1) * 512); x.beginPath(); x.rect(0, 0, 512, 512); x.clip(); if (n && NEWS_AT.includes(i)) headline(x, n); else ad(x, a); x.restore(); });
 const ads = () => (adsTex ??= canvasTex(1024, 2048, drawAds));
 export function putNews(titles: string[]) { news = titles.slice(0, NEWS_AT.length); if (adsTex) { drawAds((adsTex.image as HTMLCanvasElement).getContext("2d")!); adsTex.needsUpdate = true; } }
 /** The same pictures for many walls at once: `aS` is where a wall starts, and how wide it is for its height. */
