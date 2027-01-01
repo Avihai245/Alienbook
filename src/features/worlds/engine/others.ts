@@ -52,6 +52,8 @@ export class Others {
       o.tag.position.copy(o.pos); o.tag.position.y += (w.how === "foot" ? (o.fig?.height ?? 1.8) + 0.42 : w.how === "car" ? 2.5 : (o.ship?.size ?? 4) * 0.6 + 2) + Math.min(6, d * 0.012); o.tag.visible = d < FAR[w.how]; o.tag.material.opacity = d < 60 ? 1 : 0.8;
     }
   }
+  /** What is drawn of them now. */
+  get shown() { return [...this.all.values()].filter((o) => o.root?.visible).flatMap((o) => [{ root: o.root!, fig: o.fig ?? undefined, speed: o.go, wheels: o.car ? { list: o.car.wheels, r: o.car.r } : undefined }, { root: o.tag }]); }
   get list() { return [...this.all.values()].map((o) => ({ p: o.p, pos: o.pos, how: o.w.how })); }
   /** The closest person, and how far they are. */
   near(at: THREE.Vector3) { let b: { p: Person; d: number; pos: THREE.Vector3 } | null = null; for (const o of this.all.values()) { const d = o.pos.distanceTo(at); if (!b || d < b.d) b = { p: o.p, d, pos: o.pos }; } return b; }

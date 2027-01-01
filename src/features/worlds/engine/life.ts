@@ -16,7 +16,7 @@ import { clamp, damp, glow, lerp, points, rng, turn, type Mats, under } from "./
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Base = { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; rad: number; tall: number; root: THREE.Object3D; /** In the air, or being carried. */ loose: boolean; held: boolean; spin: THREE.Vector3; gone: boolean };
 export type Car = Base & { kind: "car"; mesh: CarMesh; look: CarLook; color: string; paint: string; /** Which of your own cars it is. */ own?: number; /** It is on its way to you. */ come?: boolean; /** The nearest it has been on that way. */ best?: number; role: "traffic" | "parked" | "agent" | "yours"; /** The street it follows, which way, which lane, and the street after it. */ way: Way | null; /** Waits at a kerb until you come by. */ curb?: boolean; /** A patrol on its round. */ patrol?: boolean; go: number; steer: number; fire: number; out: boolean; stuck: number; airborne: boolean };
-export type Person = Base & { kind: "person"; fig: Figure; agent: boolean; still: boolean; aim: THREE.Vector3; fear: number; down: number; fire: number; pace: number; home?: THREE.Vector3; nap?: number; walk?: Walk; /** Which face this is, and who they are. */ face: string; soul?: Soul; /** Stands still for a moment, and looks at something. */ stop?: { t: number; at: THREE.Vector3; /** Walks up to it first. */ near?: number }; /** What their hands do. */ act?: { k: Gesture; t: number } | null };
+export type Person = Base & { kind: "person"; fig: Figure; agent: boolean; still: boolean; aim: THREE.Vector3; fear: number; down: number; fire: number; pace: number; home?: THREE.Vector3; nap?: number; walk?: Walk; /** Which face this is, and who they are. */ face: string; soul?: Soul; /** Stands still for a moment, and looks at something. */ stop?: { t: number; at: THREE.Vector3; /** Walks up to it first. */ near?: number }; /** How fast they walk now. */ going?: number; /** What their hands do. */ act?: { k: Gesture; t: number } | null };
 type Way = { e: number; back: boolean; pick: number; next: number };
 /** Along which pavement somebody walks. */
 type Walk = { e: number; side: number; back: boolean; s: number; /** Seconds at the kerb, waiting to walk over. */ wait?: number; /** Walking over now. */ over?: boolean; /** Came over just now, or round the corner. */ just?: "over" | "turn" | null };
@@ -116,6 +116,13 @@ export class Life {
   }
   /** Who this is. The same face on the same block is always the same person. */
   who(p: Person): Soul { if (p.soul) return p.soul; const w = this.s.world.key, used = new Set(this.people.map((q) => q.soul?.id)); let n = 0, q = soulOf(w, p.pos.x, p.pos.z, p.face); while (used.has(q.id) && n < 9) q = soulOf(w, p.pos.x, p.pos.z, p.face, ++n); return (p.soul = q); }
+  /** Everything that can be seen moving around a point, for a replay. */
+  shown(at: THREE.Vector3, far: number) {
+    const near = (p: THREE.Vector3, d = far) => Math.hypot(p.x - at.x, p.z - at.z) < d; return [...this.cars.filter((c) => !c.gone && near(c.pos)).map((c) => ({ root: c.root as THREE.Object3D, go: c.role === "yours" ? Math.hypot(c.vel.x, c.vel.z) : c.go, wheels: { list: c.mesh.wheels, r: c.mesh.r } })), ...this.people.filter((p) => !p.gone && near(p.pos, 70) && p.fig.root.visible).map((p) => ({ root: p.root, fig: p.fig, speed: p.going ?? 0, air: p.loose || p.held, down: p.down > 0.5 })), ...this.cows.filter((c) => !c.gone && near(c.pos)).map((c) => ({ root: c.root })), ...this.helis.map((h) => ({ root: h.mesh.root as THREE.Object3D }))];
+  }
+  /** The crowd as numbers, and back again. */
+  crowdNow(at: THREE.Vector3) { const d = new Float32Array(this.walkers.length * 6); this.walkers.forEach((w, i) => { d.set([w.x, w.y, w.z, w.yaw, w.walked, w.show && w.far !== false && Math.hypot(w.x - at.x, w.z - at.z) < 130 ? (w.still ? 2 : 1) : 0], i * 6); }); return d; }
+  crowdAs(d: Float32Array, eye: THREE.Vector3) { this.crowd?.draw(this.walkers.map((w, i) => { const k = i * 6; return { x: d[k], y: d[k + 1], z: d[k + 2], yaw: d[k + 3], walked: d[k + 4], kind: w.kind, tint: w.tint, show: d[k + 5] > 0 && Math.hypot(d[k] - eye.x, d[k + 2] - eye.z) > 5, still: d[k + 5] > 1 }; })); }
   /** People who can talk, or see. */
   awake() { return this.people.filter((p) => !p.agent && !p.gone && !p.held && !p.loose && p.down <= 0); }
   /** The driver of a car you take stands in the street. */
@@ -285,7 +292,7 @@ export class Life {
       else if (this.kerb(p.walk, p.pos, dt)) go(p.aim.x, p.aim.z, 0, 4); else { if (Math.hypot(p.aim.x - p.pos.x, p.aim.z - p.pos.z) < 1.4) this.corner(p); go(p.aim.x, p.aim.z, (p.walk?.over ? Math.max(1.55, p.pace) : p.pace) * (this.s.wet > 0.4 ? 1.35 : 1), 5); }
     }
     if (v) { p.pos.x += Math.sin(p.yaw) * v * dt; p.pos.z += Math.cos(p.yaw) * v * dt; if (this.s.push(p.pos, p.rad, p.tall) && !p.agent && !p.still && p.fear <= 0 && !p.walk?.over && p.walk?.wait === undefined && this.r() < dt * 2) this.corner(p); }
-    const f = this.s.floor(p.pos.x, p.pos.z, p.pos.y); p.pos.y = f < p.pos.y - 0.6 ? Math.max(f, p.pos.y - 12 * dt) : f;
+    p.going = v; const f = this.s.floor(p.pos.x, p.pos.z, p.pos.y); p.pos.y = f < p.pos.y - 0.6 ? Math.max(f, p.pos.y - 12 * dt) : f;
     p.fig.root.visible = far < (this.tier === "low" && this.crowd ? 80 : 150) && (!c.eye || Math.hypot(p.pos.x - c.eye.x, p.pos.z - c.eye.z, (p.pos.y + 1.4 - c.eye.y) * 0.7) > 1); p.nap = (p.nap ?? 0) + dt; if (far < 60 || (far < 150 && p.nap > (far < 95 ? 0.03 : 0.07))) { p.fig.pose(Math.min(p.nap, 0.12), { speed: v, air: false, reach: p.agent && c.heat > 0 && far < 34 && c.quiet < 1, act: p.act }); p.nap = 0; } this.sync(p);
   }
   private moveCow(w: Cow, dt: number, c: Ctx) {
