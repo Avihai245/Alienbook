@@ -1,5 +1,6 @@
 // The Strip: the hotels along the main street of Las Vegas, as somebody who had only read about it from orbit would build
 // them. All of it is original: the shapes nod to the real street, the names and pictures are our own.
+import { fitLines } from "./fit";
 import * as THREE from "three";
 import { canvasTex, neon } from "./signs";
 import type { Solid, Tier } from "./surface";
@@ -24,23 +25,33 @@ const around = (x0: number, x1: number, y0: number, y1: number, step: number, to
 
 // ——— the screens ———
 const ADS: [string, string, string, string][] = [
-  ["AREA 51", "TOURS DAILY. NO CAMERAS.", "#0b0e0a", "#d3f82b"], ["TAKE A SHIP", "AT THE PORT, EAST OF TOWN", "#0a1a4a", "#8ad8ff"], ["ALIENBOOK", "SHARE YOUR LIFE WITH THE UNIVERSE", "#d3f82b", "#0b0e0a"], ["MARS", "THE WEEKEND YOU DESERVE", "#8a2408", "#ffd9a0"],
-  ["ZETA LIVE", "ONE NIGHT. FOUR DIMENSIONS.", "#5a0a6a", "#ff9ae8"], ["LOST A COW?", "WE MAY HAVE IT", "#f4f0e0", "#1a1a1a"], ["ELVIS LEFT", "THE PLANET", "#c8102e", "#fff2c0"], ["LOOK UP", "THEY ARE LOOKING DOWN", "#04060c", "#ffffff"],
+  ["AREA 51", "TOURS DAILY. NO CAMERAS.", "#0b0e0a", "#d3f82b"], ["LOOK UP", "THEY ARE LOOKING DOWN", "#04060c", "#ffffff"], ["ALIENBOOK", "SHARE YOUR LIFE WITH THE UNIVERSE", "#d3f82b", "#0b0e0a"], ["MARS", "THE WEEKEND YOU DESERVE", "#8a2408", "#ffd9a0"],
+  ["TAKE A SHIP", "AT THE PORT, EAST OF TOWN", "#0a1a4a", "#8ad8ff"], ["ZETA LIVE", "ONE NIGHT. FOUR DIMENSIONS.", "#5a0a6a", "#ff9ae8"], ["ELVIS LEFT", "THE PLANET", "#c8102e", "#fff2c0"], ["LOST A COW?", "WE MAY HAVE IT", "#f4f0e0", "#1a1a1a"],
 ];
-let adsTex: THREE.Texture | null = null;
-const ads = () => (adsTex ??= canvasTex(1024, 2048, (x) => ADS.forEach(([a, b, bg, ink], i) => {
-  const X = (i % 2) * 512, Y = (i >> 1) * 512; x.save(); x.beginPath(); x.rect(X, Y, 512, 512); x.clip(); x.fillStyle = bg; x.fillRect(X, Y, 512, 512); x.strokeStyle = x.fillStyle = ink; x.globalAlpha = 0.2; x.lineWidth = 10; for (let q = 0; q < 7; q++) { x.beginPath(); x.arc(X + 256, Y + 560, 120 + q * 70, 0, 7); x.stroke(); }
-  x.globalAlpha = 1; x.textAlign = "center"; x.textBaseline = "middle"; let f = 150; do { x.font = `800 ${f}px Figtree, Arial, sans-serif`; f -= 4; } while (x.measureText(a).width > 452); x.fillText(a, X + 256, Y + 300); f = 60; do { x.font = `800 ${f}px Figtree, Arial, sans-serif`; f -= 2; } while (x.measureText(b).width > 440); x.fillText(b, X + 256, Y + 404);
-  // the one who is behind it all
-  x.beginPath(); x.moveTo(X + 256, Y + 218); x.bezierCurveTo(X + 200, Y + 176, X + 182, Y + 48, X + 256, Y + 44); x.bezierCurveTo(X + 330, Y + 48, X + 312, Y + 176, X + 256, Y + 218); x.fill(); x.fillStyle = bg; for (const s of [-1, 1]) { x.save(); x.translate(X + 256 + s * 27, Y + 132); x.rotate(s * -0.5); x.beginPath(); x.ellipse(0, 0, 13, 25, 0, 0, 7); x.fill(); x.restore(); } x.restore();
-})));
+let adsTex: THREE.CanvasTexture | null = null, news: string[] = [];
+/** These four of the eight pictures give way to real headlines from the Wire. */
+const NEWS_AT = [1, 3, 5, 7];
+const alien = (x: CanvasRenderingContext2D, bg: string) => { x.beginPath(); x.moveTo(256, 218); x.bezierCurveTo(200, 176, 182, 48, 256, 44); x.bezierCurveTo(330, 48, 312, 176, 256, 218); x.fill(); x.fillStyle = bg; for (const s of [-1, 1]) { x.save(); x.translate(256 + s * 27, 132); x.rotate(s * -0.5); x.beginPath(); x.ellipse(0, 0, 13, 25, 0, 0, 7); x.fill(); x.restore(); } };
+const type = (x: CanvasRenderingContext2D, f: number) => (x.font = `800 ${f}px Figtree, Arial, sans-serif`);
+function headline(x: CanvasRenderingContext2D, title: string) {
+  x.fillStyle = "#07090d"; x.fillRect(0, 0, 512, 512); x.fillStyle = "#d3f82b"; x.fillRect(0, 0, 512, 92); x.save(); x.translate(-14, 8); x.scale(0.34, 0.34); x.fillStyle = "#0b0e0a"; alien(x, "#d3f82b"); x.restore();
+  x.textBaseline = "middle"; x.textAlign = "left"; x.fillStyle = "#0b0e0a"; type(x, 42); x.fillText("ALIENBOOK WIRE", 112, 49); const t = fitLines(title, 452, 370, (f) => { type(x, f); return (q) => x.measureText(q).width; }); type(x, t.f); x.fillStyle = "#ffffff"; const top = 92 + (420 - (t.lines.length - 1) * t.f * 1.08) / 2; t.lines.forEach((l, i) => x.fillText(l, 30, top + i * t.f * 1.08));
+}
+function ad(x: CanvasRenderingContext2D, [a, b, bg, ink]: (typeof ADS)[number]) {
+  x.fillStyle = bg; x.fillRect(0, 0, 512, 512); x.strokeStyle = x.fillStyle = ink; x.globalAlpha = 0.2; x.lineWidth = 10; for (let q = 0; q < 7; q++) { x.beginPath(); x.arc(256, 560, 120 + q * 70, 0, 7); x.stroke(); }
+  x.globalAlpha = 1; x.textAlign = "center"; x.textBaseline = "middle"; let f = 150; do { type(x, f); f -= 4; } while (x.measureText(a).width > 452); x.fillText(a, 256, 300); f = 60; do { type(x, f); f -= 2; } while (x.measureText(b).width > 440); x.fillText(b, 256, 404);
+  alien(x, bg);   // the one who is behind it all
+}
+const drawAds = (x: CanvasRenderingContext2D) => ADS.forEach((a, i) => { const n = news[NEWS_AT.indexOf(i)]; x.save(); x.translate((i % 2) * 512, (i >> 1) * 512); x.beginPath(); x.rect(0, 0, 512, 512); x.clip(); if (n && NEWS_AT.includes(i)) headline(x, n); else ad(x, a); x.restore(); });
+const ads = () => (adsTex ??= canvasTex(1024, 2048, drawAds));
+export function putNews(titles: string[]) { news = titles.slice(0, NEWS_AT.length); if (adsTex) { drawAds((adsTex.image as HTMLCanvasElement).getContext("2d")!); adsTex.needsUpdate = true; } }
 /** The same pictures for many walls at once: `aS` is where a wall starts, and how wide it is for its height. */
 export const adsMaterial = () => new THREE.ShaderMaterial({ uniforms: { map: { value: ads() }, t: { value: 0 }, k: { value: 1 } }, vertexShader: "attribute vec2 aS; varying vec2 u,vS; void main(){ u=uv; vS=aS; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: `varying vec2 u,vS; uniform sampler2D map; uniform float t,k;
 vec3 ad(float n,vec2 p,float a){ n=mod(n+.5,8.); n=floor(n); if(a>2.6) p.x=fract(p.x*floor(a/1.3+.5)), a/=floor(a/1.3+.5); if(a<.45) p.y=fract(p.y*floor(.8/a+.5)), a*=floor(.8/a+.5); vec2 q=a>1.?vec2((p.x-.5)*a+.5,p.y):vec2(p.x,(p.y-.5)/a+.5); vec2 e=clamp(q,.012,.988); return texture2D(map,vec2((mod(n,2.)+e.x)*.5,1.-(floor(n*.5)+1.-e.y)*.25),-.6).rgb; }
 void main(){ float s=floor(vS.x), c=t/7.+fract(vS.x), n=floor(c)+s, f=fract(c), a=vS.y; float w=smoothstep(.9,1.,f), row=floor(u.y*14.); vec3 q=mix(ad(n,u,a),ad(n+1.,u,a),step(1.-w*1.05,fract(row*.381+u.x*.4)*.9)); gl_FragColor=vec4(q*q*k,1.); }`, toneMapped: false });
 export function screen(k: Kit, x: number, y: number, z: number, w: number, h: number, ry: number, seed: number) {
   const m = new THREE.ShaderMaterial({ uniforms: { map: { value: ads() }, t: { value: 0 }, s: { value: seed }, a: { value: w / h } }, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: `varying vec2 u; uniform sampler2D map; uniform float t,s,a;
-vec3 ad(float n,vec2 p){ n=mod(n,8.); vec2 q=a>1.?vec2((p.x-.5)*a+.5,p.y):vec2(p.x,(p.y-.5)/a+.5); vec2 e=clamp(q,.012,.988); return texture2D(map,vec2((mod(n,2.)+e.x)*.5,1.-(floor(n*.5)+1.-e.y)*.25)).rgb; }
+vec3 ad(float n,vec2 p){ n=mod(floor(n+.5),8.); vec2 q=a>1.?vec2((p.x-.5)*a+.5,p.y):vec2(p.x,(p.y-.5)/a+.5); vec2 e=clamp(q,.012,.988); return texture2D(map,vec2((mod(n,2.)+e.x)*.5,1.-(floor(n*.5)+1.-e.y)*.25)).rgb; }
 void main(){ float c=t/7.+s, n=floor(c), f=fract(c); float w=smoothstep(.9,1.,f), row=floor(u.y*14.); vec3 k=mix(ad(n+s*3.,u),ad(n+1.+s*3.,u),step(1.-w*1.05,fract(row*.381+u.x*.4)*.9)); vec2 d=fract(u*vec2(110.*max(a,1.),110./min(a,1.))); float px=fwidth(u.x*110.); float led=mix(.55+.75*smoothstep(.75,.2,length(d-.5)*1.4),1.,smoothstep(.2,.7,px)); gl_FragColor=vec4(k*k*led*${k.tier === "high" ? "0.85" : "1.12"},1.); }`, toneMapped: false });
   const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); s.position.set(x, y, z); s.rotation.y = ry; k.scene.add(s); k.tick((t) => (m.uniforms.t.value = t));
   const b = new Shape().add(box(w + 0.8, h + 0.8, 0.5), "#15161b", [0, 0, -0.3]).mesh(k.m.rough); b.position.copy(s.position); b.rotation.y = ry; k.add(b);

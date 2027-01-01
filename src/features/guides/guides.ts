@@ -61,6 +61,13 @@ export function ownPath(url: string): string | null {
   } catch { return null; }
 }
 
+/** The open world game or race a post was made in, from its link back to the game. */
+const GAMES: Record<string, string> = { "/every-world": "Every World", "/street-race": "Street Race", "/star-race": "Star Race" };
+export const gameOf = (path: string | null): string | null => (path && Object.hasOwn(GAMES, path) ? GAMES[path] : null);
+
+/** Where a post from the game leads: the game itself. */
+export const playUrl = (path: string) => `https://alienbook.io${path}`;
+
 /** The article (public.briefs.ref) behind one of our own links: the inverse of the paths guide_desk_post writes. */
 export function briefRefOf(path: string): string | null {
   const m = /^\/wire\/([0-9a-f-]{36})$/.exec(path);
