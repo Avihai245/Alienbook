@@ -13,9 +13,9 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
   return data as T;
 }
 
-export const listCommunities = (tab: CommunityTab, opts: { q?: string; topic?: string | null; offset?: number; limit?: number } = {}) =>
+export const listCommunities = (tab: CommunityTab, opts: { q?: string; subject?: string | null; offset?: number; limit?: number } = {}) =>
   rpc<{ items: CommunityCard[]; next: number | null; topics: string[] }>("list_communities", {
-    _tab: tab, _q: opts.q?.trim() || null, _topic: opts.topic ?? null, _limit: opts.limit ?? 24, _offset: opts.offset ?? 0,
+    _tab: tab, _q: opts.q?.trim() || null, _topic: null, _limit: opts.limit ?? 24, _offset: opts.offset ?? 0, _subject: opts.subject ?? null,
   });
 export const getCommunity = (slug: string) => rpc<CommunityDetail | null>("get_community", { _slug: slug });
 export const getMembers = (id: string, offset = 0, limit = 30) =>
@@ -43,7 +43,7 @@ export async function isSlugTaken(slug: string): Promise<boolean> {
 }
 
 export type NewCommunity = {
-  slug: string; name: string; description: string | null; topic: string | null; visibility: Visibility;
+  slug: string; name: string; description: string | null; topic: string | null; subject: string | null; visibility: Visibility;
   accent: string; cover_preset: CoverPreset | null; cover_url: string | null; avatar_url: string | null;
 };
 export async function createCommunity(ownerId: string, c: NewCommunity): Promise<{ id: string; slug: string }> {
@@ -55,7 +55,7 @@ export async function createCommunity(ownerId: string, c: NewCommunity): Promise
   return data as { id: string; slug: string };
 }
 
-export type CommunityPatch = Partial<Pick<NewCommunity, "name" | "description" | "topic" | "visibility" | "accent" | "cover_preset" | "cover_url" | "avatar_url">>;
+export type CommunityPatch = Partial<Pick<NewCommunity, "name" | "description" | "topic" | "subject" | "visibility" | "accent" | "cover_preset" | "cover_url" | "avatar_url">>;
 export async function updateCommunity(id: string, patch: CommunityPatch) {
   const { error } = await supabase().from("communities").update(patch).eq("id", id);
   if (error) throw toAppError(error);

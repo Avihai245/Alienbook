@@ -123,6 +123,8 @@ export type Post = {
   author: Profile | null;
   author_id: string | null;
   content: string;
+  /** The title of a discussion in a community. */
+  title?: string | null;
   media_urls: string[];
   /** Image descriptions, index-aligned with media_urls ("" = none). */
   media_alt?: string[];

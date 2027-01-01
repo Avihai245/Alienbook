@@ -27,10 +27,15 @@ export function loadDraftThread(key: string): string[] {
   } catch { return []; }
 }
 
-export function saveDraft(key: string, text: string, thread: string[] = []) {
+/** The title of an unfinished discussion. */
+export function loadDraftTitle(key: string): string {
+  try { const h = (JSON.parse(localStorage.getItem(key) ?? "{}") as { h?: unknown }).h; return typeof h === "string" ? h : ""; } catch { return ""; }
+}
+
+export function saveDraft(key: string, text: string, thread: string[] = [], title = "") {
   try {
     const x = thread.filter((s) => s.trim()).map((s) => s.slice(0, 2400));
-    if (text.trim() || x.length) localStorage.setItem(key, JSON.stringify({ t: text.slice(0, 2400), at: Date.now(), ...(x.length ? { x } : {}) }));
+    if (text.trim() || x.length || title.trim()) localStorage.setItem(key, JSON.stringify({ t: text.slice(0, 2400), at: Date.now(), ...(x.length ? { x } : {}), ...(title.trim() ? { h: title.slice(0, 200) } : {}) }));
     else localStorage.removeItem(key);
   } catch { /* storage full or disabled: drafts are best-effort */ }
 }

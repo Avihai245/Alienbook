@@ -186,3 +186,33 @@ test("keyboard shortcuts", async ({ page }) => {
   await page.keyboard.press("g"); await page.keyboard.press("e");
   await page.waitForURL(/\/explore/);
 });
+
+test("a community in any topic: start it from its topic page, ask with a title, find the discussion there @mobile", async ({ page, browser }, info) => {
+  const errors = collectErrors(page), name = `QA Chess ${stamp} ${info.project.name}`, q = `Which opening do you teach a beginner? ${info.project.name}`;
+  await signIn(page, ari);
+  await page.goto("/topics/games");
+  await page.getByRole("link", { name: /^Start (a|the first) community$/ }).click();
+  const dlg = page.getByRole("dialog", { name: "Create a community" });
+  await expect(dlg.getByRole("button", { name: "Games", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await dlg.getByLabel("Name").fill(name);
+  for (const step of ["Make it look official", "Set the culture", "Ready to launch"]) { await dlg.getByRole("button", { name: "Continue" }).click(); await expect(dlg.getByText(step)).toBeVisible(); }
+  await dlg.getByRole("button", { name: "Launch community" }).click();
+  await dlg.getByRole("button", { name: "Open my community" }).click();
+  await page.getByText("Start a discussion").click();
+  await page.getByLabel("Title").fill(q);
+  await page.getByRole("dialog").getByRole("button", { name: "Post", exact: true }).click();
+  const link = page.getByRole("link", { name: q });
+  await expect(link.first()).toBeVisible();
+  const id = sql(`select id from transmissions where title = ${lit(q)}`);
+  await reply(bo, id, "The Italian. It teaches them to develop.");
+  // Without scripts: what a visitor's browser, and a search engine, gets in the page itself.
+  const ctx = await browser.newContext({ javaScriptEnabled: false }), plain = await ctx.newPage();
+  await plain.goto(`/post/${id}`);
+  await expect(plain.getByRole("heading", { name: q })).toBeAttached();
+  expect(await plain.content()).toContain("The Italian. It teaches them to develop.");
+  await plain.goto("/topics/games");
+  expect(await plain.content()).toContain(q);
+  await ctx.close();
+  await expectNoHorizontalScroll(page);
+  expect(errors).toEqual([]);
+});

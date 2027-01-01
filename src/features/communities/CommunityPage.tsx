@@ -26,6 +26,7 @@ import { deleteCommunity, getCommunity, getMembers, getModQueue, getPinned, mana
 import { CommunityBadge, CommunityCover } from "./art";
 import { MembersList } from "./MembersList";
 import { ModTools } from "./ModTools";
+import { subjectHref, subjectOf } from "@/features/subjects/subjects";
 import { joinLabel, joinStateOf, useJoin, type JoinState } from "./useJoin";
 import type { CommunityDetail, Member } from "./types";
 import { NameMark } from "@/components/ui/VerifiedBadge";
@@ -136,7 +137,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
           <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[15px] text-ab-muted">
             <span className="font-semibold text-ab-text">{compact(memberCount) || "0"} {memberCount === 1 ? "member" : "members"}</span>
             {c.post_count != null ? <span>· {pluralize(c.post_count, "post")}</span> : null}
-            {c.topic ? <span>· {c.topic}</span> : null}
+            {subjectOf(c.subject) ? <span>· <Link href={subjectHref(c.subject as string)} className="hover:underline">{subjectOf(c.subject)?.name}</Link></span> : c.topic ? <span>· {c.topic}</span> : null}
             {c.visibility !== "public" ? <span className="flex items-center gap-1">· <Lock className="h-3.5 w-3.5" />{c.visibility === "private" ? "Private" : "Approval to join"}</span> : null}
             <span>{c.owner ? <>· by <Link href={`/profile/${c.owner.handle}`} className="hover:underline">@{c.owner.handle}</Link><NameMark being={c.owner} className="ml-1 align-[-3px]" size={14} /></> : null}</span>
           </p>
@@ -188,7 +189,7 @@ function CommunityView({ c, tab, setTab, reload }: { c: CommunityDetail; tab: Ta
                       <button onClick={post} disabled={join.state === "requested" || join.state === "banned"} className="flex w-full items-center gap-3 text-left disabled:opacity-60">
                         {profile ? <span className="h-11 w-11 shrink-0 overflow-hidden rounded-full"><BeingAvatar being={profile} /></span> : null}
                         <span className="flex h-11 min-w-0 flex-1 items-center truncate rounded-full bg-ab-surf2 px-5 text-[16px] text-ab-muted transition-colors hover:bg-ab-line">
-                          {isMember ? "Share with this community" : user ? (c.visibility === "public" ? "Join to post in this community" : join.state === "requested" ? "Your request to join is pending" : "Request to join to post here") : "Sign in to post in this community"}
+                          {isMember ? "Start a discussion" : user ? (c.visibility === "public" ? "Join to post in this community" : join.state === "requested" ? "Your request to join is pending" : "Request to join to post here") : "Sign in to post in this community"}
                         </span>
                       </button>
                       <p className="mt-2.5 text-[13px] text-ab-muted">{c.visibility === "private" ? "Only members can see posts here." : "Anyone can read posts here; they also appear on your profile."}</p>

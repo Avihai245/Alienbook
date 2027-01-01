@@ -18,7 +18,7 @@ import type { FrequencyTag, Post, ReplyScope, Visibility } from "@/lib/types";
 import { emitPostCreated, emitPostPatched } from "./events";
 import { QuotedPost } from "./QuotedPost";
 import { createPost } from "./api";
-import { clearDraft, draftKey, loadDraft, loadDraftThread, onDraftCleared, saveDraft } from "./drafts";
+import { clearDraft, draftKey, loadDraft, loadDraftThread, loadDraftTitle, onDraftCleared, saveDraft } from "./drafts";
 import { publishPosts } from "@/features/social/api";
 import { REPLY_SCOPES } from "@/features/social/replyScope";
 import { useMyCommunities } from "./useMyCommunities";
@@ -94,6 +94,7 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const [scopeOpen, setScopeOpen] = useState(false);
   const [community, setCommunity] = useState<string | null>(communityId ?? null);
   const [flair, setFlair] = useState<string | null>(null);
+  const [title, setTitle] = useState("");      // a discussion in a community
   const [rulesOpen, setRulesOpen] = useState(false);
   const { mine: myCommunities, detail: room } = useMyCommunities(audOpen, replyTo ? null : community);
   const [busy, setBusy] = useState(false);
@@ -111,25 +112,26 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
     if (!dKey || initialText) return;
     const d = loadDraft(dKey);
     const x = loadDraftThread(dKey);
-    if (d || x.length) { setText(d); setRestored(true); }
+    const h = loadDraftTitle(dKey);
+    if (d || x.length || h) { setText(d); setTitle(h); setRestored(true); }
     if (x.length && !replyTo && !quote) setExtras(x.map((t) => ({ id: newId(), text: t })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dKey]);
   useEffect(() => {
     if (!dKey) return;
-    const t = setTimeout(() => saveDraft(dKey, text, extras.map((x) => x.text)), 400);
+    const t = setTimeout(() => saveDraft(dKey, text, extras.map((x) => x.text), title), 400);
     return () => clearTimeout(t);
-  }, [dKey, text, extras]);
+  }, [dKey, text, extras, title]);
   // Flush on unmount/tab close so the last keystrokes are not lost to the debounce.
-  const latest = useRef({ dKey, text, extras });
-  latest.current = { dKey, text, extras };
+  const latest = useRef({ dKey, text, extras, title });
+  latest.current = { dKey, text, extras, title };
   useEffect(() => {
-    const flush = () => { const l = latest.current; if (l.dKey) saveDraft(l.dKey, l.text, l.extras.map((x) => x.text)); };
+    const flush = () => { const l = latest.current; if (l.dKey) saveDraft(l.dKey, l.text, l.extras.map((x) => x.text), l.title); };
     window.addEventListener("pagehide", flush);
     return () => { window.removeEventListener("pagehide", flush); flush(); };
   }, []);
   // Another composer for the same context (inline + modal) published or discarded this draft.
-  useEffect(() => onDraftCleared((k) => { if (k === latest.current.dKey && (latest.current.text || latest.current.extras.length)) { latest.current = { dKey: k, text: "", extras: [] }; setText(""); setExtras([]); setRestored(false); } }), []);
+  useEffect(() => onDraftCleared((k) => { if (k === latest.current.dKey && (latest.current.text || latest.current.extras.length || latest.current.title)) { latest.current = { dKey: k, text: "", extras: [], title: "" }; setText(""); setExtras([]); setTitle(""); setRestored(false); } }), []);
 
   useEffect(() => { if (startMedia) setTimeout(() => fileRef.current?.click(), 80); }, [startMedia]);
   const mediaRef = useRef<Media[]>([]);
@@ -141,7 +143,11 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
   const body = () => `${text.trim()}${text.trim() ? suffix : suffix.trim()}`;
   const remaining = MAX - text.length - suffix.length;
   const pollValid = !poll || (poll.filter((o) => o.trim()).length >= 2 && poll.every((o) => o.trim().length <= 80));
-  const canPost = !!user && !busy && remaining >= 0 && pollValid && extras.every((x) => x.text.trim() && x.text.length <= MAX) && (text.trim().length > 0 || media.length > 0 || !!quote);
+  // A title belongs to a discussion in a community: not to a story, a quote or a post that goes out later.
+  const titled = !!community && !replyTo && !quote && !burst && !schedule && !ask;
+  const head = titled ? title.trim().replace(/\s+/g, " ") : "";
+  const headOk = !head || head.length >= 5;
+  const canPost = headOk && !!user && !busy && remaining >= 0 && pollValid && extras.every((x) => x.text.trim() && x.text.length <= MAX) && (head.length > 0 || text.trim().length > 0 || media.length > 0 || !!quote);
   const placeholder = replyTo ? "Post your reply" : user ? "What's on your mind?" : "Share something with the community…";
   const linkUrl = useMemo(() => firstUrl(text), [text]);
 
@@ -185,16 +191,16 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
         if (error) throw toAppError(error);
         media.forEach((m) => URL.revokeObjectURL(m.url));
         setText(""); setMedia([]); setSchedule(null); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
-        if (dKey) { latest.current = { dKey, text: "", extras: [] }; clearDraft(dKey); }
+        if (dKey) { latest.current = { dKey, text: "", extras: [], title: "" }; clearDraft(dKey); }
         toast("Scheduled", `It goes out ${at.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. See it under Scheduled.`);
         onDone?.("");
         return;
       }
       const pollData = poll && !replyTo ? { options: poll.map((o) => o.trim()).filter(Boolean), closes_at: new Date(Date.now() + pollDays * 86400_000).toISOString() } : null;
       const chain = extras.map((x) => ({ id: x.id, content: x.text.trim(), link_url: firstUrl(x.text) }));
-      const { id } = !replyTo && (chain.length > 0 || scope !== "everyone" || flair) ? await publishPosts(
+      const { id } = !replyTo && (chain.length > 0 || scope !== "everyone" || flair || head) ? await publishPosts(
         [{ id: postId.current, content: body(), media_urls: urls, media_alt: alts.some(Boolean) ? alts : [], link_url: urls.length === 0 ? linkUrl : null }, ...chain],
-        { frequency_tag: freq, visibility: audience, community_id: community, quote_of: quote?.id ?? null, is_burst: burst && !chain.length, poll_options: pollData?.options, poll_closes_at: pollData?.closes_at, reply_scope: scope, flair_id: flair },
+        { frequency_tag: freq, visibility: audience, community_id: community, quote_of: quote?.id ?? null, is_burst: burst && !chain.length, poll_options: pollData?.options, poll_closes_at: pollData?.closes_at, reply_scope: scope, flair_id: flair, ...(head ? { title: head } : {}) },
       ) : await createPost({
         id: postId.current,
         content: body(),
@@ -219,8 +225,8 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
           .catch(() => undefined);
       }
       media.forEach((m) => URL.revokeObjectURL(m.url));
-      setText(""); setExtras([]); setScope("everyone"); setFlair(null); setMedia([]); setPoll(null); setBurst(false); setAsk(null); setMore(false); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
-      if (dKey) { latest.current = { dKey, text: "", extras: [] }; clearDraft(dKey); }
+      setText(""); setTitle(""); setExtras([]); setScope("everyone"); setFlair(null); setMedia([]); setPoll(null); setBurst(false); setAsk(null); setMore(false); setAltOpen(null); setRestored(false); setFocused(variant !== "inline");
+      if (dKey) { latest.current = { dKey, text: "", extras: [], title: "" }; clearDraft(dKey); }
       emitPostCreated({ id, parentId: replyTo?.id ?? null });
       toast(replyTo ? "Your reply was sent" : burst ? "Story shared for 24 hours" : chain.length ? "Your thread was sent" : "Your post was sent");
       onDone?.(id);
@@ -339,20 +345,28 @@ export function Composer({ variant, replyTo, quote, communityId, startPoll, star
               <button onClick={() => setAsk(null)} aria-label="Remove the question" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ab-muted hover:text-ab-text"><X className="h-4 w-4" /></button>
             </div>
           ) : null}
+          {titled && expanded ? (
+            <>
+              <input dir="auto" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus={autoFocus} aria-label="Title" aria-invalid={!headOk} placeholder="Title: what do you want to talk about?"
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); taRef.current?.focus(); } }}
+                className="w-full border-b border-ab-line bg-transparent pb-2 pt-1 text-[21px] font-extrabold leading-7 text-ab-text !outline-none placeholder:font-bold placeholder:text-ab-muted" />
+              {!headOk ? <p className="pt-1 text-[13px] text-ab-muted">A title has at least 5 characters.</p> : null}
+            </>
+          ) : null}
           <label className="sr-only" htmlFor={`composer-${variant}`}>{placeholder}</label>
-          <textarea dir="auto" id={`composer-${variant}`} ref={taRef} autoFocus={autoFocus} value={text} onFocus={() => setFocused(true)}
+          <textarea dir="auto" id={`composer-${variant}`} ref={taRef} autoFocus={autoFocus && !communityId} value={text} onFocus={() => setFocused(true)}
             onChange={(e) => { setText(e.target.value); mention.sync(e.target.value); }}
             onClick={() => mention.sync()} onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) mention.sync(); }}
             onBlur={() => setTimeout(mention.close, 150)}
             onKeyDown={(e) => { if (mention.onKeyDown(e)) return; if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submit(); }}
             onPaste={(e) => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); void addFiles(f); } }}
             {...mention.aria}
-            placeholder={calm && profile?.display_name ? `What's on your mind, ${profile.display_name.split(" ")[0]}?` : placeholder} rows={variant === "modal" ? 4 : expanded ? 3 : 1} maxLength={MAX + 200}
+            placeholder={calm && profile?.display_name ? `What's on your mind, ${profile.display_name.split(" ")[0]}?` : titled && expanded ? "Tell us more (optional)" : placeholder} rows={variant === "modal" ? 4 : expanded ? 3 : 1} maxLength={MAX + 200}
             className={`w-full resize-none text-ab-text !outline-none placeholder:text-ab-muted ${calm ? "block h-11 cursor-pointer overflow-hidden whitespace-nowrap rounded-full bg-ab-surf2 px-5 py-2.5 text-[17px] leading-6 transition-colors hover:bg-ab-line" : "bg-transparent py-2 text-[20px] leading-7"}`} />
           {mention.list}
-          {restored && (text || extras.length > 0) ? (
+          {restored && (text || title || extras.length > 0) ? (
             <p className="flex items-center gap-2 text-[13px] text-ab-muted">Draft restored.
-              <button onClick={() => { setText(""); setExtras([]); setRestored(false); if (dKey) { latest.current = { dKey, text: "", extras: [] }; clearDraft(dKey); } taRef.current?.focus(); }} className="font-bold text-ab-ink underline underline-offset-2">Discard</button>
+              <button onClick={() => { setText(""); setTitle(""); setExtras([]); setRestored(false); if (dKey) { latest.current = { dKey, text: "", extras: [], title: "" }; clearDraft(dKey); } taRef.current?.focus(); }} className="font-bold text-ab-ink underline underline-offset-2">Discard</button>
             </p>
           ) : null}
 

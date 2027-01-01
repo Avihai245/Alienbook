@@ -33,8 +33,8 @@ export function BackHeader({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-function Replies({ parent, depth, sort, authorId, hidden = false, onHidden }: { parent: Post; depth: number; sort: ReplySort; authorId: string | null; hidden?: boolean; onHidden?: (id: string, hidden: boolean) => void }) {
-  const [items, setItems] = useState<Post[] | null>(null);
+function Replies({ parent, depth, sort, authorId, hidden = false, onHidden, initial }: { initial?: Post[]; parent: Post; depth: number; sort: ReplySort; authorId: string | null; hidden?: boolean; onHidden?: (id: string, hidden: boolean) => void }) {
+  const [items, setItems] = useState<Post[] | null>(initial?.length ? initial : null);
   const [next, setNext] = useState<Record<string, string | number> | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -63,6 +63,7 @@ function Replies({ parent, depth, sort, authorId, hidden = false, onHidden }: { 
       <button disabled={busy} onClick={() => load(items === null ? null : next)} className="shrink-0 font-bold text-ab-ink underline underline-offset-2">{busy ? "Retrying…" : "Retry"}</button>
     </div>
   );
+  // A failed refresh keeps the replies that are already on the page.
   if (items === null) return failed ? retry : <div className="flex justify-center py-6"><Spinner size={5} label="Loading replies" /></div>;
   return (
     <div className={depth > 0 ? "ml-10" : undefined}>
@@ -89,10 +90,13 @@ function ReplyNode({ post, depth, sort, authorId, hidden, onHidden }: { post: Po
   );
 }
 
-export function PostDetail({ id }: { id: string }) {
-  const [post, setPost] = useState<Post | null>(null);
-  const [ancestors, setAncestors] = useState<Post[]>([]);
-  const [state, setState] = useState<"loading" | "ok" | "missing" | "error">("loading");
+/** `initial` is what the server read as a signed-out visitor, so the discussion is in the page before any script runs. */
+export function PostDetail({ id, initial = null }: { id: string; initial?: { post: Post; ancestors: Post[]; replies: Post[] } | null }) {
+  const [post, setPost] = useState<Post | null>(initial?.post ?? null);
+  const [ancestors, setAncestors] = useState<Post[]>(initial?.ancestors ?? []);
+  const [state, setState] = useState<"loading" | "ok" | "missing" | "error">(initial ? "ok" : "loading");
+  const [live, setLive] = useState(false);       // this browser has read the post itself
+  const shown = useRef(initial ? id : "");
   const [who, setWho] = useState<{ type: ReactionType; list: Profile[] | null } | null>(null);
   // Extra context (thread, quotes, who can reply, hidden replies). The page works without it.
   const [ctx, setCtx] = useState<PostContext | null>(null);
@@ -115,9 +119,9 @@ export function PostDetail({ id }: { id: string }) {
   };
   useEffect(() => {
     let on = true;
-    setState("loading");
-    getThread(id).then((t) => { if (!on) return; if (!t.post) { setState("missing"); return; } setPost(t.post); setAncestors(t.ancestors); setState("ok"); try { recordHistory(t.post); } catch { /* local history is best-effort */ } })
-      .catch(() => on && setState("error"));
+    if (shown.current !== id) { setLive(false); setState("loading"); }
+    getThread(id).then((t) => { if (!on) return; if (!t.post) { setState("missing"); return; } setPost(t.post); setAncestors(t.ancestors); shown.current = id; setLive(true); setState("ok"); try { recordHistory(t.post); } catch { /* local history is best-effort */ } })
+      .catch(() => { if (on && shown.current !== id) setState("error"); });
     return () => { on = false; };
   }, [id]);
   useEffect(() => onPostPatched(({ id: pid, patch }) => { if (pid === id) setPost((p) => (p ? ({ ...p, ...patch } as Post) : p)); }), [id]);
@@ -135,7 +139,7 @@ export function PostDetail({ id }: { id: string }) {
           <TransmissionCard post={post} showThreadLine={!!ctx?.thread.length} threadAuthorId={ctx?.root_author_id} />
           <CosmicNotes postId={post.id} authorId={post.author?.id} />
           <div className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-2 text-[14px] md:px-7">
-            <time className="w-full text-ab-muted" dateTime={post.created_at}>{fullDate(post.created_at)}{post.edited_at ? <> · <button onClick={() => setHistory(true)} className="text-ab-ink hover:underline">Edited {fullDate(post.edited_at)}</button></> : null}</time>
+            <time key={live ? "here" : "server"} suppressHydrationWarning className="w-full text-ab-muted" dateTime={post.created_at}>{fullDate(post.created_at)}{post.edited_at ? <> · <button onClick={() => setHistory(true)} className="text-ab-ink hover:underline">Edited {fullDate(post.edited_at)}</button></> : null}</time>
             <span><b className="text-ab-text">{(post.counts.views ?? 0).toLocaleString()}</b> <span className="text-ab-muted">Views</span></span>
             {([["transmit", "Reposts"], ["resonate", "Likes"], ["codex", "Saves"]] as [ReactionType, string][]).map(([k, label]) => (
               k === "codex" ? <span key={k}><b className="text-ab-text">{(post.counts.codex ?? 0).toLocaleString()}</b> <span className="text-ab-muted">{label}</span></span>
@@ -155,7 +159,7 @@ export function PostDetail({ id }: { id: string }) {
               ))}
             </div>
           ) : null}
-          <Replies key={`${sort}:${replyVersion}`} parent={post} depth={0} sort={sort} authorId={ctx?.root_author_id ?? null} onHidden={onHidden} />
+          <Replies key={`${sort}:${replyVersion}`} parent={post} depth={0} sort={sort} authorId={ctx?.root_author_id ?? null} onHidden={onHidden} initial={sort === "top" && replyVersion === 0 ? initial?.replies : undefined} />
           {ctx && ctx.hidden_replies > 0 ? (
             <>
               <button onClick={() => setShowHidden((v) => !v)} aria-expanded={showHidden} className="w-full px-4 py-3 text-left text-[14px] font-semibold text-ab-muted md:px-7 hover:bg-ab-text/[0.03]">{showHidden ? "Close hidden replies" : `Show ${pluralize(ctx.hidden_replies, "hidden reply", "hidden replies")}`}</button>

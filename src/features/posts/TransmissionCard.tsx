@@ -135,7 +135,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
   // A reply is a bubble under a post; everything else is a full card.
   const isReply = !!post.parent_id;
   const lineage = !a?.is_demo && a?.species ? SPECIES[a.species as SpeciesKey] : undefined;
-  const big = !isReply && !post.media_urls?.length && !post.link_url && !post.quote && !post.poll && !dispatch && !!post.content && (answer?.text ?? post.content).length <= 110 && !(answer?.text ?? post.content).includes("\n\n");
+  const big = !isReply && !post.title && !post.media_urls?.length && !post.link_url && !post.quote && !post.poll && !dispatch && !!post.content && (answer?.text ?? post.content).length <= 110 && !(answer?.text ?? post.content).includes("\n\n");
   const act = isReply ? "flex h-8 items-center gap-1 rounded-lg px-2 text-[13.5px] font-bold transition-colors hover:text-ab-text hover:underline" : "flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold transition-colors hover:bg-ab-text/[0.06] hover:text-ab-text max-sm:gap-1 max-sm:text-[13px] max-[23.75rem]:text-[12px] max-[21.9rem]:[&>span:last-of-type]:hidden [&>svg]:shrink-0";
   // On a phone the line under the name has room for the community or the lineage, not for the handle as well.
   const hideHandle = !compactCard && !!(post.community || (lineage && !isReply));
@@ -356,6 +356,7 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
           ) : (
             <>
               {answer ? <Link href={answersHref(answer.question)} className="mt-3 flex items-center gap-2 rounded-2xl bg-ab-surf2 px-4 py-2.5 text-[15px] font-bold leading-5 text-ab-text transition-colors hover:bg-ab-line"><span className="min-w-0 flex-1">{answer.question.q}</span><ChevronRight aria-label="See all answers" className="h-4 w-4 shrink-0 text-ab-muted" strokeWidth={2.4} /></Link> : null}
+              {post.title ? <h2 dir="auto" className={`mt-3 break-words font-extrabold tracking-[-0.015em] text-ab-text [text-wrap:pretty] ${pathname === `/post/${post.id}` ? "text-[25px] leading-[31px]" : "text-[20px] leading-[26px]"}`}><Link href={`/post/${post.id}`} className="hover:underline">{post.title}</Link></h2> : null}
               <TeachingFrame post={post}>
               {(answer ? answer.text : post.content) ? (
                 <p dir="auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) return; if (!window.getSelection()?.toString()) openPost(); }} className={`cursor-pointer whitespace-pre-wrap break-words text-ab-text ${isReply ? "mt-0.5 text-[15.5px] leading-[21px]" : big ? "mt-3 text-[23px] font-semibold leading-[31px] tracking-[-0.01em] [text-wrap:pretty]" : "mt-3 text-[16.5px] leading-[24px]"} ${clamped ? "line-clamp-[10]" : ""}`}>
@@ -556,9 +557,9 @@ export const TransmissionCard = memo(function TransmissionCard({ post: initial, 
       {dialog === "scope" ? <ReplyScopeDialog id={post.id} value={post.reply_scope ?? "everyone"} onClose={() => setDialog(null)} onSaved={(s) => { setPost((p) => ({ ...p, reply_scope: s })); emitPostPatched({ id: post.id, patch: { reply_scope: s } }); }} /> : null}
       {dialog === "list" && a ? <AddToListDialog member={a} onClose={() => setDialog(null)} /> : null}
       {dialog === "share" ? (
-        <ShareSheet url={url} title={a ? `${a.display_name} on Alienbook` : "A post on Alienbook"} text={(answer?.text || post.content || "").replace(/\s+/g, " ").slice(0, 140)}
+        <ShareSheet url={url} title={a ? `${a.display_name} on Alienbook` : "A post on Alienbook"} text={(post.title || answer?.text || post.content || "").replace(/\s+/g, " ").slice(0, 140)}
           note={post.visibility === "followers" || a?.is_protected ? "Only people who are allowed to see this post can open the link." : undefined}
-          picture={a && post.visibility !== "followers" && !a.is_protected ? { name: a.display_name, handle: a.handle, avatar: a.avatar_url, text: answer ? answer.text : dispatch?.body ?? post.content ?? "", photo: images[0] ?? null, question: answer?.question.q ?? null } : null}
+          picture={a && post.visibility !== "followers" && !a.is_protected ? { name: a.display_name, handle: a.handle, avatar: a.avatar_url, text: post.title || (answer ? answer.text : dispatch?.body ?? post.content ?? ""), photo: images[0] ?? null, question: answer?.question.q ?? null } : null}
           onClose={() => setDialog(null)} />
       ) : null}
       {zoom !== null ? <PhotoViewer images={images.map((src) => ({ src, alt: altOf(src) }))} start={zoom} liked={!!resonated} onLike={user && !resonated ? () => { void react("resonate", "resonate", true); } : undefined} onClose={() => setZoom(null)} /> : null}

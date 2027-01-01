@@ -39,6 +39,7 @@ const PAGES: [href: string, title: string, text: string][] = [
   ["/star-race", "Star Race", "A free 3D spaceship race in the browser, over three cities and across Mars."],
   ["/games", "Games", "Brain training, third eye training and arcade games. Leaderboards."],
   ["/communities", "Communities", "Find, join or create a community."],
+  ["/topics", "Talk about anything", "Every topic people talk about here: food, music, work, sport, family, travel, space and more, with their communities and discussions."],
   ["/gatherings", "Gatherings", "Events, online and in person. RSVP."],
   ["/gatherings/new", "Host a gathering", "Create a new event."],
   ["/beams", "Beams", "Short vertical videos, like reels."],

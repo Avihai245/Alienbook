@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PostDetail } from "@/features/thread/PostDetail";
-import { publicThread, excerpt } from "@/lib/seo";
+import { publicDiscussion, publicThread, excerpt, worthFinding } from "@/lib/seo";
 import { env } from "@/lib/env";
 import { dispatchOf } from "@/features/guides/guides";
 
@@ -14,28 +14,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Post", robots: { index: false, follow: false } };
   }
   const who = post.author ? `${post.author.display_name} (@${post.author.handle})` : "Alienbook";
-  const text = excerpt(post.content || "Shared a post");
+  const text = excerpt(post.content || post.title || "Shared a post");
   const img = post.media_urls?.find((u) => !/\.(mp4|webm|mov)(\?|$)/i.test(u));
   // A Guide's dispatch is shared with the picture of the article behind it.
   const dispatch = dispatchOf(post);
   const card = img ?? (dispatch ? `${env.siteUrl}${dispatch.path}/opengraph-image` : `${env.siteUrl}/post/${post.id}/card`);
   return {
-    title: `${who} on Alienbook: “${excerpt(post.content, 70)}”`,
+    // A discussion is found by its question, not by who asked it.
+    title: post.title ? (post.community ? `${post.title} · ${post.community.name}` : post.title) : `${who} on Alienbook: “${excerpt(post.content, 70)}”`,
     description: text,
     alternates: { canonical: `/post/${post.id}` },
-    openGraph: { type: "article", title: `${who} on Alienbook`, description: text, url: `/post/${post.id}`, publishedTime: post.created_at, images: [{ url: card }] },
-    twitter: { card: "summary_large_image", title: `${who} on Alienbook`, description: text, images: [card] },
-    robots: { index: !post.author?.is_demo, follow: true },
+    openGraph: { type: "article", title: post.title ?? `${who} on Alienbook`, description: text, url: `/post/${post.id}`, publishedTime: post.created_at, images: [{ url: card }] },
+    twitter: { card: "summary_large_image", title: post.title ?? `${who} on Alienbook`, description: text, images: [card] },
+    robots: { index: worthFinding(post), follow: true },
   };
 }
 
 export default async function PostPage({ params }: Props) {
   const { id } = await params;
-  const post = await publicThread(id);
-  const ld = post && post.visibility === "public" && !post.deleted ? {
-    "@context": "https://schema.org", "@type": "SocialMediaPosting", headline: excerpt(post.content, 110), articleBody: post.content,
+  const d = await publicDiscussion(id).catch(() => null), post = d?.post;
+  const by = (a: NonNullable<typeof post>["author"]) => (a ? { "@type": a.is_demo ? "Organization" : "Person", name: a.display_name, alternateName: "@" + a.handle, url: `${env.siteUrl}/profile/${a.handle}` } : undefined);
+  const ld = post && !post.deleted ? {
+    "@context": "https://schema.org", "@type": post.community && !post.parent_id ? "DiscussionForumPosting" : "SocialMediaPosting", headline: post.title ?? excerpt(post.content, 110), text: post.content || post.title,
+    ...(post.community ? { isPartOf: { "@type": "WebPage", name: post.community.name, url: `${env.siteUrl}/communities/${post.community.slug}` } } : {}),
+    comment: d.replies.filter((r) => !r.deleted && r.content && !r.author?.is_protected).map((r) => ({ "@type": "Comment", text: r.content, datePublished: r.created_at, url: `${env.siteUrl}/post/${r.id}`, author: by(r.author) })),
     datePublished: post.created_at, dateModified: post.edited_at ?? post.created_at, url: `${env.siteUrl}/post/${post.id}`,
-    author: post.author ? { "@type": post.author.is_demo ? "Organization" : "Person", name: post.author.display_name, alternateName: "@" + post.author.handle, url: `${env.siteUrl}/profile/${post.author.handle}` } : undefined,
+    author: by(post.author),
     interactionStatistic: [
       { "@type": "InteractionCounter", interactionType: "https://schema.org/LikeAction", userInteractionCount: post.counts.resonate },
       { "@type": "InteractionCounter", interactionType: "https://schema.org/ShareAction", userInteractionCount: post.counts.transmit },
@@ -45,7 +49,7 @@ export default async function PostPage({ params }: Props) {
   return (
     <>
       {ld ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} /> : null}
-      <PostDetail id={id} />
+      <PostDetail id={id} initial={d && !d.post.deleted ? d : null} />
     </>
   );
 }

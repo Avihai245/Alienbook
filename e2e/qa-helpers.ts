@@ -9,7 +9,7 @@ export const stamp = Date.now().toString(36).slice(-6);
 
 /** Run SQL as postgres on the local stack (simulates the daily automation / verifies server state). */
 export function sql(query: string): string {
-  return execFileSync("psql", ["-h", "127.0.0.1", "-p", "54322", "-U", "postgres", "-d", "postgres", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", query], {
+  return execFileSync("psql", ["-h", "127.0.0.1", "-p", process.env.E2E_PG_PORT || "54322", "-U", "postgres", "-d", "postgres", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", query], {
     env: { ...process.env, PGPASSWORD: process.env.PGPASSWORD || "postgres" },
     encoding: "utf8",
   }).trim();
