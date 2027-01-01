@@ -48,8 +48,8 @@ function paintOf(look: CarLook, color: string, b: Body, finish?: string, open = 
     s.uniforms.uPaint = { value: c }; s.uniforms.uHouse = { value: new THREE.Vector3(...b.info.wheel) }; if (sky) s.uniforms.uSky = sky; placed(s);
     s.fragmentShader = `uniform vec3 uPaint,uHouse; varying vec3 vAt; ${sky ? "uniform samplerCube uSky;" : ""}\n` + s.fragmentShader.replace("#include <map_fragment>", `${fin?.pre ?? ""} vec4 mt=texture2D(map,vMapUv); ${open ? "if(vColor.a>.5){ if(mt.a<.5) discard;" : "{"} ${HOUSE} } float coat=texture2D(roughnessMap,vRoughnessMapUv).r; diffuseColor.rgb*=mt.rgb+${fin?.tint ?? "uPaint"}*coat;`).replace("#include <metalnessmap_fragment>", `float metalnessFactor=mix(texture2D(metalnessMap,vMetalnessMapUv).b,${(fin?.metal ?? 0.42).toFixed(2)},coat);`);
     if (fin?.rough != null) s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,${fin.rough.toFixed(2)},coat);`);
-    s.fragmentShader = s.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.clearcoat*=mix(.2,1.,coat)*smoothstep(.1,.8,vColor.r);");
-    if (sky) s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n ${LIVE}`);
+    s.fragmentShader = s.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n material.clearcoat*=mix(.2,1.,coat)*smoothstep(.1,.8,vColor.r);\n#endif");
+    if (sky) s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n#ifdef USE_CLEARCOAT\n ${LIVE}\n#endif`);
   }; m.customProgramCacheKey = () => `paint${fin ? finish : ""}${open}${!!sky}`;
   if (!sky) paints.set(k, m); return m;
 }

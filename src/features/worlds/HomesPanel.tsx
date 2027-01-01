@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { toAppError } from "@/lib/errors";
 import { WORLDS, type WorldKey } from "./data";
 import { buyLot, collectRent, giveBack, keepWorld, lotView } from "./link";
+import { PostIt } from "./Phone";
 import { HOMES_MAX, type Lot, type LotView, type Owned } from "./online";
 import type { Game } from "./engine/game";
 
@@ -15,12 +16,12 @@ const n = (v: number) => v.toLocaleString("en-US"), pill = "flex h-12 shrink-0 i
 const Money = ({ v }: { v: number }) => <span className="inline-flex items-center gap-1 tabular-nums"><Coins aria-hidden className="h-[1em] w-[1em] text-[#d3f82b]" />{n(v)}</span>;
 
 export function DoorPanel({ game, lot, signedIn, bought = 0, onBought, onOwned, onClose }: { /** Credits you bought. They pay for homes too, after the ones you earned. */ bought?: number; onBought?: (left: number) => void; game: Game; lot: Lot; signedIn: boolean; onOwned: (l: Owned[]) => void; onClose: () => void }) {
-  const [v, setV] = useState<LotView | null>(null), [why, setWhy] = useState<string | null>(null), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [fresh, setFresh] = useState<number | null>(null), have = game.save.credits + bought;
+  const [v, setV] = useState<LotView | null>(null), [why, setWhy] = useState<string | null>(null), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [fresh, setFresh] = useState<number | null>(null), [shot, setShot] = useState<Blob | null>(null), have = game.save.credits + bought;
   const load = useCallback(async () => { try { const q = await lotView(lot.id); if (q) setV(q); else setWhy("This building is not there any more."); } catch (e) { setWhy(toAppError(e).message); } }, [lot.id]);
   useEffect(() => { void load(); }, [load]);
   /** The server decides; the game and the sign follow. */
   const act = async (f: () => Promise<void>) => { setBusy(true); setWhy(null); try { await f(); await load(); } catch (e) { setWhy(toAppError(e).message); } setBusy(false); };
-  const buy = () => act(async () => { await keepWorld(game.save); const r = await buyLot(lot.id); game.credit(-r.paid); if (r.bought !== undefined) onBought?.(r.bought); game.homeSet({ ...lot, taken: lot.taken + 1, mine: r.floor, top: lot.top ?? "You" }, r.homes); onOwned(r.homes); setFresh(r.floor); });
+  const buy = () => act(async () => { await keepWorld(game.save); const r = await buyLot(lot.id); game.credit(-r.paid); if (r.bought !== undefined) onBought?.(r.bought); game.homeSet({ ...lot, taken: lot.taken + 1, mine: r.floor, top: lot.top ?? "You" }, r.homes); onOwned(r.homes); setFresh(r.floor); void game.photo().then(setShot); });
   const back = () => act(async () => { const r = await giveBack(lot.id); game.credit(r.paid, "You gave it back"); game.homeSet({ ...lot, taken: Math.max(0, (v?.taken ?? 1) - 1), mine: null, top: null }, r.homes); onOwned(r.homes); setSure(false); setFresh(null); });
   const free = v ? v.floors - v.taken : 0, here = game.save.live?.lot === lot.id;
   return <div role="dialog" aria-modal="true" aria-labelledby="lot-name" className="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto bg-black/60 p-4" style={{ touchAction: "pan-y" }}><article className="ab-in my-auto w-full max-w-[560px] rounded-3xl bg-[#101018] p-6 ring-1 ring-white/15 sm:p-8">
@@ -32,6 +33,7 @@ export function DoorPanel({ game, lot, signedIn, bought = 0, onBought, onOwned, 
       {sure ? <div className="mt-5 rounded-2xl bg-black/40 p-4"><p className="text-[16px] font-bold">Give your home back for {n(v.back)} credits?</p><div className="mt-3 flex gap-2.5"><button disabled={busy} onClick={back} className={`${pill} bg-[#ff4a5a] text-white`}>Give it back</button><button onClick={() => setSure(false)} className={`${pill} ${soft}`}>Keep it</button></div></div>
         : <div className="mt-6 flex flex-wrap gap-2.5"><button autoFocus onClick={() => { onClose(); game.goUp({ ...lot, mine: v.mine }); }} className={`${pill} ${v.mine ? lime : soft} ${v.mine ? "" : "order-2"}`}>{v.mine ? "Go up to the roof" : "See the roof"}</button>{v.mine ? <>{here ? null : <button onClick={() => { game.liveIn(lot); setV({ ...v }); }} className={`${pill} ${soft}`}>Wake up here</button>}<button onClick={() => setSure(true)} className={`${pill} ${soft}`}>Give it back</button></> : !signedIn ? <NextLink replace href="/auth?next=/every-world" className={`${pill} ${lime}`}>Join to live here</NextLink> : free ? <button disabled={busy || have < v.price} onClick={buy} className={`${pill} ${lime}`}>{have < v.price ? `${n(v.price - have)} credits to go` : busy ? "One moment" : "Buy it"}</button> : null}<button onClick={onClose} className={`${pill} order-3 ${soft}`}>Back to the street</button></div>}
       {here ? <p className="mt-4 text-[15px] font-bold text-[#d3f82b]">You wake up here.</p> : null}
+      {fresh ? <div className="mt-5 border-t border-white/15 pt-4"><PostIt soft shot={shot} first={`I live in ${lot.name} now, floor ${fresh}.`} alt={`The street outside ${lot.name}, in Every World`} path="/every-world" /></div> : null}
     </>}
   </article></div>;
 }
